@@ -1,0 +1,103 @@
+/* Page charte du Cercle Ambassadeur — rendu lisible « charte prévente ».
+   Fond crème, largeur de lecture ~720px, interligne aéré. Barre fine en flux
+   (pas de position:fixed + backdrop-filter → règle anti-jank). Zéro ombre. */
+
+.amb-charte {
+  background: var(--m-couleur-papier-fond);
+  color: var(--m-couleur-papier-texte);
+  min-height: 100vh;
+}
+
+/* ── Navbar légère ── */
+.amb-charte-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-4);
+  padding: clamp(var(--m-espace-4), 2.6vh, var(--m-espace-5)) clamp(var(--m-espace-5), 5vw, var(--m-espace-7));
+  background: var(--m-couleur-papier-fond);
+  border-bottom: 1px solid var(--m-couleur-papier-ligne);
+}
+.amb-charte-logo-link {
+  display: inline-flex;
+  align-items: center;
+}
+.amb-charte-logo {
+  height: clamp(26px, 3.4vh, 32px);
+  width: auto;
+  display: block;
+}
+.amb-charte-back {
+  font-family: var(--m-police-texte-famille);
+  font-size: var(--m-taille-bouton);
+  font-weight: 500;
+  color: var(--m-couleur-accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.amb-charte-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── Corps charte ── */
+.amb-charte-body {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: clamp(var(--m-espace-6), 7vh, var(--m-espace-8)) clamp(var(--m-espace-5), 5vw, var(--m-espace-6)) clamp(var(--m-espace-7), 9vh, var(--m-espace-9));
+  font-family: var(--m-police-texte-famille);
+  font-size: var(--m-taille-base);
+  line-height: 1.7;
+  color: var(--m-couleur-papier-texte-doux);
+}
+
+.amb-charte-body h1 {
+  font-family: var(--m-police-titre-famille);
+  font-style: normal;
+  font-weight: 500;
+  font-size: var(--m-taille-h1);
+  line-height: 1.15;
+  color: var(--m-couleur-papier-texte);
+  margin: 0 0 var(--m-espace-3);
+}
+
+.amb-charte-tagline {
+  font-family: var(--m-police-titre-famille);
+  font-size: var(--m-taille-chapo);
+  color: var(--m-couleur-papier-texte-doux);
+  margin: 0 0 clamp(var(--m-espace-6), 5vh, var(--m-espace-7));
+}
+
+.amb-charte-body h2 {
+  font-family: var(--m-police-titre-famille);
+  font-style: normal;
+  font-weight: 500;
+  font-size: var(--m-taille-h2);
+  line-height: 1.2;
+  color: var(--m-couleur-papier-texte);
+  margin: clamp(var(--m-espace-6), 5.5vh, var(--m-espace-7)) 0 var(--m-espace-3);
+}
+
+.amb-charte-body p {
+  margin: 0 0 var(--m-espace-4);
+}
+
+.amb-charte-body ul,
+.amb-charte-body ol {
+  margin: 0 0 var(--m-espace-4);
+  padding-left: var(--m-espace-5);
+}
+.amb-charte-body li {
+  margin: 0 0 var(--m-espace-2);
+}
+
+.amb-charte-rule {
+  border: none;
+  border-top: 1px solid var(--m-couleur-papier-ligne);
+  margin: clamp(var(--m-espace-6), 5.5vh, var(--m-espace-7)) 0 var(--m-espace-5);
+}
+
+.amb-charte-version {
+  font-size: var(--m-taille-petit);
+  color: var(--m-couleur-papier-texte-doux);
+}

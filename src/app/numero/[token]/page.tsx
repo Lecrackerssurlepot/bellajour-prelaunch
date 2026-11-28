@@ -287,7 +287,7 @@ async function lireBrouillons(numeroId: string): Promise<Array<{ type: string; p
    l'historique d'un téléphone qu'on prête, et dans la liste des onglets
    ouverts qu'on montre par-dessus l'épaule. */
 export const metadata: Metadata = {
-  title: 'Votre numéro — Bellajour',
+  title: 'Votre numéro · Bellajour',
   robots: { index: false, follow: false },
 }
 
@@ -1033,10 +1033,10 @@ function Coquille({
         )}
         <img
           className="nu-top-logo-img"
-          src="/images/v2/ui/signature-bellajour-240.webp"
+          src="/images/v2/ui/logo-bellajour.svg"
           alt="Bellajour"
           width={240}
-          height={92}
+          height={91}
           decoding="async"
         />
         <span className="nu-top-cale" />

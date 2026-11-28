@@ -480,6 +480,8 @@ import { verifierMepRecette } from "./verif-mep-recette";
 import { verifierNoelCartes } from "./verif-noel";
 import { verifierNoelExemplaires } from "./verif-noel-exemplaires";
 import { verifierNoelParcours } from "./verif-noel-parcours";
+/* Les mails dans la charte V2 (26/11) : la coquille commune, ses couleurs, ses liens. */
+import { verifierMailsCharte } from "./verif-mails-charte";
 /* Le lot E (13/11) : la dernière page seule (pages paires), la tranche saisie à la main, le premier jet chargé. */
 import { verifierMepDerniere } from "./verif-mep-derniere";
 /* Le lot F (14/11) : la lecture IA dans le tri (format, lien par nom, groupes, rafales, lieux) et les règles R140, R141. */
@@ -505,7 +507,7 @@ import { verifierMepAnalyseV2 } from "./verif-mep-analyse-v2";
 /* 18/11 (T-216, M-11) : le registre des règles du tunnel (forme, retours de Mathias, contrôles, M-01, version, docs générées). */
 import { verifierMepRegles } from "./verif-mep-regles";
 import { verifierMepSocle } from "./verif-mep-socle";
-import { origineDuSite, ORIGINE_SITE } from "@/lib/site";
+import { origineDeRetour, origineDuSite, ORIGINE_SITE } from "@/lib/site";
 import { nommeurDePersonnes, nommeurDeLiens, photoEditionMep, lieuDeLaPhoto, COLONNES_PHOTOS_EDITION_MEP, type RangeePhotoEdition } from "@/app/admin/atelier/mise-en-page/photosEdition";
 
 let ko = 0;
@@ -6016,11 +6018,15 @@ const verifierProtection = async () => {
   };
   const prod = await reglesEn("production");
   const dev = await reglesEn("development");
-  const entetesPour = (regles: typeof prod, chemin: string): Map<string, string> => {
+  /* `requete` : les paramètres de l'adresse. Une règle à condition `has`
+     (type query, 27/11 : le site à une date) ne s'applique que s'ils la portent. */
+  const entetesPour = (regles: typeof prod, chemin: string, requete: Record<string, string> = {}): Map<string, string> => {
     const m = new Map<string, string>();
     for (const r of regles) {
       const correspond = getPathMatch(r.source, { strict: true, removeUnnamedParams: true, regexModifier: (x) => modifyRouteRegex(x) });
       if (correspond(chemin) === false) continue;
+      const conditions = (r as { has?: Array<{ type: string; key: string }> }).has ?? [];
+      if (!conditions.every((c) => c.type === "query" && c.key in requete)) continue;
       for (const h of r.headers) m.set(h.key.toLowerCase(), h.value);
     }
     return m;
@@ -6063,6 +6069,19 @@ const verifierProtection = async () => {
   ok("l'aperçu du mail « Votre espace est prêt » s'encadre par le site SEUL (SAMEORIGIN, frame-ancestors 'self')",
      mailP.get("x-frame-options") === "SAMEORIGIN" && mailP.get("content-security-policy") === "frame-ancestors 'self'"
      && /(^|; )frame-ancestors 'self'($|;)/.test(mailP.get("content-security-policy-report-only") ?? ""));
+  /* Le site à une date (27/11) : une page publique portant `?apercu_jour=`
+     s'encadre par le site seul ; l'admin, l'API et le compte jamais. */
+  const AP = { apercu_jour: "2026-12-20" };
+  const publiquesApercu = ["/", "/magazine", "/offrir", "/partenaires", "/composer"].filter((c) => {
+    const x = entetesPour(prod, c, AP);
+    return !(x.get("x-frame-options") === "SAMEORIGIN" && x.get("content-security-policy") === "frame-ancestors 'self'"
+      && /(^|; )frame-ancestors 'self'($|;)/.test(x.get("content-security-policy-report-only") ?? ""));
+  });
+  ok(`?apercu_jour= : les pages publiques s'encadrent par le site seul${publiquesApercu.length ? " : " + publiquesApercu.join(", ") : ""}`, publiquesApercu.length === 0);
+  const gardeesApercu = ["/admin/atelier", "/admin/login", "/api/admin/atelier/transition", "/api/atelier/checkout", "/compte", "/brand"]
+    .filter((c) => !refuseLeCadre(entetesPour(prod, c, AP)) || !refuseLeCadre(entetesPour(dev, c, AP)));
+  ok(`?apercu_jour= n'ouvre jamais le cadre de l'admin, de l'API, du compte ni de /brand${gardeesApercu.length ? " : " + gardeesApercu.join(", ") : ""}`, gardeesApercu.length === 0);
+
   /* L'exception suit l'écran qui encadre : si l'iframe change d'adresse, ou si
      une autre iframe vers le site apparaît, l'exception doit être revue. */
   const fichiersTsx = (dossier: string): string[] =>
@@ -7496,6 +7515,14 @@ verifierMepLot0();
       && origineDuSite("https://bellajour.fr.pirate.example") === ORIGINE_SITE
       && origineDuSite("http://bellajour.fr") === ORIGINE_SITE
       && origineDuSite("https://www.bellajour.fr/numero") === ORIGINE_SITE);
+  {
+    const prev = "https://bellajour-prelaunch-7s863l1nd-lecrackerssurlepots-projects.vercel.app";
+    ok("site : un retour de connexion reste sur la préversion, jamais ailleurs (26/11)",
+      origineDeRetour("https://www.bellajour.fr", prev, { nodeEnv: "production", vercelEnv: "preview" }) === prev
+        && origineDeRetour("https://www.bellajour.fr", prev, { nodeEnv: "production", vercelEnv: "production" }) === ORIGINE_SITE
+        && origineDeRetour("https://www.bellajour.fr", "https://pirate.vercel.app", { nodeEnv: "production", vercelEnv: "preview" }) === ORIGINE_SITE
+        && origineDeRetour(undefined, "http://localhost:3940", { nodeEnv: "development" }) === "http://localhost:3940");
+  }
   ok("site : le poste local passe (essais en développement)",
     origineDuSite("http://localhost:3005") === "http://localhost:3005" && origineDuSite("http://127.0.0.1") === "http://127.0.0.1"
       && origineDuSite("http://localhost.pirate.example") === ORIGINE_SITE);
@@ -7520,7 +7547,7 @@ verifierMepGeneres(ok, titre);
 verifierNoelCartes(ok, titre);
 verifierNoelExemplaires(ok, titre);
 
-void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => {
+void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

@@ -1,256 +1,125 @@
-/* ════════════════════
-   Page /inviter — lien de parrainage standalone (depuis emails Brevo)
-   Charte PRÉVENTE : crème, glass, --bj-action #4a90d9, fonts --bj-font-*,
-   radius --bj-r-*. Tokens charte uniquement (cf. tokens.css). Logique
-   (?ref, ?action=share, /api/referrer, useReferralShare) inchangée.
-   ════════════════════ */
+/* /inviter : le lien de parrainage (depuis les mails Brevo), charte V2 (26/11).
+   Papier blanc, titre Fraunces, une colonne, les boutons de la charte (.m-btn, .m-second).
+   Jetons --m-* seulement ; tout est scopé sous `.inviter`. La logique (?ref, ?action=share,
+   /api/referrer, useReferralShare) est inchangée. Ancienne feuille : archive/pages-restantes-2026-11-26/inviter.css. */
 
 .inviter {
   min-height: var(--app-height);
-  background: var(--bj-cream);
-  color: var(--bj-text);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: clamp(40px, 6vh, 72px) clamp(20px, 5vw, 48px);
-  text-align: center;
   width: 100%;
-  max-width: 720px;
+  max-width: 600px;
   margin: 0 auto;
+  padding: var(--m-espace-7) var(--m-espace-marge) var(--m-espace-section);
+  text-align: center;
+  background: var(--m-couleur-papier-fond);
+  color: var(--m-couleur-papier-texte);
+  font-family: var(--m-police-texte-famille);
 }
 
-.inviter-logo {
-  width: clamp(80px, 12vw, 120px);
-  height: auto;
-  display: block;
-  margin: 0 auto clamp(28px, 4vh, 44px);
+.inviter .inviter-logo { width: calc(var(--m-espace-8) + var(--m-espace-2)); margin: 0 auto var(--m-espace-7); color: var(--m-couleur-papier-texte); }
+.inviter .inviter-logo.m-logo { mask-position: center; -webkit-mask-position: center; }
+
+.bj-atelier .inviter .inviter-title {
+  margin: 0 0 var(--m-espace-3);
+  font-size: calc(var(--m-taille-h2) * var(--m-police-titre-facteur));
+  line-height: var(--m-police-titre-interligne);
+  letter-spacing: var(--m-police-titre-approche);
+}
+.inviter .inviter-sub {
+  margin: 0 0 var(--m-espace-7);
+  max-width: var(--m-mesure-chapo);
+  font-size: var(--m-taille-chapo);
+  line-height: var(--m-interligne-chapo);
+  color: var(--m-couleur-papier-texte-doux);
 }
 
-.inviter-title {
-  margin: 0 0 clamp(10px, 1.5vh, 16px);
-  font-family: var(--bj-font-display);
-  font-weight: 600;
-  font-size: clamp(28px, 4vw, 44px);
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  color: var(--bj-text);
-}
+/* Lien invalide */
+.inviter--error { justify-content: center; }
+.inviter .inviter-back-btn { text-decoration: none; margin-top: var(--m-espace-3); }
 
-.inviter-sub {
-  margin: 0 0 clamp(28px, 4vh, 44px);
-  font-family: var(--bj-font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: clamp(16px, 1.6vw, 21px);
-  line-height: 1.5;
-  color: var(--bj-text-soft);
-  max-width: 480px;
-}
-
-/* ─── État d'erreur (?ref invalide) ─── */
-.inviter--error {
-  justify-content: center;
-  padding-top: clamp(60px, 12vh, 120px);
-}
-
-.inviter-back-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 48px;
-  padding: 0 32px;
-  background: var(--bj-action-soft);
-  color: var(--bj-action);
-  border: 1px solid var(--bj-action-border);
-  border-radius: var(--bj-r-btn);
-  font-family: var(--bj-font-ui);
-  font-size: var(--bj-fs-sm);
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  text-decoration: none;
-  transition: opacity var(--bj-dur-fast) var(--bj-ease);
-  margin-top: clamp(16px, 2vh, 24px);
-}
-
-.inviter-back-btn:hover { opacity: 0.82; }
-
-.inviter-back-btn:focus-visible {
-  outline: 2px solid var(--bj-action);
-  outline-offset: 2px;
-}
-
-/* ════════════════════
-   Carte parrainage (glass) — charte prévente, calquée sur .merci-ref-*.
-   ════════════════════ */
-.inviter-ref {
+/* La carte du code : bord fin, rayon bloc, sans ombre ni verre. */
+.inviter .inviter-ref {
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
   width: 100%;
   max-width: 540px;
   margin: 0 auto;
-  padding: clamp(24px, 4vw, 40px);
-  background: var(--bj-glass-light-bg);
-  border: 1px solid var(--bj-action-border);
-  border-radius: var(--bj-r-lg);
-  box-shadow: var(--bj-shadow-soft);
-  backdrop-filter: blur(var(--bj-glass-blur));
-  -webkit-backdrop-filter: blur(var(--bj-glass-blur));
+  padding: var(--m-espace-6) var(--m-espace-5);
+  border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-bloc);
 }
-
-.inviter-ref-code {
-  font-family: var(--bj-font-display);
-  font-style: italic;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  font-size: clamp(30px, 5.2vw, 48px);
+.inviter .inviter-ref-code {
+  margin-bottom: var(--m-espace-5);
+  font-family: var(--m-police-titre-famille);
+  font-weight: var(--m-police-titre-graisse);
+  font-variation-settings: var(--m-police-titre-axes);
+  letter-spacing: var(--m-police-etiquette-approche);
+  font-size: calc(var(--m-taille-h3) * var(--m-police-titre-facteur));
   line-height: 1.1;
-  color: var(--bj-action);
-  margin-bottom: clamp(14px, 2.2vh, 22px);
-  word-break: break-word;
+  color: var(--m-couleur-papier-texte);
+  overflow-wrap: anywhere;
 }
-
-.inviter-ref-link-label {
-  margin: 0 0 8px;
-  font-family: var(--bj-font-ui);
-  font-size: var(--bj-fs-xxs);
-  font-weight: 500;
-  letter-spacing: 0.2em;
+.inviter .inviter-ref-link-label {
+  margin: 0 0 var(--m-espace-2);
+  font-family: var(--m-police-etiquette-famille);
+  font-size: var(--m-taille-etiquette);
+  font-weight: var(--m-police-etiquette-graisse);
+  letter-spacing: var(--m-police-etiquette-approche);
   text-transform: uppercase;
-  color: var(--bj-text-faint);
+  color: var(--m-couleur-papier-texte-doux);
 }
-
-/* ── Ligne lien + bouton copier ── */
-.inviter-ref-link-row {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 14px;
-}
-
-.inviter-ref-link-text {
+.inviter .inviter-ref-link-row { display: flex; align-items: stretch; gap: var(--m-espace-2); width: 100%; margin-bottom: var(--m-espace-4); }
+.inviter .inviter-ref-link-text {
   flex: 1;
   min-width: 0;
+  min-height: var(--m-cible-champ);
   display: flex;
   align-items: center;
-  padding: 0 16px;
-  font-family: var(--bj-font-ui);
-  font-size: var(--bj-fs-sm);
-  color: var(--bj-text-soft);
-  background: rgba(255, 255, 255, 0.4);
-  border: 1px solid var(--bj-action-border);
-  border-radius: var(--bj-r-btn);
+  padding: 0 var(--m-espace-4);
+  font-size: var(--m-taille-petit);
+  color: var(--m-couleur-papier-texte-doux);
+  background: var(--m-couleur-papier-champ-fond);
+  border: var(--m-trait-fin) solid var(--m-couleur-papier-champ-bord);
+  border-radius: var(--m-rayon-champ);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.inviter .inviter-ref-copy-btn { flex-shrink: 0; white-space: nowrap; }
+.inviter .inviter-ref-share-btn { width: 100%; }
 
-.inviter-ref-copy-btn {
-  flex-shrink: 0;
-  font-family: var(--bj-font-ui);
-  font-size: var(--bj-fs-sm);
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  color: var(--bj-action);
-  background: var(--bj-action-soft);
-  border: 1px solid var(--bj-action-border);
-  border-radius: var(--bj-r-btn);
-  padding: 12px 18px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity var(--bj-dur-fast) var(--bj-ease);
-}
-.inviter-ref-copy-btn:hover { opacity: 0.82; }
+.inviter .inviter-ref-reassurance,
+.inviter .inviter-ref-footer { margin: var(--m-espace-4) auto 0; max-width: 40ch; font-size: var(--m-taille-petit); line-height: 1.6; color: var(--m-couleur-papier-texte-doux); text-wrap: balance; }
+.inviter .inviter-ref-footer { font-size: var(--m-taille-etiquette); line-height: 1.7; margin-top: var(--m-espace-3); }
+.inviter .inviter-ref-insta { margin-top: var(--m-espace-5); }
 
-/* ── Bouton partager (CTA principal) ── */
-.inviter-ref-share-btn {
-  width: 100%;
-  font-family: var(--bj-font-ui);
-  font-size: var(--bj-fs-lg);
-  font-weight: 500;
-  color: var(--bj-on-action);
-  background: var(--bj-action);
-  border: none;
-  border-radius: var(--bj-r-btn);
-  padding: 15px;
-  cursor: pointer;
-  transition: opacity var(--bj-dur-fast) var(--bj-ease);
-}
-.inviter-ref-share-btn:hover { opacity: 0.88; }
-
-.inviter-ref-copy-btn:focus-visible,
-.inviter-ref-share-btn:focus-visible {
-  outline: 2px solid var(--bj-action);
-  outline-offset: 2px;
-}
-
-/* ── Rassurance mail ── */
-.inviter-ref-reassurance {
-  margin: clamp(16px, 2.4vh, 22px) auto 0;
-  max-width: 40ch;
-  font-family: var(--bj-font-ui);
-  font-size: var(--bj-fs-sm);
-  line-height: 1.6;
-  color: var(--bj-text-soft);
-  text-wrap: balance;
-}
-
-/* ── Footer mécanique (5 pages) ── */
-.inviter-ref-footer {
-  margin: clamp(12px, 1.8vh, 18px) auto 0;
-  max-width: 40ch;
-  font-family: var(--bj-font-ui);
-  font-size: var(--bj-fs-xs);
-  line-height: 1.7;
-  color: var(--bj-text-faint);
-  text-wrap: balance;
-}
-
-.inviter-ref-insta {
-  margin-top: clamp(20px, 3vh, 32px);
-}
-
-/* ── Toast ── */
-.inviter-ref-toast {
+/* La notification : bloc nuit, pilule (fiche H), 4 s. */
+.inviter .inviter-ref-toast {
   position: fixed;
-  top: 24px;
+  top: var(--m-espace-5);
   left: 50%;
-  transform: translateX(-50%) translateY(-12px);
-  background: var(--bj-charcoal);
-  color: #fff;
-  font-family: var(--bj-font-ui);
-  font-size: var(--bj-fs-sm);
-  letter-spacing: 0.02em;
-  padding: 12px 22px;
-  border-radius: var(--bj-r-sm);
-  box-shadow: var(--bj-shadow-pop);
+  transform: translateX(-50%) translateY(calc(-1 * var(--m-espace-3)));
+  background: var(--m-couleur-nuit-fond);
+  color: var(--m-couleur-nuit-texte);
+  font-size: var(--m-taille-petit);
+  padding: var(--m-espace-3) var(--m-espace-5);
+  border-radius: var(--m-rayon-pilule);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--bj-dur) var(--bj-ease), transform var(--bj-dur) var(--bj-ease);
-  z-index: 9999;
+  transition: opacity var(--m-duree-standard) var(--m-courbe-sortie), transform var(--m-duree-standard) var(--m-courbe-sortie);
+  z-index: var(--m-plan-menu);
 }
-.inviter-ref-toast--visible {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
+.inviter .inviter-ref-toast--visible { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* ════════════════════ MOBILE ════════════════════ */
-@media (max-width: 767px) {
-  .inviter {
-    padding: clamp(32px, 5vh, 48px) 20px;
-  }
-  .inviter-ref-link-row {
-    flex-direction: column;
-    gap: 10px;
-  }
-  .inviter-ref-link-text {
-    padding: 12px 16px;
-    justify-content: center;
-    text-align: center;
-  }
-  .inviter-ref-copy-btn {
-    width: 100%;
-  }
+@media (max-width: 700px) {
+  .inviter { padding-top: var(--m-espace-6); }
+  .inviter .inviter-ref-link-row { flex-direction: column; gap: var(--m-espace-3); }
+  .inviter .inviter-ref-link-text { justify-content: center; text-align: center; }
+  .inviter .inviter-ref-copy-btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inviter .inviter-ref-toast { transition: opacity var(--m-duree-standard) linear; }
 }

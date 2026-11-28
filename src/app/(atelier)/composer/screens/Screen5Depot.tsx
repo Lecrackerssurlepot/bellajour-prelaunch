@@ -40,6 +40,7 @@ import {
 } from '../depot/paliers'
 import type { Refus } from '../depot/moteur'
 import { ligneDepot, phraseAtelier } from '../dossier'
+import LumieresPhotos from '../depot/LumieresPhotos'
 import '../depot/depot.css'
 
 const ACCEPTE = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif'
@@ -134,6 +135,8 @@ export default function Screen5Depot({
         return [...tete, ...enErreur.filter((p) => !dedans.has(p.id))]
       })()
   const repliees = vue.photos.length - visibles.length
+  /* Les lumières de fond (charte F, « lumière et verre ») : la couleur des six dernières vignettes. */
+  const sourcesLumiere = vue.photos.flatMap((p) => (p.apercu ? [p.apercu] : [])).slice(-6)
 
   /**
    * Le dernier filet : prévenir avant de fermer l'onglet.
@@ -203,6 +206,7 @@ export default function Screen5Depot({
       onDragLeave={() => setSurvol(false)}
       onDrop={(e) => { e.preventDefault(); setSurvol(false); recevoir(e.dataTransfer.files) }}
     >
+      <LumieresPhotos sources={sourcesLumiere} />
       {/* ⚠️ PLUS DE CHAPEAU ICI (08/09/2026). « Vos photos » était écrit
           TROIS fois dans les 400 premiers pixels : le chapeau, le titre, et
           la barre d'étape (« 5 / 5 · Vos photos »). Le chapeau est le seul
@@ -231,7 +235,7 @@ export default function Screen5Depot({
           <button type="button" onClick={onAutreDossier}>Commencer un nouveau numéro</button>
         </p>
       )}
-      <h2>Vos photos,<br />maintenant.</h2>
+      <h2>Vos photos, maintenant.</h2>
       {/* Le chiffre qui compte est le PLANCHER, pas la fourchette. « Entre 40
           et 100 » posait deux nombres dont un seul décide de quelque chose ;
           le plafond se dit plus bas, quand il approche. */}
@@ -329,9 +333,14 @@ export default function Screen5Depot({
               c'est la section entière qui écoute), et la mention de format est
               descendue en note de pied de barre.
               Reste le seul objet qui compte : le geste. */}
+          {/* 26/11 : le duplicata « Essai photos », validé comme référence,
+              rend la zone en pointillés (titre, une ligne, le bouton). Elle
+              revient, sans le « de 40 à 100 » que le chapo dit déjà. */}
           <div className={`at-d-appel${survol ? ' is-survol' : ''}`}>
+            <b className="at-d-appel-titre">Déposez vos photos</b>
+            <span className="at-d-appel-note">Depuis le téléphone ou l’ordinateur.</span>
             <button type="button" className="at-d-parcourir" onClick={selecteur.ouvrir}>
-              Choisir des photos
+              Choisir les photos
             </button>
           </div>
 

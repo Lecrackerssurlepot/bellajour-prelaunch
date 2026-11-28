@@ -6,7 +6,7 @@
    ouvre la session ; la carte naît au paiement. */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import CarteCadeau from '../noel-preview/CarteCadeau'
+import Carte from './Carte'
 import { MailRendu } from '../noel-preview/ApercuMails'
 import { COUVERTURES_ACCUEIL, MAILS, PHRASES } from '../noel-preview/contenu'
 import { suggestionEmail } from '@/lib/atelier/questionnaire'
@@ -154,12 +154,12 @@ export default function Achat() {
       {temps !== 3 && (
       <div className="nl-achat-scene">
         <div className="nl-recit-carte" data-temps={temps}>
-          <CarteCadeau phrase={PHRASE} montant={affiche} prenom={prenom} message={message} entree={false} code={codeApercu} />
+          <Carte phrase={PHRASE} montant={affiche} prenom={prenom} message={message} code={codeApercu} />
         </div>
 
       {temps === 1 && (
         <div className="nl-recit-temps">
-          <h1 className="nl-recit-titre">Écrivez-lui.</h1>
+          <h2 className="nl-recit-titre">Écrivez-lui.</h2>
           <fieldset className="nl-champ">
             <legend>Montant</legend>
             <div className="nl-puces">
@@ -197,7 +197,7 @@ export default function Achat() {
             <span className="nl-label">
               Un mot <span className="nl-faible">{message.length}/{MESSAGE_CARTE_MAX}</span>
             </span>
-            <textarea className="nl-input nl-textarea" rows={2} maxLength={MESSAGE_CARTE_MAX} value={message} onChange={(e) => setMessage(e.target.value)} />
+            <textarea className="nl-input nl-textarea" rows={1} maxLength={MESSAGE_CARTE_MAX} placeholder="Facultatif" value={message} onChange={(e) => setMessage(e.target.value)} />
           </label>
           {erreur && <p className="nl-erreur" role="alert">{erreur}</p>}
           <button type="button" className="nl-suivant" onClick={() => verifierTemps1() && setTemps(2)}>Continuer</button>
@@ -206,7 +206,7 @@ export default function Achat() {
 
       {temps === 2 && (
         <div className="nl-recit-temps">
-          <h1 className="nl-recit-titre">Comment la lui donner ?</h1>
+          <h2 className="nl-recit-titre">Comment la lui donner ?</h2>
           <p className="nl-faible nl-achat-aide">L&apos;un, l&apos;autre, ou les deux.</p>
           <div className="nl-egaux nl-egaux--grands">
             <button type="button" className="nl-choix" aria-pressed={parEmail} onClick={() => setParEmail((v) => !v)}>
@@ -271,7 +271,7 @@ export default function Achat() {
 
       {temps === 3 && (
         <div className="nl-recit-temps nl-recit-temps--large">
-          <h1 className="nl-recit-titre">Voici ce qu&apos;il recevra.</h1>
+          <h2 className="nl-recit-titre">Voici ce qu&apos;il recevra.</h2>
           <div className="nl-recu">
             <div className="nl-recu-mail">
               <span className="nl-recu-legende">{parEmail && !imprime ? 'Dans sa boîte' : parEmail ? 'Dans sa boîte, et dans vos mains' : 'Dans vos mains'}</span>
@@ -282,7 +282,7 @@ export default function Achat() {
                   valeurs={{ PRENOM: prenom, PRENOM_DONATEUR: donateur || 'Un proche', MESSAGE: message, CODE: codeApercu }}
                 />
               ) : (
-                <CarteCadeau phrase={PHRASE} montant={affiche} prenom={prenom} message={message} entree={false} code={codeApercu} />
+                <Carte phrase={PHRASE} montant={affiche} prenom={prenom} message={message} code={codeApercu} />
               )}
               {parEmail && <p className="nl-faible nl-adresse">Envoyée à <strong>{email.trim().toLowerCase()}</strong>{quand === 'date' && jour ? `, le ${fmtJour(jour, { day: 'numeric', month: 'long' })} au matin` : ''}</p>}
               {parEmail && imprime && <p className="nl-faible">La carte à imprimer vous attend après le paiement.</p>}

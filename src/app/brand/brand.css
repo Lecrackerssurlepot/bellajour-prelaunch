@@ -1,0 +1,399 @@
+/* Vitrine /brand. Ne lit QUE des jetons --m-… (brand/build/tokens.css).
+   Les classes .m-* sont les composants de la charte : la phase 4 les reprendra
+   tels quels. Les classes .ch-* ne servent qu'à la mise en page de la vitrine. */
+
+.ch {
+  min-height: 100vh;
+  background: var(--m-couleur-papier-fond);
+  color: var(--m-couleur-papier-texte);
+  font-family: var(--m-police-texte-famille);
+  font-weight: var(--m-police-texte-graisse);
+  font-size: var(--m-taille-base);
+  line-height: var(--m-interligne-texte);
+  -webkit-font-smoothing: antialiased;
+}
+.ch *, .ch *::before, .ch *::after { box-sizing: border-box; }
+:where(.ch) :where(p, h1, h2, h3, figure) { margin: 0; }
+
+.ch-page { max-width: var(--m-largeur-cadre); margin: 0 auto; padding: 0 var(--m-espace-marge); }
+
+/* ── Textes ── */
+.ch-etiquette {
+  font-family: var(--m-police-etiquette-famille);
+  font-weight: var(--m-police-etiquette-graisse);
+  font-size: var(--m-taille-etiquette);
+  letter-spacing: var(--m-police-etiquette-approche);
+  line-height: var(--m-police-etiquette-interligne);
+  text-transform: var(--m-police-etiquette-casse);
+  color: var(--m-couleur-papier-texte-doux);
+}
+.ch-etiquette--grande { font-size: var(--m-taille-petit); color: var(--m-couleur-papier-texte); }
+
+.ch-h1, .ch-h2, .ch-h3, .ch-ex-titre, .ch-palier-titre {
+  font-family: var(--m-police-titre-famille);
+  font-weight: var(--m-police-titre-graisse);
+  font-variation-settings: var(--m-police-titre-axes);
+  letter-spacing: var(--m-police-titre-approche);
+  line-height: var(--m-police-titre-interligne);
+}
+.ch-h1 { font-size: calc(var(--m-taille-h1) * var(--m-police-titre-facteur)); margin-top: var(--m-espace-5); }
+.ch-h2 { font-size: calc(var(--m-taille-h2) * var(--m-police-titre-facteur)); margin: var(--m-espace-3) 0 var(--m-espace-7); }
+.ch-h3 {
+  font-size: calc(var(--m-taille-h3) * var(--m-police-titre-facteur));
+  margin: var(--m-espace-8) 0 var(--m-espace-5);
+  display: flex; align-items: center; gap: var(--m-espace-3); flex-wrap: wrap;
+}
+.ch-chapo { font-size: var(--m-taille-chapo); line-height: var(--m-interligne-chapo); max-width: var(--m-mesure-chapo); margin-top: var(--m-espace-5); }
+.ch-note { font-size: var(--m-taille-petit); color: var(--m-couleur-papier-texte-doux); margin: var(--m-espace-5) 0; max-width: var(--m-mesure-texte); }
+
+.ch-propose {
+  font-family: var(--m-police-etiquette-famille);
+  font-size: var(--m-taille-etiquette);
+  font-weight: var(--m-police-etiquette-graisse);
+  letter-spacing: var(--m-police-etiquette-approche);
+  text-transform: var(--m-police-etiquette-casse);
+  border: var(--m-trait-attente) dashed var(--m-couleur-papier-pointille);
+  border-radius: var(--m-rayon-pilule);
+  padding: 0 var(--m-espace-2);
+  color: var(--m-couleur-papier-texte-doux);
+  margin-left: var(--m-espace-2);
+  line-height: var(--m-espace-5);
+  display: inline-block;
+}
+.ch-propose--nuit { border-color: var(--m-couleur-nuit-pointille); color: var(--m-couleur-nuit-texte-doux); }
+
+.ch-nom { display: flex; flex-direction: column; gap: var(--m-espace-1); font-size: var(--m-taille-etiquette); color: var(--m-couleur-papier-texte-doux); min-width: 0; }
+.ch-nom code { font-family: inherit; font-weight: var(--m-police-texte-graisse-moyenne); color: var(--m-couleur-papier-texte); overflow-wrap: anywhere; }
+.ch-nom span { overflow-wrap: anywhere; }
+.ch-contraste { font-size: var(--m-taille-etiquette); font-variant-numeric: tabular-nums; }
+.ch-liste { list-style: none; padding: 0; margin: var(--m-espace-5) 0 0; display: grid; gap: var(--m-espace-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--m-espace-10) * 2)), 1fr)); }
+
+/* ── En-tête et sommaire ── */
+.ch-tete { padding: var(--m-espace-tete-page) 0 var(--m-espace-8); border-bottom: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
+.ch-logo {
+  width: calc(var(--m-espace-9) + var(--m-espace-4));
+  aspect-ratio: 3154 / 1192;
+  background: currentColor;
+  -webkit-mask: url(/images/v2/ui/logo-bellajour.svg) center / contain no-repeat;
+  mask: url(/images/v2/ui/logo-bellajour.svg) center / contain no-repeat;
+  margin-bottom: var(--m-espace-6);
+}
+.ch-sommaire { display: flex; flex-wrap: wrap; gap: var(--m-espace-2); margin-top: var(--m-espace-7); }
+.ch-sommaire a {
+  min-height: var(--m-cible-mini);
+  display: inline-flex; align-items: center;
+  padding: 0 var(--m-espace-4);
+  border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-pilule);
+  color: inherit; text-decoration: none; font-size: var(--m-taille-petit);
+}
+.ch-section { padding: var(--m-espace-section) 0 0; scroll-margin-top: var(--m-espace-5); }
+
+/* ── Grilles ── */
+.ch-grille { display: grid; gap: var(--m-espace-5); }
+.ch-grille--nuancier { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--m-espace-9) + var(--m-espace-7) + var(--m-espace-4))), 1fr)); }
+.ch-grille--etats, .ch-grille--champs, .ch-grille--divers { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--m-espace-10) * 2)), 1fr)); }
+.ch-grille--formes { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--m-espace-9) + var(--m-espace-7))), 1fr)); }
+.ch-grille--variations { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--m-espace-10) * 2)), 1fr)); }
+.ch-grille--logo, .ch-grille--reseaux, .ch-grille--brochures { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--m-espace-10) * 2.5)), 1fr)); align-items: end; }
+
+/* ── Couleurs ── */
+.ch-nuance { display: flex; flex-direction: column; gap: var(--m-espace-3); }
+.ch-pastille { display: block; aspect-ratio: 4 / 3; border-radius: var(--m-rayon-image); border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
+.ch-bloc-nuit {
+  background: var(--m-couleur-nuit-fond); color: var(--m-couleur-nuit-texte);
+  border-radius: var(--m-rayon-bloc); padding: var(--m-espace-6);
+}
+.ch-bloc-nuit .ch-nom, .ch-bloc-nuit .ch-contraste { color: var(--m-couleur-nuit-texte-doux); }
+.ch-bloc-nuit .ch-nom code { color: var(--m-couleur-nuit-texte); }
+.ch-bloc-nuit .ch-pastille { border-color: var(--m-couleur-nuit-ligne); }
+.ch-etat { display: grid; grid-template-columns: auto 1fr; gap: var(--m-espace-2) var(--m-espace-3); align-items: center; padding: var(--m-espace-5); border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-bloc); }
+.ch-etat strong { color: var(--etat); font-weight: var(--m-police-texte-graisse-moyenne); }
+.ch-etat .ch-nom, .ch-etat .ch-contraste { grid-column: 1 / -1; }
+.ch-etat-point { width: var(--m-espace-2); height: var(--m-espace-2); border-radius: var(--m-rayon-rond); background: var(--etat); }
+
+/* ── Typographie ── */
+.ch-roles { display: grid; gap: var(--m-espace-7); }
+.ch-role { display: grid; gap: var(--m-espace-3); padding-bottom: var(--m-espace-6); border-bottom: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
+.ch-ex-titre { font-size: calc(var(--m-taille-h2) * var(--m-police-titre-facteur)); }
+.ch-ex-signature {
+  font-family: var(--m-police-signature-famille);
+  font-weight: var(--m-police-signature-graisse);
+  font-size: var(--m-taille-exception-signature-accueil);
+  line-height: var(--m-interligne-signature-accueil);
+  -webkit-text-stroke: var(--m-police-signature-trait-gras) currentColor;
+}
+.ch-ex-texte { max-width: var(--m-mesure-texte); }
+.ch-ex-magazine {
+  font-family: var(--m-police-magazine-famille);
+  font-weight: var(--m-police-magazine-graisse);
+  letter-spacing: var(--m-police-magazine-approche);
+  line-height: var(--m-police-magazine-interligne);
+  font-size: var(--m-taille-display);
+}
+.ch-echelle { display: grid; gap: var(--m-espace-4); }
+.ch-palier { display: grid; grid-template-columns: minmax(0, calc(var(--m-espace-10) * 2)) 1fr; gap: var(--m-espace-5); align-items: baseline; padding: var(--m-espace-3) 0; border-bottom: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); overflow: hidden; }
+.ch-palier-titre { white-space: nowrap; }
+.ch-palier-texte { white-space: nowrap; }
+
+/* ── Espaces ── */
+.ch-espaces { display: grid; gap: var(--m-espace-3); }
+.ch-espace { display: grid; grid-template-columns: var(--m-espace-10) 1fr; gap: var(--m-espace-5); align-items: center; }
+.ch-espace-barre { display: block; height: var(--m-espace-4); background: var(--m-couleur-accent); border-radius: var(--m-rayon-image); }
+
+/* ── Formes ── */
+.ch-forme { display: flex; flex-direction: column; gap: var(--m-espace-4); }
+.ch-forme-boite { display: block; aspect-ratio: 1; border: var(--m-trait-fin) solid var(--m-couleur-papier-texte); background: var(--m-couleur-papier-survol); }
+.ch-objet { display: block; aspect-ratio: 3 / 4; width: 70%; margin: var(--m-espace-5) auto var(--m-espace-6); background: var(--m-couleur-papier-survol); border-radius: var(--m-rayon-image); }
+
+/* Les boutons et les points d'attente vivent dans src/app/charte.css, partagé par tout le site. */
+
+.ch-tableau { display: grid; gap: var(--m-espace-4); }
+.ch-ligne { display: grid; grid-template-columns: calc(var(--m-espace-10) + var(--m-espace-6)) repeat(3, auto); gap: var(--m-espace-4); align-items: center; justify-content: start; }
+
+.m-champ { display: grid; gap: var(--m-espace-2); font-size: var(--m-taille-petit); }
+.m-champ input {
+  height: var(--m-cible-champ);
+  border-radius: var(--m-rayon-champ);
+  background: var(--m-couleur-papier-champ-fond);
+  border: var(--m-trait-fin) solid var(--m-couleur-papier-champ-bord);
+  font: inherit; font-size: var(--m-taille-champ);
+  color: var(--m-couleur-papier-texte);
+  padding: 0 var(--m-espace-4);
+  outline: none;
+  transition: border-color var(--m-duree-micro) var(--m-courbe-sortie), box-shadow var(--m-duree-micro) var(--m-courbe-sortie);
+}
+.m-champ input::placeholder { color: var(--m-couleur-papier-texte-doux); }
+.m-champ input:focus, .m-champ.est-focus input {
+  border-color: var(--m-couleur-accent);
+  box-shadow: 0 0 0 var(--m-focus-champ-anneau) color-mix(in srgb, var(--m-couleur-accent) 14%, transparent);
+}
+.m-champ.est-erreur input { border-color: var(--m-couleur-etat-erreur); }
+.m-champ small { color: var(--m-couleur-etat-erreur); font-size: var(--m-taille-petit); }
+.m-champ.est-desactive { opacity: .5; }
+
+.ch-pile { display: flex; flex-wrap: wrap; gap: var(--m-espace-2); align-content: start; }
+.m-pastille {
+  display: inline-flex; align-items: center; gap: var(--m-espace-2);
+  height: calc(var(--m-espace-6) - var(--m-espace-1));
+  padding: 0 var(--m-espace-3);
+  border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-pilule);
+  font-size: var(--m-taille-etiquette);
+  font-weight: var(--m-police-etiquette-graisse);
+  letter-spacing: var(--m-police-etiquette-approche);
+  text-transform: var(--m-police-etiquette-casse);
+}
+.m-pastille-point { width: var(--m-espace-2); height: var(--m-espace-2); border-radius: var(--m-rayon-rond); background: var(--etat); }
+.m-carte { border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-bloc); padding: var(--m-espace-6); display: grid; gap: var(--m-espace-2); }
+.m-carte-cadeau-cadre { margin: 0; display: grid; gap: var(--m-espace-2); }
+.m-carte-cadeau {
+  position: relative; overflow: hidden;
+  background: var(--m-couleur-nuit-fond); color: var(--m-couleur-nuit-texte);
+  border-radius: var(--m-rayon-bloc); padding: 7%;
+  aspect-ratio: 1.586; display: flex; flex-direction: column; justify-content: space-between;
+  box-shadow: var(--m-ombre-objet);
+  transition: transform var(--m-duree-standard) var(--m-courbe-sortie);
+}
+/* L'emplacement offrir.carte : un numéro incliné qui déborde de la carte. */
+.m-carte-cadeau-visuel {
+  position: absolute; right: -8%; bottom: -34%; width: 40%; aspect-ratio: 210 / 297;
+  background: url(/images/v2/accueil/couverture-lisbonne-640.webp) center / cover;
+  border-radius: var(--m-rayon-image); transform: rotate(-12deg); box-shadow: var(--m-ombre-livre);
+}
+.m-carte-cadeau-logo { position: relative; background: currentColor; }
+.m-carte-cadeau-titre { position: relative; max-width: 11ch; margin: 0; font-family: var(--m-police-titre-famille); font-weight: var(--m-police-titre-graisse); font-variation-settings: var(--m-police-titre-axes); font-size: var(--m-taille-chapo); line-height: var(--m-police-titre-interligne); }
+.m-carte-cadeau-bas { position: relative; margin: 0; display: flex; align-items: flex-end; gap: var(--m-espace-4); }
+.m-carte-cadeau-bas .ch-etiquette { color: var(--m-couleur-nuit-texte-doux); }
+.m-carte-cadeau-montant { font-family: var(--m-police-titre-famille); font-variation-settings: var(--m-police-titre-axes); font-size: var(--m-taille-h3); line-height: 1; }
+@media (hover: hover) and (pointer: fine) { .m-carte-cadeau:hover { transform: rotate(-1.5deg); } }
+
+/* A et G : tableaux lus dans les fiches. */
+.ch-signature { font-family: var(--m-police-signature-famille); font-weight: var(--m-police-signature-graisse); font-size: var(--m-taille-h2); margin: var(--m-espace-5) 0; }
+.ch-tableau-cadre { overflow-x: auto; margin: var(--m-espace-4) 0; }
+.ch-tableau { border-collapse: collapse; width: 100%; font-size: var(--m-taille-petit); }
+.ch-tableau th, .ch-tableau td { text-align: left; vertical-align: top; padding: var(--m-espace-3) var(--m-espace-4) var(--m-espace-3) 0; border-bottom: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
+.ch-tableau th { font-weight: var(--m-police-etiquette-graisse); color: var(--m-couleur-papier-texte-doux); }
+.ch-tableau td:first-child { font-weight: var(--m-police-etiquette-graisse); min-width: 10ch; }
+.ch-liste--texte { display: grid; grid-template-columns: 1fr; gap: var(--m-espace-2); max-width: var(--m-mesure-texte); }
+.ch-rotations { border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-bloc); padding: var(--m-espace-5); max-width: var(--m-mesure-texte); }
+.ch-rotations-nom { margin: 0 0 var(--m-espace-3); }
+.ch-rotations-liste { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--m-espace-2); }
+.ch-rotations-liste li { display: grid; grid-template-columns: 10ch 1fr auto; gap: var(--m-espace-3); align-items: center; font-size: var(--m-taille-petit); }
+.ch-rotation-etat { border: var(--m-trait-fin) dashed var(--m-couleur-papier-pointille); border-radius: var(--m-rayon-pilule); padding: 0 var(--m-espace-3); }
+.ch-rotation-etat--valide { border-style: solid; }
+.ch-rotation-etat--en-ligne { border-style: solid; border-color: var(--m-couleur-etat-succes); }
+
+.m-attente {
+  border: var(--m-trait-attente) dashed var(--m-couleur-papier-pointille);
+  border-radius: var(--m-rayon-bloc);
+  min-height: calc(var(--m-espace-10) + var(--m-espace-6));
+  display: grid; place-items: center;
+  color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-petit);
+}
+.m-notification {
+  justify-self: center; align-self: end;
+  background: var(--m-couleur-nuit-fond); color: var(--m-couleur-nuit-texte);
+  border-radius: var(--m-rayon-pilule);
+  padding: var(--m-espace-3) var(--m-espace-5);
+  font-size: var(--m-taille-petit);
+}
+.m-bandeau {
+  background: var(--m-couleur-nuit-fond); color: var(--m-couleur-nuit-texte);
+  height: var(--m-bandeau-hauteur);
+  display: grid; place-items: center;
+  font-size: var(--m-taille-exception-bandeau);
+  border-radius: var(--m-rayon-image);
+}
+.ch-alternance { border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-image); overflow: hidden; }
+.ch-alternance .m-bandeau { border-radius: 0; }
+.ch-bandeau-noel { display: flex; justify-content: center; align-items: center; gap: var(--m-espace-4); white-space: nowrap; overflow: hidden; padding: 0 var(--m-espace-4); }
+.ch-bandeau-noel i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .45; }
+.ch-bandeau-mot { font-family: var(--m-police-titre-famille); font-size: calc(var(--m-taille-exception-bandeau) + 3px); }
+.ch-bandeau-lien { padding: var(--m-espace-1) var(--m-espace-3); border-radius: var(--m-rayon-pilule); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-couleur-nuit-texte) 40%, transparent); font-weight: 500; }
+.ch-alternance-barre { display: flex; align-items: center; justify-content: space-between; gap: var(--m-espace-4); padding: var(--m-espace-3) var(--m-espace-4); background: var(--m-couleur-papier-fond); }
+.ch-alternance-barre .ch-logo { width: 74px; height: 32px; }
+.ch-alternance-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--m-espace-5); margin-top: var(--m-espace-4); }
+.ch-alt { margin: 0; display: grid; gap: var(--m-espace-2); font-size: var(--m-taille-petit); }
+.ch-alt > div { border-radius: var(--m-rayon-image); }
+.ch-alt-haut { height: var(--m-espace-6); border-radius: var(--m-rayon-image) var(--m-rayon-image) 0 0 !important; }
+.ch-alt-bas { height: var(--m-espace-9); border-radius: 0 0 var(--m-rayon-image) var(--m-rayon-image) !important; border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-top: 0; }
+.ch-alt-bloc { height: calc(var(--m-espace-6) + var(--m-espace-9)); display: grid; place-items: center; }
+.ch-alt-nuit { background: var(--m-couleur-nuit-fond); color: var(--m-couleur-nuit-texte); }
+.ch-alt-papier { background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); }
+.ch-alt-filet { border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
+.ch-alt-filet-nuit { box-shadow: inset 0 0 0 1px var(--m-couleur-nuit-ligne); }
+.ch-alt-btn { padding: var(--m-espace-2) var(--m-espace-5); border-radius: var(--m-rayon-pilule); font-weight: 500; }
+.ch-alt-non figcaption { color: var(--m-couleur-etat-erreur); }
+
+/* ── Motion ── */
+.ch-motion { margin-top: var(--m-espace-6); display: grid; gap: var(--m-espace-6); justify-items: start; }
+.ch-motion-pistes { display: grid; gap: var(--m-espace-5); width: 100%; }
+.ch-motion-piste { display: grid; gap: var(--m-espace-2); border-bottom: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); padding-bottom: var(--m-espace-4); }
+.ch-motion-piste i { display: block; width: var(--m-espace-6); height: var(--m-espace-6); border-radius: var(--m-rayon-rond); background: var(--m-couleur-accent); }
+.ch-motion-entree { animation: ch-glisse var(--m-duree-entree) var(--m-courbe-sortie) both; }
+.ch-motion-standard { animation: ch-glisse var(--m-duree-standard) var(--m-courbe-sortie) both; }
+.ch-motion-menu { animation: ch-glisse var(--m-duree-menu) var(--m-courbe-bascule) both; }
+@keyframes ch-glisse { from { transform: translateX(0); } to { transform: translateX(min(60vw, calc(var(--m-largeur-colonne) - var(--m-espace-6)))); } }
+.ch-motion-mots { display: flex; gap: var(--m-espace-3); font-family: var(--m-police-titre-famille); font-weight: var(--m-police-titre-graisse); font-variation-settings: var(--m-police-titre-axes); font-size: var(--m-taille-h3); }
+.ch-motion-mots span { animation: ch-entre var(--m-duree-entree) var(--m-courbe-sortie) both; }
+@keyframes ch-entre { from { opacity: 0; transform: translateY(var(--m-mouvement-entree-distance)); } to { opacity: 1; transform: none; } }
+
+/* ── Variations ── */
+.ch-variation { display: grid; gap: var(--m-espace-3); }
+.ch-var { position: relative; aspect-ratio: 4 / 3; border-radius: var(--m-rayon-bloc); border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); overflow: hidden; background: var(--m-couleur-papier-fond); }
+.ch-var-motif {
+  position: absolute; inset: -50%;
+  background: var(--m-couleur-accent);
+  -webkit-mask: url(/images/v2/ui/motif-signatures.svg) 0 0 / var(--m-variation-signatures-fond-tuile-largeur) var(--m-variation-signatures-fond-tuile-hauteur) repeat;
+  mask: url(/images/v2/ui/motif-signatures.svg) 0 0 / var(--m-variation-signatures-fond-tuile-largeur) var(--m-variation-signatures-fond-tuile-hauteur) repeat;
+  transform: rotate(var(--m-variation-signatures-fond-angle));
+  opacity: var(--m-variation-signatures-fond-opacite-objet);
+}
+.ch-var--points {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--m-couleur-accent) calc(var(--m-variation-points-fins-opacite) * 100%), transparent) var(--m-variation-points-fins-rayon), transparent calc(var(--m-variation-points-fins-rayon) + 0.5px));
+  background-size: var(--m-variation-points-fins-tuile) var(--m-variation-points-fins-tuile);
+}
+.ch-var--frise { display: grid; place-items: center; }
+.ch-var--frise span {
+  width: 80%; height: var(--m-variation-pointille-frise-hauteur);
+  background-image: radial-gradient(circle, var(--m-couleur-accent) var(--m-variation-pointille-frise-point), transparent calc(var(--m-variation-pointille-frise-point) + 0.5px));
+  background-size: var(--m-variation-pointille-frise-pas) var(--m-variation-pointille-frise-hauteur);
+}
+.ch-var svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ch-var--grain svg { opacity: calc(var(--m-variation-grain-opacite) * 6); }
+.ch-var--pied { display: grid; place-items: end; padding: var(--m-espace-5); }
+.ch-var-pied-logo {
+  width: var(--m-variation-signature-pied-largeur); height: var(--m-variation-signature-pied-hauteur);
+  background: var(--m-couleur-accent);
+  -webkit-mask: url(/images/v2/ui/logo-bellajour.svg) center / contain no-repeat;
+  mask: url(/images/v2/ui/logo-bellajour.svg) center / contain no-repeat;
+  transform: rotate(var(--m-variation-signature-pied-angle));
+}
+
+/* ── Logo ── */
+.ch-logo-cadre { display: grid; place-items: center; aspect-ratio: 16 / 10; border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-bloc); }
+.ch-logo-cadre--nuit { background: var(--m-couleur-nuit-fond); color: var(--m-couleur-nuit-texte); border-color: var(--m-couleur-nuit-fond); }
+.ch-logo--grand { width: 60%; margin: 0; }
+.ch-logo--ancien { aspect-ratio: 640 / 452; -webkit-mask-image: url(/images/v2/ui/logo-bellajour-640.webp); mask-image: url(/images/v2/ui/logo-bellajour-640.webp); }
+
+/* ── Hors site ── */
+.ch-mail { background: var(--m-couleur-papier-survol); border-radius: var(--m-rayon-bloc); padding: var(--m-espace-6) var(--m-espace-4); }
+.ch-mail-corps { max-width: var(--m-mail-largeur); margin: 0 auto; background: var(--m-couleur-papier-fond); padding: var(--m-mail-marge); display: grid; gap: var(--m-espace-4); justify-items: start; }
+.ch-mail-titre { font-family: var(--m-police-mail-titre); font-size: var(--m-taille-h3); line-height: 1.15; }
+.ch-mail-texte { font-family: var(--m-police-mail-texte); font-size: var(--m-taille-bouton); }
+.ch-mail-bouton { font-family: var(--m-police-mail-texte); background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); border-radius: var(--m-mail-rayon-bouton); padding: var(--m-espace-3) var(--m-espace-5); font-size: var(--m-taille-bouton); }
+.ch-mail .ch-logo { margin-bottom: var(--m-espace-2); }
+
+.ch-reseau { position: relative; display: grid; gap: var(--m-espace-3); }
+.ch-reseau-photo { aspect-ratio: var(--ratio); border-radius: var(--m-rayon-image); background: linear-gradient(var(--m-couleur-voile-photo-haut), var(--m-couleur-voile-photo-bas) 45%, var(--m-couleur-voile-photo-haut)), url(/images/v2/accueil/header-magazines-paysage-1280.webp) center / cover; }
+.ch-reseau--post { --ratio: 1080 / 1350; --haut: calc(60 / 1350 * 100%); --bas: calc(60 / 1350 * 100%); --cote: calc(60 / 1080 * 100%); }
+.ch-reseau--story { --ratio: 1080 / 1920; --haut: calc(250 / 1920 * 100%); --bas: calc(340 / 1920 * 100%); --cote: calc(60 / 1080 * 100%); max-width: 70%; }
+.ch-reseau-sur { position: absolute; top: 0; left: 0; right: 0; aspect-ratio: var(--ratio); pointer-events: none; }
+.ch-reseau-sur::after {
+  content: ''; position: absolute;
+  top: var(--haut); bottom: var(--bas); left: var(--cote); right: var(--cote);
+  border: var(--m-trait-attente) dashed var(--m-couleur-nuit-texte);
+}
+.ch-reseau-titre, .ch-reseau-signature { position: absolute; left: 12%; right: 12%; color: var(--m-couleur-nuit-texte); }
+.ch-reseau-titre { top: 14%; font-family: var(--m-police-titre-famille); font-weight: var(--m-police-titre-graisse); font-variation-settings: var(--m-police-titre-axes); font-size: var(--m-taille-h3); line-height: var(--m-police-titre-interligne); }
+.ch-reseau-signature { top: 40%; text-align: center; font-family: var(--m-police-signature-famille); font-size: var(--m-police-signature-taille-mini); line-height: var(--m-police-signature-interligne); }
+
+.ch-brochure { display: grid; gap: var(--m-espace-3); font-size: var(--m-taille-petit); max-width: calc(var(--m-espace-10) * 3.5); }
+.ch-brochure-page {
+  position: relative; border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-image);
+  background: var(--m-couleur-papier-fond); display: grid; align-content: start; gap: var(--m-espace-3); overflow: hidden;
+}
+.ch-brochure--a4 .ch-brochure-page { aspect-ratio: 210 / 297; padding: calc(15 / 210 * 100%); }
+.ch-brochure-page .ch-logo { width: var(--m-espace-8); margin: 0; }
+.ch-brochure-titre { font-family: var(--m-police-titre-famille); font-weight: var(--m-police-titre-graisse); font-variation-settings: var(--m-police-titre-axes); font-size: var(--m-taille-h3); line-height: var(--m-police-titre-interligne); }
+.ch-brochure-photo { aspect-ratio: 4 / 3; border-radius: var(--m-rayon-image); background: url(/images/v2/accueil/header-magazines-paysage-1280.webp) center / cover; }
+.ch-brochure-num { position: absolute; right: var(--m-espace-4); bottom: var(--m-espace-3); }
+
+/* ── Magazine 3D ── */
+.ch-mag { display: grid; gap: var(--m-espace-6); }
+.ch-mag-scene { position: relative; aspect-ratio: 1; background: var(--m-couleur-papier-champ-fond); border-radius: var(--m-rayon-bloc); overflow: hidden; }
+.ch-mag-toile, .ch-mag-fixe { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ch-mag-fixe { object-fit: contain; }
+.ch-mag-toile canvas { outline: none; }
+.ch-mag-toile canvas:focus-visible { box-shadow: inset 0 0 0 var(--m-focus-anneau-interieur) var(--m-couleur-accent); }
+.ch-mag-reglages { display: grid; gap: var(--m-espace-6); align-content: start; justify-items: start; min-width: 0; }
+.ch-mag-groupe { display: grid; gap: var(--m-espace-3); min-width: 0; }
+.ch-mag-pages { width: 100%; font-size: var(--m-taille-petit); }
+.ch-mag-pages input { width: 100%; min-height: var(--m-cible-mini); margin: 0; accent-color: var(--m-couleur-accent); }
+.ch-mag-pages input:disabled { opacity: .4; }
+.ch-mag-pages output { font-variant-numeric: tabular-nums; }
+@media (min-width: 901px) {
+  .ch-mag { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--m-espace-8); align-items: center; }
+  .ch-mag-scene { aspect-ratio: 4 / 3; }
+}
+
+/* ── Pied ── */
+.ch-pied { margin-top: var(--m-espace-section); padding: var(--m-espace-8) 0 var(--m-espace-6); border-top: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); overflow: hidden; }
+.ch-filigrane { font-family: var(--m-police-titre-famille); font-weight: var(--m-police-titre-graisse); font-variation-settings: var(--m-police-titre-axes); font-size: var(--m-taille-exception-filigrane-pied); line-height: 1; color: var(--m-couleur-papier-filigrane); }
+
+/* ── Téléphone ── */
+@media (max-width: 700px) {
+  .ch-ligne { grid-template-columns: 1fr; justify-items: start; gap: var(--m-espace-2); padding-bottom: var(--m-espace-4); border-bottom: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
+  .ch-palier { grid-template-columns: 1fr; gap: var(--m-espace-1); }
+  .ch-espace { grid-template-columns: var(--m-espace-9) 1fr; }
+  .ch-reseau--story { max-width: 100%; }
+}
+
+/* Favicon : les trois variantes, en grand puis à leur vraie taille. */
+.ch-grille--favicon { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--m-espace-10) * 2)), 1fr)); }
+.ch-favicon-cadre { display: flex; align-items: center; justify-content: center; gap: var(--m-espace-5); padding: var(--m-espace-6); background: var(--m-couleur-papier-survol); border-radius: var(--m-rayon-bloc); }
+.ch-favicon-cadre img { display: block; }
+.ch-sous-titre { margin: var(--m-espace-7) 0 var(--m-espace-4); font-size: var(--m-taille-chapo); }
+
+/* Les quatre structures de mails (27/11, fiche N) */
+.ch-structure { display: grid; gap: var(--m-espace-2); }
+.ch-structure img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--m-rayon-bloc); background: var(--m-couleur-papier-survol); }
+
+/* Le calendrier (fiche H, 27/11). */
+.ch-calendriers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--m-espace-7);
+}

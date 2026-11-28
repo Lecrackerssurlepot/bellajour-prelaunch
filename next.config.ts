@@ -56,6 +56,9 @@ import type { NextConfig } from "next";
    (aucun `report-uri` aujourd'hui), personne d'autre que celui qui ouvre la
    console ne voit une violation en production. */
 const COFFRE_R2 = "https://*.r2.cloudflarestorage.com";
+/* Le panier public des visuels du site (Site · Visuels, 26/11) : images et
+   vidéos servies par Supabase Storage, et l'envoi signé de l'admin. */
+const PANIER_VISUELS = "https://*.supabase.co";
 
 function politiqueRapportSeul(enDeveloppement: boolean, ancetres: "'none'" | "'self'"): string {
   const directives: Array<[string, string[]]> = [
@@ -63,9 +66,10 @@ function politiqueRapportSeul(enDeveloppement: boolean, ancetres: "'none'" | "'s
     /* `next dev` exige `eval` (piles d'appel de React) et sa socket de rechargement. */
     ["script-src", ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...(enDeveloppement ? ["'unsafe-eval'"] : [])]],
     ["style-src", ["'self'", "'unsafe-inline'"]],
-    ["img-src", ["'self'", "data:", "blob:", COFFRE_R2, "https://*.googleusercontent.com"]],
+    ["img-src", ["'self'", "data:", "blob:", COFFRE_R2, PANIER_VISUELS, "https://*.googleusercontent.com"]],
+    ["media-src", ["'self'", "blob:", PANIER_VISUELS]],
     ["font-src", ["'self'", "data:"]],
-    ["connect-src", ["'self'", COFFRE_R2, ...(enDeveloppement ? ["ws:", "wss:"] : [])]],
+    ["connect-src", ["'self'", COFFRE_R2, PANIER_VISUELS, ...(enDeveloppement ? ["ws:", "wss:"] : [])]],
     ["frame-src", ["'self'", "https:"]],
     ["worker-src", ["'self'"]],
     ["object-src", ["'none'"]],
@@ -188,6 +192,22 @@ const nextConfig: NextConfig = {
         source: "/depot/:chemin*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
+      /* Le site à une date (Site · Visuels, 27/11) : la vue « Sur le site »
+         de l'admin encadre les pages publiques qui portent `?apercu_jour=`,
+         pour montrer deux dates côte à côte. Par le site seul. Jamais l'admin,
+         l'API ni le compte : la règle ne s'y applique pas. */
+      {
+        source: "/:chemin((?!admin|api|compte|brand|_next|_vercel).*)",
+        has: [{ type: "query" as const, key: "apercu_jour" }],
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          {
+            key: "Content-Security-Policy-Report-Only",
+            value: politiqueRapportSeul(process.env.NODE_ENV !== "production", "'self'"),
+          },
+        ],
+      },
       /* L'aperçu du mail, encadré par `FinCreation.tsx` : par le site seul. */
       {
         source: "/api/admin/collectif/editions/:id/mail-espace",
@@ -294,7 +314,8 @@ const nextConfig: NextConfig = {
 
          ⚠️ Ce qui n'est PAS redirigé, et ne doit pas l'être : `/merci` (les
          fondateurs y reviennent depuis leur mail de confirmation), les pages
-         légales, `/ambassadeurs`, `/inviter`, et les routes d'API — les
+         légales, `/inviter`, et les routes d'API (`/ambassadeurs` est fermé depuis le
+         26/11 par son propre handler, src/app/ambassadeurs/[[...chemin]]/route.ts) — les
          remboursements et les crédits de parrainage passent par là. */
       {
         source: "/preventes",

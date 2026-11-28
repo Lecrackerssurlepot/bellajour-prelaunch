@@ -3,7 +3,10 @@ import { DM_Sans } from 'next/font/google'
 import './globals.css'
 import WebViewBanner from './components/WebViewBanner'
 import Mesure from './components/Mesure'
+import BandeauApercuVisuels from '@/components/BandeauApercuVisuels'
+import { classesPolices } from './polices'
 import { EUROS_MIN } from '@/lib/atelier/grille'
+import { imagesOpenGraph, imagesTwitter } from '@/content/partage'
 
 /* Fonts DA (charte) chargées via next/font (self-host, zéro FOUC, pas de
    requête runtime vers fonts.gstatic.com). Exposées en variables CSS et
@@ -50,9 +53,10 @@ const DESCRIPTION =
   'Vous envoyez vos photos, l’atelier compose un vrai magazine imprimé. ' +
   `Un numéro par moment. À partir de ${EUROS_MIN} €, aperçu gratuit avant de payer.`
 
+
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.bellajour.fr'),
-  title: "Bellajour — chaque moment mérite son numéro",
+  title: "Bellajour · chaque moment mérite son numéro",
   description: DESCRIPTION,
   /* Le défaut de tout le site depuis la bascule du 24/08/2026. Les pages qui
      ont leur propre `metadata` (la racine, /preventes) l'emportent ; c'est ce
@@ -87,30 +91,31 @@ export const metadata: Metadata = {
     locale: 'fr_FR',
     url: 'https://www.bellajour.fr',
     siteName: 'Bellajour',
-    title: "Bellajour — chaque moment mérite son numéro",
+    title: "Bellajour · chaque moment mérite son numéro",
     description: DESCRIPTION,
-    images: [{
-      url: 'https://www.bellajour.fr' + '/images/v2/partage/bellajour-magazines-1200.png',
-      width: 1200,
-      height: 630,
-      alt: 'Dix magazines photo personnalisés Bellajour, imprimés et posés côte à côte',
-    }],
+    images: imagesOpenGraph,
   },
 
   twitter: {
     card: 'summary_large_image',
-    title: "Bellajour — chaque moment mérite son numéro",
+    title: "Bellajour · chaque moment mérite son numéro",
     description: DESCRIPTION,
-    images: ['https://www.bellajour.fr' + '/images/v2/partage/bellajour-magazines-1200.png'],
+    images: imagesTwitter,
   },
 
+  /* Le « b » du logo SEUL, sans carré (charte V2, 26/11/2026) : fabriqués par
+     brand/scripts/favicon.mjs, les trois variantes sont sur /brand. Le SVG
+     passe en noir sur un onglet sombre. Les icônes d'écran d'accueil
+     (apple-touch-icon, 192, 512) gardent un carré blanc : iOS veut une icône
+     opaque. Les 192 / 512 ne sont donc plus proposées aux onglets. */
   icons: {
     icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
       { url: '/favicon.ico', sizes: 'any' },
-      { url: '/icon-192.png', type: 'image/png', sizes: '192x192' },
-      { url: '/icon-512.png', type: 'image/png', sizes: '512x512' },
+      { url: '/icon-32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/icon-16.png', type: 'image/png', sizes: '16x16' },
     ],
-    apple: '/apple-touch-icon.png',
+    apple: { url: '/apple-touch-icon.png', sizes: '180x180' },
   },
 
   robots: {
@@ -137,7 +142,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="fr"
-      className={dmSans.variable}
+      className={`${dmSans.variable} ${classesPolices}`}
       /* APP_HEIGHT_SCRIPT pose --app-height en inline style sur <html> avant
          l'hydratation → attendu, on supprime l'avertissement de mismatch. */
       suppressHydrationWarning
@@ -149,6 +154,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         {children}
+        {/* Aperçu d'une date dans l'outil Visuels : rien hors mode brouillon admin. */}
+        <BandeauApercuVisuels />
         {/* Bandeau WebView Instagram/Facebook — rend null hors WebView Meta mobile */}
         <WebViewBanner />
         {/* Mesure d'audience Vercel — rend null hors production, et reste inerte

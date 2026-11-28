@@ -1,0 +1,128 @@
+/* ════════════════════════════════════════════════════════════
+   PRÉVENTE — Top bar TRANSFORMANTE (PRD §4)
+   État A : logo centré, transparent (sur le hero).
+   État B (.pv-nav--solid) : logo gauche + CTA droite, fond glass.
+   ════════════════════════════════════════════════════════════ */
+
+.pv-nav {
+  position: fixed;
+  /* Empilée SOUS la barre d'annonce (--bj-bar-h) : barre + navbar = ensemble
+     cohérent, sans superposition. En état A, translateY(-100%) la masque. */
+  top: var(--bj-bar-h);
+  left: 0;
+  right: 0;
+  height: var(--bj-topbar-h);
+  display: flex;
+  align-items: center;
+  /* Logo à gauche / CTA à droite — la navbar n'est visible qu'en état B. */
+  justify-content: space-between;
+  padding: 0 5vw;
+  background: transparent;
+  z-index: 50;
+  /* État A (hero visible) : navbar masquée, remontée hors champ. */
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-100%);
+  transition:
+    opacity 300ms var(--bj-ease),
+    transform 300ms var(--bj-ease),
+    background-color 300ms var(--bj-ease),
+    border-color 300ms var(--bj-ease),
+    backdrop-filter 300ms var(--bj-ease),
+    -webkit-backdrop-filter 300ms var(--bj-ease);
+}
+
+/* ── Variante /preventes/prix : pas de barre d'annonce sur cette page →
+   la navbar se colle en haut (top:0) au lieu d'être empilée sous --bj-bar-h.
+   Scopé à .pv-nav--prix : .pv-nav partagée (top:var(--bj-bar-h)) reste intacte
+   pour /preventes, qui rend bien l'AnnouncementBar. */
+.pv-nav--prix { top: 0; }
+
+/* ── Variante /ambassadeurs (page + espace) : pas de barre d'annonce non plus →
+   header collé en haut (top:0), même raison que --prix. .pv-nav partagée
+   (top:var(--bj-bar-h)) reste intacte pour /preventes qui rend l'AnnouncementBar. */
+.pv-nav--flush { top: 0; }
+
+/* ── État B : navbar visible, fond glass + logo gauche / CTA droite ── */
+.pv-nav--solid {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+  background-color: var(--m-couleur-papier-champ-fond);
+  border-bottom: 0.5px solid var(--m-couleur-papier-ligne);
+  backdrop-filter: blur(var(--bj-glass-blur));
+  -webkit-backdrop-filter: blur(var(--bj-glass-blur));
+}
+
+/* ── Android only (classe ajoutée par NavbarPrix) ──
+   Le backdrop-filter d'un position:fixed est re-rastérisé à chaque frame de scroll
+   sur Chrome/Android = jank. On le remplace par un fond crème quasi-opaque : rendu
+   propre + scroll fluide. Desktop + Safari iOS gardent le verre dépoli (.pv-nav--solid
+   intact). La navbar du landing principal n'a jamais .pv-nav--flat → non affectée. */
+.pv-nav--flat.pv-nav--solid {
+  background-color: var(--bj-nav-android-bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* ── Logo ── */
+.pv-nav-logo-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: block;
+}
+.pv-nav-logo {
+  display: block;
+  height: clamp(64px, 16vw, 72px);
+  transition: height 300ms var(--bj-ease);
+}
+@media (min-width: 768px) {
+  .pv-nav-logo { height: clamp(80px, 6vw, 88px); }
+}
+.pv-nav--solid .pv-nav-logo { height: var(--m-cible-mini); }
+@media (min-width: 768px) {
+  .pv-nav--solid .pv-nav-logo { height: 52px; }
+}
+
+/* ── CTA (état B uniquement) ──
+   Positionné en absolu pour ne pas décaler le logo centré en état A. */
+.pv-nav-cta {
+  position: absolute;
+  right: 5vw;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--m-police-texte-famille);
+  font-size: var(--m-taille-petit);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--m-couleur-papier-fond);
+  background: var(--m-couleur-accent);
+  border: none;
+  border-radius: var(--m-rayon-pilule);
+  padding: var(--m-espace-3) var(--m-espace-5);
+  cursor: pointer;
+  white-space: nowrap;
+  /* Masqué + non cliquable en état A. */
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%) translateX(8px);
+  transition:
+    opacity 240ms var(--bj-ease),
+    transform 240ms var(--bj-ease),
+    background-color var(--bj-dur-fast) var(--bj-ease);
+}
+.pv-nav--solid .pv-nav-cta {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(-50%) translateX(0);
+}
+.pv-nav-cta:hover { background: var(--m-couleur-accent); opacity: 0.88; }
+
+/* Mobile : CTA compact en état B. */
+@media (max-width: 767px) {
+  .pv-nav-cta { padding: var(--m-espace-2) var(--m-espace-4); font-size: var(--m-taille-etiquette); }
+}

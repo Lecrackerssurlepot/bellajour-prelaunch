@@ -4,7 +4,7 @@ import { CONFIDENTIALITE } from '../legal/content/confidentialite'
 import { legalAlternates, legalOpenGraph } from '../legal/resolve'
 
 export const metadata: Metadata = {
-  title: 'Politique de confidentialité — Bellajour',
+  title: 'Politique de confidentialité · Bellajour',
   description: 'Comment Bellajour collecte et traite vos données personnelles et vos photos (RGPD).',
   alternates: legalAlternates('confidentialite', 'fr', CONFIDENTIALITE),
   /* Sans ce bloc, un partage de cette page affiche la carte de
@@ -20,6 +20,10 @@ export const metadata: Metadata = {
    déjà partagés restent donc valides, en 308, code parrain repris au passage.
    Le `?ref=` du sélecteur de langue est repris côté client par
    `SelecteurLangue`. Lire l'URL ici rendrait la page dynamique. */
+/* Le bandeau de Noël s'éteint seul (noelAuSite) : la page reste figée, mais
+   se refait toutes les 5 minutes, comme /magazine. */
+export const revalidate = 300
+
 export default function ConfidentialitePage() {
   return <LegalPage slug="confidentialite" doc={CONFIDENTIALITE} />
 }
