@@ -44,3 +44,21 @@ Résultats bruts : `brand/reports/phase5/passe1/`, `passe2/` (+ préversion Verc
 - Édition collective avec un vrai jeton (seul l'état « inconnu »).
 - Lighthouse sur la préversion Vercel : la préversion est protégée, Lighthouse n'a pas le cookie de partage ; liens, cache et réseau lent y ont été passés.
 - Test sur iPhone réel : **à Mathias** (WebKit Playwright n'est pas Safari iOS).
+
+## Passe 4 avant la mise en ligne (28/11/2026)
+
+Même script, build local `next start` (port 3960), interrupteurs carte cadeau et Édition collective ouverts, après les choix de visuels du 27/11, le livre plat et la nouvelle « Matière ».
+
+| Catégorie | Résultat |
+|---|---|
+| Liens | 31 pages, 0 lien cassé, 0 réponse 5xx, redirections 8/8 |
+| Écrans | 144 rendus : 0 débordement, 0 image cassée, 0 erreur JavaScript (seul l'avertissement CSP de WebKit, #14) |
+| axe | Rien de nouveau : mot géant du pied (#13) et textes en cours d'apparition (#12), faux positifs connus |
+| Motion | 0 erreur ; « réduire les animations » : 0 animation, aucun titre invisible |
+| Cache | inchangé (polices et `_next/static` 1 an, images 1 jour + 30 j, HTML 60 s) |
+| Vérifications | tsc, lint (0 erreur), harnais atelier TOUT PASSE, contrastes 19/19, contrôle de charte 0, build OK |
+| Base | migrations 20261126 et 20261127 présentes en production (colonnes vérifiées en SQL) ; aucune variable d'environnement nouvelle manquante |
+
+**Réseau lent (#9)** : la passe a trouvé un recul, accueil à 11,8 s et 2,3 Mo. Cause : la double page Kalbarri (525 ko en 2 000 px, même sur téléphone) et les photos du livre en 2 000 px. Corrigé : Kalbarri réencodée (395 ko), versions téléphone de 1 200 px pour les deux doubles pages (170 et 57 ko), photos du livre en 1 600 px (affichées au plus 445 × 630). Résultat : **8,2 s, 1,54 Mo** (7,0 s et 1,28 Mo le 26/11). Reste non bloquant : il faudra des tailles par écran pour chaque emplacement.
+
+**Toujours pas testé** : paiement Stripe de bout en bout, `/merci` après paiement, vrai dossier `/numero`, `/compte` connecté (écritures interdites en base et Stripe de production) ; iPhone réel (Mathias).

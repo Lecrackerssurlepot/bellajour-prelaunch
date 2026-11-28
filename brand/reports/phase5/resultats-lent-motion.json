@@ -1,0 +1,58 @@
+{
+ "base": "http://localhost:3960",
+ "date": "2026-11-28T22:01:41.642Z",
+ "lent": [
+  {
+   "p": "/",
+   "fcp_ms": 1672,
+   "lcp_ms": 9664,
+   "load_ms": 9650,
+   "ko": 1844
+  },
+  {
+   "p": "/magazine",
+   "fcp_ms": 1520,
+   "lcp_ms": 1520,
+   "load_ms": 4397,
+   "ko": 794
+  }
+ ],
+ "motion": [
+  {
+   "reduit": false,
+   "p": "/",
+   "err": [],
+   "gsap": true,
+   "animations": 1,
+   "h1Visible": true,
+   "invisibles": 0
+  },
+  {
+   "reduit": false,
+   "p": "/magazine",
+   "err": [],
+   "gsap": false,
+   "animations": 8,
+   "h1Visible": true,
+   "invisibles": 0
+  },
+  {
+   "reduit": true,
+   "p": "/",
+   "err": [],
+   "gsap": true,
+   "animations": 0,
+   "h1Visible": true,
+   "invisibles": 0
+  },
+  {
+   "reduit": true,
+   "p": "/magazine",
+   "err": [],
+   "gsap": false,
+   "animations": 0,
+   "h1Visible": true,
+   "invisibles": 0
+  }
+ ]
+}

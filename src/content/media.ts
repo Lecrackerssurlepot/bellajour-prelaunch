@@ -161,6 +161,7 @@ export const MEDIA = {
     defaut: {
       fichier: '/images/v2/ouverture/double-page-kalbarri-2000.webp',
       alt: 'Une double page : Kalbarri',
+      mobile: '/images/v2/ouverture/double-page-kalbarri-1200.webp',
     },
     rotations: [],
   },
@@ -172,6 +173,7 @@ export const MEDIA = {
     defaut: {
       fichier: '/images/v2/ouverture/double-page-new-south-wales-2000.webp',
       alt: 'Une double page : New South Wales',
+      mobile: '/images/v2/ouverture/double-page-new-south-wales-1200.webp',
     },
     rotations: [],
   },
@@ -180,7 +182,7 @@ export const MEDIA = {
     type: 'image',
     provisoire: true,
     defaut: {
-      fichier: '/images/v2/ouverture/noosa-2000.webp',
+      fichier: '/images/v2/ouverture/noosa-1600.webp',
       alt: 'Une photo de vacances à Noosa',
     },
     rotations: [],
@@ -192,7 +194,7 @@ export const MEDIA = {
     sansTelephone: true,
     provisoire: true,
     defaut: {
-      fichier: '/images/v2/ouverture/lagon-2000.webp',
+      fichier: '/images/v2/ouverture/lagon-1600.webp',
       alt: 'Un lagon',
       cadrage: '22% 50%',
     },
@@ -205,7 +207,7 @@ export const MEDIA = {
     sansTelephone: true,
     provisoire: true,
     defaut: {
-      fichier: '/images/v2/ouverture/australia-2000.webp',
+      fichier: '/images/v2/ouverture/australia-1600.webp',
       alt: 'Un voyage en Australie',
       cadrage: '0% 40%',
     },
@@ -217,7 +219,7 @@ export const MEDIA = {
     sansTelephone: true,
     provisoire: true,
     defaut: {
-      fichier: '/images/v2/ouverture/noosa-2000.webp',
+      fichier: '/images/v2/ouverture/noosa-1600.webp',
       alt: 'Une plage au coucher du soleil',
       cadrage: '12% 60%',
     },
@@ -229,7 +231,7 @@ export const MEDIA = {
     sansTelephone: true,
     provisoire: true,
     defaut: {
-      fichier: '/images/v2/ouverture/lagon-2000.webp',
+      fichier: '/images/v2/ouverture/lagon-1600.webp',
       alt: 'Un lagon',
       cadrage: '85% 50%',
     },
@@ -254,7 +256,7 @@ export const MEDIA = {
     sansTelephone: true,
     provisoire: true,
     defaut: {
-      fichier: '/images/v2/ouverture/australia-2000.webp',
+      fichier: '/images/v2/ouverture/australia-1600.webp',
       alt: 'Un voyage en Australie',
       cadrage: '22% 70%',
     },

@@ -1,12 +1,12 @@
 {
  "base": "http://localhost:3960",
- "date": "2026-11-26T11:37:52.909Z",
+ "date": "2026-11-28T21:53:39.532Z",
  "liens": {
   "pages": 31,
   "statuts": {
    "/": 200,
    "/magazine": 200,
-   "/offrir": 404,
+   "/offrir": 200,
    "/partenaires": 200,
    "/composer": 200,
    "/compte": 200,
@@ -36,17 +36,7 @@
    "/compte/mot-de-passe-oublie": 200,
    "/compte/connexion": 200
   },
-  "casses": [
-   {
-    "p": "/offrir",
-    "s": 404,
-    "depuis": [
-     "/",
-     "/magazine",
-     "/partenaires"
-    ]
-   }
-  ],
+  "casses": [],
   "5xx": [],
   "redirections": [
    {
@@ -124,7 +114,7 @@
    "moteur": "chromium",
    "w": 375,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -204,7 +194,7 @@
    "moteur": "chromium",
    "w": 390,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -284,7 +274,7 @@
    "moteur": "chromium",
    "w": 768,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -364,7 +354,7 @@
    "moteur": "chromium",
    "w": 1024,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -444,7 +434,7 @@
    "moteur": "chromium",
    "w": 1440,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -524,7 +514,7 @@
    "moteur": "chromium",
    "w": 1920,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -608,7 +598,7 @@
    "moteur": "webkit",
    "w": 375,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -704,7 +694,7 @@
    "moteur": "webkit",
    "w": 390,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -800,7 +790,7 @@
    "moteur": "webkit",
    "w": 768,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -896,7 +886,7 @@
    "moteur": "webkit",
    "w": 1024,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -992,7 +982,7 @@
    "moteur": "webkit",
    "w": 1440,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -1088,7 +1078,7 @@
    "moteur": "webkit",
    "w": 1920,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -1180,7 +1170,7 @@
    "moteur": "firefox",
    "w": 375,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -1260,7 +1250,7 @@
    "moteur": "firefox",
    "w": 390,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -1340,7 +1330,7 @@
    "moteur": "firefox",
    "w": 768,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -1420,7 +1410,7 @@
    "moteur": "firefox",
    "w": 1024,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -1500,7 +1490,7 @@
    "moteur": "firefox",
    "w": 1440,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -1580,7 +1570,7 @@
    "moteur": "firefox",
    "w": 1920,
    "p": "/offrir",
-   "st": 404,
+   "st": 200,
    "debord": 0,
    "fautifs": [],
    "imgs": [],
@@ -1653,7 +1643,7 @@
    "p": "/magazine",
    "id": "color-contrast",
    "impact": "serious",
-   "n": 31,
+   "n": 32,
    "ex": [
     ".gestes > .cadre > .lab.sub.rv",
     ".gestes > .cadre > h2"
@@ -1683,7 +1673,177 @@
   },
   {
    "w": 390,
+   "p": "/compte",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/merci",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
    "p": "/ambassadeurs/charte",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/cgv",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/en/cgv",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/pt/cgv",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/confidentialite",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/en/confidentialite",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/pt/confidentialite",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/mentions-legales",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/en/mentions-legales",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/pt/mentions-legales",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/livraison",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/en/livraison",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/pt/livraison",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/remboursement",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/en/remboursement",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 390,
+   "p": "/pt/remboursement",
    "id": "color-contrast",
    "impact": "serious",
    "n": 1,
@@ -1706,7 +1866,7 @@
    "p": "/magazine",
    "id": "color-contrast",
    "impact": "serious",
-   "n": 34,
+   "n": 35,
    "ex": [
     ".gestes > .cadre > .lab.sub.rv",
     ".gestes > .cadre > h2"
@@ -1736,7 +1896,177 @@
   },
   {
    "w": 1440,
+   "p": "/compte",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/merci",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
    "p": "/ambassadeurs/charte",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/cgv",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/en/cgv",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/pt/cgv",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/confidentialite",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/en/confidentialite",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/pt/confidentialite",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/mentions-legales",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/en/mentions-legales",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/pt/mentions-legales",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/livraison",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/en/livraison",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/pt/livraison",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/remboursement",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/en/remboursement",
+   "id": "color-contrast",
+   "impact": "serious",
+   "n": 1,
+   "ex": [
+    ".at-footer-word"
+   ]
+  },
+  {
+   "w": 1440,
+   "p": "/pt/remboursement",
    "id": "color-contrast",
    "impact": "serious",
    "n": 1,
@@ -1748,17 +2078,17 @@
  "lent": [
   {
    "p": "/",
-   "fcp_ms": 1568,
-   "lcp_ms": 7000,
-   "load_ms": 6982,
-   "ko": 1278
+   "fcp_ms": 1548,
+   "lcp_ms": 11832,
+   "load_ms": 11815,
+   "ko": 2295
   },
   {
    "p": "/magazine",
-   "fcp_ms": 1508,
-   "lcp_ms": 1508,
-   "load_ms": 4255,
-   "ko": 768
+   "fcp_ms": 1540,
+   "lcp_ms": 1540,
+   "load_ms": 4398,
+   "ko": 794
   }
  ],
  "motion": [
@@ -1767,7 +2097,7 @@
    "p": "/",
    "err": [],
    "gsap": true,
-   "animations": 2,
+   "animations": 1,
    "h1Visible": true,
    "invisibles": 0
   },
@@ -1776,7 +2106,7 @@
    "p": "/magazine",
    "err": [],
    "gsap": false,
-   "animations": 9,
+   "animations": 8,
    "h1Visible": true,
    "invisibles": 0
   },
@@ -1831,17 +2161,17 @@
    "cc": "public, max-age=86400, stale-while-revalidate=2592000"
   },
   {
-   "u": "/images/v2/magazine/double-page-australie-1400.webp",
+   "u": "/images/v2/ouverture/australia-2000.webp",
    "st": 200,
    "cc": "public, max-age=86400, stale-while-revalidate=2592000"
   },
   {
-   "u": "/images/v2/magazine/couverture-noosa-1000.webp",
+   "u": "/images/v2/ouverture/noosa-2000.webp",
    "st": 200,
    "cc": "public, max-age=86400, stale-while-revalidate=2592000"
   },
   {
-   "u": "/images/v2/magazine/double-page-lagon-1000.webp",
+   "u": "/images/v2/ouverture/lagon-2000.webp",
    "st": 200,
    "cc": "public, max-age=86400, stale-while-revalidate=2592000"
   },
@@ -1851,12 +2181,12 @@
    "cc": "public, max-age=86400, stale-while-revalidate=2592000"
   },
   {
-   "u": "/images/v2/ui/signature-bellajour-240.webp",
+   "u": "/_next/static/chunks/35r7myb06_5mj.css",
    "st": 200,
-   "cc": "public, max-age=86400, stale-while-revalidate=2592000"
+   "cc": "public, max-age=31536000, immutable"
   },
   {
-   "u": "/_next/static/chunks/26pbahk8b3xc-.css",
+   "u": "/_next/static/chunks/0sgl-5y0nh8-r.css",
    "st": 200,
    "cc": "public, max-age=31536000, immutable"
   },
