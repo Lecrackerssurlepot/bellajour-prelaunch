@@ -288,3 +288,5 @@
   /* Mesuré sur le duplicata au téléphone : 28 px entre les deux colonnes empilées. */
   .bj-atelier .at-footer .at-footer-top { gap: calc(var(--m-espace-5) + var(--m-espace-1)); }
 }
+/* 30/11 (Mathias : « aucune page coupée ») : le mot entier, jambage du j compris, plus coupé par le bas. */
+.bj-atelier .at-footer .at-footer-word { transform: none; line-height: 1.15; padding-bottom: var(--m-espace-5); }

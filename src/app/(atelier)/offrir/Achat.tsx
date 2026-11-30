@@ -162,7 +162,7 @@ export default function Achat() {
           <h2 className="nl-recit-titre">Écrivez-lui.</h2>
           <fieldset className="nl-champ">
             <legend>Montant</legend>
-            <div className="nl-puces">
+            <div className="nl-puces nl-puces-montant">
               {MONTANTS_CARTE_CENTIMES.map((m) => (
                 <button key={m} type="button" className="nl-puce" aria-pressed={montant === m} onClick={() => setMontant(m)}>
                   {m / 100} €

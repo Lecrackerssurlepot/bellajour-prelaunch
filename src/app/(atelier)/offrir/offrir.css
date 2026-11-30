@@ -307,3 +307,7 @@
    em reste sous la DERNIÈRE ligne, avant le bouton (duplicata : 18 px). */
 .m-offrir .noel p.sub { margin: 0; }
 .m-offrir .noel p.sub:last-of-type { margin-bottom: 1em; }
+/* 30/11 (Mathias : « les montants ont mis du temps à prendre la bonne forme ») : les trois pastilles
+   ont la même largeur, fixée d'avance. L'arrivée de la police ne les redessine plus. */
+.m-offrir .nl-puces-montant { display: grid; grid-template-columns: repeat(3, minmax(0, 96px)); gap: var(--m-espace-2); }
+.m-offrir .nl-puces-montant .nl-puce { display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--m-espace-2); width: 100%; }
