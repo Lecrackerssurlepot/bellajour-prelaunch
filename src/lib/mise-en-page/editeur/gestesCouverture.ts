@@ -7,13 +7,19 @@
  *
  * La couverture n'existe pas dans le magazine tant qu'on n'y a pas touché : le premier geste l'écrit au gabarit par
  * défaut (`couvertureDe`). Pures : ni React, ni horloge.
+ *
+ * C22 (30/11) : les COUVERTURES PROPOSÉES (`Magazine.couverturesProposees`), trois gestes : choisir une proposition (elle ÉCHANGE sa place
+ * avec l'active, qui part avec tout son travail), en fabriquer pour un magazine fait à la main, en retirer une. Les index comptent dans
+ * la liste LUE (`couverturesProposeesDe`).
  */
 
 import type { Affectation, Magazine, PhotoRef } from "../magazine";
 import {
-  GABARITS_COUVERTURE, ID_COUVERTURE, PAGES_MAX_SAISIE, dosSaisiValide, cadresPhotoCouverture, cadresTexteCouverture, gabaritCouverture, libelleCouverture,
-  texteSaisi, textesInitiauxCouverture, type Couverture,
+  GABARITS_COUVERTURE, ID_COUVERTURE, PAGES_MAX_SAISIE, PROPOSITIONS_COUVERTURE_MAX, dosSaisiValide, cadresPhotoCouverture, cadresPhotoSurFace,
+  cadresTexteCouverture, couvertureNeuve, gabaritCouverture, gabaritDuModele, idsCouverture, idsDeLaPremiere, libelleCouverture,
+  ordreGabaritsProposes, sansReglagesDuMagazine, texteSaisi, textesInitiauxCouverture, type Couverture, type GabaritCouverture,
 } from "../couverture";
+import { couverturesProposeesDe } from "../sauvegarde";
 import { ZOOM_MIN, cadrer, recadrageParContenu, type Recadrage } from "../recadrage";
 import { couvertureDe, egal, estCouverture, estEntier } from "./outils";
 import type { CibleDepot, EtatEditeur, GesteModifiant, Issue, Plan, Refus, SourceGlisser } from "./types";
@@ -187,6 +193,98 @@ export function dosCouverture(m: Magazine, dosMm: number | null): Magazine {
   return avec(m, { ...c, dosMm });
 }
 
+/* ─────────────────────────── C22 : les couvertures proposées ─────────────────────────── */
+
+/** Le magazine avec cette couverture active (ou aucune) et ces propositions (clé écrite seulement s'il y en a une). */
+function avecPropositions(m: Magazine, couverture: Couverture | undefined, propositions: Couverture[]): Magazine {
+  const { couverture: _c, couverturesProposees: _p, ...reste } = m;
+  void _c; void _p;
+  return { ...reste, ...(couverture ? { couverture } : {}), ...(propositions.length ? { couverturesProposees: propositions } : {}) };
+}
+
+/**
+ * CHOISIR la proposition n° `index` : elle devient l'active, et l'active prend SA place dans la liste, avec tout son travail (photos,
+ * recadrages, textes). Les pages et le dos saisis appartiennent au magazine : ils restent sur l'active (l'entrante les reçoit, la
+ * sortante les laisse). Choisir deux fois la même place rend donc le magazine d'origine. Sans active, la proposition le devient et
+ * quitte la liste. Index hors de la liste : refus, même magazine.
+ */
+export function choisirCouvertureProposee(m: Magazine, index: number): Issue {
+  const props = couverturesProposeesDe(m);
+  const p = estEntier(index) ? props[index] : undefined;
+  if (!p) return issueC(m, "rien");
+  const a = m.couverture;
+  if (!a) return issueC(avecPropositions(m, sansReglagesDuMagazine(p), props.filter((_, i) => i !== index)), null);
+  const entrante: Couverture = { ...sansReglagesDuMagazine(p), ...(a.pages !== undefined ? { pages: a.pages } : {}), ...(a.dosMm !== undefined ? { dosMm: a.dosMm } : {}) };
+  const liste = props.slice();
+  liste[index] = sansReglagesDuMagazine(a);
+  return issueC(avecPropositions(m, entrante, liste), null);
+}
+
+/** RETIRER la proposition n° `index` (la liste se resserre ; la clé disparaît avec la dernière). */
+export function retirerCouvertureProposee(m: Magazine, index: number): Issue {
+  const props = couverturesProposeesDe(m);
+  if (!estEntier(index) || !props[index]) return issueC(m, "rien");
+  return issueC(avecPropositions(m, m.couverture, props.filter((_, i) => i !== index)), null);
+}
+
+/** Des photos posées sur un gabarit, la première de chaque face au plus grand cadre de sa face (la règle de `choisirGabaritCouverture`). */
+function couvertureAvecPhotos(g: GabaritCouverture, premiere: readonly string[], quatrieme: readonly string[], cat: Cat): Couverture {
+  const base = couvertureNeuve(g.id);
+  const cadres = cadresPhotoCouverture(g);
+  const photos = base.photos.slice();
+  for (const [face, ids] of [["premiere", premiere], ["quatrieme", quatrieme]] as const) {
+    const libres = cadres.map((c, i) => ({ c, i })).filter((x) => x.c.face === face).sort((x, y) => aire(y.c) - aire(x.c) || x.i - y.i);
+    ids.forEach((id, k) => { const n = libres[k]; if (n) photos[n.i] = { photoId: id, recadrage: poseDans(cat, id, n.c) }; });
+  }
+  return { ...base, photos };
+}
+
+/**
+ * FABRIQUER les propositions d'un magazine fait à la main (rien de l'intérieur ne bouge). Les photos de départ : celles de la couverture
+ * active si elle en a ; sinon les photos étiquetées « couverture » au tri (la première en 1re, les suivantes en 4e) ; sinon rien (refus).
+ * Les gabarits : DIFFÉRENTS entre eux et de l'actif, celui du MODÈLE du client d'abord (`gabaritDuModele`), puis l'ordre du banc, puis le
+ * reste du catalogue ; seulement ceux qui ont autant de cadres photo en 1re que de photos de départ en 1re, et à 1re égale, d'abord ceux
+ * dont la 4e tient juste ses photos (jamais un cadre vide quand on peut l'éviter). Photos et textes écrits passent par la règle de
+ * `choisirGabaritCouverture` : le titre saisi suit. Remplace la liste entière en UNE entrée d'historique : Annuler la rend.
+ */
+export function proposerCouvertures(m: Magazine, cat: Cat, options: { modele?: string | null } = {}): Issue {
+  const actif = m.couverture;
+  const avecPhotos = !!actif && idsCouverture(actif).length > 0;
+  let source: Couverture;
+  if (avecPhotos) source = actif as Couverture;
+  else {
+    const etiquetees = [...new Set(m.tri?.etiquettes?.couverture ?? [])].filter((id) => cat.has(id));
+    if (!etiquetees.length) return issueC(m, "rien");
+    const g = gabaritCouverture(actif?.templateId ?? "") ?? gabaritCouverture(couvertureNeuve().templateId);
+    if (!g) return issueC(m, "rien");
+    const posee = couvertureAvecPhotos(g, etiquetees.slice(0, 1), etiquetees.slice(1), cat);
+    source = actif ? { ...actif, photos: posee.photos } : posee;
+  }
+  const gS = gabaritCouverture(source.templateId);
+  if (!gS) return issueC(m, "rien");
+  const n1 = Math.max(1, idsDeLaPremiere(source).length);
+  const n4 = cadresPhotoCouverture(gS).filter((c, i) => c.face === "quatrieme" && source.photos[i]?.photoId).length;
+  const modele = gabaritDuModele(options.modele);
+  const ordre = [...new Set([...ordreGabaritsProposes(modele), ...GABARITS_COUVERTURE.map((g) => g.id)])]
+    .map((id) => gabaritCouverture(id))
+    .filter((g): g is GabaritCouverture => !!g && g.id !== actif?.templateId && cadresPhotoSurFace(g, "premiere") === n1);
+  /* le modèle reste en tête ; derrière lui, les 4e qui tiennent juste leurs photos passent devant (tri stable) */
+  const tete = ordre.filter((g) => g.id === modele), suite = ordre.filter((g) => g.id !== modele);
+  const juste = (g: GabaritCouverture) => (cadresPhotoSurFace(g, "quatrieme") === n4 ? 0 : 1);
+  const essais = [...tete, ...suite.map((g, i) => ({ g, i })).sort((x, y) => juste(x.g) - juste(y.g) || x.i - y.i).map((x) => x.g)];
+  const mSource: Magazine = { ...m, couverture: source };
+  const propositions: Couverture[] = [];
+  for (const g of essais) {
+    if (propositions.length >= PROPOSITIONS_COUVERTURE_MAX) break;
+    const c = g.id === source.templateId ? source : choisirGabaritCouverture(mSource, g.id, cat).magazine.couverture;
+    if (c && c.templateId === g.id) propositions.push(sansReglagesDuMagazine(c));
+  }
+  if (!propositions.length) return issueC(m, "rien");
+  const avant = couverturesProposeesDe(m);
+  if (avant.length === propositions.length && avant.every((c, i) => egal(c, propositions[i]))) return issueC(m, "rien");
+  return issueC(avecPropositions(m, actif, propositions), null);
+}
+
 /* ─────────────────────────── Les plans (appelés en tête de plans.ts) ─────────────────────────── */
 
 const planRien = (e: EtatEditeur, refus: Refus = "rien"): Plan =>
@@ -243,6 +341,13 @@ export function planGesteCouverture(e: EtatEditeur, g: GesteModifiant): Plan | n
       if (!a && !b) return undefined;
       return a && b ? planEchanger(e, g.a.index, g.b.index) : planRien(e);
     }
+    /* C22 : les couvertures proposées, une entrée d'historique chacune */
+    case "choisirCouvertureProposee":
+      return { op: "couvChoisirProposee", libelle: "Choisir une autre couverture", plancheId: ID_COUVERTURE, issue: choisirCouvertureProposee(m, g.index), args: { plancheId: ID_COUVERTURE } };
+    case "retirerCouvertureProposee":
+      return { op: "couvRetirerProposee", libelle: "Retirer une couverture proposée", plancheId: ID_COUVERTURE, issue: retirerCouvertureProposee(m, g.index), args: { plancheId: ID_COUVERTURE } };
+    case "proposerCouvertures":
+      return { op: "couvProposer", libelle: "Proposer des couvertures", plancheId: ID_COUVERTURE, issue: proposerCouvertures(m, cat, { modele: e.projet?.dossier?.modeleCouverture ?? null }), args: { plancheId: ID_COUVERTURE } };
     case "choisirGabarit": return g.plancheId === ID_COUVERTURE ? planGabarit(e, choisirGabaritCouverture(m, g.templateId, cat)) : undefined;
     case "autreGabarit": return g.plancheId === ID_COUVERTURE ? planGabarit(e, autreGabaritCouverture(m, g.sens, cat)) : undefined;
     case "hesiter": case "placerCadre": case "ajusterCadre": case "calque":

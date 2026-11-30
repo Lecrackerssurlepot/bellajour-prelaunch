@@ -45,7 +45,7 @@ function lot(prefixe: string, l: Gabarit[]): PhotoCompo[] {
 }
 const heure = (j: number, h: number, m = 0) => `2025-07-${String(1 + j).padStart(2, "0")}T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`;
 
-function voyageLarge(): PhotoCompo[] {
+export function voyageLarge(): PhotoCompo[] {
   const r = graine(7);
   const l: Gabarit[] = [];
   for (let j = 0; j < 12; j++) for (let k = 0; k < 5; k++) {
@@ -54,17 +54,17 @@ function voyageLarge(): PhotoCompo[] {
   }
   return lot("v", l);
 }
-function feteDeNuit(): PhotoCompo[] {
+export function feteDeNuit(): PhotoCompo[] {
   const r = graine(11);
   const l: Gabarit[] = [];
   for (let k = 0; k < 48; k++) l.push({ forme: r() < 0.6 ? "P" : "L", date: `2025-06-21T${String(20 + Math.floor(k / 12)).padStart(2, "0")}:${String((k * 5) % 60).padStart(2, "0")}:00`, visages: 1 + Math.floor(r() * 4), ia: { interet: 0.5 + 0.4 * r(), momentJournee: "nuit", ambiance: "festif" } });
   return lot("f", l);
 }
-function sansDate(): PhotoCompo[] {
+export function sansDate(): PhotoCompo[] {
   const r = graine(3);
   return lot("s", Array.from({ length: 30 }, () => ({ forme: (r() < 0.5 ? "P" : "L") as "P" | "L", date: null, visages: r() < 0.3 ? 2 : 0, ia: null })));
 }
-function rafales(): PhotoCompo[] {
+export function rafales(): PhotoCompo[] {
   const r = graine(5);
   const l: Gabarit[] = [];
   for (let k = 0; k < 40; k++) l.push({ forme: r() < 0.5 ? "P" : "L", date: heure(Math.floor(k / 10), 10 + (k % 10), 0), visages: r() < 0.25 ? 2 : 0, ia: { interet: 0.5 + 0.4 * r() } });
@@ -76,11 +76,11 @@ function rafales(): PhotoCompo[] {
   ps[13].ia = { ...ps[13].ia!, role: "a_ecarter" };
   return ps;
 }
-function minuscule(): PhotoCompo[] {
+export function minuscule(): PhotoCompo[] {
   return lot("m", [{ forme: "P", date: heure(0, 10), visages: 0 }, { forme: "L", date: heure(0, 11), visages: 2 }, { forme: "P", date: heure(0, 12), visages: 0 }, { forme: "L", date: heure(0, 13), visages: 0 }, { forme: "P", date: heure(0, 14), visages: 3 }]);
 }
 
-const entree = (photos: PhotoCompo[], o: Partial<EntreeCompo> = {}): EntreeCompo => ({ photos, voyage: null, lieux: null, fiche: {}, titre: "Vacances", piles: 0, quand: "2026-11-18T00:00:00.000Z", ...o });
+export const entree = (photos: PhotoCompo[], o: Partial<EntreeCompo> = {}): EntreeCompo => ({ photos, voyage: null, lieux: null, fiche: {}, titre: "Vacances", piles: 0, quand: "2026-11-18T00:00:00.000Z", ...o });
 
 function valide(r: ResultatCompo, photos: readonly PhotoCompo[]): boolean {
   const lu = lirePremierJet(JSON.stringify(r.jet));

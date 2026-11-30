@@ -7,7 +7,7 @@
 
 import { TEMPLATE_LIBRE, aDerniere, cadresPropres, coteSeul, dispositionDe, templateParId, utilisations, type Cible, type Magazine } from "../magazine";
 import { cadrer } from "../recadrage";
-import { contenuValide } from "../sauvegarde";
+import { contenuValide, couverturesProposeesDe } from "../sauvegarde";
 import { styleValide } from "../style";
 import { MODIFIANTS, estModifiant, lectureSeule, numeroDe, preparer } from "./etat";
 import { planifier } from "./plans";
@@ -17,7 +17,7 @@ import {
   plancheDe, porteeDe, saisi,
 } from "./outils";
 import type { EtatEditeur, GestePrimitif, Geste, Plan } from "./types";
-import { ID_COUVERTURE, cadresPhotoCouverture, gabaritCouverture, idsCouverture } from "../couverture";
+import { ID_COUVERTURE, PROPOSITIONS_COUVERTURE_MAX, cadresPhotoCouverture, gabaritCouverture, idsCouverture } from "../couverture";
 
 function multiset(ids: readonly string[]): Map<string, number> {
   const m = new Map<string, number>();
@@ -32,6 +32,8 @@ function diffMultiset(avant: readonly string[], apres: readonly string[]): { plu
   return { plus: plus.sort(), moins: moins.sort() };
 }
 const memes = (x: readonly string[], y: readonly string[]): boolean => egal([...x].sort(), [...y].sort());
+/** C22 : les photos des couvertures PROPOSÉES (hors de l'usage : seulement pour reconnaître un id qui revient d'une proposition). */
+const idsProposees = (m: Magazine): string[] => couverturesProposeesDe(m).flatMap((c) => idsCouverture(c));
 const saisisDe = (m: Magazine): number => {
   let n = 0;
   for (const p of m.planches) for (const d of [p.double, p.gauche, p.droite]) if (d) n += d.textes.filter(saisi).length;
@@ -116,6 +118,13 @@ function invariantsStatiques(e: EtatEditeur, err: string[]): void {
       });
     }
   }
+  /* C22 : les couvertures proposées, si la clé existe : jamais vide, toutes relues, jamais l'active, sans doublon, au plus le maximum */
+  if (m.couverturesProposees !== undefined) {
+    const lues = couverturesProposeesDe(m);
+    if (!m.couverturesProposees.length) err.push("P1 couvertures proposées : liste écrite vide");
+    if (lues.length !== m.couverturesProposees.length) err.push(`P1 couvertures proposées : ${m.couverturesProposees.length - lues.length} écartée(s) à la lecture`);
+    if (m.couverturesProposees.length > PROPOSITIONS_COUVERTURE_MAX) err.push("P1 couvertures proposées : plus que le maximum");
+  }
   const p0 = m.planches[0];
   if (p0.mode !== "pages" || p0.gauche !== null) err.push("I5 planche 1 mal formée");
   /* lot E : tout état de l'éditeur a sa dernière page, une page gauche seule, en dernier ; le nombre de pages est pair */
@@ -160,7 +169,7 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
   if (is.refus || op === "rien") return;
   if (m2 === mAvant) err.push(`I21 ${op} sans refus mais même référence`);
   const { plus, moins } = diffMultiset(idsMagazine(mAvant), idsMagazine(m2));
-  const ancienIds = new Set(idsMagazine(mAvant));
+  const ancienIds = new Set([...idsMagazine(mAvant), ...idsProposees(mAvant)]);
   for (const id of plus) if (!cat.has(id) && !ancienIds.has(id)) err.push(`I11 id inconnu introduit : ${id}`);
   const a = plan.args;
   /* lot B : un geste de couverture ne touche jamais l'intérieur, et son bilan se lit sur la couverture */
@@ -173,6 +182,14 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
     if ((op === "couvEchanger" || (op === "couvPoser" && is.echange) || op === "couvPages" || op === "couvDos") && (plus.length || moins.length)) err.push(`C6 ${op} bilan non nul`);
     if (op === "couvRetirer" && (plus.length || !egal(moins, is.retiree ? [is.retiree] : ["?"]))) err.push("C6 couvRetirer bilan faux");
     if (op === "couvGabarit" && (plus.length || !memes(moins, is.restees))) err.push(`C6 couvGabarit : les photos perdues ne sont pas les restées (+${plus} −${moins} restées ${is.restees})`);
+    /* C22 : choisir ÉCHANGE (rien ne se perd entre l'active et les propositions) ; retirer et proposer ne touchent jamais l'active */
+    const tout = (x: Magazine) => [...idsCouverture(x.couverture), ...idsProposees(x)];
+    if (op === "couvChoisirProposee" && mAvant.couverture && !memes(tout(mAvant), tout(m2))) err.push("P2 couvChoisirProposee a perdu ou gagné une photo");
+    if (op === "couvChoisirProposee" && couverturesProposeesDe(m2).length !== couverturesProposeesDe(mAvant).length - (mAvant.couverture ? 0 : 1)) err.push("P2 couvChoisirProposee : la liste n'a pas la bonne longueur");
+    if ((op === "couvRetirerProposee" || op === "couvProposer") && m2.couverture !== mAvant.couverture) err.push(`P2 ${op} a touché la couverture active`);
+    if (op === "couvRetirerProposee" && couverturesProposeesDe(m2).length !== couverturesProposeesDe(mAvant).length - 1) err.push("P2 couvRetirerProposee : pas une proposition de moins");
+    if (op === "couvProposer" && m2.couverture && couverturesProposeesDe(m2).some((c) => c.templateId === m2.couverture!.templateId)) err.push("P2 couvProposer : une proposition au gabarit de l'active");
+    if (op === "couvProposer" && new Set(couverturesProposeesDe(m2).map((c) => c.templateId)).size !== couverturesProposeesDe(m2).length) err.push("P2 couvProposer : deux propositions au même gabarit");
     return;
   }
   switch (op) {
@@ -341,7 +358,7 @@ export function verifierInvariants(etat: EtatEditeur, avant?: EtatEditeur, geste
     }
   }
   if (!histoire && etat.magazine !== avant.magazine) {
-    const ancien = new Set([...idsMagazine(avant.magazine), ...(avant.recadrage ? idsMagazine(avant.recadrage.avant) : []), ...(avant.texte ? idsMagazine(avant.texte.avant) : [])]);
+    const ancien = new Set([...idsMagazine(avant.magazine), ...idsProposees(avant.magazine), ...(avant.recadrage ? idsMagazine(avant.recadrage.avant) : []), ...(avant.texte ? idsMagazine(avant.texte.avant) : [])]);
     for (const id of idsMagazine(etat.magazine)) if (!etat.catalogue.has(id) && !ancien.has(id)) err.push(`I11 id inconnu introduit : ${id}`);
   }
   if (!histoire) {
@@ -367,7 +384,7 @@ export function verifierInvariants(etat: EtatEditeur, avant?: EtatEditeur, geste
       ? (hB.futur.length && dernier(hB.futur) !== dernier(hA.futur) ? dernier(hB.futur) : null)
       : (hA.futur.length && dernier(hB.passe) === dernier(hA.futur) ? dernier(hB.passe) : null);
     /* une entrée qui ne touche que le tri (planches identiques) laisse la double affichée : REGLES-TRI R25 */
-    const seulTri = !!en && en.avant.planches === en.apres.planches && en.avant.couverture === en.apres.couverture;
+    const seulTri = !!en && en.avant.planches === en.apres.planches && en.avant.couverture === en.apres.couverture && en.avant.couverturesProposees === en.apres.couverturesProposees;
     if (en && !seulTri && (en.plancheId === ID_COUVERTURE || indexPlanche(etat.magazine, en.plancheId) >= 0) && etat.plancheCourante !== en.plancheId) err.push(`T41 ${g.type} ne ramène pas à la planche concernée`);
     if (en && seulTri && etat.plancheCourante !== avant.plancheCourante) err.push(`T41 ${g.type} d'un geste de tri a changé de double`);
   }

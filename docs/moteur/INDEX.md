@@ -46,6 +46,7 @@ Un réglage ne change que sur un oui de Mathias, avec la preuve chiffrée (leço
 | [C19](couches/C19-signatures.md) | Doubles signature tirées de la vitrine du 14/11 : textes tirés des faits, mot ou chiffre géant ajusté, fond proposé, ombre douce des tirages | R180 à R185 | EN PROD (vague 2, #371, 16/11, T-214) ; essai Affinity de l'ombre FIDÈLE (D28) |
 | [C20](couches/C20-compositeur.md) | Le compositeur : les questions (fiche qui prime), l'analyse (planches B5, regard fin, voyage, lieux), la composition portée du banc du tunnel (sélection, trame, pose, contrôle), chargée comme un premier jet ; « Posées et laissées », M-10 | R197 à R205 ; M-01 à M-10, N-32 à N-36 | sur branche (T-217, 18/11), PAS en prod |
 | [C21](couches/C21-analyse.md) | La page Analyse : le projet en une ligne, les questions, les chapitres, chaque photo (tags corrigeables, cinq notes, zone importante, relations), gardée / réserve / écartée renversable ; la composition qui se lance seule ; « Ce que j'ai changé » et ses leçons | M-30 à M-34, N-60, N-49b | sur branche (T-218, 18/11 soir), PAS en prod |
+| [C22](couches/C22-couvertures-proposees.md) | Les couvertures proposées : trois couvertures (l'active et deux autres, gabarits différents), choisir l'une échange sa place avec l'active, aucune ne compte avant d'être choisie ; le modèle préféré du client en tête de la première | C22 ; P2-07, P3-03, M-03, M-04, M-10 inchangées | sur branche (`feat/trois-couvertures`, 30/11), PAS en prod ; table modèle → gabarit à confirmer par Mathias ; écran à faire |
 
 Le **socle du moteur** (19/11, T-219, D34) n'est pas une couche : c'est le plan des sept moteurs et de l'échelle P0 à P7, en données
 (`src/lib/mise-en-page/regles/socle/`), contrôlé (`scripts/verif-mep-socle.ts`), lisible dans [tunnel/socle/](tunnel/socle/) et
@@ -71,6 +72,8 @@ Le lot A (12/11, #356) = la branche `feat/mise-en-page-couche1-mesures`, fusionn
 | Lecture IA d'un projet (lot F : rôles, groupes, rafales, captures, lieux) | navigateur, IndexedDB `bj-mep-lecture-ia`, clé = le projet | l'écran (jamais le magazine ni la base) |
 | Leçons (geste contraire à la machine, réponses aux questions) | `mep_lecons` (base), sinon l'appareil (500 au plus) | `scripts/lecons.ts` |
 | Instantané d'un magazine exporté (jamais de pixels) | `mep_instantanes` | rejeu des règles futures |
+| Trace d'une analyse (30/11 : chaque photo, son état, sa raison, ses règles, ses notes, ses tags lus ; décisions, contrôle, couvertures proposées ; jamais de pixel ni de boîte de visage) | `mep_instantanes`, clé `trace:<clé d'écran>`, une ligne par composition (`compositeur/trace.ts`, route `traces`) | `scripts/expliquer-composition.ts` ; « Posées et laissées » sur un poste sans proposition locale |
+| Proposition, fiche et corrections d'un projet | navigateur, IndexedDB `bj-mep-composer` (la trace en est la copie partagée) | l'écran Analyse |
 | Réglages et leur version | `editeur/reglages.ts` (`versionReglages`) | chaque leçon emporte la version |
 | Rejeu sur photos du disque | dossier de sortie local | `scripts/calibrer-lecture.ts` |
 

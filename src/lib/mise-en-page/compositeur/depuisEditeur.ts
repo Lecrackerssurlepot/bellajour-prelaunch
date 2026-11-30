@@ -44,6 +44,8 @@ export type DonneesEditeur = {
   quand: string;
   luminances?: ReadonlyMap<string, Luminance>;
   couverture?: { premiere: string[]; quatrieme: string[] } | null;
+  /** C22 (30/11) : le modèle de couverture préféré à la commande (`Projet.dossier.modeleCouverture`), tel quel ; absent = l'ordre du banc. */
+  modeleCouverture?: string | null;
   style?: StyleMagazine | null;
   /** M-13 : les marques de l'atelier (coups de cœur, gardées) : elles priment sur la machine. */
   marques?: { coeurs: readonly string[]; gardees: readonly string[] };
@@ -142,6 +144,7 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
   return {
     photos, voyage, lieux, fiche: d.fiche, titre: d.titre, piles: d.lecture.piles.length, quand: d.quand,
     ...(d.luminances ? { luminances: d.luminances } : {}), ...(d.couverture !== undefined ? { couverture: d.couverture } : {}), ...(d.style !== undefined ? { style: d.style } : {}),
+    ...(d.modeleCouverture ? { modeleCouverture: d.modeleCouverture } : {}),
     ...(d.marques ? { marques: d.marques } : {}),
     ...(d.pagesCommandees ? { pagesCommandees: d.pagesCommandees } : {}),
     ...(d.douteuse && d.douteuse.photos.size ? { lectureDouteuse: { photos: d.douteuse.photos.size, raison: d.douteuse.raison } } : {}),

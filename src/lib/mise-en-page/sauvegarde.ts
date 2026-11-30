@@ -17,7 +17,7 @@ import { VISEES_MAX, templateParId, type Affectation, type Disposition, type Mag
 import { ZOOM_MAX, ZOOM_MIN } from "./recadrage";
 import { ROLES_COULEUR } from "./nuancier";
 import { styleValide } from "./style";
-import { PAGES_MAX_SAISIE, dosSaisiValide, nombresDuGabarit } from "./couverture";
+import { PAGES_MAX_SAISIE, PROPOSITIONS_COUVERTURE_MAX, dosSaisiValide, nombresDuGabarit, type Couverture } from "./couverture";
 import { couleurLibreValide, fondValide } from "./couleursLibres";
 import { SORTES_FAIT } from "./types";
 
@@ -257,6 +257,59 @@ function couvertureValide(v: unknown): boolean {
   return v.photos.every(affectationValide) && v.textes.every(texteValide);
 }
 
+/* ─────────────────────────── C22 : les couvertures proposées ─────────────────────────── */
+
+/** Égalité de valeur (clés dans n'importe quel ordre), pour reconnaître une proposition qui serait l'active ou une autre proposition. */
+function memeValeur(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => memeValeur(x, b[i]));
+  const oa = a as Record<string, unknown>, ob = b as Record<string, unknown>;
+  const ka = Object.keys(oa), kb = Object.keys(ob);
+  return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(ob, k) && memeValeur(oa[k], ob[k]));
+}
+
+/**
+ * C22 : une couverture PROPOSÉE se relit comme l'active (`couvertureValide`), SANS pages ni dos saisis (ils appartiennent au magazine,
+ * donc à l'active) et sans une photo posée deux fois.
+ */
+export function propositionCouvertureValide(v: unknown): v is Couverture {
+  if (!couvertureValide(v) || !estObjet(v)) return false;
+  if (Object.prototype.hasOwnProperty.call(v, "pages") || Object.prototype.hasOwnProperty.call(v, "dosMm")) return false;
+  const ids = (v.photos as Affectation[]).flatMap((a) => (a.photoId ? [a.photoId] : []));
+  return new Set(ids).size === ids.length;
+}
+
+/**
+ * C22 : les couvertures proposées TELLES QU'ON LES LIT, la seule porte de lecture de `Magazine.couverturesProposees` : une proposition
+ * qui ne se relit pas, qui est l'active, ou qui répète une proposition précédente est ÉCARTÉE (jamais le magazine refusé) ; au plus
+ * `PROPOSITIONS_COUVERTURE_MAX`. Les gestes (gestesCouverture.ts) comptent leurs index dans CETTE liste, et l'écran la montre.
+ */
+export function couverturesProposeesDe(m: Pick<Magazine, "couverture" | "couverturesProposees">): Couverture[] {
+  const brutes: unknown = m.couverturesProposees;
+  if (!Array.isArray(brutes)) return [];
+  const out: Couverture[] = [];
+  for (const c of brutes) {
+    if (out.length >= PROPOSITIONS_COUVERTURE_MAX) break;
+    if (!propositionCouvertureValide(c)) continue;
+    if (m.couverture && memeValeur(c, m.couverture)) continue;
+    if (out.some((x) => memeValeur(x, c))) continue;
+    out.push(c);
+  }
+  return out;
+}
+
+/** C22 : le magazine dont les propositions sont celles qu'on lit (`couverturesProposeesDe`) ; le MÊME objet quand rien n'est écarté. */
+export function avecPropositionsLues(m: Magazine): Magazine {
+  if (m.couverturesProposees === undefined) return m;
+  const lues = couverturesProposeesDe(m);
+  if (Array.isArray(m.couverturesProposees) && lues.length === m.couverturesProposees.length && lues.every((c, i) => c === m.couverturesProposees![i])) return m;
+  const { couverturesProposees: _, ...reste } = m;
+  void _;
+  return lues.length ? { ...reste, couverturesProposees: lues } : reste;
+}
+
 /** Un validateur de clé facultative : relit la VALEUR de la clé (jamais son absence : une clé absente n'est pas relue). */
 export type CleFacultative = { cle: string; valide: (v: unknown) => boolean };
 
@@ -298,6 +351,10 @@ const CLES_FACULTATIVES: readonly CleFacultative[] = [
   { cle: "style", valide: styleValide },
   /* Lot B (12/11) : la couverture à plat. */
   { cle: "couverture", valide: couvertureValide },
+  /* C22 (30/11) : les couvertures PROPOSÉES. Seule la forme « une liste » est exigée ici : une proposition qui ne se relit pas est
+     ÉCARTÉE à la lecture (`couverturesProposeesDe`), elle ne fait jamais refuser le magazine (ni la sauvegarde, ni l'ouverture).
+     Sens unique : un déploiement d'avant C22 refuse un magazine qui porte cette clé. */
+  { cle: "couverturesProposees", valide: (v) => Array.isArray(v) },
   /* Lot E (13/11) : la dernière page. Seule valeur admise : `true` (la dernière planche est une page gauche seule). Les planches ET
      cette clé se relisent ensemble dans `contenuValide` (au moins deux planches, la dernière en page gauche). Absente : l'ancien
      format, lu tel quel ; l'éditeur le complète à l'ouverture (`avecDerniere`, magazine.ts). */

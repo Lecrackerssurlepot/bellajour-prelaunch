@@ -162,6 +162,9 @@ export type EntreeCompo = {
   luminances?: ReadonlyMap<string, Luminance>;
   /** M-10 : les photos que l'atelier a mises en couverture (1re puis 4e) ; l'intérieur se recompose sans elles. */
   couverture?: { premiere: string[]; quatrieme: string[] } | null;
+  /** C22 (30/11) : le modèle de couverture préféré à la commande (`numeros.modele_couverture`, tel quel) ; son gabarit passe en tête de la
+   *  première proposition (`gabaritDuModele`, couverture.ts). Inconnu, « aucune » ou absent : l'ordre du banc. */
+  modeleCouverture?: string | null;
   /** Combien de piles (rafales et doublons) la lecture locale a trouvées (indice « lot déjà trié », M-09). */
   piles: number;
   /** L'horodatage du magazine (le module ne lit pas l'horloge). */
@@ -239,6 +242,16 @@ export type Controle = { fautes: Faute[]; signaux: Faute[] };
 
 export type ChapitreCompo = { numero: number; titre: string; statut: string; repli: string };
 
+/**
+ * C22 (30/11) : une couverture que la trame a proposée, et ce qu'elle est devenue. `place` : « active » (la couverture du magazine),
+ * « proposee » (dans `couverturesProposees`, à l'index `index`), « retiree » (une règle dure l'a écartée : visage coupé, cadre vide).
+ * `raison` : celle de la trame (M-03, M-04, M-10, C22) ; `gabarit` : celui que la pose a pris (null si aucun).
+ */
+export type PropositionCouvertureCompo = {
+  type: string; gabarit: string | null; raison: string; place: "active" | "proposee" | "retiree"; index?: number;
+  premiere: string[]; quatrieme: string[];
+};
+
 /** M-14 : la taille demandée était infaisable ; la plus proche faisable a été composée, et on le dit. */
 export type Ajustement = { demandee: "tout" | number; obtenue: number; photos: number; phrase: string };
 
@@ -258,6 +271,8 @@ export type ResultatCompo = {
   controle: Controle;
   /** Les photos de la couverture proposée (1re, 4e) : M-10 les surveille. */
   couverture: { premiere: string[]; quatrieme: string[] } | null;
+  /** C22 : chaque couverture proposée par la trame, dans son ordre, avec son type, son gabarit, sa raison et sa place. */
+  propositionsCouverture?: PropositionCouvertureCompo[];
   /** v2 : la version du compositeur, et pour chaque double « N photos ici parce que… ». */
   version?: 1 | 2;
   doubles?: PourquoiDouble[];

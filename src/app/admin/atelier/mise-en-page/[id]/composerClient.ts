@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import { LIEUX_CASE_PX, LIEUX_COLONNES, QUALITE_JPEG, type LuLieux } from "@/lib/mise-en-page/editeur";
 import { lireFiche, type CorrectionsAtelier, type Fiche, type Luminance, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
 import type { Magazine } from "@/lib/mise-en-page/magazine";
+import { lireTrace, resultatDeTrace, type TraceAnalyse } from "@/lib/mise-en-page/compositeur/trace";
 
 const ROUTE = "/api/admin/atelier/mise-en-page/lecture-ia";
 const BASE = "bj-mep-composer";
@@ -37,7 +38,13 @@ export type Proposition = {
   doubles?: ResultatCompo["doubles"];
   /** L'empreinte des planches PROPOSÉES (sans les retouches) : une Analyse corrigée qui rend la même ne recharge rien. */
   empreinteJet?: string;
+  /** 30/11 : refaite depuis la dernière trace de la base (ce navigateur n'avait rien) : l'empreinte vaut `EMPREINTE_BASE`, donc rien
+   *  ne se recompose seul et tout remplacement demande « Remplacer ». */
+  depuisBase?: true;
 };
+/** Une empreinte qu'aucun magazine ne rend (`empreinte()` donne « longueur-hexa ») : la proposition venue de la base n'est jamais
+ *  prise pour l'intérieur chargé. */
+export const EMPREINTE_BASE = "base";
 export type AutreTaille = { mot: string; taille: "tout" | number; pages: number; posees: number };
 /** `corrections` (D12, M-27) : ce que l'atelier corrige dans l'Analyse, gardé À PART, qui prime ; `lieux` : la réponse à « Les lieux :
  *  aux chapitres seulement, ou partout ? » (réglage `lieux` de la v2). */
@@ -83,6 +90,13 @@ export async function charger(cle: string): Promise<void> {
   });
   if (etats.has(cle)) return;
   const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  const locale = o.proposition && typeof o.proposition === "object" ? (o.proposition as Proposition) : null;
+  /* 30/11 : rien sur ce navigateur pour ce dossier : la dernière trace de la base remplit « Posées et laissées » au lieu du vide */
+  if (!(locale && typeof locale.pages === "number" && locale.resultat?.selection)) {
+    const t = await lireDerniereTrace(cle);
+    if (t && !etats.has(cle)) o.proposition = propositionDeTrace(t);
+  }
+  if (etats.has(cle)) return;
   const p = o.proposition && typeof o.proposition === "object" ? (o.proposition as Proposition) : null;
   const corr = o.corrections && typeof o.corrections === "object" ? (o.corrections as CorrectionsAtelier) : undefined;
   const lieux = o.lieux === "chapitres" || o.lieux === "nouveaux" || o.lieux === "partout" ? o.lieux : undefined;
@@ -199,3 +213,45 @@ export const lireVoyage = (cle: string, indice: string, comptes: Record<string, 
 
 export const lireLieux = (cle: string, images: string[], pays: string, chapitres: { numero: number; titre: string; debut: string; fin: string }[], noms: string[], labels: string[], signal: AbortSignal) =>
   poster<LuLieux>({ cle, etape: "lieux", images, ...(pays ? { pays } : {}), chapitres, noms, labels }, signal);
+
+/* ─────────────── la trace de l'analyse (30/11) : pourquoi chaque photo est posée ou laissée, gardé en base ─────────────── */
+
+const ROUTE_TRACES = "/api/admin/atelier/mise-en-page/traces";
+
+/** Envoie la trace d'une composition aboutie. Jamais d'exception, jamais rien à l'écran : un échec se dit en console, la composition
+ *  n'en dépend pas. */
+export async function envoyerTrace(cle: string | undefined, trace: TraceAnalyse | null): Promise<boolean> {
+  if (!cle || !trace) return false;
+  try {
+    const r = await fetch(ROUTE_TRACES, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cle, trace }) });
+    if (!r.ok) {
+      const j = (await r.json().catch(() => null)) as { error?: string; raison?: string } | null;
+      console.warn(`[trace] non enregistrée (${r.status} ${j?.error ?? ""}${j?.raison ? ` · ${j.raison}` : ""})`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("[trace] non enregistrée (réseau)", (err as Error)?.message);
+    return false;
+  }
+}
+
+/** La dernière trace de la base pour ce projet, relue ; null sans elle (table absente, réseau, rien encore). */
+export async function lireDerniereTrace(cle: string): Promise<TraceAnalyse | null> {
+  try {
+    const r = await fetch(`${ROUTE_TRACES}?cle=${encodeURIComponent(cle)}`, { credentials: "same-origin" });
+    if (!r.ok) return null;
+    const j = (await r.json().catch(() => null)) as { trace?: unknown } | null;
+    if (!j?.trace) return null;
+    const lu = lireTrace(j.trace);
+    return lu.ok ? lu.trace : null;
+  } catch { return null; }
+}
+
+/** La proposition que l'écran sait montrer, refaite depuis une trace. */
+export function propositionDeTrace(t: TraceAnalyse): Proposition {
+  return {
+    quand: t.quand, dollars: t.dollars ?? 0, pages: t.taille.pages, resultat: resultatDeTrace(t), empreinte: EMPREINTE_BASE,
+    versionRegles: t.versionRegles, decisions: t.decisions, depuisBase: true,
+  };
+}

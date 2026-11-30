@@ -5,10 +5,12 @@
  * tous par `executer` puis `adopter` : une entrée d'historique, le futur vidé, la sauvegarde « en attente ».
  * Ajouter un geste d'écran = une entrée dans la table `GESTES` ; un geste qui change le magazine = un `case`
  * dans `planifier` (plans.ts) et son nom dans `MODIFIANTS`.
+ * C22 : à l'ouverture (`creerEtat`, `prendreSaVersion`), les couvertures proposées sont celles qu'on LIT (`avecPropositionsLues`) :
+ * une proposition qui ne se relit pas est écartée, jamais le magazine.
  */
 
 import { deplacer as deplacerRecadrage, zoomer as zoomerRecadrage } from "../recadrage";
-import { contenuValide } from "../sauvegarde";
+import { avecPropositionsLues, contenuValide } from "../sauvegarde";
 import { avecDerniere, coteSeul, type Magazine } from "../magazine";
 import { ID_COUVERTURE } from "../couverture";
 import { motSansTexte } from "./texteAjoute";
@@ -41,7 +43,7 @@ const numeroMax = (m: Magazine): number => m.planches.reduce((a, p) => Math.max(
 
 export function creerEtat(o: OptionsEtat): EtatEditeur {
   /* lot E : un magazine d'avant reçoit sa dernière page (planche vide) ; un magazine qui l'a déjà revient tel quel (même objet) */
-  const magazine = avecDerniere(o.magazine);
+  const magazine = avecPropositionsLues(avecDerniere(o.magazine));
   const cat: ReadonlyMap<string, PhotoMaq> = o.catalogue instanceof Map ? o.catalogue : new Map((o.catalogue as readonly PhotoMaq[] ?? []).map((p) => [p.id, p]));
   const courante = o.plancheCourante && (o.plancheCourante === ID_COUVERTURE || indexPlanche(magazine, o.plancheCourante) >= 0) ? o.plancheCourante : magazine.planches[0].id;
   return {
@@ -275,6 +277,8 @@ export const SANS_FERMETURE: ReadonlySet<string> = new Set(["rien", "survoler", 
 export const MODIFIANTS: ReadonlySet<string> = new Set(["deposer", "retirer", "remplacer", "echanger", "deplacerPhoto", "reordonner", "choisirGabarit",
   "autreGabarit", "fusionner", "separer", "insererDouble", "deplacerPlanche", "supprimerPlanche", "vider", "ajouterSurPlanche", "creerDoubles", "marquer", "reglerTri", "etiqueter", "hesiter",
   "miroir", "placerCadre", "ajusterCadre", "calque", "retirerCadres", "styler", "pagesCouverture", "dosCouverture", "chargerPremierJet", "accepterRafale",
+  /* C22 : les couvertures proposées */
+  "choisirCouvertureProposee", "retirerCouvertureProposee", "proposerCouvertures",
   /* lot G : les couleurs libres */
   "colorerFond", "colorerTexte", "colorerTextes",
   /* T-212 : un texte ajouté proprement */
@@ -362,8 +366,9 @@ function executer(e: EtatEditeur, g: GesteModifiant): EtatEditeur {
 
 /* ─────────────────────────── Les gestes, un par un ─────────────────────────── */
 
-/** Une entrée qui ne touche ni les planches ni la couverture (le tri) laisse la double affichée. */
-const seulTri = (en: { avant: Magazine; apres: Magazine }): boolean => en.avant.planches === en.apres.planches && en.avant.couverture === en.apres.couverture;
+/** Une entrée qui ne touche ni les planches ni la couverture, ni ses propositions (C22) (le tri) laisse la double affichée. */
+const seulTri = (en: { avant: Magazine; apres: Magazine }): boolean =>
+  en.avant.planches === en.apres.planches && en.avant.couverture === en.apres.couverture && en.avant.couverturesProposees === en.apres.couverturesProposees;
 
 function annulerEtat(e: EtatEditeur): EtatEditeur {
   if (e.texte || lectureSeule(e)) return e;
@@ -647,7 +652,7 @@ const GESTES: Gestes = {
   },
   prendreSaVersion(e, g) {
     if (!g.magazine || !contenuValide(g.magazine)) return e;
-    const m = avecDerniere(g.magazine);
+    const m = avecPropositionsLues(avecDerniere(g.magazine));
     return {
       ...e, magazine: m, copieLocale: e.magazine, historique: { passe: [], futur: [] },
       sauvegarde: { etat: "enregistre", version: Number.isInteger(g.version) ? (g.version as number) : e.sauvegarde.version, le: g.le || m.modifieLe },
