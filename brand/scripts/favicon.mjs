@@ -40,7 +40,10 @@ async function boite() {
 
 /* `petit` : pour 16 et 32 px, le trait du « b » s'épaissit (contour de sa
    couleur) et la lettre remplit davantage le carré, sinon elle disparaît. */
-function svgVariante(b, variante, petit = false) {
+/* `halo` (30/11) : pour les images de secours (.ico, PNG 16/32), qui ne savent pas suivre le
+   mode sombre, le « b » noir est posé sur un liseré blanc : lisible sur un onglet clair ET sombre
+   (Mathias : « on a du mal à voir le b » en mode sombre). */
+function svgVariante(b, variante, petit = false, halo = false) {
   const w = b.x1 - b.x0
   const h = b.y1 - b.y0
   /* Le « b » occupe 78 % de la hauteur du carré (seul : 92 %). */
@@ -49,14 +52,16 @@ function svgVariante(b, variante, petit = false) {
   const vy = Math.round(b.y0 + h / 2 - cote / 2)
   const encre = variante === 'noir' ? PAPIER : ENCRE
   const fond = variante === 'noir' ? ENCRE : variante === 'blanc' ? PAPIER : null
-  const style = variante === 'b'
-    ? `<style>path{fill:${ENCRE}}@media (prefers-color-scheme:dark){path{fill:${PAPIER}}}</style>`
+  const style = variante === 'b' && !halo
+    ? `<style>path{fill:${ENCRE};stroke:${ENCRE}}@media (prefers-color-scheme:dark){path{fill:${PAPIER};stroke:${PAPIER}}}</style>`
     : ''
+  const epais = (couleur, k) => g.replace('FOND_B', couleur).replace('stroke="none"', `stroke="${couleur}" stroke-width="${Math.round(cote * k)}" stroke-linejoin="round"`)
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${cote} ${cote}" width="512" height="512" role="img" aria-label="Bellajour">` +
     style +
     `<defs><clipPath id="b"><rect x="0" y="0" width="${COUPE}" height="1192"/></clipPath></defs>` +
     (fond ? `<rect x="${vx}" y="${vy}" width="${cote}" height="${cote}" fill="${fond}"/>` : '') +
-    `<g clip-path="url(#b)">${petit ? g.replace('FOND_B', encre).replace('stroke="none"', `stroke="${encre}" stroke-width="${Math.round(cote * 0.28)}" stroke-linejoin="round"`) : g.replace('FOND_B', encre)}</g></svg>\n`
+    (halo ? `<g clip-path="url(#b)">${epais(PAPIER, 1.7)}</g>` : '') +
+    `<g clip-path="url(#b)">${petit ? epais(encre, 0.28) : g.replace('FOND_B', encre)}</g></svg>\n`
 }
 
 /* Un .ico avec des PNG dedans (16 et 32) : lu par tous les navigateurs depuis Vista. */
@@ -85,9 +90,10 @@ for (const v of ['b', 'noir', 'blanc']) {
   for (const t of [180, 512]) writeFileSync(join(SORTIE, `bellajour-${v}-${t}.png`), await png(svg, t))
   for (const t of [16, 32]) writeFileSync(join(SORTIE, `bellajour-${v}-${t}.png`), await png(svgVariante(b, v, true), t))
 }
-const defaut = svgVariante(b, 'b')
+/* L'onglet affiche le SVG à 16 px : c'est la version épaissie, qui passe en blanc en mode sombre. */
+const defaut = svgVariante(b, 'b', true)
 writeFileSync(join(RACINE, 'public/icon.svg'), defaut)
-const defautPetit = svgVariante(b, 'b', true)
+const defautPetit = svgVariante(b, 'b', true, true)
 for (const t of [16, 32]) writeFileSync(join(RACINE, `public/icon-${t}.png`), await png(defautPetit, t))
 const ecran = svgVariante(b, 'blanc')
 for (const t of [192, 512]) writeFileSync(join(RACINE, `public/icon-${t}.png`), await png(ecran, t))

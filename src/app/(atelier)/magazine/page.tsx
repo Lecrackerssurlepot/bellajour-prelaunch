@@ -29,7 +29,7 @@ import Bandeau from '../noel/Bandeau'
 import Apparitions from '@/components/Apparitions'
 import { ImageSite, lireVisuel, visuelsDuJour } from '@/components/Visuel'
 import { lireInterrupteur } from '@/lib/collectif/interrupteur'
-import { jourDeParis, noelAuSite } from '@/lib/atelier/carteCadeau'
+import { noelAuSite } from '@/lib/atelier/carteCadeau'
 import {
   BANDES_PHOTOS,
   EUROS_MAX_PUBLIC,
@@ -42,7 +42,7 @@ import {
 import { FRANCO_CENTIMES } from '@/lib/atelier/livraison'
 import { PAYS_LIVRAISON } from '@/lib/atelier/pays'
 import { JOURS_LIVRAISON } from '@/lib/atelier/urgence'
-import { PHRASE_DEGRESSIF, PHRASE_NOEL, QUANTITE_MAX, dansFenetreNoel } from '@/lib/atelier/exemplaires'
+import { PHRASE_DEGRESSIF, QUANTITE_MAX } from '@/lib/atelier/exemplaires'
 import { imagesOpenGraph, imagesTwitter } from '@/content/partage'
 import { compteOuvert } from '@/lib/compte/session'
 import { COMPOSER_HREF, CTA_LABEL } from '../content'
@@ -88,7 +88,8 @@ type Question = { q: string; r: string; lien?: { href: string; label: string } }
 
 /* UNE source pour les <details> ET le FAQPage : Google refuse une question
    déclarée qui n'est pas lisible sur la page. */
-function questions(noelExemplaires: boolean): Question[] {
+/* 30/11 : l'offre de Noël et la version numérique sortent de la FAQ (Mathias). */
+function questions(): Question[] {
   return [
     {
       q: 'Mate ou brillante ?',
@@ -96,14 +97,13 @@ function questions(noelExemplaires: boolean): Question[] {
     },
     {
       q: 'Combien de pages aura-t-il ?',
-      r: `De ${PAGES_MIN} à ${PAGES_MAX_PUBLIC}, selon vos photos. L’atelier vous l’annonce avec la couverture, avant de payer.`,
+      r: `De ${PAGES_MIN} à ${PAGES_MAX_PUBLIC}, selon vos photos. L’atelier vous l’annonce avec la couverture, avant de payer. Et des numéros plus épais, on y travaille déjà.`,
     },
     { q: 'Je peux corriger la maquette ?', r: 'Oui, sans frais, avant l’impression. Rien ne part sans votre accord.' },
     {
       q: 'Je peux en commander plusieurs ?',
-      r: `Jusqu’à ${QUANTITE_MAX}. ${PHRASE_DEGRESSIF}` + (noelExemplaires ? ` Pour Noël : ${PHRASE_NOEL}` : ''),
+      r: `Jusqu’à ${QUANTITE_MAX}. ${PHRASE_DEGRESSIF}`,
     },
-    { q: 'Il y a une version numérique ?', r: 'Oui, la version digitale HD est incluse.' },
     {
       q: 'Comment je suis mon numéro ?',
       r: 'Avec le lien reçu par e-mail. Le compte est facultatif.',
@@ -155,12 +155,10 @@ const NOMS = ['magazine.couverture', 'magazine.eventail-2', 'magazine.eventail-3
 
 export default async function PageProduit() {
   const noel = lireInterrupteur(process.env.NEXT_PUBLIC_GIFT_CARD_ENABLED).ouvert && noelAuSite(new Date())
-  /* Le jour de Paris, comme le prix (verif-noel lit la ligne du dessus telle quelle). */
-  const noelExemplaires = dansFenetreNoel(jourDeParis(new Date()))
   const VV = await visuelsDuJour(NOMS)
   const V = Object.fromEntries(NOMS.map((n) => [n, VV[n]?.fichier ?? ''])) as Record<(typeof NOMS)[number], string>
   const dp = await lireVisuel('magazine.double-page')
-  const faq = questions(noelExemplaires)
+  const faq = questions()
 
   return (
     <>

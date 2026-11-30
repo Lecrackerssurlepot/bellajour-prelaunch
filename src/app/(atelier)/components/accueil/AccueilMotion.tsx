@@ -103,6 +103,23 @@ export default function AccueilMotion({ photos }: Props) {
     let vivant = true
 
     R.dataset.u = 'votre'
+    /* La VRAIE hauteur de l'en-tête fixe (bandeau Noël + barre), mesurée et non supposée :
+       la barre est fluide et se resserre au défilement, le repli CSS (68 px) était trop court
+       (30/11 : « Une année entre les mains » coupé sous la barre en production, avec le
+       bandeau). On garde la plus grande hauteur vue, pour ne jamais rien glisser dessous. */
+    let hautVu = 0
+    const mesurerHaut = (remise = false) => {
+      if (remise) hautVu = 0
+      const bas = Array.from(document.querySelectorAll<HTMLElement>('.at-nav, .nl-noel-bandeau'))
+        .filter((e) => getComputedStyle(e).position === 'fixed')
+        .reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom), 0)
+      if (bas > hautVu) {
+        hautVu = Math.ceil(bas)
+        R.style.setProperty('--haut', hautVu + 'px')
+      }
+    }
+    mesurerHaut()
+    ecoute(window, 'resize', () => mesurerHaut(true))
     $$<SVGSVGElement>('.traits').forEach(dessinerTraits)
 
     /* ---------- vos photos : partout dans la page ---------- */
@@ -317,6 +334,51 @@ export default function AccueilMotion({ photos }: Props) {
       return p && t ? 'tout' : p ? 'photos' : t ? 'titre' : 'rien'
     }
     let attente = false
+    /* L'ARRÊT sur l'essai photos (Mathias, 30/11 : « un petit blocage, pour éviter qu'ils aillent
+       trop loin » s'ils n'ont pas choisi leurs photos). En descendant, quand l'essai est entièrement
+       à l'écran, le défilement s'y pose et ne répond plus pendant un court instant ; une seule fois
+       par visite, et jamais si les photos et le titre sont déjà là ou si on remonte. */
+    let yAvant = window.scrollY
+    let arreteUneFois = false
+    function bloquer(ms: number) {
+      const stop = (e: Event) => e.preventDefault()
+      const touches = (e: KeyboardEvent) => {
+        if (['ArrowDown', 'PageDown', ' ', 'Spacebar', 'End'].includes(e.key)) e.preventDefault()
+      }
+      const html = document.documentElement
+      const avant = html.style.overflow
+      window.addEventListener('wheel', stop, { passive: false })
+      window.addEventListener('touchmove', stop, { passive: false })
+      window.addEventListener('keydown', touches)
+      /* au doigt, couper le débordement arrête aussi l'élan de Safari */
+      if (tactile) html.style.overflow = 'hidden'
+      const lacher = () => {
+        window.removeEventListener('wheel', stop)
+        window.removeEventListener('touchmove', stop)
+        window.removeEventListener('keydown', touches)
+        if (tactile) html.style.overflow = avant
+      }
+      const m = window.setTimeout(lacher, ms)
+      nettoyer.push(() => {
+        clearTimeout(m)
+        lacher()
+      })
+    }
+    function arret() {
+      const y = window.scrollY
+      const descend = y > yAvant
+      yAvant = y
+      if (arreteUneFois || !descend || reduit || !G.t1?.scrollTrigger || !G.t1Phase) return
+      if (etatEssai() === 'tout') return
+      const tr = G.t1.scrollTrigger
+      /* l'essai est entier à l'écran à 0,72 de la frise (apparition à 0,32 + 0,3 + décalage) */
+      const yArret = Math.round(tr.start + (0.75 / G.t1.duration()) * (tr.end - tr.start))
+      /* un saut lointain (lien d'ancre, touche Fin) n'est pas un défilement : on ne le ramène pas */
+      if (y < yArret || y > yArret + innerHeight * 1.5) return
+      arreteUneFois = true
+      window.scrollTo({ top: yArret, behavior: 'instant' })
+      bloquer(tactile ? 700 : 850)
+    }
     function reconstruire() {
       const st = G.st
       if (!st || !G.faireT1 || !G.faireT2) return
@@ -363,6 +425,7 @@ export default function AccueilMotion({ photos }: Props) {
     nettoyer.push(() => surEtat.disconnect())
     ecoute(window, 'scroll', () => {
       if (attente) reconstruire()
+      arret()
     }, { passive: true })
     const btTitre = $('.e2-titre')
     const surBtTitre = (e: Event) => {
@@ -505,6 +568,7 @@ export default function AccueilMotion({ photos }: Props) {
       ctx?: gsap.Context
       t1?: Tl | null
       t2?: Tl | null
+      t2e?: Tl | null
       t1Phase?: boolean
       t1P?: number
       t2Dernier?: boolean
@@ -520,6 +584,24 @@ export default function AccueilMotion({ photos }: Props) {
        même si Three.js arrive tard. */
     let livre3d: Livre3D | null = null
     let main3d = false
+    /* Le recto OU le verso d'une feuille, jamais les deux (30/11). Safari ignore `backface-visibility`
+       dans ce montage (feuille en preserve-3d dans un livre mis à l'échelle) : il montrait le dos des
+       pages à l'envers (« KALBARRI » en miroir) et le dos de la couverture à sa place. On tranche
+       à l'angle : passé 90°, c'est le verso qu'on voit. */
+    function cotes() {
+      const g = G.g
+      if (!g) return
+      $$('.feuille').forEach((f) => {
+        const dos = (Number(g.getProperty(f, 'rotateY')) || 0) < -90
+        const r = f.querySelector<HTMLElement>('.recto'), v = f.querySelector<HTMLElement>('.verso')
+        if (r) r.style.visibility = dos ? 'hidden' : 'visible'
+        if (v) v.style.visibility = dos ? 'visible' : 'hidden'
+      })
+    }
+    function majLivre() {
+      cotes()
+      maj3d()
+    }
     function maj3d() {
       const t1 = G.t1
       const g = G.g
@@ -605,25 +687,45 @@ export default function AccueilMotion({ photos }: Props) {
             G.t1 = null
           }
           const phase = !(R.dataset.perso && R.dataset.titre)
-          const P = phase ? 1.05 : 0
-          const t1 = g.timeline({ scrollTrigger: { trigger: '#ouv', start: 'top top', end: '+=' + (phase ? 480 : 380) + '%', scrub: 0.8, pin: true, anticipatePin: 1, invalidateOnRefresh: true, refreshPriority: 2, onRefresh: maj3d }, onUpdate: maj3d })
+          /* L'essai photos : un peu plus long qu'au départ, et surtout un ARRÊT (voir `arret` plus bas).
+             Mathias, 30/11 : le défilement allongé et lissé était « lourd, lent » ; il veut le défilement
+             d'avant, qui répond tout de suite, avec juste un petit blocage sur l'essai. */
+          const P = phase ? 1.3 : 0
+          const t1 = g.timeline({ scrollTrigger: { trigger: '#ouv', start: 'top top', end: '+=' + (phase ? 520 : 380) + '%', scrub: 0.5, pin: true, anticipatePin: 1, invalidateOnRefresh: true, refreshPriority: 2, onRefresh: majLivre }, onUpdate: majLivre })
           G.t1 = t1
           G.t1Phase = phase
           G.t1P = P
-          const sp = () => Math.min(mobile() ? 1.2 : 0.8, (innerHeight * (mobile() ? 0.34 : 0.4)) / livre.offsetHeight)
+          /* Pendant l'essai, la couverture tient ENTRE le titre et les boutons, avec de l'air des deux
+             côtés : mesuré, jamais deviné (positions dans la section épinglée, hors transformations). */
+          const hautE2 = $('#e2 .e2-haut'), basE2 = $('#e2 .e2-bas'), scene = $('.scene-livre')
+          const air = () => Math.max(24, innerHeight * 0.035)
+          const bornes = () => {
+            const h = hautE2 ? hautE2.offsetTop + hautE2.offsetHeight : innerHeight * 0.2
+            const b = basE2 ? basE2.offsetTop : innerHeight * 0.8
+            return [h + air(), b - air()]
+          }
+          const sp = () => {
+            const [h, b] = bornes()
+            return Math.max(0.3, Math.min(mobile() ? 1.25 : 0.85, (b - h) / livre.offsetHeight))
+          }
           const xc = () => (-sp() * livre.offsetWidth) / 4
+          const yc = () => {
+            const [h, b] = bornes()
+            return (h + b) / 2 - (scene ? scene.offsetTop : innerHeight / 2)
+          }
           const e2 = $$('#e2 .e2-haut, #e2 .e2-bas')
           const texte = $('#ouv .texte')
           if (phase) {
-            t1.fromTo(livre, { x: x0, y: y0, scale: s0, rotation: 0 }, { x: xc, y: 0, scale: sp, rotation: 0, duration: 0.5, ease: 'power2.inOut' }, 0)
-              .to(texte, { x: -70, opacity: 0, duration: 0.4, ease: 'power1.in' }, 0)
-              .fromTo(e2, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.08, ease: 'power2.out' }, 0.28)
-              .to(e2, { autoAlpha: 0, y: -18, duration: 0.2, stagger: 0.04 }, 0.92)
-              .fromTo(livre, { x: xc, y: 0, scale: sp }, { x: 0, y: 0, scale: 1, duration: 1, ease: 'power2.inOut', immediateRender: false }, P)
+            t1.fromTo(livre, { x: x0, y: y0, scale: s0, rotation: 0 }, { x: xc, y: yc, scale: sp, rotation: 0, duration: 0.5, ease: 'power2.inOut' }, 0)
+              .to(texte, { x: -70, opacity: 0, duration: 0.22, ease: 'power1.in' }, 0)
+              .fromTo(e2, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.08, ease: 'power2.out' }, 0.32)
+              .to(e2, { autoAlpha: 0, y: -18, duration: 0.2, stagger: 0.04 }, P - 0.13)
+              .fromTo(livre, { x: xc, y: yc, scale: sp }, { x: 0, y: 0, scale: 1, duration: 1, ease: 'power2.inOut', immediateRender: false }, P)
           } else {
             t1.fromTo(livre, { x: x0, y: y0, scale: s0, rotation: 0 }, { x: 0, y: 0, scale: 1, rotation: 0, duration: 1, ease: 'power2.inOut' }, 0)
               .to(texte, { x: -70, opacity: 0, duration: 0.45, ease: 'power1.in' }, 0)
           }
+          cotes()
           t1.fromTo('.m-banc .f1', { rotateY: 0 }, { rotateY: -180, duration: 0.9, ease: 'power1.inOut' }, P + 0.18)
             .fromTo('.m-banc .livre .repere', { opacity: 0, scale: 2.2 }, { opacity: 0.75, scale: 1, duration: 0.2, stagger: 0.04 }, P + 0.95)
             .fromTo('.m-banc .legende .l1', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.25 }, P + 0.85)
@@ -653,6 +755,11 @@ export default function AccueilMotion({ photos }: Props) {
             G.t2.kill()
             G.t2 = null
           }
+          if (G.t2e) {
+            G.t2e.scrollTrigger?.kill(true)
+            G.t2e.kill()
+            G.t2e = null
+          }
           g.set($$('.moment'), { clearProps: 'transform' })
           const vieEl = $('#vie')
           const rail = vieEl?.querySelector<HTMLElement>('.rail')
@@ -662,9 +769,24 @@ export default function AccueilMotion({ photos }: Props) {
           const dernier = !!(R.dataset.perso && R.dataset.titre)
           if (mp) mp.style.display = dernier ? '' : 'none'
           const cartes = $$('.moment').filter((el) => el.offsetParent)
+          /* Jusqu'où la frise glisse au téléphone : le bord droit du dernier numéro + la marge. Mesuré sur la
+             carte, pas sur la piste : Safari donne à une piste en max-content la largeur des images d'origine
+             (30/11 : la frise sortait de l'écran sur iPhone). */
+          const finFrise = () => {
+            const der = cartes[cartes.length - 1]
+            if (!der) return 0
+            const marge = parseFloat(getComputedStyle(piste).paddingLeft) || 0
+            return Math.max(0, der.offsetLeft + der.offsetWidth + marge - innerWidth)
+          }
           const rot = [-7, 9, -4, 8, -3, 5]
           const t2 = g.timeline({ scrollTrigger: { trigger: '#vie', start: 'top top', end: () => '+=' + (mobile() ? 440 : 330) + '%', scrub: 0.7, pin: true, anticipatePin: 1, invalidateOnRefresh: true, refreshPriority: 1 } })
           G.t2 = t2
+          /* Les deux premiers mots entrent PENDANT que la section arrive (30/11 : un écran blanc
+             séparait « Page après page » de « La meilleure »). */
+          const t2e = g.timeline({ scrollTrigger: { trigger: '#vie', start: 'top 85%', end: 'top top', scrub: 0.7, invalidateOnRefresh: true } })
+          t2e.fromTo($('.vie .m1'), { xPercent: -25, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5 }, 0)
+            .fromTo($('.vie .m2'), { xPercent: 25, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5 }, 0.45)
+          G.t2e = t2e
           G.t2Dernier = dernier
           cartes.forEach((el, i) => {
             const cv = el.querySelector<HTMLElement>('.cv')
@@ -675,13 +797,11 @@ export default function AccueilMotion({ photos }: Props) {
           })
           t2.fromTo($$('.moment figcaption > :not(.trait)'), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, stagger: 0.04 }, 2.35)
             .fromTo($$('.moment .trait'), { scaleX: 0 }, { scaleX: 1, duration: 0.22, stagger: 0.08, ease: 'none' }, 2.2)
-            .fromTo($('.vie .m1'), { xPercent: -25, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5 }, 0)
-            .fromTo($('.vie .m2'), { xPercent: 25, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5 }, 0.4)
-            .fromTo($('.vie .m3'), { xPercent: -25, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5 }, 0.8)
-            .to($$('.vie .mot'), { opacity: 0, y: -30, duration: 0.35, stagger: 0.05 }, 1.5)
+            .fromTo($('.vie .m3'), { xPercent: -25, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5 }, 0.3)
+            .fromTo($('.vie .mots'), { opacity: 1, y: 0 }, { opacity: 0, y: -30, duration: 0.4 }, 1.5)
             .fromTo($('.vie-tete'), { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4 }, 1.95)
             .fromTo($$('#vie .traits path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 3, stagger: 0.2, ease: 'none' }, 0)
-            .to(piste, { x: () => (mobile() ? -(piste.offsetWidth - innerWidth) : 0), duration: 1.3, ease: 'none' }, 3.0)
+            .to(piste, { x: () => (mobile() ? -finFrise() : 0), duration: 1.3, ease: 'none' }, 3.0)
             .to({}, { duration: 0.3 })
         }
         G.faireT2()
@@ -716,6 +836,8 @@ export default function AccueilMotion({ photos }: Props) {
       G.g = m.default
       G.st = s.ScrollTrigger
       G.g.registerPlugin(G.st)
+      /* Le défilement est celui du navigateur, sans lissage (Lenis retiré le 30/11 : Mathias le
+         trouvait lourd, « si je m'arrête, ça ne s'arrête pas directement »). */
       const go = () => vivant && construire()
       if (document.fonts?.ready) document.fonts.ready.then(go)
       else go()
@@ -728,6 +850,8 @@ export default function AccueilMotion({ photos }: Props) {
       G.t1?.kill()
       G.t2?.scrollTrigger?.kill(true)
       G.t2?.kill()
+      G.t2e?.scrollTrigger?.kill(true)
+      G.t2e?.kill()
       G.ctx?.revert()
       nettoyer.forEach((f) => f())
       delete R.dataset.perso

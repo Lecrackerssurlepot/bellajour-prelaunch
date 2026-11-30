@@ -140,6 +140,38 @@ function chercher(doc: Document, table: Map<string, NomEmplacement[]>, familles:
   return [...vus].map(([el, s]) => ({ el, noms: [...s] }))
 }
 
+/** Ce visuel se VOIT-il en ce moment dans le cadre ? (30/11 : Mathias voyait des noms posés sur des
+    visuels cachés derrière une page du livre ou hors de l'écran, et cliquait dans le vide.)
+    Il faut qu'il soit dans la fenêtre, pas transparent ni masqué, et qu'au moins un de cinq points
+    de sa surface ne soit pas recouvert par autre chose. */
+function seVoit(el: Element, doc: Document, vue: Window): boolean {
+  const r = el.getBoundingClientRect()
+  if (r.width < 8 || r.height < 8) return false
+  const g = Math.max(0, r.left), d = Math.min(vue.innerWidth, r.right)
+  const h = Math.max(0, r.top), b = Math.min(vue.innerHeight, r.bottom)
+  if (d - g < 24 || b - h < 24) return false
+  let o = 1
+  for (let n: Element | null = el; n && n !== doc.documentElement; n = n.parentElement) {
+    const c = vue.getComputedStyle(n)
+    if (c.display === 'none' || c.visibility === 'hidden') return false
+    o *= parseFloat(c.opacity) || 0
+    if (o < 0.35) return false
+  }
+  const points: Array<[number, number]> = [
+    [(g + d) / 2, (h + b) / 2],
+    [g + (d - g) * 0.2, h + (b - h) * 0.2],
+    [g + (d - g) * 0.8, h + (b - h) * 0.2],
+    [g + (d - g) * 0.2, h + (b - h) * 0.8],
+    [g + (d - g) * 0.8, h + (b - h) * 0.8],
+  ]
+  return points.some(([x, y]) => {
+    const dessus = doc.elementFromPoint(x, y)
+    /* dessus = lui, un de ses enfants (légende posée sur la photo), ou un parent quand il ne
+       prend pas les clics (pointer-events: none) : il se voit. */
+    return !dessus || dessus === el || el.contains(dessus) || dessus.contains(el)
+  })
+}
+
 type Cadre = {
   cle: 'a' | 'b'
   jour: string
@@ -233,10 +265,15 @@ function CadreSite({
       .map(([f]) => f)
     const liste = chercher(doc, tableDesFichiers(duJour, doc.baseURI), famille)
     const reperesNoms = new Set<NomEmplacement>()
+    const aLEcran = new Set<NomEmplacement>()
     for (const r of liste) {
       const rect = r.el.getBoundingClientRect()
       if (rect.width < 8 || rect.height < 8) continue
       r.noms.forEach((n) => reperesNoms.add(n))
+      /* « Voir où » amène l'emplacement à l'écran avant tout ; sinon, seul ce qui se voit porte un nom. */
+      const veutMontrer = !!montrer && r.noms.includes(montrer) && !dejaMontre.current
+      if (!veutMontrer && !seVoit(r.el, doc, vue)) continue
+      r.noms.forEach((n) => aLEcran.add(n))
       const boiteR = doc.createElement('div')
       const estMontre = !!montrer && r.noms.includes(montrer)
       boiteR.className = `bj-r${estMontre ? ' est-montre' : ''}`
@@ -264,10 +301,10 @@ function CadreSite({
       }
       calque.appendChild(boiteR)
     }
-    setTrouves(reperesNoms.size)
+    setTrouves(aLEcran.size)
     setNonVus(
       emplacements
-        .filter((e) => famille.includes(e.nom.split('.')[0]) && !reperesNoms.has(e.nom) && duJour.get(e.nom))
+        .filter((e) => famille.includes(e.nom.split('.')[0]) && !aLEcran.has(e.nom) && duJour.get(e.nom))
         .map((e) => e.nom),
     )
   }, [reperes, duJour, montrer, emplacements, page, ouvrir, cadre.jour])
@@ -304,7 +341,7 @@ function CadreSite({
     )
     dessiner()
     /* Les images différées et les animations d'entrée bougent la page : on redessine. */
-    const minuteur = vue.setInterval(dessiner, 1500)
+    const minuteur = vue.setInterval(dessiner, 700)
     vue.addEventListener('pagehide', () => vue.clearInterval(minuteur))
   }, [dessiner, enregistrer, cadre.cle, surDefilement, naviguer])
 
@@ -318,7 +355,7 @@ function CadreSite({
     <section className="vs-cadre" aria-label={`Le site le ${jourLisible(cadre.jour)}`}>
       <header className="vs-cadre-tete">
         <strong>{jourLisible(cadre.jour)}</strong>
-        {reperes && charge ? <span className="vis-sous"> · {trouves} repérés</span> : null}
+        {reperes && charge ? <span className="vis-sous"> · {trouves} à l’écran</span> : null}
       </header>
       <div className="vs-ecran" ref={boite} data-appareil={appareil}>
         {largeur > 0 && !imbrique ? (
@@ -340,7 +377,7 @@ function CadreSite({
       </div>
       {reperes && nonVus.length ? (
         <div className="vs-non-vus">
-          <span className="vis-sous">Hors de l’écran ou dans le magazine 3D :</span>
+          <span className="vis-sous">Ailleurs dans la page (pas à l’écran en ce moment) :</span>
           {nonVus.map((n) => (
             <button key={n} type="button" className="vs-puce" onClick={() => ouvrir(n, cadre.jour)}>
               {n}

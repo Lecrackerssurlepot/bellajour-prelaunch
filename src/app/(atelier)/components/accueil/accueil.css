@@ -2,8 +2,10 @@
    par brand/scripts (porter_css) puis relue. Tout est scopé sous .m-banc ;
    les variables du banc sont remplacées par les jetons --m-* (brand/tokens.json).
    Les px restants sont ceux du banc validé (positions fines du livre et des notes). */
-.m-banc{ 
-  --W:min(92vw,1100px,calc((100svh - 270px) * 1.414))}
+.m-banc{
+  /* La hauteur de l'en-tête fixe (bandeau Noël + barre) : une section épinglée a son haut caché dessous. */
+  --haut:calc(var(--nl-bh,0px) + var(--nav-h,68px));
+  --W:min(92vw,1100px,calc((100svh - var(--haut) - 220px) * 1.414))}
 .m-banc *{box-sizing:border-box}
 .m-banc,.m-banc{margin:0}
 .m-banc{background-color:var(--m-couleur-papier-fond);background-image:none;color:var(--m-couleur-papier-texte);font-family:var(--m-police-texte-famille);font-size:var(--m-taille-base);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background-color .4s,color .4s}
@@ -24,12 +26,12 @@
 .m-banc .traits{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;display:none;overflow:visible}
 .m-banc .traits path{fill:none;stroke:color-mix(in srgb,var(--m-couleur-accent) 38%,transparent);stroke-width:1;vector-effect:non-scaling-stroke;stroke-dasharray:1 1;stroke-dashoffset:0;stroke-linecap:round}
 .m-banc .ouv{height:100svh;overflow:hidden}
-.m-banc .ouv .texte{position:absolute;left:var(--m-espace-marge);top:50%;transform:translateY(-50%);width:min(44vw,620px);z-index:4}
+.m-banc .ouv .texte{position:absolute;left:var(--m-espace-marge);top:calc(50% + var(--nav-h,68px) / 2);transform:translateY(-50%);width:min(44vw,620px);z-index:4}
 .m-banc .ouv h1{font-size:calc(clamp(52px,7.2vw,122px) * var(--m-police-titre-facteur));margin:var(--m-espace-4) 0 22px}
 .m-banc .ouv h1 span{display:block}
 .m-banc .ouv h1 em{font-style:normal;color:var(--m-couleur-accent)}
 .m-banc .ouv p.acc{max-width:34ch;font-size:1.08em;margin:0 0 28px}
-.m-banc .scene-livre{position:absolute;left:50%;top:50%;width:var(--W);transform:translate(-50%,-50%);z-index:2}
+.m-banc .scene-livre{position:absolute;left:50%;top:calc(50% + var(--haut) / 2);width:var(--W);transform:translate(-50%,-50%);z-index:2}
 .m-banc .livre{position:relative;width:100%;aspect-ratio:1400/990}
 .m-banc .base{position:absolute;top:0;right:0;width:50%;height:100%;background:var(--mb-dp1) right center/200% 100% no-repeat;box-shadow:var(--m-ombre-livre)}
 .m-banc .feuille{position:absolute;top:0;left:50%;width:50%;height:100%;transform-origin:left center;transform-style:preserve-3d}
@@ -57,16 +59,17 @@
 .m-banc .note span{background:var(--m-couleur-papier-fond);color:var(--m-couleur-papier-texte);border:1px solid color-mix(in srgb,var(--m-couleur-accent) 40%,transparent);padding:6px var(--m-espace-3);border-radius:999px;white-space:nowrap;font-weight:500}
 .m-banc .note.inv{flex-direction:row-reverse}
 .m-banc .note.inv .tr{transform-origin:right}
-.m-banc .legende{position:absolute;left:0;right:0;bottom:calc(50% - var(--W) / 2.828 - 76px);text-align:center;z-index:3;height:60px}
+.m-banc .legende{position:absolute;left:0;right:0;bottom:calc(50% - var(--haut) / 2 - var(--W) / 2.828 - 76px);text-align:center;z-index:3;height:60px}
 .m-banc .legende span{position:absolute;left:0;right:0;font-size:calc(var(--m-taille-exception-legende-livre) * var(--m-police-titre-facteur));opacity:0}
 .m-banc .vie{height:100svh;overflow:hidden}
+.m-banc .vie .mots{position:absolute;inset:0;z-index:4;pointer-events:none}
 .m-banc .vie .mot{position:absolute;font-size:calc(var(--m-taille-exception-frise-mot) * var(--m-police-titre-facteur));z-index:4;white-space:nowrap}
-.m-banc .vie .m1{top:13%;left:var(--m-espace-marge)}
+.m-banc .vie .m1{top:calc(var(--haut) + 4%);left:var(--m-espace-marge)}
 .m-banc .vie .m2{top:42%;right:var(--m-espace-marge)}
 .m-banc .vie .m3{bottom:13%;left:var(--m-espace-marge);color:var(--m-couleur-accent)}
-.m-banc .vie-tete{position:absolute;top:92px;left:0;right:0;text-align:center;z-index:3;padding:0 var(--m-espace-marge)}
+.m-banc .vie-tete{position:absolute;top:calc(var(--haut) + 28px);left:0;right:0;text-align:center;z-index:3;padding:0 var(--m-espace-marge)}
 .m-banc .vie-tete h2{font-size:calc(var(--m-taille-exception-frise-tete) * var(--m-police-titre-facteur));margin-top:var(--m-espace-2)}
-.m-banc .rail{position:absolute;left:0;right:0;top:calc(92px + var(--m-taille-exception-frise-tete) * var(--m-police-titre-facteur) + 70px);z-index:2}
+.m-banc .rail{position:absolute;left:0;right:0;top:calc(var(--haut) + 28px + var(--m-taille-exception-frise-tete) * var(--m-police-titre-facteur) + 70px);z-index:2}
 .m-banc .piste{position:relative;display:flex;gap:clamp(14px,2vw,26px);padding:0 var(--m-espace-marge);max-width:1240px;margin:0 auto}
 .m-banc .moment{margin:0;flex:1 1 0;min-width:0}
 .m-banc .moment .cv{width:100%;aspect-ratio:210/297;object-fit:cover;box-shadow:0 26px 40px -22px rgba(0,0,0,.45);background:var(--m-couleur-papier-fond)}
@@ -112,8 +115,8 @@
 .m-banc .construit .c2{top:34%}
 .m-banc .construit .c3{top:86%}
 .m-banc .construit .v{left:0}
-.m-banc .construit b{position:absolute;right:0;top:-18px;font:500 9px 'IBM Plex Mono',monospace;letter-spacing:.14em;color:var(--m-couleur-papier-fond);opacity:0}
-.m-banc .couv-pied{position:absolute;left:7%;right:7%;bottom:5%;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;color:var(--m-couleur-papier-fond);font:500 9px/1.2 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;pointer-events:none}
+.m-banc .construit b{position:absolute;right:0;top:calc(100% + 6px);font:500 9px var(--m-police-etiquette-famille),sans-serif;letter-spacing:.14em;color:var(--m-couleur-papier-fond);opacity:0}
+.m-banc .couv-pied{position:absolute;left:7%;right:7%;bottom:5%;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;color:var(--m-couleur-papier-fond);font:500 9px/1.2 var(--m-police-etiquette-famille),sans-serif;letter-spacing:.14em;text-transform:uppercase;pointer-events:none}
 @keyframes souffle{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.05)}}
 .m-banc .page-perso{position:absolute;inset:0;z-index:2;background:#fbfaf7;color:#16171a;overflow:hidden}
 .m-banc .page-perso img{object-fit:cover;width:100%;height:100%;min-height:0;display:block}
@@ -122,7 +125,7 @@
 .m-banc .page-perso.deux{display:grid;grid-template-rows:minmax(0,1.2fr) minmax(0,1fr);gap:4%;padding:9% 8% 12%}
 .m-banc .p-titre{font-family:var(--m-police-magazine-famille);font-weight:400;text-transform:none;letter-spacing:-.02em;font-stretch:100%;line-height:.92;font-size:calc(13cqw * var(--m-police-titre-facteur));overflow-wrap:anywhere}
 .m-banc .face{container-type:inline-size}
-.m-banc .p-leg{font:500 8px 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+.m-banc .p-leg{font:500 8px var(--m-police-etiquette-famille),sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
 .m-banc .m-perso .cv.mini{position:relative;overflow:hidden;background:var(--m-couleur-papier-texte)}
 .m-banc .m-perso .cv.mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .m-banc .m-perso .mini-titre{position:absolute;left:8%;right:8%;top:6%;color:var(--m-couleur-papier-fond);font-family:var(--m-police-magazine-famille);font-weight:400;text-transform:none;letter-spacing:-.02em;line-height:.9;font-size:calc(16cqw * var(--m-police-titre-facteur));overflow-wrap:anywhere;text-shadow:0 1px 12px rgba(0,0,0,.25)}
@@ -132,7 +135,7 @@
 }
 @media (max-width:700px){
 .m-banc{--W:92vw}
-.m-banc .ouv .texte{top:92px;transform:none;width:auto;right:var(--m-espace-marge)}
+.m-banc .ouv .texte{top:calc(var(--haut) + 8px);transform:none;width:auto;right:var(--m-espace-marge)}
 .m-banc .ouv h1{font-size:calc(46px * var(--m-police-titre-facteur));margin:10px 0 var(--m-espace-4)}
 .m-banc .ouv p.acc{display:none}
 .m-banc .ouv .ctas{gap:var(--m-espace-4)}
@@ -143,10 +146,10 @@
 .m-banc .note.inv{right:auto!important;left:5%;flex-direction:row}
 .m-banc .note.inv .tr{transform-origin:left}
 .m-banc .vie .mot{font-size:calc(42px * var(--m-police-titre-facteur))}
-.m-banc .vie .m1{top:14%}
+.m-banc .vie .m1{top:calc(var(--haut) + 6%)}
 .m-banc .vie .m2{top:auto;bottom:38%}
 .m-banc .vie .m3{bottom:28%}
-.m-banc .rail{top:calc(92px + 36px * var(--m-police-titre-facteur) + 60px)}
+.m-banc .rail{top:calc(var(--haut) + 28px + 36px * var(--m-police-titre-facteur) + 60px)}
 .m-banc .piste{max-width:none;width:max-content;margin:0}
 .m-banc .moment{flex:0 0 46vw}
 }
@@ -175,7 +178,7 @@
 @media (max-width:700px){
 .m-banc .ouv .btn,.m-banc .ouv .lien{min-height:44px;padding:0 var(--m-espace-4);font-size:var(--m-taille-petit)}
 .m-banc .vie-tete h2{font-size:calc(30px * var(--m-police-titre-facteur))}
-.m-banc .rail{top:calc(92px + 30px * var(--m-police-titre-facteur) * 1.3 + 60px)}
+.m-banc .rail{top:calc(var(--haut) + 28px + 30px * var(--m-police-titre-facteur) * 1.3 + 60px)}
 .m-banc .faq summary{font-size:var(--m-taille-base)}
 }
 .m-banc .fin .cadre{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:var(--m-espace-9);align-items:center}
@@ -258,9 +261,9 @@
 .m-banc .moment .pt{width:11px;height:11px;top:-5px;left:0}
 .m-banc .note .pt{width:11px;height:11px}
 .m-banc .moment .nom.seul{font-size:var(--m-taille-exception-frise-nom);line-height:1.15;margin-top:var(--m-espace-2)}
-.m-banc .rail{top:calc(92px + var(--m-taille-exception-frise-tete) + 70px)}
+.m-banc .rail{top:calc(var(--haut) + 28px + var(--m-taille-exception-frise-tete) + 70px)}
 @media (max-width:700px){
-.m-banc .rail{top:calc(92px + 39px + 60px)}
+.m-banc .rail{top:calc(var(--haut) + 28px + 39px + 60px)}
 }
 @media (max-width:700px){
 .m-banc .ouv .texte{left:var(--m-espace-marge);right:var(--m-espace-marge);width:auto;text-align:center}
@@ -282,7 +285,7 @@
 @keyframes d-photo{0%,18%{opacity:0;transform:translateY(16%) scale(1.08)}32%,90%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes d-titre{0%,36%{clip-path:inset(0 100% 0 0)}58%,90%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0);opacity:0}}
 @keyframes d-pied{0%,58%{opacity:0}66%,90%{opacity:1}100%{opacity:0}}
-.m-banc .t-feuille{position:fixed;inset:0;z-index:70;display:grid;place-items:start center;padding:calc(var(--ban,0px) + 84px) var(--m-espace-4) var(--m-espace-4);background:color-mix(in srgb,var(--m-couleur-papier-texte) 30%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.m-banc .t-feuille{position:fixed;inset:0;z-index:70;display:grid;place-items:start center;padding:calc(var(--haut) + 16px) var(--m-espace-4) var(--m-espace-4);background:color-mix(in srgb,var(--m-couleur-papier-texte) 30%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .m-banc .t-feuille[hidden]{display:none}
 .m-banc .t-boite{width:min(440px,100%);background:var(--m-couleur-papier-fond);border-radius:28px;padding:var(--m-espace-6) var(--m-espace-5) var(--m-espace-4);display:grid;gap:var(--m-espace-3);text-align:center;animation:monte .45s cubic-bezier(.2,.7,.2,1)}
 .m-banc .t-boite input{width:100%;min-height:56px;border:1px solid var(--m-couleur-papier-ligne);border-radius:16px;background:var(--m-couleur-papier-fond);color:var(--m-couleur-papier-texte);padding:0 var(--m-espace-4);font:400 26px var(--m-police-magazine-famille),serif;text-align:center;outline:none}
@@ -316,8 +319,8 @@
 .m-banc .e2{position:absolute;inset:0;z-index:5;pointer-events:none;display:none}
 .m-banc[data-u="votre"] .e2{display:block}
 .m-banc .e2-haut,.m-banc .e2-bas{position:absolute;left:var(--m-espace-marge);right:var(--m-espace-marge);text-align:center;visibility:hidden;opacity:0;pointer-events:auto}
-.m-banc .e2-haut{top:calc(var(--ban,0px) + 92px)}
-.m-banc .e2-bas{bottom:104px;display:grid;justify-items:center;gap:var(--m-espace-3)}
+.m-banc .e2-haut{top:calc(var(--haut) + 20px)}
+.m-banc .e2-bas{bottom:56px;display:grid;justify-items:center;gap:var(--m-espace-3)}
 .m-banc .e2-h{margin:6px 0 0;font-size:calc(var(--m-taille-h2) * var(--m-police-titre-facteur))}
 .m-banc .e2-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .m-banc .e2-btn{display:inline-flex;align-items:center;gap:var(--m-espace-3);min-height:54px;padding:6px 22px 6px var(--m-espace-2);border-radius:999px;cursor:pointer;font:500 var(--m-taille-base) 'Inter Tight',sans-serif;border:1.5px solid var(--m-couleur-papier-texte);background:transparent;color:var(--m-couleur-papier-texte);transition:transform .3s cubic-bezier(.2,.7,.2,1)}
@@ -331,9 +334,9 @@
 .m-banc[data-e2="photos"] .e2-titre b{background:var(--m-couleur-papier-fond);color:var(--m-couleur-papier-texte)}
 .m-banc[data-e2="photos"] .e2-photos{background:transparent;color:var(--m-couleur-papier-texte);box-shadow:none}
 @media (max-width:700px){
-.m-banc .e2-haut{top:calc(var(--ban,0px) + 78px)}
+.m-banc .e2-haut{top:calc(var(--haut) + 16px)}
 .m-banc .e2-h{font-size:30px;line-height:1.05}
-.m-banc .e2-bas{bottom:92px;gap:var(--m-espace-2)}
+.m-banc .e2-bas{bottom:calc(28px + env(safe-area-inset-bottom,0px));gap:var(--m-espace-2)}
 .m-banc .e2-btn{min-height:48px;font-size:var(--m-taille-bouton);padding-right:var(--m-espace-4)}
 .m-banc .e2-btn .eventail-mini{width:46px;height:36px}
 .m-banc .e2-btn .eventail-mini i{width:22px;height:30px;left:var(--m-espace-3)}
@@ -392,3 +395,41 @@
 @media (max-width:700px){
 .m-banc[data-m3d] .livre .note{display:none}
 }
+/* 30/11 (Mathias : « les visuels qu'on avait choisis ne sont pas mis ») : l'intérieur du livre montre
+   les doubles pages choisies (Kalbarri, New South Wales). Les pages « vos photos » ne les recouvrent
+   qu'une fois que le visiteur a mis ses photos. La couverture d'essai, elle, reste : c'est l'invitation. */
+.m-banc:not([data-perso]) .page-perso{display:none}
+/* Une page qui tourne ne montre jamais son dos à l'envers (Safari ne propage pas backface-visibility). */
+.m-banc .face>*{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+/* Au doigt, la couverture porte son bouton : « + Vos photos » en bas à gauche, à la place de la
+   marque (Mathias, 30/11). Toute la couverture reste touchable ; la pastille dit qu'elle l'est. */
+.m-banc .couv-ajout{display:none}
+@media (hover:none),(pointer:coarse){
+.m-banc .couv-marque{display:none}
+.m-banc .couv-ajout{display:inline-flex;align-items:center;gap:6px;pointer-events:auto;cursor:pointer;min-height:30px;padding:0 12px 0 4px;margin:0 0 -6px -4px;border-radius:999px;background:color-mix(in srgb,var(--m-couleur-papier-fond) 22%,transparent);-webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--m-couleur-papier-fond) 55%,transparent);color:var(--m-couleur-papier-fond);font:500 10px/1 var(--m-police-texte-famille),sans-serif;letter-spacing:.04em;text-transform:none;animation:ajout-souffle 2.4s ease-in-out infinite}
+.m-banc .couv-ajout b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--m-couleur-papier-fond);color:var(--m-couleur-papier-texte);font-weight:400;font-size:15px;line-height:1}
+.m-banc .couv-ajout .s-b,.m-banc[data-perso] .couv-ajout .s-a{display:none}
+.m-banc[data-perso] .couv-ajout .s-b{display:inline}
+.m-banc[data-perso] .couv-ajout{animation:none}
+.m-banc .couv-perso.clair .couv-ajout{background:color-mix(in srgb,var(--m-couleur-papier-texte) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--m-couleur-papier-texte) 35%,transparent);color:var(--m-couleur-papier-texte)}
+.m-banc .couv-perso.clair .couv-ajout b{background:var(--m-couleur-papier-texte);color:var(--m-couleur-papier-fond)}
+}
+@keyframes ajout-souffle{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){.m-banc .couv-ajout{animation:none}}
+/* 30/11 : tailles relues sur téléphone et ordinateur (Mathias : « des textes pas adaptés en taille »).
+   Rien sous 14 px pour une phrase qu'on doit lire ; les vignettes des portes lisibles à l'ordinateur. */
+.m-banc .moment .quoi{font-size:14px}
+.m-banc .promesses{font-size:var(--m-taille-base)}
+.m-banc .p-lien img{width:112px}
+.m-banc .porte .p-s{font-size:var(--m-taille-base)}
+@media (max-width:800px){
+.m-banc .p-lien img{width:60px}
+.m-banc .porte .p-s{font-size:var(--m-taille-petit)}
+}
+@media (max-width:700px){
+.m-banc .ouv .btn,.m-banc .ouv .lien{min-height:48px;font-size:var(--m-taille-bouton)}
+.m-banc .e2-s{font-size:var(--m-taille-petit)}
+.m-banc .mat-grille .mat-tete .chapo{font-size:var(--m-taille-base)}
+}
+/* Avant que le mouvement ne charge, le verso reste caché (Safari le montrait par-dessus la couverture). */
+.m-banc .verso{visibility:hidden}

@@ -84,14 +84,14 @@ export default async function Accueil({ apresOuverture }: { apresOuverture?: Rea
         <div className="scene-livre">
           <div className="livre">
             <div className="base" role="img" aria-label="Double page d’un numéro"><div className="face"><div className="page-perso plein perso"><img data-ph="5" data-emplacement="accueil.ouverture-6" src={photo(5)} style={{ objectPosition: PH[5].p }} alt="" /></div></div></div>
-            <div className="feuille f2"><div className="face recto"><div className="page-perso titre-photo perso"><div className="p-titre">Un été en Grèce</div><img data-ph="2" data-emplacement="accueil.ouverture-3" src={photo(2)} style={{ objectPosition: PH[2].p }} alt="" /><span className="p-leg">Page 3 · composée par l’atelier</span></div></div><div className="face verso"><div className="page-perso deux perso"><img data-ph="3" data-emplacement="accueil.ouverture-4" src={photo(3)} style={{ objectPosition: PH[3].p }} alt="" /><img data-ph="4" data-emplacement="accueil.ouverture-5" src={photo(4)} style={{ objectPosition: PH[4].p }} alt="" /></div></div></div>
+            <div className="feuille f2"><div className="face recto"><div className="page-perso titre-photo perso"><div className="p-titre">Un été en Grèce</div><img data-ph="2" data-emplacement="accueil.ouverture-3" src={photo(2)} style={{ objectPosition: PH[2].p }} alt="" /></div></div><div className="face verso"><div className="page-perso deux perso"><img data-ph="3" data-emplacement="accueil.ouverture-4" src={photo(3)} style={{ objectPosition: PH[3].p }} alt="" /><img data-ph="4" data-emplacement="accueil.ouverture-5" src={photo(4)} style={{ objectPosition: PH[4].p }} alt="" /></div></div></div>
             <div className="feuille f1"><div className="face recto">
               <ImageSite v={VV['accueil.couverture']} nom="accueil.couverture" className="on" fetchPriority="high" decoding="auto" alt="Couverture d’un numéro sur l’Australie" />
               <div className="couv-perso perso">
                 <label className="photo" htmlFor="f-photos" aria-label="Mettre vos photos sur la couverture"><img data-ph="0" data-emplacement="accueil.ouverture-1" src={photo(0)} style={{ objectPosition: PH[0].p }} alt="Votre photo de couverture" /></label>
                 <div className="couv-zone"><span className="couv-titre" id="couv-titre" contentEditable={true} suppressContentEditableWarning spellCheck="false" role="textbox" aria-label="Le titre de votre numéro">Un été en Grèce</span><span className="construit" aria-hidden="true"><i className="c1"></i><i className="c2"></i><i className="c3"></i><i className="v"></i><b>Corps 120 · approche −20</b></span></div>
 
-                <div className="couv-pied"><span>Bellajour</span><span>N°01</span></div>
+                <div className="couv-pied"><span className="couv-marque">Bellajour</span><label className="couv-ajout" htmlFor="f-photos"><b aria-hidden="true">+</b><span className="s-a">Vos photos</span><span className="s-b">Changer</span></label><span>N°01</span></div>
               </div>
             </div><div className="face verso"><div className="page-perso plein perso"><img data-ph="1" data-emplacement="accueil.ouverture-2" src={photo(1)} style={{ objectPosition: PH[1].p }} alt="" /></div></div></div>
             <i className="repere a"></i><i className="repere b"></i><i className="repere c"></i><i className="repere d"></i>
@@ -108,9 +108,13 @@ export default async function Accueil({ apresOuverture }: { apresOuverture?: Rea
       {/* 02 VOTRE VIE : la pile devient une année */}
       <section className="vie" id="vie" aria-label="La meilleure des collections, votre vie">
         <svg className="traits" data-n="5" data-seed="11" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <span className="titre seul mot m1">La meilleure</span>
-        <span className="titre seul mot m2">des collections,</span>
-        <span className="titre seul mot m3">votre vie.</span>
+        {/* Les mots dans un calque : l'entrée anime les mots, la sortie le calque (30/11 : deux
+            animations sur la même opacité faisaient revenir « La meilleure » sur la frise). */}
+        <div className="mots" aria-hidden="true">
+          <span className="titre seul mot m1">La meilleure</span>
+          <span className="titre seul mot m2">des collections,</span>
+          <span className="titre seul mot m3">votre vie.</span>
+        </div>
         <div className="vie-tete"><span className="lab sub">Une année entre les mains</span><h2 className="titre">Chaque moment a le sien.</h2></div>
         <div className="rail"><div className="piste">
           <figure className="moment"><ImageSite v={VV['accueil.couverture']} nom="accueil.couverture" className="cv" loading="lazy" alt="Numéro Australie" /><figcaption><i className="trait"></i><i className="pt"></i><span className="lab date">Février</span><span className="titre seul nom">Australie</span><span className="quoi sub">Le grand voyage</span></figcaption></figure>
