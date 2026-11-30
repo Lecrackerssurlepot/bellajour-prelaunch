@@ -685,7 +685,8 @@ export default function Visuels({
 
   const vus = useMemo(
     () =>
-      emplacements.map((e) => {
+      /* Ce que le site affiche d'abord ; ce qu'aucune page ne montre, à la fin (30/11). */
+      [...emplacements.filter((e) => !e.horsSite), ...emplacements.filter((e) => e.horsSite)].map((e) => {
         const lignes = rotationsDe(e)
         const fusion = fusionDe(e, brouillons)
         const table = { [e.nom]: fusion } as Record<string, Emplacement>
@@ -741,7 +742,7 @@ export default function Visuels({
           const defautActif = defauts.find((x) => x.valide)?.id ?? null
           const page = PAGE_DU_SITE[e.nom.split('.')[0]] ?? '/'
           return (
-            <li key={e.nom} className="vis-emplacement" id={e.nom}>
+            <li key={e.nom} className={`vis-emplacement${e.horsSite ? ' vis-emplacement--hors' : ''}`} id={e.nom}>
               <div className="vis-emp-tete">
                 <code className="vis-nom">{e.nom}</code>
                 <span className="vis-role">{e.role}</span>
@@ -751,6 +752,7 @@ export default function Visuels({
                   {e.optionnel ? <span>Peut rester vide</span> : null}
                   {e.provisoire ? <span>Défaut provisoire</span> : null}
                 </span>
+                {e.horsSite ? <p className="vis-hors">Pas affiché sur le site. {e.horsSite}</p> : null}
               </div>
 
               <div className="vis-emp-corps">

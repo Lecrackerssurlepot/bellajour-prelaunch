@@ -64,12 +64,15 @@ export type Emplacement = {
   /** L'emplacement peut ne rien montrer : la page sait s'en passer. */
   optionnel?: true
   provisoire?: boolean
+  /** Montré nulle part sur le site aujourd'hui : la raison, dite dans l'admin (30/11 : Mathias réglait
+      des visuels qu'aucune page n'affiche et croyait que l'admin montrait les mauvaises photos). */
+  horsSite?: string
   rotations: Rotation[]
 }
 
 export const MEDIA = {
   'accueil.hero': {
-    role: "Une photo d'exemple posée dans le livre de l'ouverture (avant celles du client)",
+    role: "La 3e petite photo de l'éventail, dans le bouton « Choisir mes photos » de l'essai",
     type: 'image',
     provisoire: true,
     defaut: {
@@ -79,7 +82,7 @@ export const MEDIA = {
     rotations: [],
   },
   'accueil.couverture': {
-    role: "La couverture qui s'ouvre, la première de la frise « une année »",
+    role: "Février dans la frise « Chaque moment a le sien » (Australie)",
     ratio: '210 / 297',
     type: 'image',
     provisoire: true,
@@ -91,6 +94,7 @@ export const MEDIA = {
   },
   'accueil.essai': {
     role: "La photo de l'essai photos (entre l'ouverture et l'accueil)",
+    horsSite: "Aucune page ne l'affiche : l'essai photos montre la couverture du magazine qui s'ouvre (accueil.ouverture-1).",
     type: 'image',
     provisoire: true,
     defaut: {
@@ -101,6 +105,7 @@ export const MEDIA = {
   },
   'accueil.reseaux': {
     role: 'Le numéro raconté sur les réseaux',
+    horsSite: "Aucune page ne l'affiche depuis la charte V2.",
     type: 'image',
     provisoire: true,
     defaut: {
@@ -110,7 +115,7 @@ export const MEDIA = {
     rotations: [],
   },
   'accueil.couverture-2': {
-    role: "La deuxième couverture de l'ouverture et de la frise (mai)",
+    role: "Mai dans la frise « Chaque moment a le sien » (Sicile)",
     ratio: '210 / 297',
     type: 'image',
     provisoire: true,
@@ -121,7 +126,7 @@ export const MEDIA = {
     rotations: [],
   },
   'accueil.couverture-3': {
-    role: "La troisième couverture de l'ouverture et de la frise (juillet)",
+    role: "Juillet dans la frise « Chaque moment a le sien » (Côte d'Azur)",
     ratio: '210 / 297',
     type: 'image',
     provisoire: true,
@@ -132,7 +137,7 @@ export const MEDIA = {
     rotations: [],
   },
   'accueil.couverture-4': {
-    role: "La quatrième couverture de l'ouverture et de la frise (octobre)",
+    role: "Octobre dans la frise « Chaque moment a le sien » (Rio)",
     ratio: '210 / 297',
     type: 'image',
     provisoire: true,
@@ -143,7 +148,7 @@ export const MEDIA = {
     rotations: [],
   },
   'accueil.couverture-5': {
-    role: "La cinquième couverture de l'ouverture et de la frise (décembre)",
+    role: "Décembre dans la frise « Chaque moment a le sien » (Mon année)",
     ratio: '210 / 297',
     type: 'image',
     provisoire: true,
@@ -154,7 +159,7 @@ export const MEDIA = {
     rotations: [],
   },
   'accueil.double-page-1': {
-    role: "La double page sous la couverture qui s'ouvre",
+    role: "Le magazine qui s'ouvre : la double page suivante (« Page après page »)",
     ratio: '1400 / 990',
     type: 'image',
     provisoire: true,
@@ -166,7 +171,7 @@ export const MEDIA = {
     rotations: [],
   },
   'accueil.double-page-2': {
-    role: "La double page qui se tourne ensuite",
+    role: "Le magazine qui s'ouvre : la première double page (« Ouvrez-le »)",
     ratio: '1400 / 990',
     type: 'image',
     provisoire: true,
@@ -179,6 +184,7 @@ export const MEDIA = {
   },
   'accueil.photo-exemple': {
     role: "Une photo d'exemple de l'essai (avant celles du client)",
+    horsSite: "Aucune page ne l'affiche : les photos d'exemple sont accueil.ouverture-1 à 6.",
     type: 'image',
     provisoire: true,
     defaut: {
@@ -202,6 +208,7 @@ export const MEDIA = {
   },
   'accueil.ouverture-2': {
     role: "Le magazine qui s'ouvre : la page 2, en pleine page",
+    horsSite: "Caché tant que le client n'a pas mis ses photos, puis remplacé par les siennes : on voit les doubles pages accueil.double-page-1 et 2.",
     ratio: '210 / 297',
     type: 'image',
     sansTelephone: true,
@@ -215,6 +222,7 @@ export const MEDIA = {
   },
   'accueil.ouverture-3': {
     role: "Le magazine qui s'ouvre : la page 3, la photo sous le titre",
+    horsSite: "Caché tant que le client n'a pas mis ses photos, puis remplacé par les siennes : on voit les doubles pages accueil.double-page-1 et 2.",
     type: 'image',
     sansTelephone: true,
     provisoire: true,
@@ -227,6 +235,7 @@ export const MEDIA = {
   },
   'accueil.ouverture-4': {
     role: "Le magazine qui s'ouvre : la page 4, photo de gauche",
+    horsSite: "Caché tant que le client n'a pas mis ses photos, puis remplacé par les siennes : on voit les doubles pages accueil.double-page-1 et 2.",
     type: 'image',
     sansTelephone: true,
     provisoire: true,
@@ -239,6 +248,7 @@ export const MEDIA = {
   },
   'accueil.ouverture-5': {
     role: "Le magazine qui s'ouvre : la page 4, photo de droite",
+    horsSite: "Caché tant que le client n'a pas mis ses photos, puis remplacé par les siennes : on voit les doubles pages accueil.double-page-1 et 2.",
     type: 'image',
     sansTelephone: true,
     provisoire: true,
@@ -251,6 +261,7 @@ export const MEDIA = {
   },
   'accueil.ouverture-6': {
     role: "Le magazine qui s'ouvre : la page 5, en pleine page",
+    horsSite: "Caché tant que le client n'a pas mis ses photos, puis remplacé par les siennes : on voit les doubles pages accueil.double-page-1 et 2.",
     ratio: '210 / 297',
     type: 'image',
     sansTelephone: true,
@@ -338,6 +349,7 @@ export const MEDIA = {
   },
   'magazine.video': {
     role: 'La vidéo du magazine (verticale)',
+    horsSite: "Aucune page ne l'affiche depuis la charte V2.",
     ratio: '9 / 16',
     type: 'video',
     provisoire: true,
@@ -350,6 +362,7 @@ export const MEDIA = {
   },
   'composer.modele': {
     role: 'Le numéro modèle montré au début de Composer',
+    horsSite: "Aucune page ne l'affiche depuis la charte V2.",
     type: 'image',
     provisoire: true,
     defaut: {
@@ -371,6 +384,7 @@ export const MEDIA = {
   },
   'groupes.brochure': {
     role: 'La brochure de la page Pour les groupes',
+    horsSite: "Aucune page ne l'affiche depuis la charte V2.",
     type: 'image',
     provisoire: true,
     defaut: {
