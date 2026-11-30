@@ -12,6 +12,10 @@
 
 **Logo vectoriel : fait le 25/11.** Source : le PNG blanc de Procreate (`brand/assets/logo/source-procreate-blanc.png`, 3508 × 2480). Tracé par potrace en `brand/assets/logo/bellajour.svg` (27 Ko, couleur `currentColor`), copié en `public/images/v2/ui/logo-bellajour.svg`. Le pinceau gris de l'original devient de l'encre pleine : un vectoriel n'a pas de demi-teinte. Les `.webp` actuels restent jusqu'à la phase 4. La version bleue n'est pas reprise.
 
+## Le pack à donner (30/11)
+
+`brand/assets/logo/pack/` : le logo et le « b » seul, **noir `#111111` et blanc `#ffffff` seulement**, en SVG, en PNG transparents (4000 et 1200 px, b à 1024 px) et sur fond plein. Régénéré par `node brand/scripts/pack-logo.mjs` depuis `bellajour.svg`. C'est ce qu'on envoie à Louis, à un imprimeur ou à un partenaire ; jamais un ancien fichier de `public/`.
+
 ## Tailles et protection (proposées)
 
 - **Taille d'en-tête** : 74 × 52 px (banc).
