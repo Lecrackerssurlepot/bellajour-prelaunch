@@ -1,0 +1,12 @@
+Bellajour : le logo, noir et blanc
+
+Noir : #111111   Blanc : #ffffff
+Aucune autre couleur. Jamais déformé, incliné, ombré ni contouré.
+Garder autour un vide d'au moins un quart de sa hauteur.
+Taille minimale : 48 px de large à l'écran, 15 mm à l'impression.
+
+bellajour-noir.svg / bellajour-blanc.svg      vectoriel, pour tout (impression, Canva, Figma)
+bellajour-*-4000px.png                         grand, fond transparent
+bellajour-*-1200px.png                         moyen, fond transparent
+bellajour-noir-sur-blanc.png / blanc-sur-noir  sur fond plein (Word, PowerPoint)
+monogramme-b-*                                  le « b » seul : avatar, tampon, petit format
