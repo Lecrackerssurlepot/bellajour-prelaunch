@@ -89,8 +89,13 @@ export const VISEES_MAX = 5000;
  * `derniere` (lot E, 13/11) : `true` = la DERNIÈRE de `planches` est la page gauche seule de la fin (format d'après le lot E ; tout
  * magazine neuf l'a). Absente : un magazine d'AVANT, dont la dernière planche est une planche comme les autres ; on le lit tel quel,
  * et l'éditeur lui ajoute la planche manquante à l'ouverture (`avecDerniere`). Jamais écrite à `false`.
+ *
+ * `couverturesProposees` (C22, 30/11) : les AUTRES couvertures, jamais l'active, `PROPOSITIONS_COUVERTURE_MAX` au plus, écrite seulement
+ * quand il y en a une (jamais `undefined`, jamais vide). Elles ne comptent NULLE PART tant qu'on ne les a pas choisies : ni dans l'usage
+ * des photos (`utilisations`), ni dans M-10, ni dans l'export (IDML, PDF). Une proposition qui ne se relit pas est écartée à la lecture
+ * (`couverturesProposeesDe`, sauvegarde.ts) : elle ne fait jamais refuser le magazine. Tout lecteur passe par cette fonction.
  */
-export type Magazine = { version: 1; id: string; titre: string; planches: Planche[]; creeLe: string; modifieLe: string; tri?: TriMagazine; style?: StyleMagazine; couverture?: Couverture; derniere?: true };
+export type Magazine = { version: 1; id: string; titre: string; planches: Planche[]; creeLe: string; modifieLe: string; tri?: TriMagazine; style?: StyleMagazine; couverture?: Couverture; couverturesProposees?: Couverture[]; derniere?: true };
 
 /* ─────────────────────────── Les pages seules : la première et la dernière ─────────────────────────── */
 
@@ -516,7 +521,8 @@ export function ecrireTexte(m: Magazine, ref: RefCadre, texte: Partial<TexteCadr
 }
 
 /** Combien de fois chaque photo est posée dans le magazine (badge « utilisée ×n »). La couverture compte (lot B) : sa
- *  photo sort des « libres » et des propositions de l'intérieur, et n'y revient qu'en écho voulu (×2). */
+ *  photo sort des « libres » et des propositions de l'intérieur, et n'y revient qu'en écho voulu (×2). Les couvertures
+ *  PROPOSÉES (C22) ne comptent pas : une photo n'est prise qu'une fois sa couverture choisie. */
 export function utilisations(m: Magazine): Map<string, number> {
   const compte = new Map<string, number>();
   for (const p of m.planches) {

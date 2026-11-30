@@ -61,7 +61,8 @@ export function fondreChapitresMinuscules(P: ReadonlyMap<string, Ph>, cand: read
   }
 }
 import { templateParId, type Magazine } from "../magazine";
-import type { Decision, EntreeCompo, EtatPhoto, IssueCompo, PhotoChoisie, ResultatCompo } from "./types";
+import type { Decision, EntreeCompo, EtatPhoto, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
+import { gabaritDuModele } from "../couverture";
 
 export * from "./types";
 export * from "./releve";
@@ -202,9 +203,13 @@ export function composer(e0: EntreeCompo): ResultatCompo {
   const parLieux = fiche.theme === "road_trip" || (!fiche.theme && e.voyage?.type === "road_trip");
   /* v2 (V2-TXT-03) : le titre du client d'abord (le seul texte qu'on n'invente pas), puis le pays lu, puis le nom du projet */
   const motTitre = (e.v2 ? (fiche.titreClient ?? "").trim() || (fiche.pays ?? "").trim() : "") || (e.voyage?.pays ?? "").trim() || e.titre.trim();
+  /* C22 (30/11) : le modèle de couverture préféré à la commande met son gabarit en tête de la première proposition (lecture de l'atelier,
+     à confirmer par Mathias) ; inconnu, « aucune » ou absent : rien ne change */
+  const gabaritModele = gabaritDuModele(e.modeleCouverture);
+  if (gabaritModele) journal.push({ quoi: "couverture", ou: "modèle du client", detail: `« ${String(e.modeleCouverture).trim()} » : ${gabaritModele} en tête de la première proposition (lecture de l'atelier, à confirmer)`, regles: ["C22"] });
   const t = construireTrame({
     P, cand, chapNom: chap.nom, chapFiche: chap.fiche, parLieux, lieux: lieux ? { chapitres: lieux.chapitres, ancre: lieux.ancre } : null,
-    fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null,
+    fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele,
     v2: e.v2 && selV2 ? { reglages: e.v2, profil: PARAMETRES_PROFIL[profil], groupe: selV2.groupe, ordreDeSortie: selV2.ordreDeSortie, stylise: fiche.ambiance === "stylise" } : null,
   }, journal);
 
@@ -258,6 +263,17 @@ export function composer(e0: EntreeCompo): ResultatCompo {
   const compte: Record<EtatPhoto, number> = { posee: 0, couverture: 0, reserve: 0, ecartee: 0 };
   for (const p of photos) compte[p.etat]++;
   const premiere = t.propositions[0];
+  /* C22 : chaque proposition de la trame, ce que la pose en a fait (même ordre : `pose.couvertures[i]` vient de `t.propositions[i]`) */
+  const proposees = pose.magazine.couverturesProposees ?? [];
+  const propositionsCouverture: PropositionCouvertureCompo[] = pose.couvertures.map((c, i) => {
+    const tp = t.propositions[i];
+    const k = c.couverture ? proposees.indexOf(c.couverture) : -1;
+    const place: PropositionCouvertureCompo["place"] = !c.couverture ? "retiree" : c.couverture === pose.magazine.couverture ? "active" : "proposee";
+    /* les photos que la pose a vraiment prises (une proposition reposée pour un gabarit neuf a pu laisser une photo de 4e) */
+    const surFace = (f: string) => c.photos.filter((b) => b.role === f).map((b) => b.id);
+    const raison = [tp?.raison ?? "", c.ajustee ?? ""].filter(Boolean).join(" ; ");
+    return { type: c.type, gabarit: c.gabarit, raison, place, ...(place === "proposee" && k >= 0 ? { index: k } : {}), premiere: c.couverture ? surFace("premiere") : tp?.premiere ?? [], quatrieme: c.couverture ? surFace("quatrieme") : tp?.quatrieme ?? [] };
+  });
   return {
     jet, pages: pagesCompo, taille: tt.taille, origineTaille: tt.origine,
     ajustement: t.ajustement ? { ...t.ajustement, phrase: phraseAjustement(t.ajustement.demandee, t.ajustement.obtenue, t.ajustement.photos) } : null,
@@ -266,6 +282,7 @@ export function composer(e0: EntreeCompo): ResultatCompo {
     ...(e.v2 ? { version: 2 as const, doubles: t.doubles, paires: t.paires } : {}),
     ...(e.v2?.recadrage && e.v2.recadrage !== "aucun" ? { zones: Object.fromEntries([...P.values()].filter((x) => x.v2?.zone21).map((x) => [x.id, { coeur: x.v2!.zone21!.coeur ?? x.v2!.zone21!.zone, air: x.v2!.zone21!.zone, toutLeCadre: x.v2!.zone21!.toutLeCadre, recadrable: !!x.v2!.recadrable, conseil: x.v2!.conseil ?? null, ...(x.v2!.proteges ? { proteges: x.v2!.proteges.raison } : {}) }])) } : {}),
     couverture: pose.magazine.couverture && premiere ? { premiere: premiere.premiere, quatrieme: premiere.quatrieme ?? [] } : null,
+    propositionsCouverture,
   };
 }
 

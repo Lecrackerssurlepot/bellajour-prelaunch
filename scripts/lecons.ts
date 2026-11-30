@@ -30,7 +30,8 @@ async function main(): Promise<void> {
     throw new Error(`${error.code} ${error.message}`);
   }
   const l = (data ?? []) as Ligne[];
-  const { count } = await sb.from("mep_instantanes").select("id", { count: "exact" }).limit(0);
+  /* 30/11 : les traces d'analyse (clé « trace:… », `scripts/expliquer-composition.ts`) vivent dans la même table : comptées à part */
+  const { count } = await sb.from("mep_instantanes").select("id", { count: "exact" }).not("cle", "like", "trace:%").limit(0);
   console.log(`\n${l.length} leçon(s)${depuis ? ` depuis le ${depuis}` : ""}${cle ? ` pour ${cle}` : ""} · ${count ?? 0} instantané(s)\n`);
 
   /* G6 : le temps par magazine, de l'ouverture au dernier export */

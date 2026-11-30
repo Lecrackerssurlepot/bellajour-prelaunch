@@ -449,3 +449,63 @@ export function nombresDuGabarit(templateId: string): { photos: number; textes: 
 
 /** Le recadrage neutre (un cadre vide, une photo posée). */
 export const RECADRAGE_COUVERTURE_NEUTRE: Recadrage = { zoom: 1, dx: 0, dy: 0 };
+
+/* ─────────────────────────── C22 : les couvertures proposées et le modèle du client ─────────────────────────── */
+
+/**
+ * C22 (30/11) : combien de couvertures PROPOSÉES le magazine garde au plus, à côté de l'active (`Magazine.couverturesProposees`).
+ * Le compositeur en prépare trois en tout (l'active et deux autres) ; la borne de lecture en admet trois.
+ */
+export const PROPOSITIONS_COUVERTURE_MAX = 3;
+
+/** L'ordre du banc du tunnel (P-19) : les trois gabarits que le compositeur essaie, dans cet ordre, quand le client n'a pas de modèle. */
+export const GABARITS_DU_BANC: readonly string[] = ["CV-01", "CV-03", "CV-04"];
+
+/**
+ * C22 : le MODÈLE que le client a préféré à la commande (`numeros.modele_couverture`, les ids de `composer/coverModels.ts`) → le gabarit
+ * de couverture le plus proche. **LECTURE DE L'ATELIER, À CONFIRMER PAR MATHIAS** (30/11) : rien ici n'a été validé à l'œil. Un modèle
+ * inconnu, « aucune » ou vide ne donne rien : la composition garde l'ordre du banc.
+ */
+export const GABARIT_DU_MODELE: Readonly<Record<string, string>> = {
+  aussie: "CV-08",
+  "mon-annee": "CV-07",
+  sicile: "CV-11",
+  "this-night": "CV-08",
+  "the-boys": "CV-06",
+  lisbonne: "CV-01",
+  "cote-azur": "CV-06",
+  "aussie-ville": "CV-01",
+  "thats-life": "CV-07",
+};
+
+/** Le gabarit du modèle du client, ou null (inconnu, « aucune », vide, ou un gabarit qui n'existe pas). */
+export function gabaritDuModele(modele: unknown): string | null {
+  if (typeof modele !== "string") return null;
+  const cle = modele.trim();
+  if (!cle || !Object.prototype.hasOwnProperty.call(GABARIT_DU_MODELE, cle)) return null;
+  const id = GABARIT_DU_MODELE[cle];
+  return gabaritCouverture(id) ? id : null;
+}
+
+/** Combien de cadres PHOTO un gabarit porte sur une face. */
+export const cadresPhotoSurFace = (g: GabaritCouverture, face: FacePosee): number => cadresPhotoCouverture(g).filter((c) => c.face === face).length;
+
+/** L'ordre dans lequel essayer les gabarits : celui du modèle d'abord (s'il y en a un), puis le banc, sans doublon. */
+export function ordreGabaritsProposes(gabaritModele: string | null): string[] {
+  return [...new Set([...(gabaritModele && gabaritCouverture(gabaritModele) ? [gabaritModele] : []), ...GABARITS_DU_BANC])];
+}
+
+/** La liste n° k de gabarits préférés : l'ordre tourné de k crans, pour que chaque proposition ait une tête différente. */
+export function gabaritsTournes(ordre: readonly string[], k: number): string[] {
+  const n = ordre.length;
+  if (!n) return [];
+  const d = ((k % n) + n) % n;
+  return [...ordre.slice(d), ...ordre.slice(0, d)];
+}
+
+/** Une couverture SANS ce qui appartient au magazine plutôt qu'à elle : les pages et le dos saisis restent sur l'active. */
+export function sansReglagesDuMagazine(c: Couverture): Couverture {
+  const { pages: _p, dosMm: _d, ...reste } = c;
+  void _p; void _d;
+  return reste;
+}

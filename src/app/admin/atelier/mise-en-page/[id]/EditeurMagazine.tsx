@@ -19,6 +19,7 @@ import { Palette } from "./Palette";
 import { useSauvegarde, type CleSauvegarde } from "./sauvegardeClient";
 import Scene from "./Scene";
 import SceneCouverture, { BandeCouverture, RangeeCouverture } from "./SceneCouverture";
+import { CouverturesProposees } from "./CouverturesProposees";
 import { ID_COUVERTURE } from "@/lib/mise-en-page/couverture";
 import { clavierTri } from "./triEcran";
 import Confrontation, { clavierConfrontation } from "./Hesitation";
@@ -395,8 +396,9 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
         <Bandeaux projet={projet} sv={sv} collecteOuverte={collecteOuverte} prendreSaVersion={prendreSaVersion} garderLaMienne={garderLaMienne} />
         <div className={`ed-corps${ui.grand ? " ed-corps--grand" : ""}${ui.confronter && !ui.grand ? " ed-corps--conf" : ""}`}>
           <Panneau />
-          <div className="ed-centre" onPointerDown={() => { if (ui.zone !== "planche") majUi({ zone: "planche" }); }}>
+          <div className={`ed-centre${surCouverture ? " ed-centre--couv" : ""}`} onPointerDown={() => { if (ui.zone !== "planche") majUi({ zone: "planche" }); }}>
             {surCouverture ? <SceneCouverture /> : <Scene />}
+            {surCouverture ? <CouverturesProposees /> : null}
             {surCouverture ? <BandeCouverture /> : <Bande />}
             <CheminDeFer />
             {ui.rangee && !d && !ro ? (surCouverture ? <RangeeCouverture /> : planche ? <Rangee key={`${planche.id}|${ui.rangee}`} pl={planche} cible={ui.rangee} /> : null) : null}

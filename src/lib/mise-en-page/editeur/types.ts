@@ -166,7 +166,11 @@ export type FinitionMep = "gloss" | "matte";
 export type Projet = {
   nom: string; source: SourceMep; nbPagesCible: number | null; finition: FinitionMep | null;
   /** 18/11 (page Analyse, M-25) : ce que le questionnaire de /composer a déjà dit (dossier seulement) : jamais redemandé. */
-  dossier?: { occasion: string | null; histoire: string | null; titre: string | null };
+  dossier?: {
+    occasion: string | null; histoire: string | null; titre: string | null;
+    /** C22 (30/11) : le modèle de couverture préféré à la commande (`numeros.modele_couverture`), lu tel quel ; absent d'un écran d'avant. */
+    modeleCouverture?: string | null;
+  };
 };
 
 export type EntreeHistorique = { libelle: string; avant: Magazine; apres: Magazine; plancheId: string };
@@ -278,6 +282,12 @@ export type GesteModifiant =
   | { type: "pagesCouverture"; pages: number | null; confirme?: boolean }
   /** Lot E : la largeur du dos saisie à la main (mm) ; `null` l'efface, le calcul reprend. */
   | { type: "dosCouverture"; dosMm: number | null; confirme?: boolean }
+  /** C22 : CHOISIR la couverture proposée n° `index` (dans `couverturesProposeesDe`) : elle échange sa place avec l'active. */
+  | { type: "choisirCouvertureProposee"; index: number; confirme?: boolean }
+  /** C22 : RETIRER la couverture proposée n° `index`. */
+  | { type: "retirerCouvertureProposee"; index: number; confirme?: boolean }
+  /** C22 : FABRIQUER les propositions (photos de la couverture active, sinon les étiquetées « couverture » ; le modèle du client en tête). */
+  | { type: "proposerCouvertures"; confirme?: boolean }
   /** Lot E : le PREMIER JET (un magazine composé hors de l'éditeur, premierJet.ts) chargé sur les photos importées, reliées par leur nom de fichier. Une seule entrée d'historique : Annuler le défait. */
   | { type: "chargerPremierJet"; jet: PremierJet; confirme?: boolean }
   /** Lot G : le fond de couleur d'une page (`gauche`, `droite`) ou de la double entière (`double`) ; `null` le retire. */
@@ -384,6 +394,8 @@ export type OpPlan =
   | "miroir" | "placerCadre" | "ajusterCadre" | "calque" | "poserLibre" | "retirerCadres" | "deplacerCadres" | "styler"
   /* lot B : la couverture */
   | "couvPoser" | "couvRetirer" | "couvEchanger" | "couvGabarit" | "couvPages" | "couvDos"
+  /* C22 : les couvertures proposées */
+  | "couvChoisirProposee" | "couvRetirerProposee" | "couvProposer"
   /* lot E : le premier jet */
   | "chargerPremierJet"
   /* lot G : les couleurs libres */

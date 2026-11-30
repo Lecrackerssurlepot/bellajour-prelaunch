@@ -197,6 +197,22 @@ function CadreCouv({ f, W, fantome, sous }: { f: CadreCouvertureEcran & CadrePho
   );
 }
 
+/** Le style d'un texte de la couverture (position, corps, police, couleur) ; `plancher` = le corps minimal en px (6 à l'écran, 0 pour une vignette). */
+export function styleTexteCouv(f: CadreCouvertureEcran & { role: "titre" | "texte" | "legende"; repeter: number }, W: number, plancher: number): React.CSSProperties {
+  const ts = f.style;
+  const corps = (pt: number): string => (plancher > 0 ? `max(${plancher}px, ${((pt * 25.4) / 72 / W) * 100}cqw)` : `${((pt * 25.4) / 72 / W) * 100}cqw`);
+  return {
+    left: pc(f.x, W), top: pc(f.y, PAGE_H), width: pc(f.l, W), height: pc(f.h, PAGE_H),
+    ...(ts
+      ? {
+          fontFamily: `var(${ts.police.variable}), var(--m-police-texte-famille)`, fontWeight: ts.graisse, lineHeight: ts.interligne,
+          fontSize: corps(ts.corps), color: ts.role ? `var(--mep-r-${classeRole(ts.role)})` : ts.couleur,
+          textTransform: ts.capitales ? ("uppercase" as const) : ("none" as const), ...(ts.approche ? { letterSpacing: `${ts.approche}em` } : {}),
+        }
+      : { fontSize: corps(f.taille), fontWeight: f.gras ? 700 : 400, ...(f.teinte ? { color: cssDeCouleur(f.teinte) } : f.blanc ? { color: "#fff" } : {}) }),
+  };
+}
+
 /* ─── un texte de la couverture : le mot-titre se dessine au corps calculé, le motif ligne à ligne ─── */
 function TexteCouv({ f, W, fantome, sous }: { f: CadreCouvertureEcran & { role: "titre" | "texte" | "legende"; repeter: number }; W: number; fantome: boolean; sous?: boolean }) {
   const { etat, envoyer, lectureSeule: ro } = useEd();
@@ -206,17 +222,7 @@ function TexteCouv({ f, W, fantome, sous }: { f: CadreCouvertureEcran & { role: 
   /* lot C : sous un style, la couverture parle la langue du magazine (R-T-23) : la police de la paire, le corps calculé sur ses chasses,
      les capitales, l'approche et la couleur du rôle ; sans style, Arial et le rendu d'avant. */
   const ts = f.style;
-  const style: React.CSSProperties = {
-    left: pc(f.x, W), top: pc(f.y, PAGE_H), width: pc(f.l, W), height: pc(f.h, PAGE_H),
-    ...(ts
-      ? {
-          fontFamily: `var(${ts.police.variable}), var(--m-police-texte-famille)`, fontWeight: ts.graisse, lineHeight: ts.interligne,
-          fontSize: `max(6px, ${((ts.corps * 25.4) / 72 / W) * 100}cqw)`, color: ts.role ? `var(--mep-r-${classeRole(ts.role)})` : ts.couleur,
-          textTransform: ts.capitales ? ("uppercase" as const) : ("none" as const), ...(ts.approche ? { letterSpacing: `${ts.approche}em` } : {}),
-        }
-      : { fontSize: `max(6px, ${((f.taille * 25.4) / 72 / W) * 100}cqw)`, fontWeight: f.gras ? 700 : 400, ...(f.teinte ? { color: cssDeCouleur(f.teinte) } : f.blanc ? { color: "#fff" } : {}) }),
-    ...(sous ? { opacity: 0 } : {}),
-  };
+  const style: React.CSSProperties = { ...styleTexteCouv(f, W, 6), ...(sous ? { opacity: 0 } : {}) };
   const enEdition = !fantome && !!etat.texte && memeRef(etat.texte.ref, ref);
   if (enEdition) {
     /* lot G : sous le texte qu'on écrit, sa couleur (le mot-titre à l'encre sur un ciel clair, par exemple) */

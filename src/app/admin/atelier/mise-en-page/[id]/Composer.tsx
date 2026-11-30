@@ -19,13 +19,15 @@ import { VueAnalyse } from "./Analyse";
 import { completerLecture, estimerComplement } from "./completerClient";
 import { envoyerEcarts } from "./leconsClient";
 import { cadresPhotoCouverture, gabaritCouverture } from "@/lib/mise-en-page/couverture";
+import { couverturesProposeesDe } from "@/lib/mise-en-page/sauvegarde";
+import { traceDe } from "@/lib/mise-en-page/compositeur/trace";
 import { cls, pluriel, useEd, type Adresse } from "./contexte";
 import { vignetteDe } from "./images";
 import { garderLectureIA } from "./lectureIAClient";
 import { mesurerManquantes } from "./mesuresClient";
 import { chargerImages, composerPlanche, controlerImages, imageRegard, lirePlanche, regarder } from "./lireLesPhotosClient";
 import {
-  charger, empreinte, garder, garderLuminances, lireLieux, lireVoyage, luminance, luminancesGardees, plancheLieux, useGarde,
+  charger, empreinte, envoyerTrace, garder, garderLuminances, lireLieux, lireVoyage, luminance, luminancesGardees, plancheLieux, useGarde,
   type AutreTaille, type Garde, type Proposition,
 } from "./composerClient";
 
@@ -94,6 +96,24 @@ function composerLocal(e: EtatEditeur, fiche: Fiche, luminances: ReadonlyMap<str
   return composerSur(entreeLocale(e, fiche, luminances, couverture, marques, x));
 }
 
+/** La même composition, avec l'entrée qui l'a produite (la trace de l'analyse en a besoin). */
+function composerAvecEntree(e: EtatEditeur, fiche: Fiche, luminances: ReadonlyMap<string, Luminance> | undefined, couverture: { premiere: string[]; quatrieme: string[] } | null,
+  marques: { coeurs: string[]; gardees: string[] }, x: Extra = {}): { issue: IssueCompo; entree: EntreeCompo } {
+  const entree = entreeLocale(e, fiche, luminances, couverture, marques, x);
+  return { issue: composerSur(entree), entree };
+}
+
+/** 30/11 : la trace d'une composition aboutie part en base (pourquoi chaque photo est posée ou laissée). Jamais d'exception, jamais rien
+ *  à l'écran : composer ne dépend pas d'elle, un échec se dit en console. */
+function tracer(cle: string | undefined, r: ResultatCompo, entree: EntreeCompo, e: EtatEditeur, dollars: number): void {
+  if (!cle) return;
+  try {
+    void envoyerTrace(cle, traceDe(r, entree, { versionRegles: versionReglesEcran(), quand: QUAND(), mesures: e.lecture.mesures ?? {}, dollars }));
+  } catch (err) {
+    console.warn("[trace] non fabriquée", (err as Error)?.message);
+  }
+}
+
 function entreeLocale(e: EtatEditeur, fiche: Fiche, luminances: ReadonlyMap<string, Luminance> | undefined, couverture: { premiere: string[]; quatrieme: string[] } | null,
   marques: { coeurs: string[]; gardees: string[] }, x: Extra = {}): EntreeCompo {
   const t = triDe(e.magazine);
@@ -103,6 +123,8 @@ function entreeLocale(e: EtatEditeur, fiche: Fiche, luminances: ReadonlyMap<stri
     /* E (18/11) : le titre de page 1 est le nom du projet, jamais un nom par défaut de l'outil */
     titre: titreImprimable(e.projet?.nom), quand: QUAND(),
     ...(luminances ? { luminances } : {}), couverture,
+    /* C22 : le modèle de couverture choisi à la commande : la première couverture proposée part de lui */
+    modeleCouverture: e.projet?.dossier?.modeleCouverture ?? null,
     marques,
     douteuse: s.suspecte ? { photos: s.douteuses, toute: s.toute, raison: s.raisons.join(", ") } : null,
     pagesCommandees: e.projet?.nbPagesCible ?? null,
@@ -420,11 +442,12 @@ function Feuille({ fermer }: { fermer: () => void }) {
     }));
     if (cleProjet) garderLuminances(cleProjet, lums);
     const marques = marquesAtelier(etatRef.current, garde.proposition);
-    const issue = composerLocal(etatRef.current, fiche, lums, null, marques, extra);
+    const { issue, entree: entreeCompo } = composerAvecEntree(etatRef.current, fiche, lums, null, marques, extra);
     arret.current = null;
     setPaye(dollars);
     if (!issue.ok) { setPhase({ type: "erreur", phrase: issue.phrase, cause: issue.cause, geste: issue.geste, technique: issue.technique }); return; }
     const r = issue.r;
+    tracer(cleProjet, r, entreeCompo, etatRef.current, dollars);
     etapes.composition = { etat: "fait", note: `${r.pages} pages` };
     maj();
     const autres = composerAutres(etatRef.current, fiche, r, lums, marques, extra);
@@ -463,7 +486,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
   const vue = useMemo(() => {
     const lums = luminancesGardees(cleProjet);
     const e = entreeLocale(etat, JSON.parse(cleFiche) as Fiche, lums, null, JSON.parse(cleMarques) as { coeurs: string[]; gardees: string[] }, { corrections, lieux: repLieux });
-    return { entree: appliquerCorrections(e), iaLue: new Map(e.photos.map((x) => [x.id, x.ia])), issue: composerSur(e) };
+    return { entree: appliquerCorrections(e), brute: e, iaLue: new Map(e.photos.map((x) => [x.id, x.ia])), issue: composerSur(e) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etat.catalogue, etat.lecture, etat.lectureIA, ecarteesC, cleFiche, cleMarques, corrections, repLieux, cleProjet]);
   const corriger = (c: CorrectionsAtelier) => { setCorrections(c); if (cleProjet) void garder(cleProjet, { ...garde, fiche: ficheSaisie(), corrections: c, lieux: repLieux }); };
@@ -477,6 +500,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
       const p = garde.proposition;
       const neuve = !p || p.empreinteJet !== empreinte(r.jet.magazine.planches);
       if (neuve) {
+        tracer(cleProjet, r, vue.brute, etat, p?.dollars ?? 0);
         if (touche(etat)) { setConfirmer({ r, dollars: p?.dollars ?? 0, autres: p?.autres ?? [], marques: marquesC }); return; }
         charger_(r, p?.dollars ?? 0, p?.autres ?? [], marquesC);
       }
@@ -607,9 +631,14 @@ export function BandeauProposition() {
   const tenterSansDoublon = (): string | null => {
     if (!faces) return null;
     const m = marquesAtelier(etat, p);
-    const x = composerLocal(etat, ficheDe(), luminancesGardees(cleProjet), faces, m, extra);
+    const { issue: x, entree } = composerAvecEntree(etat, ficheDe(), luminancesGardees(cleProjet), faces, m, extra);
     if (!x.ok) return x.phrase;
-    const jet = { ...x.r.jet, magazine: { ...x.r.jet.magazine, couverture: etat.magazine.couverture } };
+    tracer(cleProjet, x.r, entree, etat, p?.dollars ?? 0);
+    /* C22 : la couverture ET ses propositions restent celles de l'écran (celles du compositeur ne remplacent jamais ce que l'atelier a choisi) */
+    const { couverturesProposees: _autres, ...sansPropositions } = x.r.jet.magazine;
+    void _autres;
+    const gardees = couverturesProposeesDe(etat.magazine);
+    const jet = { ...x.r.jet, magazine: { ...sansPropositions, couverture: etat.magazine.couverture, ...(gardees.length ? { couverturesProposees: gardees } : {}) } };
     envoyer({ type: "chargerPremierJet", jet });
     if (cleProjet) void garder(cleProjet, { ...garde, proposition: { ...resumer(x.r, p?.dollars ?? 0, p?.autres ?? [], m, extra, garde.fiche) } });
     return null;
@@ -619,9 +648,10 @@ export function BandeauProposition() {
   const autreTaille = (a: AutreTaille) => {
     setConfirmer(null);
     const m = marquesAtelier(etat, p);
-    const x = composerLocal(etat, ficheDe(a.taille), luminancesGardees(cleProjet), null, m, extra);
+    const { issue: x, entree } = composerAvecEntree(etat, ficheDe(a.taille), luminancesGardees(cleProjet), null, m, extra);
     if (!x.ok) { setRefus(x.phrase); return; }
     setRefus(null);
+    tracer(cleProjet, x.r, entree, etat, p?.dollars ?? 0);
     envoyer({ type: "chargerPremierJet", jet: x.r.jet });
     const autres = [...(p?.autres ?? []).filter((o) => o.pages !== x.r.pages), ...(p ? [{ mot: p.resultat.origineTaille === "commandee" ? "Commandé" : "Proposé", taille: p.resultat.taille, pages: p.pages, posees: p.resultat.selection.compte.posee }] : [])]
       .sort((u, v) => u.pages - v.pages);

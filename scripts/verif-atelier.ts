@@ -502,6 +502,10 @@ import { verifierMepLireLesPhotos } from "./verif-mep-lire-les-photos";
 import { verifierMepLectureComplete } from "./verif-mep-lecture-complete";
 /* C20 (18/11) : le compositeur, « Composer le magazine » */
 import { verifierMepCompositeur } from "./verif-mep-compositeur";
+/* C22 (30/11) : les couvertures proposées (trois couvertures, le modèle du client) */
+import { verifierMepCouverturesProposees } from "./verif-mep-couvertures-proposees";
+/* 30/11 : la trace de l'analyse (pourquoi chaque photo est posée ou laissée), gardée en base. */
+import { verifierMepTrace } from "./verif-mep-trace";
 import { verifierMepReleve } from "./verif-mep-releve";
 import { verifierMepAnalyseV2 } from "./verif-mep-analyse-v2";
 /* 18/11 (T-216, M-11) : le registre des règles du tunnel (forme, retours de Mathias, contrôles, M-01, version, docs générées). */
@@ -6911,8 +6915,10 @@ const verifierMepPhotos = () => {
       && /signerLectureVignette\(p\.vignette_key\)/.test(route) && !/signerGet\(p\.vignette_key/.test(route) && /ttl: APERCU_TTL_SECONDS/.test(route)
       && /nb_pages/.test(route) && /nbPages: numero\.nb_pages \?\? null/.test(route));
   ok("lot 0 : la route lit la finition du dossier (numeros.finition, 20260911) avec son repli 42703 (relue SANS elle, jamais en panne), la rend par normaliserFinition (null si jamais choisie ou absente, jamais le défaut brillant)",
-    /select\("id, titre, prenom, etat, nb_pages, finition"\)|lireNumero\("id, titre, prenom, etat, nb_pages, finition(, occasion, histoire)?"\)/.test(route)
-      && /code === "42703"/.test(route) && /lireNumero\("id, titre, prenom, etat, nb_pages(, occasion, histoire)?"\)/.test(route)
+    /* C22 (30/11) : la liste des colonnes est nommée (`COLONNES`) ; on lit d'abord la finition ET le modèle de couverture, puis sans le
+       modèle (la finition reste), puis sans la finition */
+    /const COLONNES = "id, titre, prenom, etat, nb_pages, occasion, histoire";/.test(route) && /lireNumero\(`\$\{COLONNES\}, finition, modele_couverture`\)/.test(route)
+      && /code === "42703"/.test(route) && /lireNumero\(`\$\{COLONNES\}, finition`\)/.test(route) && /lireNumero\(COLONNES\)/.test(route)
       && /finition: normaliserFinition\(numero\.finition\)/.test(route) && !/finitionDuDossier|FINITION_DEFAUT/.test(route)
       && /finition: "gloss" \| "matte" \| null;/.test(types));
   ok("route photos et chargerDossiersMep : aucune écriture (base, coffre, journal, mail), aucun log de token ni d'URL",
@@ -7113,7 +7119,8 @@ const verifierMepSauvegarde = () => {
     !contenuValide({ ...vrai, tri: undefined }) && !contenuValide({ ...vrai, tri: null }) && !contenuValide({ ...vrai, tri: "tri" })
       && !contenuValide({ ...vrai, tri: { choisies: ["a"], ecartees: ["a"], visees: null } }) && !contenuValide({ ...vrai, tri: { ...triOk, visees: 0 } }));
   ok("lot 0 : `style` (lot C, 12/11) est ACCEPTÉE avec un validateur strict (paire du catalogue, six couleurs #rrggbb) ; `couverture` (lot B) a le sien : vide, absente de valeur ou d'une autre forme, elle reste refusée, seule ou combinée",
-    NOMS_CLES_FACULTATIVES.join() === "tri,style,couverture,derniere"
+    /* C22 (30/11) : `couverturesProposees` s'ajoute à la liste (son validateur ne refuse qu'une valeur qui n'est pas une liste) */
+    NOMS_CLES_FACULTATIVES.join() === "tri,style,couverture,couverturesProposees,derniere"
       && contenuValide({ ...vrai, style: { paire: "T-01", couleurs: { papier: "#ffffff", encre: "#231f20", aplatClair: "#ebdace", aplatSourd: "#bc977d", accent: "#856045", nuit: "#231f20" } } })
       && !contenuValide({ ...vrai, style: {} }) && !contenuValide({ ...vrai, style: undefined }) && !contenuValide({ ...vrai, style: null })
       && !contenuValide({ ...vrai, style: { titre: "Playfair Display", texte: "DM Sans", legende: "DM Sans" } })
@@ -7547,7 +7554,7 @@ verifierMepGeneres(ok, titre);
 verifierNoelCartes(ok, titre);
 verifierNoelExemplaires(ok, titre);
 
-void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(() => {
+void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

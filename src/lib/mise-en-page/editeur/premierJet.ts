@@ -19,7 +19,7 @@
 
 import { avecDerniere, type Magazine, type Planche, type Disposition, type Affectation } from "../magazine";
 import type { Couverture } from "../couverture";
-import { contenuValide, tailleContenu } from "../sauvegarde";
+import { avecPropositionsLues, contenuValide, couverturesProposeesDe, tailleContenu } from "../sauvegarde";
 import { marqueDe, type Marque } from "./tri";
 import type { Proposition } from "./types";
 
@@ -51,7 +51,8 @@ export type LecturePremierJet = { ok: true; jet: PremierJet } | { ok: false; phr
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Les identifiants de photo que porte un magazine : planches (devant et derrière), couverture, tri. */
+/** Les identifiants de photo que porte un magazine : planches (devant et derrière), couverture, couvertures proposées (C22 : pour les
+ *  RELIER par leur nom de fichier, jamais pour compter un usage), tri. */
 export function idsDuMagazine(m: Magazine): string[] {
   const vus = new Set<string>();
   const ajoute = (a: Affectation | null | undefined) => {
@@ -60,6 +61,7 @@ export function idsDuMagazine(m: Magazine): string[] {
   };
   for (const p of m.planches) for (const d of [p.double, p.gauche, p.droite]) for (const a of d?.photos ?? []) ajoute(a);
   for (const a of m.couverture?.photos ?? []) ajoute(a);
+  for (const c of couverturesProposeesDe(m)) for (const a of c.photos) ajoute(a);
   if (m.tri) {
     for (const l of [m.tri.choisies, m.tri.ecartees, m.tri.coupsDeCoeur ?? [], m.tri.reserve ?? [], ...Object.values(m.tri.etiquettes ?? {})]) for (const id of l ?? []) vus.add(id);
   }
@@ -68,7 +70,7 @@ export function idsDuMagazine(m: Magazine): string[] {
 
 /** Quelle clé facultative du magazine fait refuser le contenu ? (celle dont le retrait le rend valide), sinon « planches ». */
 function cleFautive(m: Record<string, unknown>): string {
-  for (const k of ["tri", "style", "couverture", "derniere"]) {
+  for (const k of ["tri", "style", "couverture", "couverturesProposees", "derniere"]) {
     if (!(k in m)) continue;
     const { [k]: _, ...sans } = m;
     void _;
@@ -209,16 +211,19 @@ export function appliquerPremierJet(jet: PremierJet, courant: Magazine, catalogu
     tri = nt;
   }
 
-  const couverture: Couverture | undefined = jet.magazine.couverture
-    ? { ...jet.magazine.couverture, photos: jet.magazine.couverture.photos.map(versAff), textes: jet.magazine.couverture.textes.map((t) => ({ ...t })) }
-    : courant.couverture;
+  const versCouv = (c: Couverture): Couverture => ({ ...c, photos: c.photos.map(versAff), textes: c.textes.map((t) => ({ ...t })) });
+  const couverture: Couverture | undefined = jet.magazine.couverture ? versCouv(jet.magazine.couverture) : courant.couverture;
+  /* C22 : les couvertures proposées suivent la couverture : celles du fichier quand il porte une couverture, sinon les courantes */
+  const proposees: Couverture[] = jet.magazine.couverture ? couverturesProposeesDe(jet.magazine).map(versCouv) : couverturesProposeesDe(courant);
 
   const base: Magazine = { version: 1, id: courant.id, titre: courant.titre, planches, creeLe: courant.creeLe, modifieLe: courant.modifieLe };
   if (tri) base.tri = tri;
   if (jet.magazine.style) base.style = jet.magazine.style; else if (courant.style) base.style = courant.style;
   if (couverture) base.couverture = couverture;
+  if (proposees.length) base.couverturesProposees = proposees;
   if (jet.magazine.derniere) base.derniere = true;
-  const magazine = avecDerniere(base);
+  /* C22 : une proposition que la liaison rend illisible (une photo deux fois, l'active elle-même) est écartée, jamais le premier jet */
+  const magazine = avecPropositionsLues(avecDerniere(base));
 
   /* les raisons : une proposition par photo RELIÉE qui porte, dans le tri écrit, une marque de la machine ; la marque vient du tri, jamais de la raison */
   const propositions: Record<string, Proposition> = {};

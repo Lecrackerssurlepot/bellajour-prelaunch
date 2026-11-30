@@ -23,7 +23,7 @@ const R2_ZOOM = 0.8;
 /** v2.1 (M-07 dure) : la part imprimée sous laquelle une page sans texte écrit est presque vide (`PAGE_PRESQUE_VIDE` du contrôle). */
 const PAGE_PRESQUE_VIDE_POSE = 0.3;
 import {
-  GABARITS_COUVERTURE, GABARIT_COUVERTURE_DEFAUT, cadresPhotoCouverture, cadresTexteCouverture, gabaritCouverture, titreSurLeSujet,
+  GABARITS_COUVERTURE, GABARIT_COUVERTURE_DEFAUT, PROPOSITIONS_COUVERTURE_MAX, cadresPhotoCouverture, cadresTexteCouverture, gabaritCouverture, titreSurLeSujet,
   type Couverture, type CadreCouverture, type GabaritCouverture,
 } from "../couverture";
 import type { Rect } from "../geometrie";
@@ -113,6 +113,8 @@ export type PosePlanche = { n: number; id: string; type: string; idee?: string; 
 export type PoseCouverture = {
   type: string; gabarit: string | null; proposes: string[]; refuses: { id: string; raison: string }[];
   photos: BilanPhoto[]; textes: { role: string; contenu: string }[]; titre_sur_le_sujet: number | null; ecarts: string[]; couverture: Couverture | null;
+  /** C22 : la phrase qui dit pourquoi cette proposition a été reposée autrement (moins de photos en 4e, pour un gabarit neuf). */
+  ajustee?: string;
 };
 export type Resultat = { magazine: Magazine; photosTable: Record<string, string>; raisons: Record<string, string>; planches: PosePlanche[]; couvertures: PoseCouverture[]; ecarts: string[] };
 
@@ -1657,6 +1659,29 @@ export class Poseur {
     return { couverture: { templateId: g.id, photos, textes }, bilans, textes: bilansT, ecarts, coupes, vides };
   }
 
+  /**
+   * C22 (30/11) : la même proposition sur un gabarit NEUF (hors de `pris`), en retirant des photos de 4e une à une (de la dernière à la
+   * première) jusqu'à trouver un gabarit du catalogue qui a exactement ces nombres de cadres, posé par `poserCouverture` avec toutes ses
+   * règles dures. Une pose sans « 4e en timbre » passe devant une pose qui en a un (P2-07). Null si aucune ne passe.
+   */
+  private couvertureDifferente(cv: CouvertureTrame, pris: ReadonlySet<string>): PoseCouverture | null {
+    const C = this.M.couv;
+    const q = cv.quatrieme ?? [];
+    const n1 = (cv.premiere ?? []).length;
+    const surFace = (g: GabaritCouverture, face: "premiere" | "quatrieme") => C.cadresPhotoCouverture(g).filter((c) => c.face === face).length;
+    const passees: PoseCouverture[] = [];
+    for (let n4 = q.length - 1; n4 >= 0; n4--) {
+      const ids = C.GABARITS_COUVERTURE.filter((g) => !pris.has(g.id) && surFace(g, "premiere") === n1 && surFace(g, "quatrieme") === n4).map((g) => g.id);
+      if (!ids.length) continue;
+      const pc = this.poserCouverture({ ...cv, quatrieme: q.slice(0, n4), gabarits: ids });
+      if (!pc.couverture || pc.gabarit === null || pris.has(pc.gabarit)) continue;
+      const phrase = `C22 : ${q.length - n4} photo(s) de 4e laissée(s) pour un gabarit différent des autres couvertures (${pc.gabarit})`;
+      passees.push({ ...pc, ecarts: [...pc.ecarts, phrase], ajustee: phrase });
+    }
+    const timbre = (p: PoseCouverture) => p.ecarts.some((e) => e.startsWith("4e en timbre"));
+    return passees.find((p) => !timbre(p)) ?? passees[0] ?? null;
+  }
+
   /** P-19 : le premier gabarit PROPOSÉ qui accepte les photos (autant de cadres que de photos sur chaque face) SANS couper ni cacher
    *  un visage ; sinon le premier du catalogue qui les accepte ainsi ; sinon le premier proposé qui les accepte (écart). */
   poserCouverture(cv: CouvertureTrame): PoseCouverture {
@@ -1823,8 +1848,29 @@ export class Poseur {
       }
     });
 
-    /* couvertures : la première va dans le magazine, toutes sont rendues */
-    const couvertures = (T.couvertures ?? []).map((cv) => this.poserCouverture(cv));
+    /* couvertures : la première VALIDE va dans le magazine, les autres valides dans `couverturesProposees` (C22), toutes sont rendues.
+       C22 (30/11) : tant qu'aucune n'est valide, chaque proposition se pose sur la liste de la PREMIÈRE (l'ordre du banc, ou le modèle du
+       client en tête) : la couverture du magazine ne change donc pas pour un projet sans modèle. Ensuite, chacune se pose sur SA liste
+       (une tête différente), les gabarits déjà pris passés à la fin : trois gabarits différents quand c'est possible. Les règles dures de
+       `poserCouverture` (visage coupé, 4e en timbre, cadre vide = retirée) ne bougent pas. */
+    const listeCouv = T.couvertures ?? [];
+    const teteCouv = listeCouv[0]?.gabarits ?? [];
+    const gabaritsPris = new Set<string>();
+    let activeTrouvee = false;
+    const couvertures = listeCouv.map((cv) => {
+      const siens = cv.gabarits ?? [];
+      const gabarits = activeTrouvee ? [...siens.filter((id) => !gabaritsPris.has(id)), ...siens.filter((id) => gabaritsPris.has(id))] : teteCouv;
+      let pc = this.poserCouverture({ ...cv, gabarits });
+      /* C22 : une proposition (après l'active) qui retombe sur un gabarit déjà pris, ou que les règles dures retirent, essaie un AUTRE
+         gabarit du catalogue avec moins de photos en 4e (les siennes d'abord, dans l'ordre) : jamais une règle dure assouplie, seulement
+         une autre pose ; gardée seulement si elle passe et que son gabarit est neuf */
+      if (activeTrouvee && (!pc.couverture || (pc.gabarit !== null && gabaritsPris.has(pc.gabarit)))) {
+        const autre = this.couvertureDifferente(cv, gabaritsPris);
+        if (autre) pc = autre;
+      }
+      if (pc.couverture) { activeTrouvee = true; if (pc.gabarit) gabaritsPris.add(pc.gabarit); }
+      return pc;
+    });
 
     /* le tri */
     const ecarts: string[] = [...this.ecartsGlobaux];
@@ -1877,6 +1923,8 @@ export class Poseur {
     });
     const premiereCouv = couvertures.find((c) => c.couverture);
     if (premiereCouv?.couverture) magazine.couverture = premiereCouv.couverture;
+    const autresCouv = couvertures.filter((c) => c !== premiereCouv && c.couverture).map((c) => c.couverture as Couverture).slice(0, PROPOSITIONS_COUVERTURE_MAX);
+    if (premiereCouv && autresCouv.length) magazine.couverturesProposees = autresCouv;
 
     /* la table des noms et les raisons */
     const photosTable: Record<string, string> = {};

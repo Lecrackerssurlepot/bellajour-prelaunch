@@ -17,6 +17,10 @@ import { nombreVoulu, phraseDouble, type CtxDensite } from "./densite";
 import { belle, ecartPalettes } from "./selectionV2";
 import { cotesProteges, recadrable, zoneV2 } from "./recadrageV2";
 import type { StyleMagazine } from "../style";
+import { cadresPhotoSurFace, gabaritCouverture, gabaritsTournes, ordreGabaritsProposes } from "../couverture";
+
+/** Le banc du tunnel donne deux photos à la 4e d'une couverture (CV-01, CV-03 et CV-04 en ont deux cadres). */
+const QUATRIEME_DU_BANC = 2;
 
 /* ─────────────────────────── les tests de forme ─────────────────────────── */
 
@@ -666,6 +670,8 @@ export type Contexte = {
   sobre: boolean;
   style: StyleMagazine | null;
   couverture: { premiere: string[]; quatrieme: string[] } | null;
+  /** C22 (30/11) : le gabarit du MODÈLE de couverture préféré par le client (`gabaritDuModele`), ou absent : l'ordre du banc. */
+  gabaritModele?: string | null;
   /** v2 (absent = v1) : les réglages, les paramètres du profil, l'ordre de sortie et la taille du groupe comptée. */
   v2?: { reglages: ReglagesV2; profil: ParametresProfil; groupe: number; ordreDeSortie: (l: readonly Ph[]) => Ph[]; stylise: boolean } | null;
 };
@@ -983,22 +989,31 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   const sansGens = cand.filter((x) => pleinDef(x) && x.nbPers === 0 && !x.visages.length && x !== page1 && x !== derniere).sort((a, b) => b.s - a.s);
   const props: CouvertureTrame[] = [];
   const pris = new Set<string>();
+  /* C22 (30/11) : chaque proposition reçoit SA liste de gabarits préférés, la même tournée d'un cran (têtes différentes) ; le modèle du
+     client, s'il y en a un, est la tête de la PREMIÈRE. Sans modèle, la première garde l'ordre du banc (CV-01, CV-03, CV-04) */
+  const ordreCouv = ordreGabaritsProposes(ctx.gabaritModele ?? null);
+  const gabaritsDe = (k: number): string[] => gabaritsTournes(ordreCouv, k);
+  /* la première proposition au gabarit du modèle reçoit autant de photos de 4e que ce gabarit a de cadres en 4e (sinon un cadre vide la
+     ferait retirer) ; les autres en gardent deux, comme le banc */
+  const gModele = ctx.gabaritModele ? gabaritCouverture(ctx.gabaritModele) : null;
+  const quatriemesPour = (k: number): number => (k === 0 && gModele ? cadresPhotoSurFace(gModele, "quatrieme") : QUATRIEME_DU_BANC);
   /* M-10 : la couverture choisie par l'atelier est la première proposition, telle quelle */
   if (ctx.couverture && ctx.couverture.premiere.some((id) => P.has(id))) {
     const pr = ctx.couverture.premiere.filter((id) => P.has(id)), q = ctx.couverture.quatrieme.filter((id) => P.has(id));
-    props.push({ type: "atelier", premiere: pr, quatrieme: q, gabarits: ["CV-01", "CV-03", "CV-04"], titre: ctx.motTitre, sous_titre: periode || null, raison: "M-10 : la couverture choisie par l'atelier" });
+    props.push({ type: "atelier", premiere: pr, quatrieme: q, gabarits: gabaritsDe(0), titre: ctx.motTitre, sous_titre: periode || null, raison: "M-10 : la couverture choisie par l'atelier" });
     for (const id of [...pr, ...q]) pris.add(id);
     candidates = candidates.filter((x) => !pris.has(x.id));
   }
   for (const x of candidates) {
     if (props.length === 3) break;
     if (pris.has(x.id) || props.some((p) => P.get(p.premiere[0])?.chap === x.chap)) continue;
-    const q = sansGens.filter((y) => !pris.has(y.id) && y !== x).slice(0, 2);
+    const k = props.length;
+    const q = sansGens.filter((y) => !pris.has(y.id) && y !== x).slice(0, quatriemesPour(k));
     pris.add(x.id); for (const y of q) pris.add(y.id);
     props.push({
-      type: x.visages.length ? "personnes" : "lieu", premiere: [x.id], quatrieme: q.map((y) => y.id), gabarits: ["CV-01", "CV-03", "CV-04"],
+      type: x.visages.length ? "personnes" : "lieu", premiere: [x.id], quatrieme: q.map((y) => y.id), gabarits: gabaritsDe(k),
       titre: ctx.motTitre, sous_titre: periode || null,
-      raison: `M-03 : un temps fort (note dans le quart le meilleur) ; M-04 : ${x.visages.length ? `tout le groupe (${x.visages.length} visages)` : "aucune personne"} ; 4e sans personne`,
+      raison: `M-03 : un temps fort (note dans le quart le meilleur) ; M-04 : ${x.visages.length ? `tout le groupe (${x.visages.length} visages)` : "aucune personne"} ; 4e sans personne${k === 0 && gModele ? ` ; C22 : le modèle du client (${gModele.id})` : ""}`,
     });
   }
   journal.push({ quoi: "couverture", ou: "groupe du projet", detail: ctx.fiche.personnes ? `${G} personnes (saisi dans la fiche)` : `${G} personnes (le plus grand groupe compté au moins 3 fois)`, regles: ["M-04"] });
