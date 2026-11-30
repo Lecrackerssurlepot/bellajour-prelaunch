@@ -283,9 +283,13 @@ body:has(.bj-atelier) { background: var(--c-atelier-void); }
   pointer-events: none;
 }
 
-.at-cta:hover:not([disabled]) { background: var(--c-text-pure); transform: scale(1.02); }
-.at-cta:hover:not([disabled])::after { opacity: 1; }
-.at-cta:active:not([disabled]) { transform: scale(0.98); }
+/* Survol selon la charte (H, boutons) : fond encre à 86 %, pointeur fin seulement.
+   30/11 : le fond passait en couleur papier, le texte papier devenait invisible
+   (« Continuer » de la fenêtre « On garde vos réponses »). */
+@media (hover: hover) and (pointer: fine) {
+  .at-cta:hover:not([disabled]) { background: color-mix(in srgb, var(--m-couleur-accent) 86%, var(--m-couleur-papier-fond)); }
+}
+.at-cta:active:not([disabled]) { transform: scale(0.97); }
 .at-cta[disabled] { opacity: 0.35; cursor: not-allowed; transform: none; }
 .at-cta[disabled]::after { opacity: 0; }
 

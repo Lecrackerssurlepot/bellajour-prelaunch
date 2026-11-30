@@ -108,9 +108,13 @@ export default async function Accueil({ apresOuverture }: { apresOuverture?: Rea
       {/* 02 VOTRE VIE : la pile devient une année */}
       <section className="vie" id="vie" aria-label="La meilleure des collections, votre vie">
         <svg className="traits" data-n="5" data-seed="11" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <span className="titre seul mot m1">La meilleure</span>
-        <span className="titre seul mot m2">des collections,</span>
-        <span className="titre seul mot m3">votre vie.</span>
+        {/* Les mots dans un calque : l'entrée anime les mots, la sortie le calque (30/11 : deux
+            animations sur la même opacité faisaient revenir « La meilleure » sur la frise). */}
+        <div className="mots" aria-hidden="true">
+          <span className="titre seul mot m1">La meilleure</span>
+          <span className="titre seul mot m2">des collections,</span>
+          <span className="titre seul mot m3">votre vie.</span>
+        </div>
         <div className="vie-tete"><span className="lab sub">Une année entre les mains</span><h2 className="titre">Chaque moment a le sien.</h2></div>
         <div className="rail"><div className="piste">
           <figure className="moment"><ImageSite v={VV['accueil.couverture']} nom="accueil.couverture" className="cv" loading="lazy" alt="Numéro Australie" /><figcaption><i className="trait"></i><i className="pt"></i><span className="lab date">Février</span><span className="titre seul nom">Australie</span><span className="quoi sub">Le grand voyage</span></figcaption></figure>

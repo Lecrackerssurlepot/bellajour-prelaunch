@@ -103,6 +103,23 @@ export default function AccueilMotion({ photos }: Props) {
     let vivant = true
 
     R.dataset.u = 'votre'
+    /* La VRAIE hauteur de l'en-tête fixe (bandeau Noël + barre), mesurée et non supposée :
+       la barre est fluide et se resserre au défilement, le repli CSS (68 px) était trop court
+       (30/11 : « Une année entre les mains » coupé sous la barre en production, avec le
+       bandeau). On garde la plus grande hauteur vue, pour ne jamais rien glisser dessous. */
+    let hautVu = 0
+    const mesurerHaut = (remise = false) => {
+      if (remise) hautVu = 0
+      const bas = Array.from(document.querySelectorAll<HTMLElement>('.at-nav, .nl-noel-bandeau'))
+        .filter((e) => getComputedStyle(e).position === 'fixed')
+        .reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom), 0)
+      if (bas > hautVu) {
+        hautVu = Math.ceil(bas)
+        R.style.setProperty('--haut', hautVu + 'px')
+      }
+    }
+    mesurerHaut()
+    ecoute(window, 'resize', () => mesurerHaut(true))
     $$<SVGSVGElement>('.traits').forEach(dessinerTraits)
 
     /* ---------- vos photos : partout dans la page ---------- */
@@ -781,7 +798,7 @@ export default function AccueilMotion({ photos }: Props) {
           t2.fromTo($$('.moment figcaption > :not(.trait)'), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, stagger: 0.04 }, 2.35)
             .fromTo($$('.moment .trait'), { scaleX: 0 }, { scaleX: 1, duration: 0.22, stagger: 0.08, ease: 'none' }, 2.2)
             .fromTo($('.vie .m3'), { xPercent: -25, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.5 }, 0.3)
-            .to($$('.vie .mot'), { opacity: 0, y: -30, duration: 0.35, stagger: 0.05 }, 1.5)
+            .fromTo($('.vie .mots'), { opacity: 1, y: 0 }, { opacity: 0, y: -30, duration: 0.4 }, 1.5)
             .fromTo($('.vie-tete'), { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4 }, 1.95)
             .fromTo($$('#vie .traits path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 3, stagger: 0.2, ease: 'none' }, 0)
             .to(piste, { x: () => (mobile() ? -finFrise() : 0), duration: 1.3, ease: 'none' }, 3.0)
