@@ -317,6 +317,51 @@ export default function AccueilMotion({ photos }: Props) {
       return p && t ? 'tout' : p ? 'photos' : t ? 'titre' : 'rien'
     }
     let attente = false
+    /* L'ARRÊT sur l'essai photos (Mathias, 30/11 : « un petit blocage, pour éviter qu'ils aillent
+       trop loin » s'ils n'ont pas choisi leurs photos). En descendant, quand l'essai est entièrement
+       à l'écran, le défilement s'y pose et ne répond plus pendant un court instant ; une seule fois
+       par visite, et jamais si les photos et le titre sont déjà là ou si on remonte. */
+    let yAvant = window.scrollY
+    let arreteUneFois = false
+    function bloquer(ms: number) {
+      const stop = (e: Event) => e.preventDefault()
+      const touches = (e: KeyboardEvent) => {
+        if (['ArrowDown', 'PageDown', ' ', 'Spacebar', 'End'].includes(e.key)) e.preventDefault()
+      }
+      const html = document.documentElement
+      const avant = html.style.overflow
+      window.addEventListener('wheel', stop, { passive: false })
+      window.addEventListener('touchmove', stop, { passive: false })
+      window.addEventListener('keydown', touches)
+      /* au doigt, couper le débordement arrête aussi l'élan de Safari */
+      if (tactile) html.style.overflow = 'hidden'
+      const lacher = () => {
+        window.removeEventListener('wheel', stop)
+        window.removeEventListener('touchmove', stop)
+        window.removeEventListener('keydown', touches)
+        if (tactile) html.style.overflow = avant
+      }
+      const m = window.setTimeout(lacher, ms)
+      nettoyer.push(() => {
+        clearTimeout(m)
+        lacher()
+      })
+    }
+    function arret() {
+      const y = window.scrollY
+      const descend = y > yAvant
+      yAvant = y
+      if (arreteUneFois || !descend || reduit || !G.t1?.scrollTrigger || !G.t1Phase) return
+      if (etatEssai() === 'tout') return
+      const tr = G.t1.scrollTrigger
+      /* l'essai est entier à l'écran à 0,72 de la frise (apparition à 0,32 + 0,3 + décalage) */
+      const yArret = Math.round(tr.start + (0.75 / G.t1.duration()) * (tr.end - tr.start))
+      /* un saut lointain (lien d'ancre, touche Fin) n'est pas un défilement : on ne le ramène pas */
+      if (y < yArret || y > yArret + innerHeight * 1.5) return
+      arreteUneFois = true
+      window.scrollTo({ top: yArret, behavior: 'instant' })
+      bloquer(tactile ? 700 : 850)
+    }
     function reconstruire() {
       const st = G.st
       if (!st || !G.faireT1 || !G.faireT2) return
@@ -363,6 +408,7 @@ export default function AccueilMotion({ photos }: Props) {
     nettoyer.push(() => surEtat.disconnect())
     ecoute(window, 'scroll', () => {
       if (attente) reconstruire()
+      arret()
     }, { passive: true })
     const btTitre = $('.e2-titre')
     const surBtTitre = (e: Event) => {
@@ -624,10 +670,11 @@ export default function AccueilMotion({ photos }: Props) {
             G.t1 = null
           }
           const phase = !(R.dataset.perso && R.dataset.titre)
-          /* L'essai photos reste à l'écran le temps d'un écran entier de défilement (Mathias, 30/11 :
-             « qu'il reste plus longtemps pour qu'on le voie avant de passer »). */
-          const P = phase ? 2.0 : 0
-          const t1 = g.timeline({ scrollTrigger: { trigger: '#ouv', start: 'top top', end: '+=' + (phase ? 600 : 380) + '%', scrub: mobile() ? 0.8 : 1.1, pin: true, anticipatePin: 1, invalidateOnRefresh: true, refreshPriority: 2, onRefresh: majLivre }, onUpdate: majLivre })
+          /* L'essai photos : un peu plus long qu'au départ, et surtout un ARRÊT (voir `arret` plus bas).
+             Mathias, 30/11 : le défilement allongé et lissé était « lourd, lent » ; il veut le défilement
+             d'avant, qui répond tout de suite, avec juste un petit blocage sur l'essai. */
+          const P = phase ? 1.3 : 0
+          const t1 = g.timeline({ scrollTrigger: { trigger: '#ouv', start: 'top top', end: '+=' + (phase ? 520 : 380) + '%', scrub: 0.5, pin: true, anticipatePin: 1, invalidateOnRefresh: true, refreshPriority: 2, onRefresh: majLivre }, onUpdate: majLivre })
           G.t1 = t1
           G.t1Phase = phase
           G.t1P = P
@@ -772,25 +819,8 @@ export default function AccueilMotion({ photos }: Props) {
       G.g = m.default
       G.st = s.ScrollTrigger
       G.g.registerPlugin(G.st)
-      /* Ordinateur : la molette avance par crans, l'animation sautait d'un cran à l'autre. Lenis lisse
-         le défilement à la souris (Mathias, 30/11 : « plus fluide sur desktop »). Au doigt, le
-         défilement natif du téléphone reste : il est déjà fluide. « Réduire les animations » : rien. */
-      if (!reduit && !tactile) {
-        const g = G.g, ST = G.st
-        import('lenis').then(({ default: Lenis }) => {
-          if (!vivant) return
-          const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.9, smoothWheel: true })
-          lenis.on('scroll', ST.update)
-          const tic = (t: number) => lenis.raf(t * 1000)
-          g.ticker.add(tic)
-          g.ticker.lagSmoothing(0)
-          nettoyer.push(() => {
-            g.ticker.remove(tic)
-            g.ticker.lagSmoothing(500, 33)
-            lenis.destroy()
-          })
-        })
-      }
+      /* Le défilement est celui du navigateur, sans lissage (Lenis retiré le 30/11 : Mathias le
+         trouvait lourd, « si je m'arrête, ça ne s'arrête pas directement »). */
       const go = () => vivant && construire()
       if (document.fonts?.ready) document.fonts.ready.then(go)
       else go()

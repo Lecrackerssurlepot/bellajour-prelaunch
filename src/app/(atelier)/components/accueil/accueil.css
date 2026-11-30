@@ -415,11 +415,6 @@
 }
 @keyframes ajout-souffle{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @media (prefers-reduced-motion:reduce){.m-banc .couv-ajout{animation:none}}
-/* Lenis (défilement lissé à la souris, accueil seulement) : ses règles d'usage. */
-html.lenis,html.lenis body{height:auto}
-.lenis.lenis-smooth{scroll-behavior:auto!important}
-.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
-.lenis.lenis-stopped{overflow:clip}
 /* 30/11 : tailles relues sur téléphone et ordinateur (Mathias : « des textes pas adaptés en taille »).
    Rien sous 14 px pour une phrase qu'on doit lire ; les vignettes des portes lisibles à l'ordinateur. */
 .m-banc .moment .quoi{font-size:14px}
