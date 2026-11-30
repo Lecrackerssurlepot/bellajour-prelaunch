@@ -8,7 +8,7 @@ La valeur est donnée, et elle sera validée sur `/brand`.
 | | Bouton principal `.btn` | Second bouton `.lien` | Bouton texte | Lien dans le texte |
 |---|---|---|---|---|
 | **Repos** | Fond accent, texte papier, hauteur `cible.bouton` (52 px, 44 px sur téléphone), marge intérieure `espace.5`, `rayon.pilule`, Inter Tight 500, `taille.bouton` | Bord fin, encre à 24 %, transparent, mêmes mesures | Encre, 500, sans fond, avec une flèche « → » | Lien de lecture (légal, aide) seulement : encre, souligné à 1 px, décalé de 0,2 em. Une **action** n'est jamais un texte souligné : c'est une pilule douce (TON.md, 21/10) |
-| **Survol** (pointeur fin seulement) | Fond encre à 86 % *(proposé)* | Fond `survol` | Flèche décalée de 4 px *(proposé)* | Soulignement à 2 px *(proposé)* |
+| **Survol** (pointeur fin seulement) | Fond encre à 86 %, sans agrandissement (appliqué au `.at-cta` le 30/11 : son survol passait en fond papier, texte invisible) | Fond `survol` | Flèche décalée de 4 px *(proposé)* | Soulignement à 2 px *(proposé)* |
 | **Focus clavier** | Anneau `focus` : 3 px couleur du fond, puis 5 px accent *(proposé)* | idem | idem | idem |
 | **Appui** | `scale(.97)`, `duree.micro` | idem | idem | — |
 | **Désactivé** | Opacité 0,4, `cursor: not-allowed`, sans survol *(proposé)* | idem | idem | — |
