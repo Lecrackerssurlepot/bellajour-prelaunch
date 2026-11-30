@@ -81,3 +81,16 @@ sur Chromium ET WebKit (le moteur de l'iPhone).
 | Doubles pages choisies invisibles, « Page 3 · composée par l'atelier » | les pages « vos photos » recouvraient le livre en permanence | à l'œil (captures) |
 
 Avant correction, la garde trouvait des fautes sur bellajour.fr à chacun des quatre écrans (20 sur l'accueil en Chromium seul, avant l'ajout des gardes « coupe » sur les textes masqués, « envers » et « vide ») ; après, 0 (local, 4 pages × 4 écrans × 2 moteurs).
+
+### Passe 5 bis : le défilement (30/11, après test de Mathias)
+
+Le lissage ajouté pour « plus de fluidité » (Lenis, `scrub` 1,1, essai allongé à 600 %) a été
+jugé lourd : la page continuait de glisser après l'arrêt de la molette. Retiré. Défilement du
+navigateur, `scrub` 0,5, essai à 520 %, et un **arrêt** d'une seule fois sur l'essai photos.
+Test machine : `node brand/scripts/phase5/test-defilement.mjs <base>` (dérive après la molette :
+0 px en Chromium et WebKit ; arrêt sur l'essai puis reprise ; iPhone : doigt bloqué < 1 s).
+Vidéos : `brand/reports/phase5/defilement-ordinateur.mp4`, `defilement-iphone.mp4` (hors git).
+
+**Admin · visuels** : 11 emplacements n'étaient affichés par aucune page (dont ouverture-2 à 6,
+cachés tant que le client n'a pas mis ses photos) ; ils le disent maintenant (`horsSite` dans
+`media.ts`). « Voir le site » ne nomme plus que les visuels visibles à l'instant.

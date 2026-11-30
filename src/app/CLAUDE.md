@@ -2,7 +2,15 @@
 
 Chargé dès qu'on touche une page ou une feuille de style. Complète le socle, ne le remplace pas.
 
-## Deux palettes, deux mondes. Ne jamais les mélanger.
+## ⚠️ Charte V2 (en ligne depuis le 28/11) : la seule source
+
+Toute règle de couleur, police, taille, espacement ou motion vient de **`brand/charte/README.md`**
+et des jetons **`--m-*`** générés dans `brand/build/tokens.css` (source : `brand/tokens.json`).
+Avant toute mise en ligne visible : `npm run garde:ecran -- <base>` doit dire 0 faute.
+Les deux sections suivantes décrivent l'**ANCIENNE** charte (crème `--bj-*`, sombre `--c-*`,
+Porcelaine) : encore présentes dans le code jusqu'au nettoyage (phase 7), jamais à réutiliser.
+
+## (Ancienne charte) Deux palettes, deux mondes
 
 **`src/app/tokens.css`** (~70 tokens `--bj-*`, importé par `globals.css`) — le monde CRÈME :
 `/merci`, `/ambassadeurs`, les pages légales. ⚠️ **L'admin (atelier, éditions, prévente) est en

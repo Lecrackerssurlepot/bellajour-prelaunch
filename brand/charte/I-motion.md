@@ -20,7 +20,13 @@
 
 ## Défilement narratif (GSAP ScrollTrigger)
 
-- **L'ouverture du livre** : épinglée, suit le défilement avec un lissage `scrub` de 0,8.
+- **Le défilement est celui du navigateur.** Jamais de défilement lissé (Lenis, smooth scroll) :
+  essayé le 30/11, Mathias l'a trouvé « lourd, lent » (la page continuait de glisser après l'arrêt).
+- **L'ouverture du livre** : épinglée, suit le défilement avec un lissage `scrub` de 0,5.
+- **L'arrêt sur l'essai photos** : en descendant sans photos, la page se pose sur l'écran « Essayez
+  avec vos photos » et ne répond plus moins d'une seconde (850 ms à la souris, 700 ms au doigt), une
+  seule fois par visite ; jamais en remontant, ni si photos et titre sont déjà posés, ni après un
+  saut lointain (ancre). Testé par `brand/scripts/phase5/test-defilement.mjs`.
 - **La pile qui devient la frise** : `scrub` de 0,7.
 - **Sur téléphone**, la frise défile horizontalement au même geste.
 - **Retour au clic** : `scale(.97)` en `duree.micro` sur tout bouton.
@@ -40,7 +46,7 @@ et la motion fait partie du produit). Seules les mesures s'adaptent :
 
 | Coupé ou posé directement | Gardé |
 |---|---|
-| Apparitions `.rv` (posées visibles), boucles infinies (souffle, curseur clignotant, démos), titre construit lettre par lettre, flou, défilement doux, parallaxe | L'ouverture du livre et la pile, qui avancent seulement si la personne fait défiler : c'est elle qui conduit |
+| Apparitions `.rv` (posées visibles), boucles infinies (souffle, curseur clignotant, démos), titre construit lettre par lettre, flou, parallaxe, l'arrêt sur l'essai photos | L'ouverture du livre et la pile, qui avancent seulement si la personne fait défiler : c'est elle qui conduit |
 
 **Ce qui change** : l'ancien `docs/marque/MOTION.md` disait « `prefers-reduced-motion` coupe tout ». La V2 gagne ; c'est signalé à Mathias le 25/11.
 
