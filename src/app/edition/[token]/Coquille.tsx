@@ -28,7 +28,10 @@
      contempler le magazine ») : ni menu à gauche ni barre du haut, le magazine prend tout l'écran. Le menu reste à un
      geste, en tiroir, ouvert par le bouton de l'en-tête du BAT (`ouvrirMenuEspace`, un événement du navigateur : la
      coquille garde seule l'état du tiroir). Le CSS le lit par `:has(.ec-bat3)` : le bon à tirer VERROUILLÉ garde
-     la coquille ordinaire. */
+     la coquille ordinaire.
+   - Menu à deux largeurs sur ordinateur (30/11, « alléger le visuel ») : LARGE sur le tableau de bord, BANDE d'icônes
+     (64 px, libellés en infobulle) ailleurs ; un bouton en tête l'ouvre ou le replie, et ce choix vaut jusqu'au
+     changement de page (comme le tiroir : mémorisé POUR un chemin). Rien ne change au téléphone ni au bon à tirer. */
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -44,6 +47,7 @@ import { useVerrouDefilement } from "../_composants/useVerrouDefilement";
 import RelireAuRetour from "../_composants/RelireAuRetour";
 import { BarreTitreContexte } from "../_composants/TitreEcran";
 import PartageEquipe from "./PartageEquipe";
+import "./menu-bande.css";
 
 /** Le signal qu'envoie la conversation quand elle a marqué les messages lus : la pastille s'éteint sans recharger. */
 export const EVENEMENT_MESSAGES_LUS = "ec-messages-lus";
@@ -75,7 +79,7 @@ type Props = {
   children: React.ReactNode;
 };
 
-function Icone({ cle }: { cle: CleSection | "cadenas" | "menu" | "fermer" }) {
+function Icone({ cle }: { cle: CleSection | "cadenas" | "menu" | "fermer" | "replier" }) {
   const p = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   switch (cle) {
     case "tableau":
@@ -96,6 +100,8 @@ function Icone({ cle }: { cle: CleSection | "cadenas" | "menu" | "fermer" }) {
       return <svg {...p} width={14} height={14}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
     case "menu":
       return <svg {...p} width={22} height={22}><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
+    case "replier":
+      return <svg {...p}><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16" /></svg>;
     case "fermer":
       return <svg {...p} width={22} height={22}><path d="M6 6l12 12M18 6 6 18" /></svg>;
   }
@@ -152,6 +158,9 @@ export default function Coquille(props: Props) {
   const [bulleLue, setBulleLue] = useState<{ chemin: string; cle: CleSection } | null>(null);
   const ouvert = tiroirPour === chemin;
   const bulle = bulleLue?.chemin === chemin ? bulleLue.cle : null;
+  /* La largeur du menu sur ordinateur : large sur le tableau de bord, bande ailleurs, sauf choix à la main pour CE chemin. */
+  const [largeChoix, setLargeChoix] = useState<{ chemin: string; large: boolean } | null>(null);
+  const large = largeChoix?.chemin === chemin ? largeChoix.large : active === "tableau";
   const setOuvert = (v: boolean | ((o: boolean) => boolean)) =>
     setTiroirPour((typeof v === "function" ? v(ouvert) : v) ? chemin : null);
   const setBulle = (cle: CleSection | null) => setBulleLue(cle ? { chemin, cle } : null);
@@ -205,12 +214,13 @@ export default function Coquille(props: Props) {
       const raison = props.verrous[e.cle];
       if (raison) {
         return (
-          <li key={e.cle}>
+          <li key={e.cle} className="ec-menu-li">
             <span
               role="link"
               aria-disabled="true"
               tabIndex={0}
-              title={raison}
+              title={large ? raison : undefined}
+              data-l={e.libelle}
               aria-label={`${e.libelle}, verrouillé : ${raison}`}
               className="ec-menu-item ec-menu-item--verrou"
               onClick={() => setBulle(bulle === e.cle ? null : e.cle)}
@@ -236,10 +246,11 @@ export default function Coquille(props: Props) {
         );
       }
       return (
-        <li key={e.cle}>
+        <li key={e.cle} className="ec-menu-li">
           <Link
             href={cheminSection(props.token, e.cle)}
             className="ec-menu-item"
+            data-l={e.libelle}
             aria-current={active === e.cle ? "page" : undefined}
             prefetch={false}
             onClick={() => setOuvert(false)}
@@ -257,7 +268,7 @@ export default function Coquille(props: Props) {
     });
 
   return (
-    <div className="ec-coquille" data-tiroir={ouvert ? "ouvert" : "ferme"} data-nonlus={nonLus > 0 ? "oui" : undefined}>
+    <div className="ec-coquille" data-tiroir={ouvert ? "ouvert" : "ferme"} data-nonlus={nonLus > 0 ? "oui" : undefined} data-menu={large ? "large" : "bande"}>
       <RelireAuRetour actif={relireAuRetour(active)} />
       <header className="ec-barre-mobile" ref={setBarre} data-defile={defile ? "oui" : undefined}>
         <span className="ec-barre-gauche">
@@ -286,6 +297,17 @@ export default function Coquille(props: Props) {
       </header>
 
       <aside className="ec-menu" id="ec-menu" aria-label="Menu de l'édition">
+        {/* Ordinateur seulement (caché au téléphone et au bon à tirer) : ouvre ou replie le menu à la main. */}
+        <button
+          type="button"
+          className="ec-menu-bascule"
+          aria-expanded={large}
+          aria-label="Menu"
+          data-l={large ? "Replier" : "Déplier"}
+          onClick={() => setLargeChoix({ chemin, large: !large })}
+        >
+          <Icone cle="replier" />
+        </button>
         {/* L'en-tête du tiroir : le logo, et (téléphone seulement) la croix. Sur ordinateur, `display: contents` : le logo
             reste un enfant du menu, rien ne bouge. */}
         <div className="ec-menu-tete">
@@ -308,7 +330,7 @@ export default function Coquille(props: Props) {
         </nav>
         {/* T-187 : le lien d'équipe, au responsable seulement ; le tiroir se referme quand la fenêtre s'ouvre. */}
         {props.lienEquipe ? <PartageEquipe lien={props.lienEquipe} tu={props.tu} avantOuvrir={() => setOuvert(false)} /> : null}
-        <div className="ec-moi">
+        <div className="ec-moi" data-l={`${props.nom}, ${props.libelleRole}`} data-lecture={props.lectureSeule ? "oui" : undefined}>
           <span className="ec-avatar" aria-hidden="true">
             {props.initiales}
           </span>
@@ -316,6 +338,11 @@ export default function Coquille(props: Props) {
             <span className="ec-moi-nom">{props.nom}</span>
             <span className="ec-moi-role">{props.libelleRole}</span>
           </span>
+          {props.lectureSeule ? (
+            <span className="ec-moi-lecture" aria-hidden="true">
+              Lecture
+            </span>
+          ) : null}
         </div>
       </aside>
 

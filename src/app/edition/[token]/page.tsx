@@ -3,9 +3,10 @@
 
    Un écran, sans défilement de page : l'en-tête (l'événement, « Bonjour »
    dessous, l'échéance unique), puis une grille de deux colonnes : en haut les
-   DEUX GRANDS ENCARTS (le style, les photos), en bas, sous chacun, sa ligne :
-   ce qui reste à envoyer à l'atelier sous le style, le dernier message sous
-   les photos.
+   DEUX ENCARTS (les photos, grand, à gauche ; le style, plus étroit, à droite),
+   en bas, chacune en pleine largeur, sa ligne : ce qui reste à envoyer à
+   l'atelier, puis le dernier message. Un petit bouton « Parler à l'atelier »
+   se tient à droite du titre (alléger le visuel, 30/11 : aucune fonction retirée).
    Sur téléphone (une colonne), l'ordre suit ce qui attend le responsable
    (tableau.css, `order`) : le message de l'atelier s'il est non lu, ce qui reste
    à envoyer, les photos, puis le style quand il n'y a rien à y faire.
@@ -39,7 +40,9 @@ import './tableau.css'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-export default async function TableauDeBord({ params }: { params: Promise<{ token: string }> }) {
+export default async function TableauDeBord({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ envoyer?: string }> }) {
+  /* « À faire » de Documents ouvre directement la fenêtre du contenu demandé (`?envoyer=<clé>`). */
+  const { envoyer } = await searchParams
   const { token } = await params
   const acces = await chargerEspace(token)
   if (acces.statut !== 'ok') notFound()
@@ -61,6 +64,9 @@ export default async function TableauDeBord({ params }: { params: Promise<{ toke
   return (
     <section className="ec-ecran ec-tdb">
       <EnTeteEcran titre={edition.evenement} sous={prenom ? `Bonjour ${prenom}` : edition.organisation}>
+        <Link href={cheminSection(token, 'atelier')} prefetch={false} className="ec-bouton ec-bouton--discret ec-bouton--petit ec-tdb-parler">
+          Parler à l’atelier
+        </Link>
         {edition.cloture_le && etat === 'preparation' ? (
           <span className="ec-pilule">
             <span className="ec-pilule-point" aria-hidden="true" />
@@ -81,7 +87,6 @@ export default async function TableauDeBord({ params }: { params: Promise<{ toke
 
       <div className="ec-ecran-corps">
         <div className="ec-tdb-grille">
-          <CarteStyle token={token} tableau={tableau} p={p} ecrire={peut(role, 'choisir_style')} ouverts={stylesOuverts()} />
           <CartePhotos
             token={token}
             ecrire={peut(role, 'deposer_photos')}
@@ -105,7 +110,8 @@ export default async function TableauDeBord({ params }: { params: Promise<{ toke
             effacees={phrasePhotosEffacees(edition.photos_supprimees_le)}
           />
 
-          <LigneContenus token={token} demandes={vuesDemandes(edition.contenus_demandes, edition.registre)} envois={tableau.envois} ecrire={peut(role, 'envoyer_contenu')} tu={tu} />
+          <CarteStyle token={token} tableau={tableau} p={p} ecrire={peut(role, 'choisir_style')} ouverts={stylesOuverts()} />
+          <LigneContenus token={token} demandes={vuesDemandes(edition.contenus_demandes, edition.registre)} envois={tableau.envois} ecrire={peut(role, 'envoyer_contenu')} tu={tu} ouvrir={typeof envoyer === 'string' ? envoyer : null} />
 
           <Link href={cheminSection(token, 'atelier')} prefetch={false} className="ec-tdb-message">
           <span className="ec-tdb-message-avatar" aria-hidden="true">

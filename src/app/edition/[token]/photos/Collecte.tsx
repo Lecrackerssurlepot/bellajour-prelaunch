@@ -174,6 +174,22 @@ const Points = ({ taille = 22 }: { taille?: number }) => (
   </svg>
 );
 
+/* Le bouton de taille des vignettes (30/11) : la grille serrée 3×3 quand elle est large, 2×2 quand elle est déjà serrée. */
+const IconeTaille = ({ serre }: { serre: boolean }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+    {serre ? (
+      <>
+        <rect x="3" y="3" width="6" height="6" rx="1.2" />
+        <rect x="11" y="3" width="6" height="6" rx="1.2" />
+        <rect x="3" y="11" width="6" height="6" rx="1.2" />
+        <rect x="11" y="11" width="6" height="6" rx="1.2" />
+      </>
+    ) : (
+      [3, 8, 13].flatMap((y) => [3, 8, 13].map((x) => <rect key={`${x}-${y}`} x={x} y={y} width="4" height="4" rx=".9" />))
+    )}
+  </svg>
+);
+
 /**
  * La fin de collecte se montre AU CLIC (21/10) : « Terminer la collecte » rend l'écran fermé tout de
  * suite (les boutons de dépôt s'éteignent, la ligne d'état dit quand), sans attendre que la relecture
@@ -250,6 +266,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const [preferees, setPreferees] = useState<Choix | null>(null);
   const menuHaut = useMenuLien();
   const [copie, setCopie] = useState(false);
+  /* Le bouton de taille (30/11) : vignettes resserrées ou non. Un état d'affichage local, jamais gardé. */
+  const [serre, setSerre] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
   const zone = useRef<HTMLDivElement>(null);
   const version = useRef(0);
@@ -1066,6 +1084,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
             ? nomOuvert
             : "Toutes les photos";
   const filtree = Boolean(f.lien || f.personnes.length || f.dossier || f.favoris);
+  /* « Favoris » n'est proposé que s'il y en a au moins un, ou si on est déjà dans cette vue (30/11) : sans favori, le choix n'est qu'une vue vide. */
+  const voirFavoris = (compteurs?.selection ?? 0) > 0 || f.favoris;
   const note = albums
     ? ""
     : f.mode === "liens" && ouvertNoeud && !dossierNoeud
@@ -1184,6 +1204,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       nomPersonne={nomPersonne}
       corbeille={stats?.corbeille ?? null}
       voirCorbeille={p.ecrire}
+      voirFavoris={voirFavoris}
       basculerPersonne={(cle) => appliquer({ ...avecPersonne(f, cle), mode: "tout", lien: null, dossier: null })}
       personnesDuLien={lienDePastilles ? personnesDuLien : null}
       choisiesDuLien={nomsChoisis}
@@ -1409,6 +1430,31 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       {menuHaut.menu ? <MenuLien nom="" etiquette="Plus d'options" iconeADroite ouvert={menuHaut.menu} actions={actionsHaut} declencheur={menuHaut.declencheur} onFermer={menuHaut.fermer} /> : null}
     </>
   );
+
+  /* Le bouton de taille : le MÊME geste à l'ordinateur (dans les outils de la zone) et au téléphone (à côté de « Personnes »). */
+  const boutonTaille = (classe: string) => (
+    <button type="button" className={classe} aria-label="Photos plus petites" aria-pressed={serre} onClick={() => setSerre((x) => !x)}>
+      <IconeTaille serre={serre} />
+    </button>
+  );
+  /* Un lien ouvert, collecte ouverte : « Partager » et « QR code » se voient sans menu, au téléphone comme à l'ordinateur (30/11). */
+  const partageTel = partageable && !cocherActif && !prefereesActif ? (
+    <div className="ec-ph-partage ec-ph-tel">
+      <button type="button" className="ec-bouton ec-bouton--petit" onClick={() => void copierMessageDuLien()}>
+        {peutPartager ? "Partager" : copie ? "Copié" : "Copier le message"}
+      </button>
+      <button
+        type="button"
+        className="ec-bouton ec-bouton--clair ec-bouton--petit"
+        onClick={() => {
+          const l = lienPartage();
+          if (l) setGrandQr(l);
+        }}
+      >
+        QR code
+      </button>
+    </div>
+  ) : null;
 
   /* ─────────────────────────────── le rendu ─────────────────────────────── */
   const telLienOuvert = f.mode === "liens" && ouvertNoeud && !f.corbeille;
@@ -1664,6 +1710,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                         </button>
                       </>
                     ) : null}
+                    {boutonTaille("ec-bouton ec-bouton--clair ec-ph-zoom")}
                     {prefereesActif ? (
                       <>
                         <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" disabled={occupe} onClick={() => setPreferees(null)}>
@@ -1733,6 +1780,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     <TuileDeLAlbum t={tuileDeLAlbum} />
                   </div>
                 ) : null}
+                {tuileActive && !cocherActif ? partageTel : null}
                 {tuileActive && lienDePastilles && personnesDuLien.length >= 2 ? (
                   <div className="ec-ph-tel">
                     <PastillesDePersonnes personnes={personnesDuLien} total={lienDePastilles.n} choisies={nomsChoisis} toutes={() => setChoixPastilles({ lien: f.lien, cles: new Set() })} basculer={basculerPastille} />
@@ -1862,6 +1910,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                       }
                     }}
                     onCocherJour={p.ecrire ? cocherLeJour : null}
+                    serre={serre}
                   />
                 ) : null}
                 <div ref={fin} />
@@ -1951,10 +2000,12 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   Toutes
                 </button>
                 {/* « Favoris » (28/10) : la même place que « Toutes » et « Par lien », sans bouton de plus ailleurs ; l'état se lit tout de suite (le segment est plein). */}
-                <button type="button" aria-current={f.mode === "tout" && f.favoris && !f.personnes.length ? "true" : undefined} onClick={() => appliquer({ ...FILTRES_VIDES, favoris: true })}>
-                  <Trace d={ICONES.coeur} taille={24} plein={f.mode === "tout" && f.favoris && !f.personnes.length} epais={1.8} />
-                  Favoris
-                </button>
+                {voirFavoris ? (
+                  <button type="button" aria-current={f.mode === "tout" && f.favoris && !f.personnes.length ? "true" : undefined} onClick={() => appliquer({ ...FILTRES_VIDES, favoris: true })}>
+                    <Trace d={ICONES.coeur} taille={24} plein={f.mode === "tout" && f.favoris && !f.personnes.length} epais={1.8} />
+                    Favoris
+                  </button>
+                ) : null}
                 <button type="button" aria-current={f.mode === "liens" ? "true" : undefined} onClick={() => appliquer({ ...f, mode: "liens", lien: null, dossier: null, personnes: [], favoris: false })}>
                   <Trace d={ICONES.liens} taille={24} plein={f.mode === "liens"} epais={1.8} />
                   Par lien
@@ -1966,6 +2017,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   {f.personnes.length ? <i aria-hidden="true" /> : null}
                 </button>
               ) : null}
+              {!albums ? boutonTaille("ec-s-bas-rond") : null}
             </div>
           )}
         </>

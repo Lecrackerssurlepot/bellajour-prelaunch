@@ -28,10 +28,11 @@ import type { EnvoiClient } from "./donnees";
 /** À partir de combien de contenus demandés la ligne « À envoyer » prend toute la largeur. */
 const LIGNE_LONGUE = 3;
 
-type Props = { token: string; demandes: VueDemande[]; envois: EnvoiClient[]; ecrire: boolean; tu: boolean };
+type Props = { token: string; demandes: VueDemande[]; envois: EnvoiClient[]; ecrire: boolean; tu: boolean; ouvrir?: string | null };
 
 export default function LigneContenus(p: Props) {
-  const [ouvert, setOuvert] = useState<VueDemande | null>(null);
+  /* Venu de « À faire » (Documents) : la fenêtre du contenu demandé est déjà ouverte, sans détour. */
+  const [ouvert, setOuvert] = useState<VueDemande | null>(() => (p.ecrire && p.ouvrir ? p.demandes.find((d) => d.cle === p.ouvrir) ?? null : null));
   /* Ce qui vient d'être envoyé se montre TOUT DE SUITE, puce et fenêtre (la
      route rend l'envoi) : la relecture de la page le confirme ensuite, sans
      qu'on dépende d'elle (vu le 14/10 : elle n'arrive pas toujours). */

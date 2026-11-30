@@ -184,22 +184,7 @@ export default function Parler(p: Props) {
 
   return (
     <section className="ec-ecran ec-parler">
-      <EnTeteEcran titre="Parler à l'atelier">
-        {peutReserver ? (
-          <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={() => setChoisir({ deplace: null })}>
-            Prendre rendez-vous
-          </button>
-        ) : !agenda && p.rdvUrl ? (
-          <a className="ec-bouton ec-bouton--clair ec-bouton--petit" href={p.rdvUrl} target="_blank" rel="noopener noreferrer">
-            Prendre rendez-vous
-          </a>
-        ) : null}
-        {p.ecrire && p.demandePossible ? (
-          <button type="button" className="ec-bouton ec-bouton--petit" onClick={() => setDemande(true)}>
-            Demander une modification
-          </button>
-        ) : null}
-      </EnTeteEcran>
+      <EnTeteEcran titre="Parler à l'atelier" />
       {vision.rendu}
 
       <div className="ec-parler-corps">
@@ -236,6 +221,9 @@ export default function Parler(p: Props) {
               reponse={reponse}
               sansReponse={() => setReponse(null)}
               citeInitial={p.citeInitial ?? null}
+              onDemande={p.demandePossible ? () => setDemande(true) : null}
+              onRdv={peutReserver ? () => setChoisir({ deplace: null }) : null}
+              rdvUrl={!agenda ? p.rdvUrl : null}
             />
           ) : (
             <p className="ec-note ec-parler-lecture">Ce lien permet de tout lire, sans écrire.</p>
@@ -498,6 +486,12 @@ function Ecrire(e: {
   reponse: Message | null;
   sansReponse: () => void;
   citeInitial: string | null;
+  /** « Demander une modification » : seulement quand elle est possible aujourd'hui. */
+  onDemande: (() => void) | null;
+  /** « Prendre rendez-vous » : le créneau dans l'espace (agenda relié)… */
+  onRdv: (() => void) | null;
+  /** …ou, sans agenda relié, le lien de rendez-vous de la fiche. */
+  rdvUrl: string | null;
 }) {
   const v = (vous: string, toi: string) => (e.tu ? toi : vous);
   const [texte, setTexte] = useState("");
@@ -519,6 +513,7 @@ function Ecrire(e: {
   const [fichier, setFichier] = useState<File | null>(null);
   const [refus, setRefus] = useState<string | null>(null);
   const champFichier = useRef<HTMLInputElement>(null);
+  const plus = useRef<HTMLButtonElement>(null);
   const pret = Boolean(texte.trim() || fichier);
 
   async function soumettre(ev: React.FormEvent) {
@@ -545,7 +540,13 @@ function Ecrire(e: {
   }
 
   return (
-    <form className="ec-parler-ecrire" onSubmit={soumettre} onKeyDown={(ev) => ev.key === "Escape" && setMenu(false)}>
+    <form className="ec-parler-ecrire" onSubmit={soumettre} onKeyDown={(ev) => {
+        if (ev.key === "Escape" && menu) {
+          setMenu(false);
+          plus.current?.focus();
+        }
+      }}
+    >
       {e.reponse ? (
         <div className="ec-parler-reponse">
           <span className="ec-parler-citation-qui">Réponse à {auteurDe(e.reponse, e.tu)}</span>
@@ -588,6 +589,35 @@ function Ecrire(e: {
       ) : null}
       {menu ? (
         <div className="ec-parler-menu" role="menu">
+          {e.onDemande ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                e.onDemande?.();
+              }}
+            >
+              Demander une modification
+            </button>
+          ) : null}
+          {e.onRdv ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                e.onRdv?.();
+              }}
+            >
+              Prendre rendez-vous
+            </button>
+          ) : e.rdvUrl ? (
+            <a role="menuitem" href={e.rdvUrl} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(false)}>
+              Prendre rendez-vous
+            </a>
+          ) : null}
+          {e.onDemande || e.onRdv || e.rdvUrl ? <span className="ec-parler-menu-filet" aria-hidden="true" /> : null}
           <button
             type="button"
             role="menuitem"
@@ -665,7 +695,7 @@ function Ecrire(e: {
             }
           }}
         />
-        <button type="button" className="ec-bouton ec-bouton--clair ec-parler-plus" aria-label="Joindre un fichier ou citer un document" aria-expanded={menu} onClick={() => setMenu((x) => !x)}>
+        <button ref={plus} type="button" className="ec-bouton ec-bouton--clair ec-parler-plus" aria-haspopup="menu" aria-label="Joindre, citer ou demander" aria-expanded={menu} onClick={() => setMenu((x) => !x)}>
           +
         </button>
         <button type="submit" className="ec-bouton" disabled={e.envoi || !pret}>

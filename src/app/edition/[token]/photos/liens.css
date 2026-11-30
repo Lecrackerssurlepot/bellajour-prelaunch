@@ -29,7 +29,7 @@
   gap: var(--m-espace-2);
 }
 .ec-espace .ec-cl-exemples .ec-ph-pilule {
-  min-height: 40px;
+  min-height: var(--m-cible-mini);
   padding: 0 var(--m-espace-4);
   font-size: var(--m-taille-petit);
   color: var(--ec-text);

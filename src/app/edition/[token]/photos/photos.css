@@ -254,12 +254,12 @@
     height: var(--m-cible-mini);
   }
 }
-/* « Nouveau lien » (ordinateur, à côté des chiffres) : une pilule secondaire de 40 px, avec son « + » ; « N en cours » reste une note discrète. */
+/* « Nouveau lien » (ordinateur, à côté des chiffres) : une pilule secondaire de 44 px (`--m-cible-mini`), avec son « + » ; « N en cours » reste une note discrète. */
 .ec-espace .ec-ph-nouveau {
   display: inline-flex;
   align-items: center;
   gap: var(--m-espace-2);
-  min-height: 40px;
+  min-height: var(--m-cible-mini);
   padding: 0 var(--m-espace-4) 0 var(--m-espace-4);
 }
 .ec-espace .ec-ph-chiffre--cours {
@@ -282,7 +282,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--m-espace-2);
-  height: 36px;
+  min-height: var(--m-cible-mini);
   padding: 0 var(--m-espace-4);
   border: 0;
   border-radius: var(--m-rayon-pilule);
@@ -314,7 +314,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--m-espace-2);
-  min-height: 34px;
+  min-height: var(--m-cible-mini);
   padding: 0 var(--m-espace-4);
   border-radius: var(--m-rayon-pilule);
   border: 1px solid var(--ec-line-fort);
@@ -383,9 +383,6 @@
   .ec-espace .ec-ph-zone {
     padding-right: var(--m-espace-4);
   }
-  .ec-espace .ec-ph-g {
-    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  }
   .ec-espace .ec-ph-barre-actions {
     left: 10px;
     right: 10px;
@@ -432,6 +429,7 @@
   overflow-wrap: normal !important;
 }
 .ec-espace .ec-ph-renommer {
+  position: relative;
   display: grid;
   place-items: center;
   width: 30px;
@@ -442,6 +440,12 @@
   background: transparent;
   color: var(--ec-faint);
   cursor: pointer;
+}
+/* Le dessin garde ses 30 px ; la zone qui répond au toucher fait 44 px (`--m-cible-mini`). */
+.ec-espace .ec-ph-renommer::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
 }
 .ec-espace .ec-ph-renommer:hover,
 .ec-espace .ec-ph-renommer:focus-visible {
@@ -458,6 +462,24 @@
 }
 .ec-espace .ec-ph-outils .ec-bouton {
   align-self: center;
+}
+/* Le bouton de taille des vignettes (ordinateur) : un rond-pilule de 44 px, l'icône seule (3×3 ; 2×2 quand la grille est serrée). */
+.ec-espace .ec-ph-outils .ec-ph-zoom {
+  width: var(--m-cible-mini);
+  min-height: var(--m-cible-mini);
+  padding: 0;
+}
+.ec-espace .ec-ph-outils .ec-ph-zoom[aria-pressed="true"] {
+  background: var(--ec-accent-soft);
+  color: var(--ec-accent-texte);
+}
+/* Téléphone, un lien ouvert : « Partager » et « QR code » sous sa tuile, visibles sans menu (la même règle qu'à l'ordinateur). */
+.ec-espace .ec-ph-partage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-espace-2);
+  padding: var(--m-espace-3) var(--m-espace-4) 0;
 }
 .ec-espace .ec-ph-actifs {
   flex: none;
@@ -480,6 +502,7 @@
   white-space: nowrap;
 }
 .ec-espace .ec-ph-puce button {
+  position: relative;
   display: grid;
   place-items: center;
   width: 20px;
@@ -490,6 +513,12 @@
   background: rgba(var(--ec-ac-rgb), 0.18);
   color: inherit;
   cursor: pointer;
+}
+/* La croix d'une puce garde ses 20 px ; la zone qui répond au toucher fait 44 px. */
+.ec-espace .ec-ph-puce button::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
 }
 .ec-espace .ec-ph-zone > .ec-ph-annonce {
   margin: 0;
@@ -529,6 +558,11 @@
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
   gap: var(--m-espace-2);
 }
+/* Le bouton de taille (30/11) : UN seul réglage, deux tailles de vignettes. Resserré, la grille tient plus de photos par rangée. État local, jamais gardé. */
+.ec-espace .ec-ph-g--serre {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: var(--m-espace-1);
+}
 .ec-espace .ec-ph-t {
   position: relative;
   aspect-ratio: 1;
@@ -537,6 +571,24 @@
   background: rgba(var(--ec-fg-rgb), 0.05);
   content-visibility: auto;
   contain-intrinsic-size: auto 132px;
+}
+.ec-espace .ec-ph-g--serre .ec-ph-t {
+  contain-intrinsic-size: auto 92px;
+}
+/* La plage 861 à 1180 px, APRÈS les règles de base de la grille et de sa taille serrée (même spécificité : écrite avant, elle perdait). */
+@media (min-width: 861px) and (max-width: 1180px) {
+  .ec-espace .ec-ph-g {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  }
+  .ec-espace .ec-ph-g--serre {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  }
+  .ec-espace .ec-ph-t {
+    contain-intrinsic-size: auto 112px;
+  }
+  .ec-espace .ec-ph-g--serre .ec-ph-t {
+    contain-intrinsic-size: auto 76px;
+  }
 }
 .ec-espace .ec-ph-t-ouvrir {
   position: absolute;
@@ -804,8 +856,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--m-cible-mini);
+  height: var(--m-cible-mini);
   padding: 0;
   border-radius: var(--m-rayon-pilule);
   border: 1px solid var(--ec-line);
@@ -1260,9 +1312,16 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--m-espace-1);
   }
+  .ec-espace .ec-ph-g--serre {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--m-espace-1);
+  }
   .ec-espace .ec-ph-t {
     border-radius: var(--m-rayon-image);
     contain-intrinsic-size: auto 92px;
+  }
+  .ec-espace .ec-ph-g--serre .ec-ph-t {
+    contain-intrinsic-size: auto 60px;
   }
   .ec-espace .ec-ph-t-case {
     top: 5px;

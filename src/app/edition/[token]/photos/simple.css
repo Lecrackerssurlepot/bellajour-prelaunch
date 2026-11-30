@@ -144,54 +144,65 @@
   font-weight: 600;
 }
 
-/* ═════════ la grille rangée PAR JOUR : un intertitre discret qui colle ═════════ */
+/* ═════════ la grille rangée PAR JOUR : une simple ligne d'étiquette ═════════ */
+/* Plus de bandeau ni de fond (retour du 30/11 : « les barres de jour, je trouve pas ça très beau ») : le jour est une étiquette en petites capitales espacées,
+   d'une couleur douce, qui défile avec la grille (plus de `position: sticky`). « Tout le jour » reste, en mode sélection, un geste de texte à droite. */
 .ec-espace .ec-s-grille,
 .ec-espace .ec-s-groupe {
   min-width: 0;
 }
 .ec-espace .ec-s-jour {
-  position: sticky;
-  top: 0;
-  z-index: var(--ec-z-collant);
+  position: static;
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--m-espace-3);
   margin: 0;
-  padding: var(--m-espace-3) var(--m-espace-4) var(--m-espace-2);
+  padding: var(--m-espace-5) var(--m-espace-4) var(--m-espace-2);
   font-family: var(--m-police-texte-famille);
-  font-size: var(--m-taille-bouton);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0;
-  color: var(--ec-text);
-  background: color-mix(in srgb, var(--ec-bg) 78%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  backdrop-filter: blur(14px) saturate(1.3);
+  font-size: var(--m-taille-etiquette);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ec-muted);
   overflow-wrap: normal !important;
 }
-.ec-espace .ec-s-jour small {
-  display: inline-flex;
-  align-items: center;
+.ec-espace .ec-s-jour-titre {
+  display: flex;
+  align-items: baseline;
   gap: var(--m-espace-3);
-  font-size: var(--m-taille-petit);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  overflow-wrap: normal !important;
+}
+.ec-espace .ec-s-jour-titre > span {
+  min-width: 0;
+}
+.ec-espace .ec-s-jour small {
+  font-size: var(--m-taille-etiquette);
   font-weight: 500;
-  color: var(--ec-muted);
+  letter-spacing: 0.12em;
+  color: var(--ec-faint);
   font-variant-numeric: tabular-nums;
 }
-/* En sélection : un rond par jour, pour prendre toute la journée d'un toucher (la zone qui répond fait 46 px). */
+/* En sélection : « Tout le jour », un geste de texte à droite (la zone qui répond dépasse de 9 px en haut et en bas : 46 px). */
 .ec-espace .ec-s-jour-case {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  margin: -8px -4px -8px 0;
-  border-radius: 50%;
-  border: 2px solid var(--ec-faint);
+  margin: 0 0 0 auto;
+  padding: 0 var(--m-espace-1);
+  border: 0;
   background: transparent;
-  color: transparent;
+  color: var(--ec-accent-texte);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   cursor: pointer;
 }
 .ec-espace .ec-s-jour-case::after {
@@ -199,14 +210,10 @@
   position: absolute;
   inset: -9px;
 }
-.ec-espace .ec-s-jour-case[aria-pressed="true"] {
-  background: var(--ec-accent);
-  border-color: var(--ec-page);
-  color: var(--ec-on-accent);
-}
 .ec-espace .ec-s-jour-case:focus-visible {
   outline: 3px solid var(--ec-accent);
   outline-offset: 3px;
+  border-radius: var(--m-rayon-pilule);
 }
 /* Le CŒUR d'un favori (28/10, recette de Mathias : « le cœur ne se voit pas ») : un petit cœur plein en bas à gauche de la vignette, en grille et dans l'album d'un lien ;
    dans « Choisir d'abord mes préférées », la photo gardée. Le blanc du reflet (le même qu'au rond de sélection) ne change pas avec le mode ; l'ombre double (un halo serré,
@@ -326,7 +333,6 @@
   .ec-espace .ec-s-jour {
     padding-left: var(--m-espace-1);
     padding-right: var(--m-espace-1);
-    background: color-mix(in srgb, var(--ec-bg) 72%, transparent);
   }
   .ec-espace .ec-s-ag-bas {
     display: none;
@@ -341,9 +347,6 @@
 
 /* ═════════ le téléphone ═════════ */
 @media (max-width: 860px) {
-  .ec-espace .ec-ph-defile .ec-s-jour {
-    top: calc(var(--ec-barre-marge) + env(safe-area-inset-top, 0px) + var(--ec-barre-h) + 6px);
-  }
   /* La grille va d'un bord à l'autre de l'écran (2 px entre les vignettes), comme dans Photos sur iPhone. */
   .ec-espace .ec-ph-defile {
     padding: 0;
@@ -421,8 +424,8 @@
     min-width: 0;
   }
   .ec-espace .ec-s-onglets--seul {
-    flex: none;
-    width: 300px;
+    flex: 1 1 0;
+    max-width: 300px;
   }
   .ec-espace .ec-s-onglets button {
     flex: 1;

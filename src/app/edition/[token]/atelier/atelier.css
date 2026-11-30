@@ -349,7 +349,11 @@
   backdrop-filter: blur(24px);
   box-shadow: none;
 }
-.ec-espace .ec-parler-menu button {
+.ec-espace .ec-parler-menu button,
+.ec-espace .ec-parler-menu a {
+  min-height: var(--m-cible-mini);
+  box-sizing: border-box;
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: var(--m-espace-3);
@@ -364,7 +368,9 @@
   cursor: pointer;
 }
 .ec-espace .ec-parler-menu button:hover,
-.ec-espace .ec-parler-menu button:focus-visible {
+.ec-espace .ec-parler-menu button:focus-visible,
+.ec-espace .ec-parler-menu a:hover,
+.ec-espace .ec-parler-menu a:focus-visible {
   background: rgba(var(--ec-fg-rgb), 0.06);
 }
 .ec-espace .ec-parler-menu button svg {
@@ -381,6 +387,11 @@
 .ec-espace .ec-parler-menu-titre {
   margin-top: var(--m-espace-1);
   padding: var(--m-espace-3) var(--m-espace-3) var(--m-espace-2);
+  border-top: 1px solid var(--ec-line);
+}
+.ec-espace .ec-parler-menu-filet {
+  flex: none;
+  margin: var(--m-espace-1) 0;
   border-top: 1px solid var(--ec-line);
 }
 .ec-espace .ec-parler-menu-vide {

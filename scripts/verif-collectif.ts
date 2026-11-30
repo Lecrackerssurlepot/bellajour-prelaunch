@@ -2534,7 +2534,7 @@ titre("— T-152 : les documents s'ouvrent dans la page, on repond a un message 
   ok("reponse : « Répondre » sur la bulle (pour qui ecrit), la citation dans la zone d'ecriture et dans la bulle, un clic y ramene",
     /repondre=\{p\.ecrire \? \(\) => setReponse\(el\.message\) : undefined\}/.test(parler) && /Réponse à \{auteurDe\(e\.reponse, e\.tu\)\}/.test(parler) && /allerAuMessage\(m\.reponseA\.id\)/.test(parler) && /reponseA: e\.reponse\?\.id \?\? null/.test(parler));
   ok("Documents : « Répondre » ouvre la conversation, le document deja cite (pour qui ecrit seulement)",
-    /\?citer=\$\{d\.id\}/.test(lire("src/app/edition/[token]/dossier/ListeDocuments.tsx")) && /peut\(role, 'ecrire_message'\) \? versAtelier : null/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /documents\.some\(\(d\) => d\.id === citer\) \? citer : null/.test(lire("src/app/edition/[token]/atelier/page.tsx")));
+    /\?citer=\$\{d\.id\}/.test(lire("src/app/edition/[token]/dossier/ListeDocuments.tsx")) && /const ecrire = peut\(role, 'ecrire_message'\)/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /versAtelier=\{ecrire \? versAtelier : null\}/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /documents\.some\(\(d\) => d\.id === citer\) \? citer : null/.test(lire("src/app/edition/[token]/atelier/page.tsx")));
 }
 
 titre("— 15/10 : Porcelaine le jour, Charbon la nuit, du verre et des arrondis —");
@@ -2625,8 +2625,8 @@ titre("— T-152 : l'atelier, un seul logiciel (barre commune, boite de receptio
       /\.ec-espace \.ec-coquille::before \{[^}]*right: -200px;[^}]*top: -260px;/.test(css) && /\[data-ec-mode="jour"\] \.ec-coquille::before \{[^}]*left: -160px;/.test(css));
     ok("maquettes : jour | nuit en deux boutons (soleil et lune), le mode en cours eclaire",
       /className="ec-mode-choix" role="group"/.test(lire("src/app/edition/[token]/Coquille.tsx")) && (lire("src/app/edition/[token]/Coquille.tsx").match(/className="ec-mode" aria-pressed=/g) ?? []).length === 2);
-    ok("tableau de bord : deux colonnes (1 et 1,08), « À envoyer » sous le style et le message sous les photos, DANS la grille",
-      /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.08fr\);\s*grid-template-rows: minmax\(0, 1fr\) auto;/.test(tab)
+    ok("tableau de bord (30/11, retour de Mathias) : les photos en grand a gauche, le style a droite (1,7 et 1), « À envoyer » et le message DANS la grille",
+      /grid-template-columns: minmax\(0, 1\.7fr\) minmax\(0, 1fr\);/.test(tab) && tdb.indexOf("<CartePhotos") < tdb.indexOf("<CarteStyle ") && tdb.indexOf("<CartePhotos") > tdb.indexOf('className="ec-tdb-grille"')
       && tdb.indexOf("<LigneContenus") > tdb.indexOf('className="ec-tdb-grille"') && tdb.indexOf('className="ec-tdb-message"') < tdb.indexOf("</div>\n      </div>\n    </section>"));
     ok("tableau de bord : l'encart Style dit « Fait » quand tout est valide, l'eventail Lisbonne / Aussie / Côte d'Azur (couvertures de Bellajour, jamais celles d'essai), une tuile par magazine et « Modifier »",
       /className="ec-tdb-fait"/.test(tdb) && /\{ nom: 'lisbonne', place: 'gauche' \},\s*\{ nom: 'aussie', place: 'droite' \},\s*\{ nom: 'cote-azur', place: 'centre' \},/.test(tdb) && /\/images\/v2\/accueil\/couverture-\$\{c\.nom\}-360\.webp/.test(tdb) && !/styleCouverture|tableau\.eventail/.test(tdb) && /className=\{reste \? 'ec-tdb-tuile ec-tdb-tuile--a-faire' : 'ec-tdb-tuile'\}/.test(tdb) && /\{ecrire \? 'Modifier' : 'Voir'\}/.test(tdb));
@@ -2636,9 +2636,9 @@ titre("— T-152 : l'atelier, un seul logiciel (barre commune, boite de receptio
     const fen = lire("src/app/edition/_composants/Fenetre.tsx");
     ok("fenetres : toujours ouvertes dans la colonne de contenu (portail), jamais prisonnieres d'un panneau de verre",
       /document\.querySelector\("\.ec-contenu"\)/.test(fen) && /createPortal\(fenetre, hote\)/.test(fen) && /useSyncExternalStore\(rien, \(\) => true, \(\) => false\)/.test(fen));
-    ok("tableau de bord : a partir de TROIS contenus, « À envoyer » prend toute la largeur et le message passe dessous (regle de Mathias)",
+    ok("tableau de bord (30/11) : « À envoyer » et le message prennent TOUJOURS toute la largeur, sous les deux encarts (la regle des trois contenus du 15/10 devient le cas general)",
       /const LIGNE_LONGUE = 3;/.test(lire("src/app/edition/[token]/LigneContenus.tsx")) && /contenus\.length >= LIGNE_LONGUE/.test(lire("src/app/edition/[token]/LigneContenus.tsx"))
-      && /\.ec-tdb-grille > \.ec-tdb-ligne--longue,\s*\.ec-espace \.ec-tdb-grille > \.ec-tdb-ligne--longue \+ \.ec-tdb-message \{\s*grid-column: 1 \/ -1;/.test(tab));
+      && /\.ec-tdb-grille > \.ec-tdb-ligne,\s*\.ec-espace \.ec-tdb-grille > \.ec-tdb-message \{[^}]*grid-column: 1 \/ -1;/.test(tab));
     ok("Photos : la colonne de listes DANS le panneau de verre ; la grille est rangée par jour (plus de « Dernières arrivées »)",
       col.indexOf('aria-label="Regarder les photos"') > col.indexOf('"ec-ph-panneau') && !/Dernières arrivées/.test(lirePagePhotosCode()));
   }
@@ -9072,9 +9072,9 @@ async function verifPhotosSimples() {
   const simple = sansCom(lire(`${D}/simple.css`));
   const photosCss = sansCom(lire(`${D}/photos.css`));
   const regle = (css: string, sel: string) => new RegExp(`(?:^|\\n)\\s*${sel} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
-  ok("l'intertitre d'un jour COLLE sous la barre du haut (`position: sticky`, la couche `--ec-z-collant`, au téléphone sous la barre : son jeton, son écart et la zone sûre) ; aucun écouteur de défilement ni bibliothèque",
-    /position: sticky;/.test(regle(simple, "\\.ec-espace \\.ec-s-jour")) && /z-index: var\(--ec-z-collant\);/.test(regle(simple, "\\.ec-espace \\.ec-s-jour")) && /top: calc\(var\(--ec-barre-marge\) \+ env\(safe-area-inset-top, 0px\) \+ var\(--ec-barre-h\) \+ 6px\);/.test(simple)
-      && !/addEventListener\("scroll"|onScroll/.test(codeSeul(`${D}/Grille.tsx`)) && /<h2 className="ec-s-jour">/.test(lire(`${D}/Grille.tsx`)));
+  ok("l'intertitre d'un jour est une ligne d'étiquette DISCRÈTE qui défile avec la grille (30/11, retour de Mathias : « les barres de jour, pas très beau ») : ni collé, ni fond ; aucun écouteur de défilement ni bibliothèque",
+    /position: static;/.test(regle(simple, "\\.ec-espace \\.ec-s-jour")) && /text-transform: uppercase;/.test(regle(simple, "\\.ec-espace \\.ec-s-jour")) && !/backdrop-filter|background:/.test(regle(simple, "\\.ec-espace \\.ec-s-jour"))
+      && !/addEventListener\("scroll"|onScroll/.test(codeSeul(`${D}/Grille.tsx`)) && /<div className="ec-s-jour">\s*<h2 className="ec-s-jour-titre">/.test(lire(`${D}/Grille.tsx`)));
   ok("l'ordre : « Par jour » est LA vue de la grille (la route rend `jour` pour toute grille, `TRI_JOUR` les jours les plus récents en haut) ; plus de choix de jour ni de « Plus récentes d'abord » dans l'écran",
     ["tout", "lien:x", "qui:léa", "liens"].every((d) => F.requeteDe({ ...F.FILTRES_VIDES, dossier: d.startsWith("lien") ? null : d === "liens" ? null : d === "tout" ? null : d, lien: d.startsWith("lien") ? d : null }).vue === "jour")
       && !("jour" in F.FILTRES_VIDES) && !("ordre" in F.FILTRES_VIDES));

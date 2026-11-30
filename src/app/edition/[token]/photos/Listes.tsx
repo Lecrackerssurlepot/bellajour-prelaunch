@@ -44,6 +44,8 @@ type Props = {
   /** « Supprimées récemment » : le nombre à la corbeille (`null` sans la migration) ; la ligne n'est montrée qu'au responsable. */
   corbeille: number | null;
   voirCorbeille: boolean;
+  /** « Favoris » n'est proposé que s'il y a au moins un favori, ou si on est déjà dans cette vue. */
+  voirFavoris: boolean;
   /** Choisir, ou défaire, une personne de « Toutes » (plusieurs possibles). */
   basculerPersonne: (cle: string) => void;
   /** Un lien de contribution ouvert : ses personnes (`null` ailleurs), celles qui sont cochées, et les gestes (les pastilles du téléphone, la même règle). */
@@ -217,11 +219,13 @@ export default function Listes(l: Props) {
           <Trace d={TRACES.tout} taille={15} epais={1.7} />
           Toutes
         </button>
-        {/* Favoris (28/10) : le même choix qu'au téléphone, la même place que « Toutes » et « Par lien ». */}
-        <button type="button" aria-pressed={f.mode === "tout" && f.favoris && !f.personnes.length} onClick={() => changer({ ...FILTRES_VIDES, favoris: true })}>
-          <Trace d={ICONES.coeur} taille={15} epais={1.7} />
-          Favoris
-        </button>
+        {/* Favoris (28/10) : le même choix qu'au téléphone, la même place que « Toutes » et « Par lien ». Seulement s'il y en a (30/11). */}
+        {l.voirFavoris ? (
+          <button type="button" aria-pressed={f.mode === "tout" && f.favoris && !f.personnes.length} onClick={() => changer({ ...FILTRES_VIDES, favoris: true })}>
+            <Trace d={ICONES.coeur} taille={15} epais={1.7} />
+            Favoris
+          </button>
+        ) : null}
         <button type="button" aria-pressed={f.mode === "liens"} onClick={() => changer({ ...f, mode: "liens", personnes: f.lien ? f.personnes : [], favoris: false })}>
           <Trace d={TRACES.lien} taille={15} epais={1.7} />
           Par lien

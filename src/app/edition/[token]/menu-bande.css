@@ -1,0 +1,188 @@
+/* Le menu de gauche à deux largeurs (30/11, « alléger le visuel ») : tout sous `.ec-espace`.
+   Ordinateur avec survol seulement (≥ 861 px et `hover: hover`, une seule requête englobante : une tablette tactile garde le menu large,
+   sans bouton) et jamais au bon à tirer (`:has(.ec-bat3)`, qui garde son tiroir immersif).
+   - `data-menu="large"` (tableau de bord) : le menu d'avant, 248 px.
+   - `data-menu="bande"` (les autres pages) : 64 px, une icône par entrée ; le libellé reste lu par les lecteurs d'écran
+     et s'affiche en infobulle au survol et au focus clavier ; le cadenas et la pastille de non-lus restent visibles.
+   La coquille pose l'attribut ; le bouton `.ec-menu-bascule` le bascule à la main jusqu'au changement de page.
+   Au téléphone, le bouton n'existe pas : le tiroir d'espace.css ne change pas. */
+
+.ec-espace .ec-menu-bascule,
+.ec-espace .ec-moi-lecture {
+  display: none;
+}
+
+@media (min-width: 861px) and (hover: hover) {
+  .ec-espace .ec-coquille:not(:has(.ec-bat3)) .ec-menu {
+    position: relative;
+  }
+  .ec-espace .ec-coquille:not(:has(.ec-bat3)) .ec-menu-bascule {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--m-cible-mini);
+    height: var(--m-cible-mini);
+    padding: 0;
+    border: 0;
+    border-radius: var(--m-rayon-pilule);
+    background: transparent;
+    color: var(--ec-muted);
+    cursor: pointer;
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  }
+  .ec-espace .ec-coquille:not(:has(.ec-bat3)) .ec-menu-bascule:hover {
+    background: rgba(var(--ec-fg-rgb), 0.05);
+    color: var(--ec-text);
+  }
+  .ec-espace .ec-menu-bascule:focus-visible,
+  .ec-espace .ec-coquille[data-menu="bande"] .ec-menu-item:focus-visible,
+  .ec-espace .ec-coquille[data-menu="bande"] .ec-equipe-entree:focus-visible {
+    outline: 2px solid var(--ec-accent);
+    outline-offset: 2px;
+  }
+  /* Large : le nom de l'édition laisse la place au bouton. */
+  .ec-espace .ec-coquille[data-menu="large"]:not(:has(.ec-bat3)) .ec-edition {
+    padding-right: 40px;
+  }
+
+  /* ── la bande ── */
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) {
+    --ec-menu-l: 64px;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu {
+    z-index: var(--ec-z-entete);
+    gap: var(--m-espace-3);
+    padding: 58px 8px var(--m-espace-3);
+    overflow: visible;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu-bascule {
+    right: 10px;
+  }
+  /* Ce qui se lit sans se voir : logo, édition, libellés, texte du pied. */
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) :is(.ec-logo-lien, .ec-edition, .ec-menu-libelle, .ec-moi-texte, .ec-equipe-entree > span) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu-li {
+    position: relative;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu-item,
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-equipe-entree {
+    position: relative;
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+    gap: 0;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu-filet {
+    margin: var(--m-espace-1) var(--m-espace-3);
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu-cadenas {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu-pastille {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    line-height: 18px;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-moi {
+    position: relative;
+    justify-content: center;
+    padding: var(--m-espace-2) 0;
+    background: transparent;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-equipe-entree + .ec-moi {
+    margin-top: 0;
+  }
+  /* La lecture seule, seul endroit qui la dit : une petite pastille sous l'avatar. */
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-moi {
+    flex-direction: column;
+    gap: var(--m-espace-1);
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-moi-lecture {
+    display: inline-block;
+    padding: 1px var(--m-espace-2);
+    border-radius: var(--m-rayon-pilule);
+    background: var(--ec-accent-soft);
+    color: var(--ec-text);
+    font-size: var(--m-taille-etiquette);
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  /* La phrase d'un verrou, ouverte au clic : à côté de la bande, plus dans son étroitesse. */
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu-bulle {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 10px);
+    width: 220px;
+    margin: 0;
+    background: var(--ec-panel);
+    box-shadow: var(--ec-ombre-carte);
+  }
+
+  /* Les infobulles : libellé au survol (souris) et au focus clavier. Rien ne bouge, seule l'opacité. */
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) :is(.ec-menu-item, .ec-equipe-entree, .ec-moi, .ec-menu-bascule)::after {
+    content: attr(data-l);
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    padding: var(--m-espace-1) var(--m-espace-3);
+    border-radius: var(--m-rayon-champ);
+    background: var(--ec-text);
+    color: var(--ec-bg);
+    font-size: var(--m-taille-etiquette);
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) :is(.ec-menu-item, .ec-equipe-entree, .ec-moi, .ec-menu-bascule):hover::after {
+    opacity: 1;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-equipe-entree::after {
+    content: "Partager avec mon équipe";
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) :is(.ec-menu-item, .ec-equipe-entree, .ec-menu-bascule):focus-visible::after {
+    opacity: 1;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu-bascule {
+    overflow: visible;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu-bascule::after {
+    left: calc(100% + 6px);
+    top: 50%;
+  }
+}
+/* Une fenêtre basse n'a pas la place d'une bande sans défilement : le menu défile, les infobulles se taisent. */
+@media (min-width: 861px) and (hover: hover) and (max-height: 640px) {
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-menu {
+    overflow-y: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ec-espace .ec-coquille,
+  .ec-espace .ec-menu-bascule,
+  .ec-espace .ec-coquille[data-menu="bande"] :is(.ec-menu-item, .ec-equipe-entree, .ec-moi, .ec-menu-bascule)::after {
+    transition: none;
+  }
+}
