@@ -66,7 +66,8 @@ export type { Instantane, Lecon, TypeLecon } from "./lecons";
 export { boiteDeMasse, carteSaillance, chaleurCompacte, COTE_SAILLANCE, reduireGris, zoneImportante } from "./saillance";
 export type { Boite } from "./saillance";
 export { PENALITE_PLI } from "./outils";
-export { partDansLePli } from "./operations";
+export { partDansLePli, reglagesDeDisposition, reglerGabaritPlanche } from "./operations";
+export { BORNES_REGLAGES, REGLAGES_GABARIT, baseDeId, decoderReglages, encoderReglages, idRegle, reglagesDeId, reglagesPropres, reglagesVides, reglerGabarit, reglerGabaritAvecBilan, zonesTexte, type FondCote, type ReglageTexte, type ReglagesGabarit, type ZoneTexte } from "../reglagesGabarit";
 export { recadrageParContenu } from "../recadrage";
 /* le pré-tri (lot 3 : `preTrier`, `marquesProposees`, `decalagesHorloges`, `qualite`) est archivé depuis le 16/11 (T-210) : archive/pretri-2026-11/ */
 export type { Proposition } from "./types";

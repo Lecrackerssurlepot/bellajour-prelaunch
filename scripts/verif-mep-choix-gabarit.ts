@@ -26,6 +26,7 @@ import { contenuValide } from "@/lib/mise-en-page/sauvegarde";
 import { CHOIX_GABARIT_01_12, ORDRE_CHOIX_GABARIT, libelleRegle, regleParId } from "@/lib/mise-en-page/regles";
 import { lireRaisonGabarit } from "@/app/admin/atelier/mise-en-page/[id]/modelePourquoi";
 import type { Template } from "@/lib/mise-en-page/types";
+import { empreinteCadre } from "@/lib/mise-en-page/reglagesGabarit";
 
 type Ok = (nom: string, reussi: boolean) => void;
 
@@ -39,7 +40,9 @@ function graine(n: number): () => number {
 
 /** La bibliothèque générée le 01/12 par `scripts/gabarits-pinterest-vers-moteur.ts` : un changement des données change ces comptes, et
  *  le harnais le dit (régénérer = relancer le script ET mettre ces comptes à jour, en le disant). */
-const BIB_ATTENDUE = { entrees: 496, parFamille: { "demi-page": 330, pli: 78, page: 46, ossature: 42 } as Record<string, number>, partiels: 186, empreinte: "" };
+/*  01/12 après-midi : les textes à cheval sur une photo sont REMIS (posés dedans, `sur: "photo"`) et les verticaux restent verticaux : les
+ *  ids et les entrées n'ont pas bougé ; 34 entrées ne sont plus « partielles » (186 → 152). */
+const BIB_ATTENDUE = { entrees: 496, parFamille: { "demi-page": 330, pli: 78, page: 46, ossature: 42 } as Record<string, number>, partiels: 152, empreinte: "" };
 
 /* ─────────────────────────── le lot fabriqué ─────────────────────────── */
 
@@ -102,8 +105,9 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
     es1.niveau === 3 && es1.reconnaissable && sg06.niveau === 3);
   const repart = (ts: readonly Template[]) => { const n = [0, 0, 0, 0]; let rec = 0; for (const t of ts) { const e = etiquettesDe(t); n[e.niveau]++; if (e.reconnaissable) rec++; } return `${n[1]}/${n[2]}/${n[3]}/${rec}`; };
   const rDess = repart(TEMPLATES_DESSINES), rBib = repart(gabaritsBibliotheque());
-  ok(`étiquettes : répartition figée des niveaux 1/2/3/reconnaissables : dessinés ${rDess} (attendu 23/25/24/32), bibliothèque ${rBib} (attendu 231/158/107/205)`,
-    rDess === "23/25/24/32" && rBib === "231/158/107/205");
+  /* 01/12 après-midi : avec les textes remis sur photo, 37 gabarits de plus passent au niveau 3 (« un texte posé sur une photo ») */
+  ok(`étiquettes : répartition figée des niveaux 1/2/3/reconnaissables : dessinés ${rDess} (attendu 23/25/24/32), bibliothèque ${rBib} (attendu 208/144/144/230)`,
+    rDess === "23/25/24/32" && rBib === "208/144/144/230");
   ok("étiquettes : mémoïsées (le même objet rend la même réponse) et déterministes", etiquettesDe(templateParId("E-S1")!) === es1);
 
   /* ── 2. la bibliothèque ── */
@@ -118,7 +122,8 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
     new Set(ENTREES_BIBLIOTHEQUE.map((e) => e.id)).size === ENTREES_BIBLIOTHEQUE.length
       && ENTREES_BIBLIOTHEQUE.every((e) => templateParId(e.id) === gabaritBibliotheque(e.id) && templateParId(e.id + SUFFIXE_FOND)?.fond && templateParId(e.id)!.origine === "epingle" && !templateParId(e.id)!.fond));
   const hors: string[] = [], chev: string[] = [], vides: string[] = [];
-  const dedans = (c: { x: number; y: number; l: number; h: number }, portee: string) => c.x >= -FOND_PERDU - 0.01 && c.y >= -FOND_PERDU - 0.01 && c.x + c.l <= (portee === "double" ? PLANCHE_L : PAGE_L) + FOND_PERDU + 0.01 && c.y + c.h <= PAGE_H + FOND_PERDU + 0.01;
+  /* un texte vertical se mesure sur son EMPREINTE (01/12 après-midi) ; une photo sur son cadre, comme avant */
+  const dedans = (c0: { role: string; x: number; y: number; l: number; h: number; rotation?: number }, portee: string) => { const c = c0.role === "photo" ? c0 : empreinteCadre(c0); return c.x >= -FOND_PERDU - 0.01 && c.y >= -FOND_PERDU - 0.01 && c.x + c.l <= (portee === "double" ? PLANCHE_L : PAGE_L) + FOND_PERDU + 0.01 && c.y + c.h <= PAGE_H + FOND_PERDU + 0.01; };
   for (const t of bib) {
     if (!t.cadres.every((c) => dedans(c, t.portee))) hors.push(t.id);
     const ph = t.cadres.filter((c) => c.role === "photo");
@@ -166,9 +171,9 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
     (() => { const t = bib.find((x) => ENTREES_BIBLIOTHEQUE.find((e) => e.id === x.id)?.cadres.some((c) => c.r === "photo" && c.rapport && c.rapport[1] < 1)); return !!t && photosVontAuGabarit(t, t.cadres.filter((c) => c.role === "photo").map(() => 3)) !== null; })());
 
   /* ── 3. la liste ordonnée ── */
-  ok(`liste : ${REGLES_CHOIX.length} règles CG-01 à CG-13, dans le même ordre au registre (hypothèses, contrôle nommé), la doc générée la porte`,
+  ok(`liste : ${REGLES_CHOIX.length} règles CG-01 à CG-15, dans le même ordre au registre (hypothèses, contrôle nommé), la doc générée la porte`,
     REGLES_CHOIX.map((r) => r.id).join() === ORDRE_CHOIX_GABARIT.join() && ORDRE_CHOIX_GABARIT.every((id) => regleParId(id)?.statut === "hypothese" && !!regleParId(id)?.controle)
-      && CHOIX_GABARIT_01_12.length === 14);
+      && CHOIX_GABARIT_01_12.length === 16);
   ok("CG-04 : la double de l'annexe tient ses marges ; un cadre à 5 mm du bord (ni marge, ni fond perdu) est refusé",
     margesConstantes(templateParId("E-S2")!) === null
       && margesConstantes({ ...templateParId("G-P1-b")!, id: "essai", cadres: [{ role: "photo", x: 5, y: 15, l: 190, h: 262 }] }) !== null);
@@ -197,7 +202,7 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
   const absent = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: undefined }));
   ok("réglage absent : le magazine, les états et les raisons sont identiques à l'octet (clé absente ou undefined)", empreinteMag(base) === empreinteMag(absent));
   ok("réglage absent : aucun gabarit de la bibliothèque posé, aucune raison CG- au journal",
-    !JSON.stringify(base.jet.magazine).includes("\"PB1-") && !base.decisions.some((d) => /CG-(0[1-9]|1[0-3])/.test(d.detail)));
+    !JSON.stringify(base.jet.magazine).includes("\"PB1-") && !base.decisions.some((d) => /CG-(0[1-9]|1[0-5])/.test(d.detail)));
   for (const niveau of [1, 2, 3] as const) {
     const r = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: niveau }));
     const trop: string[] = [];

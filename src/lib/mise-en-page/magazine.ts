@@ -25,7 +25,8 @@ import { TEMPLATES_SIGNATURES } from "./signatures";
 import { MAX_PHOTOS_DOUBLE, MAX_PHOTOS_PAGE, grillesDouble, grillesPage, toutesLesGrilles } from "./grilles";
 import { genereParId, genereesPour } from "./genere";
 import { genereDoubleParId } from "./genereDouble";
-import { gabaritBibliotheque } from "./bibliotheque";
+import { fondReleve, gabaritBibliotheque } from "./bibliotheque";
+import { SEPARATEUR_REGLAGES, decoderReglages, reglerGabarit } from "./reglagesGabarit";
 import { decorPourCote, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
 import type { StyleMagazine } from "./style";
 import type { CouleurLibre, FondPlanche } from "./couleursLibres";
@@ -156,7 +157,27 @@ export const tousLesTemplates = (): Template[] => [...index().values()];
 /** Les gabarits GÉNÉRÉS ne sont dans aucune table : l'id est leur recette. `GG1-…` (une page, lot D) ; `GD1-…` (une double : les recettes de ses deux pages, lot R). */
 /** 01/12 (C23) : la BIBLIOTHÈQUE (`PB1-…`, `OS1-…`, et leur version `+f` avec fond) se relit ici, hors du catalogue : elle n'entre ni dans
  *  `tousLesTemplates` ni dans `candidats` (seule la pose la propose, sous `niveauGraphique`). */
-export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id) ?? gabaritBibliotheque(id);
+export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id) ?? gabaritBibliotheque(id) ?? gabaritRegle(id);
+
+/** 01/12 après-midi (C23) : un gabarit RÉGLÉ (`<id de base>@R1.<réglages>`, `reglagesGabarit.ts`) : le gabarit de base relu par `templateParId`, puis
+ *  `reglerGabarit` (le fond « couleur » d'une entrée de la bibliothèque prend son fond relevé). Code illisible ou base inconnue : null.
+ *  Mémoïsé par id (le même objet à chaque appel : étiquettes et types s'y mémoïsent), à la version des gabarits enregistrés. */
+const memoRegles = new Map<string, Template | null>();
+function gabaritRegle(id: string): Template | null {
+  const k = id.indexOf(SEPARATEUR_REGLAGES);
+  if (k <= 0) return null;
+  const cle = `${versionEnregistres}|${id}`;
+  if (memoRegles.has(cle)) return memoRegles.get(cle)!;
+  const base = id.slice(0, k);
+  const r = decoderReglages(id.slice(k + SEPARATEUR_REGLAGES.length));
+  const t = r && !base.includes(SEPARATEUR_REGLAGES) ? templateParId(base) : null;
+  const res = t ? reglerGabarit(t, r, { fondCouleur: fondReleve(base) }) : null;
+  /* un id dont les réglages sont neutres rend le gabarit de base : il n'a pas cet id, il ne se relit pas sous lui */
+  const ok = res && res.id === id ? res : null;
+  if (memoRegles.size > 5000) memoRegles.clear();
+  memoRegles.set(cle, ok);
+  return ok;
+}
 
 /** Le miroir d'un cadre dans une largeur (x' = L − x − l, rotation inversée) : involution. */
 export function miroirCadre<C extends Cadre>(c: C, largeur: number): C {

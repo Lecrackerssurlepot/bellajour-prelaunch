@@ -5,6 +5,10 @@
  * géométrie relevée.
  *
  *   npx tsx --tsconfig tsconfig.json scripts/gabarits-catalogue-planches.ts <dossier de sortie>
+ *
+ * 01/12 après-midi : plus une planche `REGLAGES.jpg` : quelques gabarits (texte sur photo, vertical, double, page), chacun sous ses
+ * RÉGLAGES (`reglagesGabarit.ts`) : sans fond, fond à gauche seul, fond à droite seul, inversé, miroir, texte devant, texte derrière.
+ * Un texte est un rectangle rouge PLEIN (on voit s'il passe devant ou derrière une photo) ; sur un fond inversé, il est clair.
  */
 
 import fs from "node:fs";
@@ -14,6 +18,8 @@ import { ENTREES_BIBLIOTHEQUE, SUFFIXE_FOND, gabaritBibliotheque } from "@/lib/m
 import { etiquettesDe } from "@/lib/mise-en-page/etiquettes";
 import { PAGE_H, PAGE_L, PLANCHE_L } from "@/lib/mise-en-page/geometrie";
 import type { Template } from "@/lib/mise-en-page/types";
+import { reglerGabarit, zonesTexte, type ReglagesGabarit } from "@/lib/mise-en-page/reglagesGabarit";
+import { fondReleve } from "@/lib/mise-en-page/bibliotheque";
 
 const sortie = process.argv[2];
 if (!sortie) { console.error("usage : gabarits-catalogue-planches.ts <dossier de sortie>"); process.exit(2); }
@@ -45,7 +51,8 @@ function filaire(t: Template): { svg: string; l: number; h: number } {
         + `<line x1="${x}" y1="${y}" x2="${x + l}" y2="${y + h}" stroke="#b4bac1" stroke-width="0.6"/><line x1="${x + l}" y1="${y}" x2="${x}" y2="${y + h}" stroke="#b4bac1" stroke-width="0.6"/>`
         + `<text x="${x + 3}" y="${y + 11}" font-size="10" font-family="Helvetica" fill="#fff">${i + 1}</text></g>`);
     } else {
-      out.push(`<g${rot}><rect x="${x}" y="${y}" width="${l}" height="${h}" fill="none" stroke="#c0392b" stroke-width="0.8" stroke-dasharray="3 2"/>`
+      const clair = c.couleur === "blanc" || c.couleur === "papier";
+      out.push(`<g${rot}><rect x="${x}" y="${y}" width="${l}" height="${h}" fill="${clair ? "#ffffff" : "#f3c9c2"}" fill-opacity="0.9" stroke="#c0392b" stroke-width="0.8" stroke-dasharray="3 2"/>`
         + `<text x="${x + 2}" y="${y + Math.min(h - 2, 10)}" font-size="${c.geant ? 12 : 8}" font-family="Helvetica" fill="#c0392b">${esc(c.geant ? "GÉANT" : c.role)}</text></g>`);
     }
   });
@@ -93,7 +100,48 @@ for (const [cle, ts] of [...groupes].sort((a, b) => a[0].localeCompare(b[0]))) {
     ecrites++;
   }
 }
+await planReglages(sommaire);
 fs.writeFileSync(path.join(sortie, "SOMMAIRE.txt"), sommaire.join("\n") + "\n");
 console.log(`${ecrites} planches écrites dans ${sortie} (${ENTREES_BIBLIOTHEQUE.length} gabarits, ${groupes.size} groupes)`);
 }
 void principal();
+
+/** La planche des RÉGLAGES : quelques gabarits choisis par ce qu'ils montrent, sous chaque réglage. */
+async function planReglages(sommaire: string[]): Promise<void> {
+  const bib = ENTREES_BIBLIOTHEQUE.map((e) => ({ e, t: gabaritBibliotheque(e.id)! }));
+  const choisis = [
+    bib.find((x) => x.e.portee === "double" && x.e.cadres.some((c) => c.sur === "photo") && zonesTexte(x.t).some((z) => !z.surPhoto)),
+    bib.find((x) => x.e.portee === "double" && x.t.nbPhotos >= 3 && x.e.cadres.some((c) => c.sur === "photo")),
+    bib.find((x) => x.e.portee === "page" && x.e.cadres.some((c) => c.vertical)),
+    bib.find((x) => x.e.portee === "page" && x.e.cadres.some((c) => c.sur === "photo") && x.t.nbPhotos >= 2),
+    bib.find((x) => x.e.famille === "ossature" && x.e.portee === "page" && zonesTexte(x.t).length > 0),
+  ].filter((x, i, tous): x is { e: (typeof bib)[number]["e"]; t: Template } => !!x && tous.findIndex((y) => y?.e.id === x.e.id) === i);
+  const toutesZones = (t: Template, v: NonNullable<ReglagesGabarit["textes"]>[number]): ReglagesGabarit => ({ textes: Object.fromEntries(zonesTexte(t).map((z) => [z.zone, v])) });
+  const colonnes: { nom: string; r: (t: Template) => ReglagesGabarit }[] = [
+    { nom: "sans fond", r: () => ({}) },
+    { nom: "fond à gauche seul", r: (t) => (t.portee === "double" ? { fond: { gauche: "couleur" } } : { fond: { droite: "couleur" } }) },
+    { nom: "fond à droite seul", r: () => ({ fond: { droite: "couleur" } }) },
+    { nom: "inversé", r: (t) => (t.portee === "double" ? { fond: { gauche: "inverse", droite: "inverse" } } : { fond: { droite: "inverse" } }) },
+    { nom: "miroir", r: () => ({ miroir: true }) },
+    { nom: "texte devant", r: (t) => toutesZones(t, { plan: "devant" }) },
+    { nom: "texte derrière", r: (t) => toutesZones(t, { plan: "derriere" }) },
+  ];
+  const ECH2 = 0.42;
+  const tuileL = PLANCHE_L * ECH2, tuileH = PAGE_H * ECH2, M = 14, LEG = 30;
+  const W = M + colonnes.length * (tuileL + M), H = 60 + choisis.length * (tuileH + LEG + M);
+  const parts: string[] = [`<rect width="${W}" height="${H}" fill="#f4f1ec"/>`, `<text x="${M}" y="30" font-size="20" font-family="Helvetica" fill="#222">Réglages d'un gabarit : ${colonnes.map((c) => c.nom).join(" | ")}</text>`];
+  choisis.forEach(({ e, t }, li) => {
+    colonnes.forEach((col, ci) => {
+      const x = reglerGabarit(t, col.r(t), { fondCouleur: fondReleve(t.id) });
+      const f = filaire(x);
+      const cx = M + ci * (tuileL + M), cy = 50 + li * (tuileH + LEG + M);
+      const k = ECH2 / ECH;
+      parts.push(`<g transform="translate(${cx},${cy}) scale(${k})">${f.svg}</g>`);
+      parts.push(`<text x="${cx}" y="${cy + tuileH + 13}" font-size="10" font-family="Helvetica" fill="#222">${esc(col.nom)}</text>`);
+      if (ci === 0) parts.push(`<text x="${cx}" y="${cy + tuileH + 25}" font-size="8" font-family="Helvetica" fill="#555">${esc(e.id)}</text>`);
+    });
+  });
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${parts.join("")}</svg>`;
+  await sharp(Buffer.from(svg)).jpeg({ quality: 85 }).toFile(path.join(sortie, "REGLAGES.jpg"));
+  sommaire.push(`REGLAGES.jpg : ${choisis.length} gabarits × ${colonnes.length} réglages (${choisis.map((x) => x.e.id).join(", ")})`);
+}

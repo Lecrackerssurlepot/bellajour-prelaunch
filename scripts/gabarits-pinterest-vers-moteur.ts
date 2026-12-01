@@ -18,7 +18,13 @@
  * La géométrie relevée est AIMANTÉE au régime en place : un bord à moins de `FOND_PERDU_MM` du bord de la page va au fond perdu (ou au
  * pli), tout autre bord de photo à la ligne la plus proche de la grille 6 × 6 (début de module à gauche et en haut, fin de module à droite
  * et en bas : la gouttière est alors exactement celle du magazine). Un texte garde sa hauteur relevée, aimanté en largeur ; un texte à cheval
- * sur le bord d'une photo après aimantation est glissé hors d'elle, ou retiré (et c'est dit).
+ * sur le bord d'une photo après aimantation est glissé hors d'elle ; sinon (01/12 après-midi, Mathias : « remettre les textes sur photo ») il est posé
+ * DEDANS la photo qu'il chevauche (retrait de `RETRAIT_SUR_PHOTO_MM`) et marqué `sur: "photo"` : la pose ne l'y garde que sur des cases
+ * froides (`texteSurZoneCalme`, `compositeur/choixGabarit.ts` (CG-14)). Seul un texte qu'aucune photo ne peut porter est encore retiré (et c'est dit).
+ * Un texte relevé à ±90° (à `TOLERANCE_VERTICAL` près) reste VERTICAL (`vertical`, son empreinte relevée) : l'export sait tourner un cadre
+ * de texte (IDML `ItemTransform`, PDF `ouvrir`, déjà servi par les légendes tournées de l'annexe DP-03 ; D28 : rotation FIDÈLE).
+ * Les CLÉS de type et de variante (donc les ids) se calculent sur la géométrie d'AVANT ce lot (`cadres`) : les ids du 01/12 ne bougent pas ;
+ * les entrées portent la géométrie de sortie (`sortie`).
  * Un type = les membres de même clé `typeDeGabarit` ; sa TÊTE est la géométrie aimantée la plus fréquente (à égalité, le premier code),
  * les autres géométries sont ses VARIANTES. `reproductible: non` est exclu ; `partiel` entre sans son effet et le dit.
  */
@@ -47,6 +53,14 @@ const PLAGE_RAPPORT = 1.25;
 /** Part de page sous laquelle une photo est un DÉTAIL. */
 const DETAIL = 0.125;
 const MAX_PAGE = 6, MAX_DOUBLE = 12;
+/** mm : retrait d'un texte remis DANS la photo qu'il chevauchait (01/12 après-midi, à confirmer). */
+const RETRAIT_SUR_PHOTO_MM = 3;
+/** mm : un texte remis sur une photo reste à cette distance du bord de la page (01/12 après-midi, à confirmer). */
+const RETRAIT_PAGE_MM = 5;
+/** degrés : un texte relevé à 90 ± cela est VERTICAL (01/12 après-midi, à confirmer). */
+const TOLERANCE_VERTICAL = 15;
+/** Part de l'aire d'un texte posée sur une photo au-delà de laquelle il est `sur: "photo"` (= `REGLAGES_ETIQUETTES.texteSurPhoto`). */
+const SUR_PHOTO = 0.3;
 
 type CadreL = { role: string; x: number; y: number; l: number; h: number; rot?: number; forme?: string; bord?: boolean };
 type Lecture = { code: string; sous: number; nature: string; lisible: boolean; cadres: CadreL[]; fond?: Record<string, string>; texte?: { forme: string; place: string }[]; effets?: string[]; etiquettes?: string[]; reproductible?: string; portee?: string; type?: string };
@@ -92,7 +106,8 @@ const inter = (a: Rm, b: Rm) => Math.max(0, Math.min(a.x + a.l, b.x + b.l) - Mat
 const aire = (r: Rm) => r.l * r.h;
 
 /* ─────────────── une lecture → une ou deux pièces ─────────────── */
-type Piece = { portee: "page" | "double"; famille: "demi-page" | "pli" | "page"; cadres: CadreBib[]; aplats: Rm[]; fond: EntreeBib["fond"]; source: string; lecture: Lecture; retires: string[] };
+/** `cadres` : la géométrie d'AVANT le 01/12 après-midi (elle seule fait les clés, donc les ids) ; `sortie` : ce qui entre dans `donnees.ts`. */
+type Piece = { portee: "page" | "double"; famille: "demi-page" | "pli" | "page"; cadres: CadreBib[]; sortie: CadreBib[]; aplats: Rm[]; fond: EntreeBib["fond"]; source: string; lecture: Lecture; retires: string[] };
 type Exclu = { source: string; raison: string };
 const exclus: Exclu[] = [];
 const horsLot: Exclu[] = [];
@@ -104,24 +119,74 @@ function formeDe(c: CadreL, o: Lecture, h: number): { forme: FormeTexte; retire?
   if (c.role === "legende") return { forme: "legende" };
   if (c.role === "titre") {
     if (formes.has("titre-geant") && h >= 0.15 * PAGE_H) return { forme: "titre-geant" };
-    if (formes.has("titre-vertical") && c.rot) return { forme: "titre", retire: "titre vertical posé droit (la rotation d'un texte n'a pas d'essai Affinity)" };
+    /* 01/12 après-midi : un titre vertical RESTE vertical (`texteDeSortie`) ; seule la géométrie d'avant (les clés) le posait droit */
+    if (formes.has("titre-vertical") && c.rot) return { forme: "titre", retire: estVertical(c) ? undefined : "titre en biais posé droit (seul le vertical se tourne)" };
     if (formes.has("typo-effet") || formes.has("mot-decoupe")) return { forme: "titre", retire: "effet de typographie (déformée, découpée) retiré" };
     return { forme: "titre" };
   }
   return { forme: formes.has("chapeau") ? "chapeau" : formes.has("citation") ? "citation" : "colonne" };
 }
 
-/** Les cadres d'une page (déjà en repère page droite, mm) : aimantés, rôles, plages, effets. Rend null et la raison si la page ne tient pas. */
-function construirePage(cadresMm: { c: CadreL; r: Rm }[], o: Lecture, retires: string[]): { cadres: CadreBib[]; raison: string | null } {
+const estVertical = (c: CadreL): boolean => !!c.rot && Math.abs(Math.abs(c.rot) - 90) <= TOLERANCE_VERTICAL;
+const borne = (v: number, a: number, b: number) => (b < a ? a : Math.min(b, Math.max(a, v)));
+/** Un texte posé DANS une photo (retrait `RETRAIT_SUR_PHOTO_MM`, jamais à moins de `RETRAIT_PAGE_MM` du bord de la page) ; null si la photo
+ *  ne peut pas le porter (moins de 15 × 5 mm de place). Repère page droite, ou planche (`largeur` 420). */
+function dansLaPhoto(r: Rm, p: Rm, largeur = PAGE_L): Rm | null {
+  const x0 = Math.max(p.x + RETRAIT_SUR_PHOTO_MM, RETRAIT_PAGE_MM), x1 = Math.min(p.x + p.l - RETRAIT_SUR_PHOTO_MM, largeur - RETRAIT_PAGE_MM);
+  const y0 = Math.max(p.y + RETRAIT_SUR_PHOTO_MM, RETRAIT_PAGE_MM), y1 = Math.min(p.y + p.h - RETRAIT_SUR_PHOTO_MM, PAGE_H - RETRAIT_PAGE_MM);
+  const L = x1 - x0, H = y1 - y0;
+  if (Math.max(L, H) < 15 || Math.min(L, H) < 5) return null;
+  const l = Math.min(r.l, L), h = Math.min(r.h, H);
+  return { x: r2(borne(r.x, x0, x1 - l)), y: r2(borne(r.y, y0, y1 - h)), l: r2(l), h: r2(h) };
+}
+/** L'empreinte relevée d'un texte VERTICAL, gardée dans la page (sa hauteur bornée à la zone utile). */
+function empreinteVerticale(c: Rm): Rm {
+  const l = Math.max(5, Math.min(c.l, 60)), h = Math.max(15, Math.min(c.h, PAGE_H - MARGES.haut - MARGES.bas));
+  return { x: r2(borne(c.x, RETRAIT_PAGE_MM, PAGE_L - RETRAIT_PAGE_MM - l)), y: r2(borne(c.y, MARGES.haut, PAGE_H - MARGES.bas - h)), l: r2(l), h: r2(h) };
+}
+/** Compteurs du lot du 01/12 après-midi (rapport). */
+const remis = { surPhoto: 0, verticaux: 0, retiresEncore: 0 };
+
+/** Le texte de SORTIE (01/12 après-midi) : la géométrie d'avant quand elle tenait ; un vertical garde son empreinte ; un texte à cheval sur une photo
+ *  va DEDANS (au lieu d'être retiré). Rend null s'il ne tient nulle part. */
+function texteDeSortie(c: CadreL, brut: Rm, avant: Rm | null, forme: FormeTexte, photosR: Rm[], largeur = PAGE_L): CadreBib | null {
+  const chevauche = (q: Rm) => photosR.find((p) => { const i = inter(p, q); return i > 0 && i < 0.95 * aire(q); });
+  if (estVertical(c)) {
+    let r = empreinteVerticale(brut);
+    const p = chevauche(r);
+    if (p) {
+      const gauche = { ...r, x: r2(p.x - 3 - r.l) }, droite = { ...r, x: r2(p.x + p.l + 3) };
+      const libre = (q: Rm) => q.x >= RETRAIT_PAGE_MM && q.x + q.l <= largeur - RETRAIT_PAGE_MM && photosR.every((ph) => inter(ph, q) === 0);
+      const dedans = inter(p, r) >= 0.5 * aire(r) ? dansLaPhoto(r, p, largeur) : null;
+      const n = dedans ?? (libre(gauche) ? gauche : libre(droite) ? droite : dansLaPhoto(r, p, largeur));
+      if (!n) return null;
+      r = n;
+    }
+    remis.verticaux++;
+    return { r: c.role as CadreBib["r"], ...r, forme, vertical: c.rot! < 0 ? -90 : 90 };
+  }
+  if (avant) return { r: c.role as CadreBib["r"], ...avant, forme };
+  /* l'ancien retrait : à cheval sur une photo après aimantation → dans cette photo */
+  const r = aimanterTexte(brut);
+  const p = chevauche(r) ?? photosR.reduce<Rm | null>((b, q) => (!b || inter(q, r) > inter(b, r) ? q : b), null);
+  const d = p ? dansLaPhoto(r, p, largeur) : null;
+  if (!d) return null;
+  remis.surPhoto++;
+  return { r: c.role as CadreBib["r"], ...d, forme };
+}
+
+/** Les cadres d'une page (déjà en repère page droite, mm) : aimantés, rôles, plages, effets. Rend null et la raison si la page ne tient pas.
+ *  `cadres` = la géométrie d'avant (les clés) ; `sortie` = celle du 01/12 après-midi (textes remis sur photo, verticaux). */
+function construirePage(cadresMm: { c: CadreL; r: Rm }[], o: Lecture, retires: string[]): { cadres: CadreBib[]; sortie: CadreBib[]; raison: string | null } {
   const effets = new Set(o.effets ?? []);
   const chevauchementVoulu = [...effets].some((e) => EFFETS_CHEVAUCHEMENT.has(e));
   const photos: { c: CadreL; r: Rm }[] = cadresMm.filter((x) => x.c.role === "photo").map((x) => ({ c: x.c, r: aimanterPhoto(x.r) }));
-  if (!photos.length) return { cadres: [], raison: "page sans photo (le moteur ne pose pas encore une page de texte seule)" };
-  if (photos.length > MAX_PAGE) return { cadres: [], raison: `plus de ${MAX_PAGE} photos sur une page` };
-  if (photos.some((p) => Math.min(p.r.l, p.r.h) < PHOTO_MIN_MM)) return { cadres: [], raison: `un cadre photo sous ${PHOTO_MIN_MM} mm après aimantation` };
+  if (!photos.length) return { cadres: [], sortie: [], raison: "page sans photo (le moteur ne pose pas encore une page de texte seule)" };
+  if (photos.length > MAX_PAGE) return { cadres: [], sortie: [], raison: `plus de ${MAX_PAGE} photos sur une page` };
+  if (photos.some((p) => Math.min(p.r.l, p.r.h) < PHOTO_MIN_MM)) return { cadres: [], sortie: [], raison: `un cadre photo sous ${PHOTO_MIN_MM} mm après aimantation` };
   for (let i = 0; i < photos.length; i++) for (let j = i + 1; j < photos.length; j++) {
-    if (inter(photos[i].r, photos[j].r) > 1 && !chevauchementVoulu) return { cadres: [], raison: "deux photos se chevauchent après aimantation sans que le relevé le dise" };
-    if (inter(photos[i].r, photos[j].r) > 0.9 * Math.min(aire(photos[i].r), aire(photos[j].r))) return { cadres: [], raison: "deux photos confondues après aimantation" };
+    if (inter(photos[i].r, photos[j].r) > 1 && !chevauchementVoulu) return { cadres: [], sortie: [], raison: "deux photos se chevauchent après aimantation sans que le relevé le dise" };
+    if (inter(photos[i].r, photos[j].r) > 0.9 * Math.min(aire(photos[i].r), aire(photos[j].r))) return { cadres: [], sortie: [], raison: "deux photos confondues après aimantation" };
   }
   const aPage = PAGE_L * PAGE_H;
   const aires = photos.map((p) => aire(p.r));
@@ -140,10 +205,13 @@ function construirePage(cadresMm: { c: CadreL; r: Rm }[], o: Lecture, retires: s
     return k;
   });
   const photosR = out.map((k) => ({ x: k.x, y: k.y, l: k.l, h: k.h }));
+  const sortie: CadreBib[] = [...out];
   for (const x of cadresMm.filter((y) => y.c.role === "titre" || y.c.role === "texte" || y.c.role === "legende")) {
     let r = aimanterTexte(x.r);
     const f = formeDe(x.c, o, r.h);
     if (f.retire) retires.push(f.retire);
+    /* la géométrie d'avant (clés), puis la sortie du 01/12 après-midi */
+    const avant = ((): Rm | null => {
     /* un texte à cheval sur le bord d'une photo : dedans s'il y était surtout, sinon glissé dessous ou dessus, sinon retiré */
     const chev = photosR.find((p) => { const i = inter(p, r); return i > 0 && i < 0.95 * aire(r); });
     if (chev) {
@@ -156,11 +224,16 @@ function construirePage(cadresMm: { c: CadreL; r: Rm }[], o: Lecture, retires: s
         r = libre(dessous) ? dessous : libre(dessus) ? dessus : r;
       }
       const reste = photosR.find((p) => { const i = inter(p, r); return i > 0 && i < 0.95 * aire(r); });
-      if (reste) { retires.push(`${f.forme} retiré : à cheval sur une photo après aimantation`); continue; }
+      if (reste) return null;
     }
-    out.push({ r: x.c.role as CadreBib["r"], ...r, forme: f.forme });
+    return r;
+    })();
+    if (avant) out.push({ r: x.c.role as CadreBib["r"], ...avant, forme: f.forme });
+    const s = texteDeSortie(x.c, x.r, avant, f.forme, photosR);
+    if (s) sortie.push(s);
+    else { remis.retiresEncore++; retires.push(`${f.forme} retiré : aucune photo ne peut le porter (moins de 15 × 5 mm de place)`); }
   }
-  return { cadres: out, raison: null };
+  return { cadres: out, sortie, raison: null };
 }
 
 function lirePieces(o: Lecture): Piece[] {
@@ -176,7 +249,7 @@ function lirePieces(o: Lecture): Piece[] {
     const retires = [...retiresBase];
     const p = construirePage(cs, o, retires);
     if (p.raison) { exclus.push({ source, raison: p.raison }); return []; }
-    return [{ portee: "page", famille: "page", cadres: p.cadres, aplats: aplatsDe(cs), fond: { droite: fondDe(o.fond?.droite) }, source, lecture: o, retires }];
+    return [{ portee: "page", famille: "page", cadres: p.cadres, sortie: p.sortie, aplats: aplatsDe(cs), fond: { droite: fondDe(o.fond?.droite) }, source, lecture: o, retires }];
   }
   const L = 2 * PAGE_L;
   const mm = o.cadres.map((c) => ({ c, r: { x: c.x * L, y: c.y * PAGE_H, l: c.l * L, h: c.h * PAGE_H } }));
@@ -185,7 +258,7 @@ function lirePieces(o: Lecture): Piece[] {
     const retires = [...retiresBase];
     const p = construireTraversee(mm, o, retires);
     if (p.raison) { exclus.push({ source, raison: p.raison }); return []; }
-    return [{ portee: "double", famille: "pli", cadres: p.cadres, aplats: [], fond: { gauche: fondDe(o.fond?.gauche), droite: fondDe(o.fond?.droite) }, source, lecture: o, retires }];
+    return [{ portee: "double", famille: "pli", cadres: p.cadres, sortie: p.sortie, aplats: [], fond: { gauche: fondDe(o.fond?.gauche), droite: fondDe(o.fond?.droite) }, source, lecture: o, retires }];
   }
   const out: Piece[] = [];
   for (const cote of ["gauche", "droite"] as const) {
@@ -198,15 +271,15 @@ function lirePieces(o: Lecture): Piece[] {
     const retires = [...retiresBase];
     const p = construirePage(ici, o, retires);
     if (p.raison) { exclus.push({ source: src, raison: p.raison }); continue; }
-    out.push({ portee: "page", famille: "demi-page", cadres: p.cadres, aplats: aplatsDe(ici), fond: { droite: fondDe(o.fond?.[cote]) }, source: src, lecture: o, retires });
+    out.push({ portee: "page", famille: "demi-page", cadres: p.cadres, sortie: p.sortie, aplats: aplatsDe(ici), fond: { droite: fondDe(o.fond?.[cote]) }, source: src, lecture: o, retires });
   }
   return out;
 }
 
 /** Une double à cheval sur le pli (repère planche) : la photo traversante aimantée à la grille de chaque page, le reste page par page. */
-function construireTraversee(mm: { c: CadreL; r: Rm }[], o: Lecture, retires: string[]): { cadres: CadreBib[]; raison: string | null } {
+function construireTraversee(mm: { c: CadreL; r: Rm }[], o: Lecture, retires: string[]): { cadres: CadreBib[]; sortie: CadreBib[]; raison: string | null } {
   const photos = mm.filter((x) => x.c.role === "photo");
-  if (photos.length > MAX_DOUBLE) return { cadres: [], raison: `plus de ${MAX_DOUBLE} photos sur une double` };
+  if (photos.length > MAX_DOUBLE) return { cadres: [], sortie: [], raison: `plus de ${MAX_DOUBLE} photos sur une double` };
   const out: CadreBib[] = [];
   const parCote = { gauche: [] as { c: CadreL; r: Rm }[], droite: [] as { c: CadreL; r: Rm }[] };
   for (const x of mm) {
@@ -224,23 +297,47 @@ function construireTraversee(mm: { c: CadreL; r: Rm }[], o: Lecture, retires: st
     } else parCote[x.r.x + x.r.l / 2 < PAGE_L ? "gauche" : "droite"].push(x);
   }
   const trav = out.map((k) => ({ x: k.x, y: k.y, l: k.l, h: k.h }));
+  const sortie: CadreBib[] = [...out];
   for (const cote of ["gauche", "droite"] as const) {
     const ici = parCote[cote].map((x) => ({ c: x.c, r: cote === "gauche" ? versDroite({ ...x.r, l: Math.min(x.r.l, PAGE_L - x.r.x) }) : { ...x.r, x: Math.max(0, x.r.x - PAGE_L) } }));
     if (!ici.length) continue;
     const textesSeuls = !ici.some((x) => x.c.role === "photo");
-    const p = textesSeuls ? { cadres: ici.map((x) => ({ r: x.c.role as CadreBib["r"], ...aimanterTexte(x.r), forme: formeDe(x.c, o, x.r.h).forme })), raison: null } : construirePage(ici, o, retires);
+    const p = textesSeuls
+      ? (() => {
+        const cs = ici.map((x) => ({ r: x.c.role as CadreBib["r"], ...aimanterTexte(x.r), forme: formeDe(x.c, o, x.r.h).forme }));
+        const ss = ici.flatMap((x, i) => { const k = texteDeSortie(x.c, x.r, cs[i], cs[i].forme, []); return k ? [k] : []; });
+        return { cadres: cs, sortie: ss, raison: null };
+      })()
+      : construirePage(ici, o, retires);
     if (p.raison) return p;
+    const enPlanche = (k: CadreBib): CadreBib => (cote === "gauche" ? { ...k, x: r2(PAGE_L - k.x - k.l) } : { ...k, x: r2(k.x + PAGE_L) });
+    const aCheval = (back: CadreBib) => trav.find((t) => { const i = inter(t, back); return i > 0 && i < 0.95 * aire(back); });
     for (const k of p.cadres) {
-      const back = cote === "gauche" ? { ...k, x: r2(PAGE_L - k.x - k.l) } : { ...k, x: r2(k.x + PAGE_L) };
-      if (k.r !== "photo" && trav.some((t) => { const i = inter(t, back); return i > 0 && i < 0.95 * aire(back); })) { retires.push(`${k.forme ?? k.r} retiré : à cheval sur la photo du pli`); continue; }
-      if (k.r === "photo" && trav.some((t) => inter(t, back) > 1) && ![...(o.effets ?? [])].some((e) => EFFETS_CHEVAUCHEMENT.has(e))) return { cadres: [], raison: "une photo chevauche la photo du pli sans que le relevé le dise" };
+      const back = enPlanche(k);
+      if (k.r !== "photo" && aCheval(back)) continue;   // la géométrie d'avant le retirait ; la sortie le pose dedans (plus bas)
+      if (k.r === "photo" && trav.some((t) => inter(t, back) > 1) && ![...(o.effets ?? [])].some((e) => EFFETS_CHEVAUCHEMENT.has(e))) return { cadres: [], sortie: [], raison: "une photo chevauche la photo du pli sans que le relevé le dise" };
       out.push(back);
     }
+    /* 01/12 après-midi : un texte à cheval sur la photo du pli va DEDANS (marqué sur photo), au lieu d'être retiré */
+    for (const k of p.sortie) {
+      if (k.r === "photo") { sortie.push(enPlanche(k)); continue; }
+      const back = enPlanche(k);
+      const t = aCheval(back);
+      if (!t) { sortie.push(back); continue; }
+      const d = dansLaPhoto(back, t, 2 * PAGE_L);
+      if (!d) { remis.retiresEncore++; retires.push(`${k.forme ?? k.r} retiré : à cheval sur la photo du pli, qui ne peut pas le porter`); continue; }
+      sortie.push({ ...back, ...d });
+    }
   }
-  return { cadres: out, raison: null };
+  return { cadres: out, sortie, raison: null };
 }
 
 /* ─────────────── des pièces aux types ─────────────── */
+/** 01/12 après-midi : un texte posé sur une photo (plus de `SUR_PHOTO` de son aire) est marqué `sur: "photo"` (la pose y lit la carte de chaleur). */
+function marquerSurPhoto(cs: CadreBib[]): CadreBib[] {
+  const ph = cs.filter((c) => c.r === "photo");
+  return cs.map((c) => (c.r !== "photo" && ph.some((p) => inter(p, c) > SUR_PHOTO * aire(c)) ? { ...c, sur: "photo" as const } : c));
+}
 const templateDe = (id: string, portee: "page" | "double", cadres: CadreBib[]): Template => {
   const cs: Cadre[] = cadres.map((c) => ({ role: c.r, x: c.x, y: c.y, l: c.l, h: c.h, ...(c.rotation ? { rotation: c.rotation } : {}) }));
   return { id, nom: id, portee, nbPhotos: cs.filter((c) => c.role === "photo").length, signature: signatureDe(cs), attribut: "original", origine: "epingle", cadres: cs };
@@ -272,6 +369,7 @@ for (const p of pieces) {
 }
 
 const entrees: EntreeBib[] = [];
+const piecesParEntree = new Map<string, Piece>();
 const doublons: { type: string; cle: string; existant: string; membres: number }[] = [];
 const ids = new Set<string>();
 const etiquettesDe = (ms: Piece[]): { ton: string[]; forme: string[] } => {
@@ -300,10 +398,11 @@ for (const g of tri) {
     const retires = [...new Set(ms.flatMap((x) => x.retires))].sort();
     const e: EntreeBib = {
       id: vid, type: id, nom: nom(m.cadres.filter((c) => c.r === "photo").length) + (i ? ` · variante ${m.source}` : ""), portee: g.portee, famille: g.famille, cle: g.cle,
-      cadres: m.cadres, ...(m.aplats.length ? { aplats: m.aplats } : {}), fond: m.fond, ton: etq.ton, forme: etq.forme, sources: ms.map((x) => x.source),
+      cadres: marquerSurPhoto(m.sortie), ...(m.aplats.length ? { aplats: m.aplats } : {}), fond: m.fond, ton: etq.ton, forme: etq.forme, sources: ms.map((x) => x.source),
       reproductible: ms.some((x) => x.lecture.reproductible === "partiel") || retires.length ? "partiel" : "oui", ...(retires.length ? { effetsRetires: retires } : {}),
     };
     entrees.push(e);
+    piecesParEntree.set(vid, m);
   });
 }
 
@@ -366,12 +465,12 @@ for (const o of ossatures) {
     const dup = existants.get(`${o.portee}|${cle}`);
     if (dup) ossSignales.push({ id: baseId, cle, existant: dup });
     const etq = { ton: o.tags.filter((t) => TONS.has(t)), forme: o.tags.filter((t) => !TONS.has(t)) };
-    const e: EntreeBib = { id: baseId, type: baseId, nom: `${o.nom} (maquettiste, ${n} photo${n > 1 ? "s" : ""})`, portee: o.portee, famille: "ossature", cle, cadres, fond: o.portee === "double" ? { gauche: "aucun", droite: "aucun" } : { droite: "aucun" }, ...etq, sources: [o.id], reproductible: "oui" };
+    const e: EntreeBib = { id: baseId, type: baseId, nom: `${o.nom} (maquettiste, ${n} photo${n > 1 ? "s" : ""})`, portee: o.portee, famille: "ossature", cle, cadres: marquerSurPhoto(cadres), fond: o.portee === "double" ? { gauche: "aucun", droite: "aucun" } : { droite: "aucun" }, ...etq, sources: [o.id], reproductible: "oui" };
     entrees.push(e);
     /* le miroir horizontal d'une page (calage au pli ou à l'extérieur), quand le maquettiste le permet et que la page n'est pas pleine */
     if (o.portee === "page" && (o.reglages.miroir ?? []).includes("h") && !pleine) {
       const m = cadres.map((c) => ({ ...c, x: r2(MARGES.interieure + (PAGE_L - MARGES.exterieure) - c.x - c.l) }));
-      entrees.push({ ...e, id: `${baseId}.h`, nom: `${e.nom}, en miroir`, cle: typeDeGabarit(templateDe("x", "page", m)), cadres: m });
+      entrees.push({ ...e, id: `${baseId}.h`, nom: `${e.nom}, en miroir`, cle: typeDeGabarit(templateDe("x", "page", m)), cadres: marquerSurPhoto(m) });
     }
   }
 }
@@ -399,9 +498,19 @@ const rapport = {
   doublonsExistants: { types: doublons.length, visuels: doublons.reduce((s, d) => s + d.membres, 0), liste: doublons },
   ossatures: { exclues: ossExclus, memeTypeQuUnExistant: ossSignales },
   typesRelevesDu23: typesRel.length,
+  /* 01/12 après-midi : ce que le lot « textes sur photo, verticaux » a changé dans les ENTRÉES (géométrie de sortie contre géométrie d'avant) */
+  lotTextesSurPhoto: {
+    textesRemisSurPhoto: entrees.reduce((s, e) => s + (e.famille === "ossature" ? 0 : Math.max(0, e.cadres.filter((c) => c.r !== "photo").length - (piecesParEntree.get(e.id)?.cadres.filter((c) => c.r !== "photo").length ?? 0))), 0),
+    textesSurPhoto: entrees.reduce((s, e) => s + e.cadres.filter((c) => c.sur === "photo").length, 0),
+    entreesAvecTexteSurPhoto: entrees.filter((e) => e.cadres.some((c) => c.sur === "photo")).length,
+    textesVerticaux: entrees.reduce((s, e) => s + e.cadres.filter((c) => c.vertical).length, 0),
+    entreesAvecVertical: entrees.filter((e) => e.cadres.some((c) => c.vertical)).length,
+    piecesRetiresEncore: remis.retiresEncore,
+  },
 };
 if (fRapport) fs.writeFileSync(fRapport, JSON.stringify(rapport, null, 1));
 console.log(`entrés ${entrees.length} :`, JSON.stringify(rapport.entres), `· partiels ${rapport.partiels}`);
 console.log(`exclus ${exclus.length} :`, JSON.stringify(rapport.exclus.parRaison));
 console.log(`hors de ce lot (couvertures, affiches) ${horsLot.length} · doublons d'existants ${doublons.length} types (${rapport.doublonsExistants.visuels} pièces)`);
+console.log(`01/12 après-midi : ${JSON.stringify(rapport.lotTextesSurPhoto)}`);
 console.log(`ossatures exclues ${ossExclus.length}, de même type qu'un existant ${ossSignales.length}`);

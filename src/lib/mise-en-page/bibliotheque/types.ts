@@ -26,6 +26,12 @@ export type CadreBib = {
   role?: RolePhotoBib;
   forme?: FormeTexte;
   rotation?: number; bord?: number; rayon?: number; ombre?: true;
+  /** 01/12 après-midi : un texte posé SUR une photo (plus de 30 % de son aire). La pose ne l'y garde que sur des cases froides de la carte de chaleur,
+   *  sinon il glisse vers la zone calme la plus proche, sinon il n'est pas posé (`texteSurZoneCalme`, `compositeur/choixGabarit.ts` (CG-14)). */
+  sur?: "photo";
+  /** 01/12 après-midi : un texte VERTICAL ; `x, y, l, h` sont son EMPREINTE (haute et étroite) ; le sens de lecture : −90 de bas en haut, 90 de haut
+   *  en bas. Devenu un cadre tourné du moteur (`rotation`, dimensions échangées) par `cadreDe` (bibliotheque/index.ts). */
+  vertical?: 90 | -90;
 };
 export type EntreeBib = {
   id: string;

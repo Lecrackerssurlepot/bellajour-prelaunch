@@ -20,6 +20,8 @@ import { PAGE_L, type Rect } from "../geometrie";
 import type { Template } from "../types";
 import { REGLAGES } from "./reglages";
 import { convientSignature, fondPropose } from "../signatures";
+import { baseDeId, idRegle, reglagesDeId, reglagesPropres, type ReglagesGabarit } from "../reglagesGabarit";
+import type { CouleurLibre } from "../couleursLibres";
 import {
   BONUS_ORIGINE, CIBLES, LIBELLE, MALUS_RUPTURE, MALUS_SIGNATURE_HORS, MALUS_VIDE, PENALITE_PLI, PENALITE_REPETITION, POIDS_GRANDE_COUPE, TOLERANCE_RAPPORT,
   affectation, borner, cadresPhoto, cadresPhotoDe, cadresTexte, cadresTexteDe, dimsCadre, dimsDeRef, egal, estCouverture, estEntier, estNeutre, idsDispo, idsMagazine, idsPlanche,
@@ -492,6 +494,60 @@ export function autreGabarit(m: Magazine, plancheId: string, cible: Cible, sens:
     suivant = k < 0 ? types[0].tete.template : types[(k + s + types.length) % types.length].tete.template;
   }
   return choisirGabarit(m, plancheId, cible, suivant.id, cat);
+}
+
+/**
+ * 16 bis (01/12 après-midi, C23). RÉGLER LE GABARIT d'une disposition (« un gabarit = une ossature + des réglages ») : miroir, fond par côté, textes
+ * par zone (`reglagesGabarit.ts`). L'id posé devient `<id de base>@R1.<réglages>` (`idRegle`) ; `null` ou des réglages neutres rendent le
+ * gabarit de base. Les photos, leur ordre et leurs recadrages restent (`composer` avec le gabarit voulu) ; un texte écrit dans une zone
+ * rendue absente est perdu ET compté (I18). Le FOND de la planche suit le réglage du côté : `aucun` retire le fond de ce côté (même posé
+ * à la main), `couleur` / `inverse` posent le rôle du gabarit réglé ; un côté sans réglage n'est pas touché. Refus (rien) : planche ou
+ * disposition absente, disposition RETOUCHÉE (ses cadres ne suivent plus un gabarit), id illisible, réglages déjà posés.
+ */
+export function reglerGabaritPlanche(m: Magazine, plancheId: string, cible: Cible, reglages: ReglagesGabarit | null, cat: CatalogueRef): Issue {
+  const i = indexPlanche(m, plancheId);
+  if (i < 0 || !CIBLES.includes(cible)) return issue(m, "rien");
+  const p = m.planches[i];
+  const d = dispositionDe(p, cible);
+  if (!d || d.cadres || !d.photos.length) return issue(m, "rien");
+  const id = idRegle(baseDeId(d.templateId), reglages);
+  if (id === d.templateId) return issue(m, "rien");
+  const t = templateParId(id);
+  const ids = idsDispo(d);
+  if (!t || t.portee !== porteeDe(cible) || t.nbPhotos !== ids.length) return issue(m, "rien");
+  const r = composer(m, plancheId, cible, ids, cat, { templateId: id });
+  /* le fond de la planche, côté par côté, selon le réglage (repère du gabarit → côtés de la planche) */
+  const voulu = reglagesPropres(reglages).fond;
+  let m2 = r.magazine;
+  if (voulu) {
+    const pl = m2.planches[i];
+    const seul = coteSeul(m2, i);
+    type Cote = "gauche" | "droite";
+    const autre = (c: Cote): Cote => (c === "gauche" ? "droite" : "gauche");
+    /* une page : son seul réglage (`droite`, ou `gauche` à défaut) vaut pour la page posée ; une double retournée échange ses côtés */
+    const vp = voulu.droite ?? voulu.gauche;
+    const paires: [Cote, NonNullable<typeof vp>][] = t.portee === "page"
+      ? (vp && cible !== "double" ? [[seul ?? cible, vp]] : [])
+      : (["gauche", "droite"] as const).flatMap((c): [Cote, NonNullable<typeof vp>][] => { const v = voulu[c]; return v ? [[d.miroir ? autre(c) : c, v]] : []; });
+    const propose = fondPropose(t, cible, !!d.miroir) ?? {};
+    const fond: Partial<Record<Cote, CouleurLibre>> = { ...(pl.fond ?? {}) };
+    for (const [cp, v] of paires) {
+      if (v === "aucun") delete fond[cp];
+      else if (propose[cp]) fond[cp] = propose[cp]!;
+    }
+    const { fond: _f, ...reste } = pl;
+    void _f;
+    const neuve: Planche = fond.gauche || fond.droite ? { ...reste, fond: { ...(fond.gauche ? { gauche: fond.gauche } : {}), ...(fond.droite ? { droite: fond.droite } : {}) } } : reste;
+    m2 = remplacerPlanche(m2, i, neuve);
+  }
+  return issue(m2, m2 === m ? "rien" : null, { textesPerdus: r.textesPerdus });
+}
+
+/** Les réglages du gabarit posé sur une disposition ({} sans réglage ; null sans disposition, retouchée, ou id illisible). */
+export function reglagesDeDisposition(m: Magazine, plancheId: string, cible: Cible): ReglagesGabarit | null {
+  const i = indexPlanche(m, plancheId);
+  const d = i < 0 ? null : dispositionDe(m.planches[i], cible);
+  return d && !d.cadres ? reglagesDeId(d.templateId) : null;
 }
 
 /** 17. Pages → double, gauche puis droite. Jamais de surplus (6 + 6 = 12). */

@@ -23,6 +23,7 @@ import { FOND_PERDU, GRILLE, MARGES, PAGE_H, PAGE_L } from "./geometrie";
 import { REGLAGES_TYPES } from "./typesGabarits";
 import type { Cadre, Template } from "./types";
 import { orientationCadre } from "./types";
+import { empreinteCadre } from "./reglagesGabarit";
 
 /** Les seuils du barème, nommés. Tous À CONFIRMER PAR MATHIAS (01/12) : ce sont des réglages de départ, pris sur la grille du maquettiste. */
 export const REGLAGES_ETIQUETTES = Object.freeze({
@@ -121,7 +122,8 @@ export function etiquettesDe(t: Template): Etiquettes {
   for (let i = 0; i < photos.length && !chev; i++) for (let j = i + 1; j < photos.length; j++) if (inter(photos[i], photos[j]) > E.chevauchementMm2) { chev = true; break; }
   if (chev) r3.push("deux photos se chevauchent");
   if (photos.some((c) => !!c.rotation)) r3.push("une photo tournée");
-  if (textes.some((x) => photos.some((p) => inter(x, p) > E.texteSurPhoto * aire(x)))) r3.push("un texte posé sur une photo");
+  /* un texte tourné (vertical) se lit sur son EMPREINTE (01/12 après-midi) */
+  if (textes.map(empreinteCadre).some((x) => photos.some((p) => inter(x, p) > E.texteSurPhoto * aire(x)))) r3.push("un texte posé sur une photo");
   const decor = t.decor ?? [];
   const fondPlein = !!t.fond || decor.some((a) => {
     const g = inter(a, { x: 0, y: 0, l: PAGE_L, h: PAGE_H }), d = t.portee === "double" ? inter(a, { x: PAGE_L, y: 0, l: PAGE_L, h: PAGE_H }) : 0;

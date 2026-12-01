@@ -33,9 +33,10 @@ import { gabaritsClasses, noterGabarit, partDansLePli, perteCadre } from "../edi
 import { PENALITE_PLI, POIDS_GRANDE_COUPE, SEUIL_DPI, TAILLE_DEFAUT } from "../editeur/outils";
 import { REGLAGES_POSE, REGLAGES_V2 } from "./reglagesCompositeur";
 import { ImpasseComposition } from "./trame";
-import { REGLAGES_CHOIX, aContreSens, enMotsSimples, margesConstantes, sujetCache } from "./choixGabarit";
+import { REGLAGES_CHOIX, aContreSens, enMotsSimples, margesConstantes, sujetCache, texteSurZoneCalme } from "./choixGabarit";
+import { empreinteCadre, idRegle } from "../reglagesGabarit";
 import { etiquettesDe } from "../etiquettes";
-import { bibliothequePour, entreeBibliotheque, photosVontAuGabarit } from "../bibliotheque";
+import { bibliothequePour, entreeBibliotheque, estIdBibliotheque, photosVontAuGabarit } from "../bibliotheque";
 import type { Luminance } from "./types";
 
 /** Le moteur de l'éditeur, par ses modules purs (le poseur du banc les recevait par chemin ; ici par import, rien n'est copié). */
@@ -342,7 +343,9 @@ export class Poseur {
     for (const c of t.cadres) {
       if (c.role === "photo") continue;
       const r = enPlanche(c);
-      textes.push({ role: c.role as RoleTexte, rect: r, cadre: c, index: index++, surPhoto: photos.some((p) => inter(p, r) > 0.3 * aire(r)) });
+      /* C23 (sous `niveauGraphique`) : un texte tourné (vertical) se lit sur son EMPREINTE */
+      const e = this.trame.choix && c.rotation ? empreinteCadre({ ...r, rotation: c.rotation }) : r;
+      textes.push({ role: c.role as RoleTexte, rect: r, cadre: c, index: index++, surPhoto: photos.some((p) => inter(p, e) > 0.3 * aire(e)) });
     }
     const decorRoles = [...new Set((t.decor ?? []).map((a) => this.M.style.roleDeTeinte(a.teinte)))];
     const rotation = cadresP.some((c) => !!c.rotation);
@@ -437,6 +440,17 @@ export class Poseur {
     if (silhouettes.some((sv) => inter(R, sv) > 0)) return false;
     const max = role === "titre" ? REGLAGES_POSE.ZONE_SOUS_TITRE_MAX : REGLAGES_POSE.ZONE_SOUS_TEXTE_MAX;
     return !zone || inter(R, zone) / Math.max(1e-9, aire(R)) <= max;
+  }
+  /** CG-14 : la place d'un texte posé sur cette photo (au recadrage donné) : là, glissé, ou null (`texteSurZoneCalme`). `glisser: false` :
+   *  seulement la place donnée. */
+  private zoneCalme(info: InfoPhoto, F: Rect, r: Recadrage, encre: Rect, occupes: Rect[], glisser = true): ReturnType<typeof texteSurZoneCalme> {
+    const c = this.M.rec.cadrer(info.px, F, r);
+    const image = { x: F.x + c.x, y: F.y + c.y, l: c.l, h: c.h };
+    if (!glisser) {
+      const raison = sujetCache(info.chaleur, info.zone, info.visages, [{ x: (encre.x - image.x) / image.l, y: (encre.y - image.y) / image.h, l: encre.l / image.l, h: encre.h / image.h }]);
+      return raison ? { rect: null, glisse: 0, raison } : { rect: encre, glisse: 0, raison: null };
+    }
+    return texteSurZoneCalme(encre, F, image, info.chaleur, info.zone, info.visages, occupes);
   }
   private static tonDe(c: Cadre["couleur"]): "clair" | "sombre" | undefined {
     return c === undefined ? undefined : c === "blanc" || c === "papier" || c === "aplatClair" ? "clair" : "sombre";
@@ -745,6 +759,9 @@ export class Poseur {
 
   /** Un cadre de texte du gabarit peut-il porter ce texte ? Jamais à cheval sur le bord d'une photo, jamais débordant. */
   private cadreTexteAccepte(tg: TexteGabarit, contenu: string, cadresPhoto: Rect[], roleTrame?: string): { ok: boolean; encre: Rect; raison?: string } {
+    /* C23 (sous `niveauGraphique`) : un cadre de texte TOURNÉ (le titre vertical d'un gabarit) n'est pas rempli par la machine : son encre
+       ne se mesure pas couchée ; l'atelier l'écrit (vide, il n'est pas exporté, D2) */
+    if (this.trame.choix && tg.cadre.rotation) return { ok: false, encre: { ...tg.rect, l: 0, h: 0 }, raison: "cadre de texte tourné : écrit par l'atelier" };
     if ((tg.cadre.taille ?? 0) >= REGLAGES_POSE.CORPS_MOT_GEANT && !geantPermis({ role: roleTrame ?? tg.role, contenu })) {
       return { ok: false, encre: { ...tg.rect, l: 0, h: 0 }, raison: "un cadre de mot géant n'accueille ni une date ni un petit texte" };
     }
@@ -759,6 +776,20 @@ export class Poseur {
   }
 
   /* ───── le choix en liste ordonnée (C23, `choixGabarit.ts`), sous `niveauGraphique` ───── */
+
+  /** CG-15 : le MIROIR d'un gabarit de la bibliothèque (`reglagesGabarit.ts`), ou null (hors bibliothèque, déjà réglé, ou symétrique :
+   *  le miroir ne changerait rien). Mémoïsé. */
+  private readonly miroirs = new Map<string, Template | null>();
+  private miroirDe(t: Template): Template | null {
+    if (this.miroirs.has(t.id)) return this.miroirs.get(t.id)!;
+    let m: Template | null = null;
+    if (estIdBibliotheque(t.id) && !t.id.includes("@")) {
+      const x = templateParId(idRegle(t.id, { miroir: true }));
+      if (x && JSON.stringify(x.cadres) !== JSON.stringify(t.cadres)) m = x;
+    }
+    this.miroirs.set(t.id, m);
+    return m;
+  }
 
   /** Les templates qui composent une forme (les deux pages d'une forme « deux pages »). */
   private static templatesDe(g: InfoGabarit): Template[] { return g.pages ? [g.pages.gauche, g.pages.droite] : [g.t]; }
@@ -1136,6 +1167,8 @@ export class Poseur {
     const contenus = new Map<number, string>();
     const encresG = new Map<number, Rect>();
     const recolores = new Map<number, string>();
+    /** CG-14 : les textes du gabarit GLISSÉS vers une zone calme (index du texte → déport, mm, repère planche). */
+    const deplaces = new Map<number, { dx: number; dy: number }>();
     const aPlacer: { t: TexteTrame; lie: number }[] = [];
     for (const { t, lie } of this.textesRanges(partie)) {
       if (t.lie_a && n > 1 && lie < 0) ecarts.push(`texte « ${t.contenu} » lié à ${t.lie_a}, photo absente de la planche : traité comme un texte de page`);
@@ -1147,15 +1180,30 @@ export class Poseur {
         if (lie >= 0 && !this.collee(tg.rect, cadresIci[lie])) continue;
         const a = this.cadreTexteAccepte(tg, t.contenu, g.photos, t.role);
         if (!a.ok) continue;
-        if (vis.some((v) => inter(grossir(v, 2), a.encre) > 0)) continue;
-        const k = photoSous(a.encre);
-        if (k >= 0 && !this.titreLibre(a.encre, silhouettesPlanche(), zonesPlanche()[k], role)) continue;
+        /* CG-14 (sous `niveauGraphique`) : sur une photo, seulement sur des cases froides ; sinon il glisse vers la place calme la plus
+           proche de la même photo, sinon ce cadre n'est pas pris (la trace le dit) */
+        let encre = a.encre, glisse = 0;
+        if (this.trame.choix) {
+          const k0 = photoSous(encre);
+          if (k0 >= 0) {
+            const pl = this.zoneCalme(infos[k0], cadresIci[k0], rec[k0].bilan.recadrage, encre, [...encresG.values()]);
+            if (!pl.rect) { ecarts.push(`texte « ${t.contenu} » pas posé sur la photo ${ids[k0]} à la place du gabarit : ${pl.raison} (CG-14)`); continue; }
+            if (pl.glisse) { encre = pl.rect; glisse = pl.glisse; }
+          }
+        }
+        if (vis.some((v) => inter(grossir(v, 2), encre) > 0)) continue;
+        const k = photoSous(encre);
+        if (k >= 0 && !this.titreLibre(encre, silhouettesPlanche(), zonesPlanche()[k], role)) continue;
         if (k >= 0) {
-          const li = this.lisible(this.lisibilite(ids[k], cadresIci[k], rec[k].bilan.recadrage, a.encre), role, Poseur.tonDe(tg.cadre.couleur));
+          const li = this.lisible(this.lisibilite(ids[k], cadresIci[k], rec[k].bilan.recadrage, encre), role, Poseur.tonDe(tg.cadre.couleur));
           if (!li.ok) continue;
           if (!tg.cadre.couleur && li.couleur) recolores.set(tg.index, li.couleur);
         }
-        choix = { tg, encre: a.encre };
+        if (glisse) {
+          deplaces.set(tg.index, { dx: encre.x - a.encre.x, dy: encre.y - a.encre.y });
+          ecarts.push(`texte « ${t.contenu} » glissé de ${glisse} mm vers une zone calme de la photo ${ids[k]} (CG-14)`);
+        }
+        choix = { tg, encre };
         break;
       }
       if (choix) {
@@ -1209,7 +1257,8 @@ export class Poseur {
       if (k < 0) continue;
       const tg = g.textes.find((x) => x.index === index)!;
       const li = this.lisible(this.lisibilite(ids[k], cadresIci[k], rec[k].bilan.recadrage, e), tg.role, Poseur.tonDe(tg.cadre.couleur));
-      const libre = this.titreLibre(e, silhouettesPlanche(), zonesPlanche()[k], tg.role);
+      const libre = this.titreLibre(e, silhouettesPlanche(), zonesPlanche()[k], tg.role)
+        && (!this.trame.choix || this.zoneCalme(infos[k], cadresIci[k], rec[k].bilan.recadrage, e, [], false).rect !== null);
       if (li.ok && libre && !vis.some((v) => inter(grossir(v, 2), e) > 0)) { if (!tg.cadre.couleur) { if (li.couleur) recolores.set(index, li.couleur); else recolores.delete(index); } continue; }
       retires.push(contenus.get(index) ?? "");
       const b = bilansT.find((x) => x.place === "gabarit" && x.contenu === contenus.get(index));
@@ -1227,6 +1276,7 @@ export class Poseur {
         if (k < 0 || vis.some((v) => inter(grossir(v, 2), x.rect) > 0)) continue;
         if (occupes.some((o) => o !== a.rect && inter(o, x.rect) > 0)) continue;
         if (!this.titreLibre(x.rect, silhouettesPlanche(), zonesPlanche()[k], role)) continue;
+        if (this.trame.choix && this.zoneCalme(infos[k], cadresIci[k], rec[k].bilan.recadrage, x.rect, [], false).rect === null) continue;   // CG-14
         const li = this.lisible(this.lisibilite(x.photoId, x.frame, rec[k].bilan.recadrage, x.rect), role);
         if (li.ok) { pris = { ...x, couleur: li.couleur }; break; }
       }
@@ -1278,7 +1328,7 @@ export class Poseur {
 
     /* 6. les dispositions, au format exact de l'éditeur : un gabarit tel quel, ou RETOUCHÉ (cadres copiés dans `cadres`, l'id reste,
           le décor suit l'id) ; une forme « deux pages » donne deux dispositions de page (P2-01) */
-    const mode: Construit["mode"] = surAplat ? "sur-aplat" : vivants.length || recolores.size ? "retouche" : "gabarit";
+    const mode: Construit["mode"] = surAplat ? "sur-aplat" : vivants.length || recolores.size || deplaces.size ? "retouche" : "gabarit";
     const texteDe = (tg: TexteGabarit): TexteCadre => ({ contenu: contenus.get(tg.index) ?? "", taille: tg.role === "legende" ? Math.max(8, tg.cadre.taille ?? 8) : tg.cadre.taille ?? this.M.outils.TAILLE_DEFAUT[tg.role], gras: tg.cadre.gras ?? tg.role === "titre" });
     const aff = (j: number): Affectation => ({ photoId: ids[inv[j]], recadrage: rec[inv[j]].bilan.recadrage });
     const retouche = (t: Template, premierTexte: number, ajouts: Ajoute[]): Cadre[] | null => {
@@ -1286,9 +1336,13 @@ export class Poseur {
       const copies = t.cadres.map((c) => {
         if (c.role === "photo") return { ...c };
         const k = it++;
-        return recolores.has(k) ? { ...c, couleur: recolores.get(k) as Cadre["couleur"] } : { ...c };
+        const d = deplaces.get(k);
+        /* CG-14 : le déport se lit en repère planche ; une page gauche (ou la gauche d'une forme « deux pages ») est en miroir */
+        const miroirX = partie.cible === "gauche" || (!!g.pages && t === g.pages.gauche) ? -1 : 1;
+        const bouge = d ? { x: Math.round((c.x + miroirX * d.dx) * 100) / 100, y: Math.round((c.y + d.dy) * 100) / 100 } : {};
+        return recolores.has(k) ? { ...c, ...bouge, couleur: recolores.get(k) as Cadre["couleur"] } : { ...c, ...bouge };
       });
-      const touche = ajouts.length > 0 || [...recolores.keys()].some((k) => k >= premierTexte && k < it);
+      const touche = ajouts.length > 0 || [...recolores.keys(), ...deplaces.keys()].some((k) => k >= premierTexte && k < it);
       return touche ? [...copies, ...ajouts.map((a) => a.cadreG)] : null;
     };
     let disposition: Disposition | null = null;
@@ -1485,6 +1539,9 @@ export class Poseur {
       const deja = new Set(classes.map((c) => c.template.id));
       const bib = bibliothequePour(p2.portee, photos.length).filter((t) => !deja.has(t.id) && (!this.trame.sobre || !t.cadres.some((k) => !!k.rotation)));
       if (bib.length) classes = [...classes, ...bib.map((template) => ({ template, note: this.M.ops.noterGabarit(template, refs, precedent) }))].sort((a, b) => a.note - b.note);
+      /* CG-15 : le MIROIR de chaque gabarit de la bibliothèque concourt aussi, juste derrière lui (`PEN_MIROIR`) */
+      const miroirs = classes.flatMap((c) => { const m = this.miroirDe(c.template); return m ? [{ template: m, note: c.note + REGLAGES_CHOIX.PEN_MIROIR }] : []; });
+      if (miroirs.length) classes = [...classes, ...miroirs].sort((a, b) => a.note - b.note);
     }
 
     /* la couleur (P-17) : l'aplat vient du DÉCOR d'un gabarit dessiné (E-D14a/b, E-D8c), ou des cadres d'un autre gabarit posés sur
@@ -1543,7 +1600,10 @@ export class Poseur {
       const n = photos.length;
       const meilleures = (ps: PhotoPlanche[]): Template[] => {
         const rs = ps.map((p) => this.infos.get(p.id)!.ref);
-        const l = [...this.M.ops.gabaritsClasses("page", rs, null), ...bibliothequePour("page", ps.length).map((template) => ({ template, note: this.M.ops.noterGabarit(template, rs, null) }))]
+        const l = [...this.M.ops.gabaritsClasses("page", rs, null), ...bibliothequePour("page", ps.length).flatMap((template) => {
+          const note = this.M.ops.noterGabarit(template, rs, null), m = this.miroirDe(template);
+          return [{ template, note }, ...(m ? [{ template: m, note: note + REGLAGES_CHOIX.PEN_MIROIR }] : [])];
+        })]
           .filter((x) => !this.trame.sobre || !x.template.cadres.some((k) => !!k.rotation)).sort((a, b) => a.note - b.note);
         return l.slice(0, REGLAGES_POSE.FORMES_PAGE).map((x) => x.template);
       };
@@ -1647,14 +1707,30 @@ export class Poseur {
         && (Math.min(b.cadre.l, b.cadre.h) < REGLAGES_POSE.PERSONNES_COTE_MIN || b.cadre.l * b.cadre.h < REGLAGES_POSE.PERSONNES_AIRE_MIN)).length;
     const mieux = (k: Construit, m: Construit) => (ch && nDur(k) !== nDur(m) ? nDur(k) < nDur(m) : k.score < m.score - 1e-9);
     /* P3-00 : tant que la meilleure forme coupe un visage (ou sort un visage principal), on pose les suivantes, par paquets, jusqu'à 96 */
+    /* CG-15 : un gabarit qui laisse une faute dure fait poser son MIROIR tout de suite, avant un autre gabarit (l'autre coin pour CG-07) */
+    const ouvertParId = new Map(ouverts.map((c) => [c.g.t.id, c]));
+    let miroirGagnant: { de: string; vers: string } | null = null;
+    const essayerMiroir = (c: Candidat, k: Construit) => {
+      if (!ch || nDur(k) === 0) return;
+      const m = this.miroirDe(c.g.t);
+      const cm = m ? ouvertParId.get(m.id) : undefined;
+      if (!cm || construits.has(cm)) return;
+      const km = this.construire(p2, cm);
+      construits.set(cm, km);
+      if (!meilleur || mieux(km, meilleur.k)) { meilleur = { c: cm, k: km }; if (nDur(km) < nDur(k)) miroirGagnant = { de: c.g.t.id, vers: cm.g.t.id }; }
+    };
     for (let debut = 0; debut < Math.min(ouverts.length, 96); debut += REGLAGES_POSE.TOP_K) {
       if (meilleur && !(ch ? nDur(meilleur.k) > 0 : dur(meilleur.k))) break;
       for (const c of ouverts.slice(debut, debut + REGLAGES_POSE.TOP_K)) {
+        if (construits.has(c)) continue;
         const k = this.construire(p2, c);
         construits.set(c, k);
         if (!meilleur || mieux(k, meilleur.k)) meilleur = { c, k };
+        essayerMiroir(c, k);
       }
     }
+    const mg = miroirGagnant as { de: string; vers: string } | null;
+    if (mg && meilleur && meilleur.c.g.t.id === mg.vers) ecarts.push(`${mg.de} laissait une faute dure : son miroir est posé avant un autre gabarit (CG-15)`);
     /* P3-00 : la règle des visages passe AVANT la répétition : si toutes les formes ouvertes coupent un visage, les formes écartées pour
        répétition (planche voisine comprise) reviennent, avec le point de répétition forcée */
     if (meilleur && dur(meilleur.k)) {
@@ -1741,6 +1817,7 @@ export class Poseur {
           `niveau ${e.niveau}${e.raisonsNiveau.length ? ` : ${e.raisonsNiveau.join(", ")}` : " : grille alignée"} (réglage ${ch.niveau})`,
           ...(b && p2.photos.length > 1 ? [`la photo la mieux notée (${p2.photos[b.i].id}, ${b.note.toFixed(2)}) dans le plus grand cadre`] : []),
           ...(nDur(k) > 0 ? ["aucune forme sans faute dure : la moins fautive"] : []),
+          ...(c.g.t.id.includes("@R1.m") ? ["le gabarit en miroir (CG-15)"] : []),
           ...(relache ? [relache] : []),
         ].join(" ; "),
         suivants: ecartes.slice(0, 2).map((x) => ({ id: x.id, raison: enMotsSimples(x.raison) })),

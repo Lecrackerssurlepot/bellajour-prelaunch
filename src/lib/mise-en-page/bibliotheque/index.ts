@@ -4,7 +4,12 @@
  * - `gabaritBibliotheque(id)` : un gabarit par son id, SANS fond ; `id + SUFFIXE_FOND` le rend AVEC son fond (un rôle du nuancier par
  *   côté, et ses aplats partiels). Branché dans `templateParId` (magazine.ts) : un magazine qui en porte un se relit partout.
  * - `gabaritsBibliotheque()` / `bibliothequePour(portee, n)` : têtes et variantes, sans fond, dans l'ordre des données.
- * - `ficheBibliotheque(id)` : tout ce qu'un écran « Gabarits » montre (sources, besoins des photos, textes, fond, étiquettes, niveau).
+ * - `ficheBibliotheque(id)` : tout ce qu'un écran « Gabarits » montre (sources, besoins des photos, zones de texte et leurs bornes, fond
+ *   relevé, étiquettes, niveau, variantes) ; `listerBibliotheque(filtres)` : les entrées filtrées (famille, portée, nombre de photos, niveau,
+ *   ton, forme), têtes seules ou variantes comprises.
+ * - `fondReleve(id)` : le fond relevé, en RÔLES par côté (le fond « couleur » des réglages, `reglagesGabarit.ts`).
+ * - 01/12 après-midi : un texte relevé VERTICAL (`CadreBib.vertical`, son empreinte) devient un cadre tourné d'un quart de tour, dimensions échangées
+ *   (`cadreDe`) ; un texte `sur: "photo"` reste un cadre de texte ordinaire (la pose lit la carte de chaleur, `texteSurZoneCalme`, `compositeur/choixGabarit.ts` (CG-14)).
  * - `photosVontAuGabarit(t, rapports)` : la règle de BESOIN (CG-02) : chaque photo, dans l'ordre des cadres, tient dans la plage de proportions
  *   de son cadre (à `TOLERANCE_RAPPORT_BIB` près). Un gabarit d'ailleurs (sans plage) accepte tout.
  *
@@ -13,10 +18,12 @@
  */
 
 import type { Aplat, Cadre, Template } from "../types";
-import { signatureDe } from "../types";
+import { orientationDe, signatureDe } from "../types";
 import type { RoleCouleur } from "../nuancier";
+import { baseDeId, zonesTexte, type ZoneTexte } from "../reglagesGabarit";
+import { etiquettesDe, type Etiquettes, type NiveauGraphique } from "../etiquettes";
 import { ENTREES_BIBLIOTHEQUE } from "./donnees";
-import type { CadreBib, EntreeBib, FondBib, FormeTexte } from "./types";
+import type { CadreBib, EntreeBib, FamilleBib, FondBib, FormeTexte, RolePhotoBib } from "./types";
 
 export * from "./types";
 export { ENTREES_BIBLIOTHEQUE };
@@ -50,8 +57,15 @@ function cadreDe(c: CadreBib): Cadre {
     return k;
   }
   const f = TEXTE[c.forme ?? (c.r === "titre" ? "titre" : c.r === "legende" ? "legende" : "colonne")];
+  if (c.vertical) {
+    /* l'empreinte (haute, étroite) → le cadre couché du texte, tourné autour du même centre (la convention de l'annexe DP-03) */
+    const cx = c.x + c.l / 2, cy = c.y + c.h / 2;
+    return { x: r2(cx - c.h / 2), y: r2(cy - c.l / 2), l: c.h, h: c.l, ...f, ...(f.geant ? { geant: true as const } : {}), rotation: c.vertical } as Cadre;
+  }
   return { x: c.x, y: c.y, l: c.l, h: c.h, ...f, ...(f.geant ? { geant: true as const } : {}) } as Cadre;
 }
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
 
 function fondDe(e: EntreeBib): { fond: NonNullable<Template["fond"]>; decor: Aplat[] } {
   const fond: NonNullable<Template["fond"]> = {};
@@ -92,8 +106,20 @@ export function gabaritBibliotheque(id: string): Template | null {
   memo.set(id, t);
   return t;
 }
-export const estIdBibliotheque = (id: string): boolean => parId.has(id.endsWith(SUFFIXE_FOND) ? id.slice(0, -SUFFIXE_FOND.length) : id);
-export const entreeBibliotheque = (id: string): EntreeBib | null => parId.get(id.endsWith(SUFFIXE_FOND) ? id.slice(0, -SUFFIXE_FOND.length) : id) ?? null;
+/** L'id de l'ENTRÉE (sans `+f` ni réglages `@R1.…`). */
+const idEntree = (id: string): string => { const b = baseDeId(id); return b.endsWith(SUFFIXE_FOND) ? b.slice(0, -SUFFIXE_FOND.length) : b; };
+export const estIdBibliotheque = (id: string): boolean => parId.has(idEntree(id));
+export const entreeBibliotheque = (id: string): EntreeBib | null => parId.get(idEntree(id)) ?? null;
+
+/** Le fond RELEVÉ d'une entrée, en rôles par côté (seuls les côtés où le relevé voit un fond) ; null hors bibliothèque. Sert au fond
+ *  « couleur » des réglages (`reglagesGabarit.ts`), qui prend sinon l'aplat sourd. */
+export function fondReleve(id: string): Partial<Record<"gauche" | "droite", RoleCouleur>> | null {
+  const e = entreeBibliotheque(id);
+  if (!e) return null;
+  const out: Partial<Record<"gauche" | "droite", RoleCouleur>> = {};
+  for (const c of ["gauche", "droite"] as const) { const f = e.fond[c]; if (f && f !== "aucun") out[c] = ROLE_FOND[f]; }
+  return out;
+}
 
 let tous: Template[] | null = null;
 /** Toutes les entrées (têtes et variantes), sans fond, dans l'ordre des données. */
@@ -123,4 +149,87 @@ export function photosVontAuGabarit(t: Template, rapports: readonly number[]): s
     if (r < p[0] / TOLERANCE_RAPPORT_BIB || r > p[1] * TOLERANCE_RAPPORT_BIB) return `photo ${i + 1} au rapport ${r.toFixed(2)} hors de la plage ${p[0]}–${p[1]} de son cadre`;
   }
   return null;
+}
+
+/* ─────────────────────────── ce que l'écran « Gabarits » lit (01/12 après-midi) ─────────────────────────── */
+
+export type FiltresBibliotheque = {
+  famille?: FamilleBib | readonly FamilleBib[];
+  portee?: "page" | "double";
+  /** Le nombre de photos (une valeur, ou une plage incluse). */
+  nbPhotos?: number | { min?: number; max?: number };
+  /** Le niveau graphique AU PLUS (1 sobre, 2, 3 très stylé) ; ou la liste exacte des niveaux voulus. */
+  niveau?: NiveauGraphique | readonly NiveauGraphique[];
+  /** Au moins un de ces tons (`classique`, `sobre`, `editorial`, `artistique`, `tres-crea`, `soiree`). */
+  ton?: readonly string[];
+  /** Au moins une de ces étiquettes de forme (celles du relevé, `FORMES_RELEVEES`). */
+  forme?: readonly string[];
+  /** Avec un texte posé sur une photo (true) ou sans (false). */
+  texteSurPhoto?: boolean;
+  /** Les variantes aussi (par défaut : les têtes de type seulement). */
+  variantes?: boolean;
+};
+export type LigneBibliotheque = {
+  id: string; type: string; nom: string; portee: "page" | "double"; famille: FamilleBib; nbPhotos: number; niveau: NiveauGraphique;
+  reconnaissable: boolean; ton: string[]; forme: string[]; texteSurPhoto: boolean; vertical: boolean; reproductible: "oui" | "partiel"; nbVariantes: number;
+};
+
+const variantesParType = new Map<string, string[]>();
+for (const e of ENTREES_BIBLIOTHEQUE) variantesParType.set(e.type, [...(variantesParType.get(e.type) ?? []), e.id]);
+/** Les tons et étiquettes de forme présents dans la bibliothèque (pour les filtres de l'écran), triés. */
+export const TONS_RELEVES: readonly string[] = [...new Set(ENTREES_BIBLIOTHEQUE.flatMap((e) => e.ton))].sort();
+export const FORMES_RELEVEES: readonly string[] = [...new Set(ENTREES_BIBLIOTHEQUE.flatMap((e) => e.forme))].sort();
+
+function ligneDe(e: EntreeBib): LigneBibliotheque {
+  const t = gabaritBibliotheque(e.id)!;
+  const et = etiquettesDe(t);
+  return {
+    id: e.id, type: e.type, nom: e.nom, portee: e.portee, famille: e.famille, nbPhotos: t.nbPhotos, niveau: et.niveau, reconnaissable: et.reconnaissable,
+    ton: e.ton, forme: e.forme, texteSurPhoto: e.cadres.some((c) => c.sur === "photo"), vertical: e.cadres.some((c) => !!c.vertical),
+    reproductible: e.reproductible, nbVariantes: (variantesParType.get(e.type)?.length ?? 1) - 1,
+  };
+}
+
+/** Les entrées de la bibliothèque qui passent les filtres, dans l'ordre des données (têtes seules sauf `variantes`). Pur, déterministe. */
+export function listerBibliotheque(f: FiltresBibliotheque = {}): LigneBibliotheque[] {
+  const familles = f.famille === undefined ? null : new Set(typeof f.famille === "string" ? [f.famille] : f.famille);
+  const n = f.nbPhotos;
+  const niv = f.niveau;
+  return ENTREES_BIBLIOTHEQUE.filter((e) => (f.variantes || e.id === e.type) && (!familles || familles.has(e.famille)) && (!f.portee || e.portee === f.portee))
+    .map(ligneDe)
+    .filter((l) => (n === undefined || (typeof n === "number" ? l.nbPhotos === n : l.nbPhotos >= (n.min ?? 0) && l.nbPhotos <= (n.max ?? Infinity)))
+      && (niv === undefined || (typeof niv === "number" ? l.niveau <= niv : niv.includes(l.niveau)))
+      && (!f.ton?.length || f.ton.some((x) => l.ton.includes(x)))
+      && (!f.forme?.length || f.forme.some((x) => l.forme.includes(x)))
+      && (f.texteSurPhoto === undefined || l.texteSurPhoto === f.texteSurPhoto));
+}
+
+export type FicheBibliotheque = LigneBibliotheque & {
+  sources: string[];
+  effetsRetires: string[];
+  /** Les besoins des photos, dans l'ordre des cadres (la photo i va au cadre i). */
+  photos: { orientation: "P" | "L" | "C"; rapport: [number, number] | null; role: RolePhotoBib | null }[];
+  /** Les zones de texte et les bornes de leurs réglages (`zonesTexte`), avec la forme relevée. */
+  textes: (ZoneTexte & { forme: FormeTexte | null })[];
+  /** Le fond relevé (rôles par côté, vide = aucun). */
+  fondReleve: Partial<Record<"gauche" | "droite", RoleCouleur>>;
+  etiquettes: Etiquettes;
+  /** Les ids du même type (la tête d'abord). */
+  variantes: string[];
+  /** Le gabarit, sans fond (à dessiner). */
+  template: Template;
+};
+
+/** LA FICHE d'un gabarit de la bibliothèque (id d'entrée, `+f` ou réglé : la fiche est celle de l'entrée), ou null. */
+export function ficheBibliotheque(id: string): FicheBibliotheque | null {
+  const e = entreeBibliotheque(id);
+  if (!e) return null;
+  const t = gabaritBibliotheque(e.id)!;
+  const textesBib = e.cadres.filter((c) => c.r !== "photo");
+  return {
+    ...ligneDe(e), sources: e.sources, effetsRetires: e.effetsRetires ?? [],
+    photos: e.cadres.filter((c) => c.r === "photo").map((c) => ({ orientation: orientationDe(c.l, c.h), rapport: c.rapport ?? null, role: c.role ?? null })),
+    textes: zonesTexte(t).map((z, k) => ({ ...z, forme: textesBib[k]?.forme ?? null })),
+    fondReleve: fondReleve(e.id) ?? {}, etiquettes: etiquettesDe(t), variantes: variantesParType.get(e.type) ?? [e.id], template: t,
+  };
 }

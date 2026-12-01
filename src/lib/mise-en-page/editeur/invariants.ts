@@ -9,6 +9,7 @@ import { TEMPLATE_LIBRE, aDerniere, cadresPropres, coteSeul, dispositionDe, temp
 import { cadrer } from "../recadrage";
 import { contenuValide, couverturesProposeesDe } from "../sauvegarde";
 import { styleValide } from "../style";
+import { baseDeId } from "../reglagesGabarit";
 import { MODIFIANTS, estModifiant, lectureSeule, numeroDe, preparer } from "./etat";
 import { planifier } from "./plans";
 import { cibleSurPlanche, gabaritsClasses, pagesDe, precedentDe, refPour, type CatalogueRef } from "./operations";
@@ -285,6 +286,20 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
       if (plus.length || moins.length || m2.planches !== mAvant.planches) err.push("S1 styler a touché les planches ou les photos");
       if (m2.style !== undefined && !styleValide(m2.style)) err.push("S1 styler a écrit un style invalide");
       break;
+    case "reglerGabarit": {
+      /* 01/12 après-midi (C23) : régler un gabarit ne touche ni une photo (ni son ordre), ni le mode, ni une autre planche ; l'id posé se relit et porte
+         la même base ; ce qui est écrit se relit */
+      if (plus.length || moins.length) err.push(`R1 reglerGabarit a touché les photos (+${plus} −${moins})`);
+      const id = a.plancheId, cible = a.cible;
+      const pA = id ? plancheDe(mAvant, id) : null, pB = id ? plancheDe(m2, id) : null;
+      if (!pA || !pB || pA.mode !== pB.mode || !egal(photosDe(pA).map((x) => x.photoId), photosDe(pB).map((x) => x.photoId))) err.push("R1 reglerGabarit a changé le mode ou l'ordre des photos");
+      for (const p of mAvant.planches) if (p.id !== id && plancheDe(m2, p.id) !== p) err.push("R1 reglerGabarit a touché une autre planche");
+      const dA = pA && cible ? dispositionDe(pA, cible) : null, dB = pB && cible ? dispositionDe(pB, cible) : null;
+      if (dA && dB && (baseDeId(dA.templateId) !== baseDeId(dB.templateId) || !templateParId(dB.templateId))) err.push("R1 reglerGabarit a changé de gabarit de base ou posé un id illisible");
+      if (m2.couverture !== mAvant.couverture) err.push("R1 reglerGabarit a touché la couverture");
+      if (contenuValide(mAvant) && !contenuValide(m2)) err.push("R1 reglerGabarit a écrit un magazine qui ne se relit pas");
+      break;
+    }
     case "colorerFond": case "colorerTexte": case "colorerTextes": {
       /* lot G : une couleur ne touche ni une photo, ni un gabarit, ni un texte écrit, ni une autre planche ; ce qu'elle écrit se relit */
       if (plus.length || moins.length) err.push(`G1 ${op} a touché les photos (+${plus} −${moins})`);

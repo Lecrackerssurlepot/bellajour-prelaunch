@@ -7,8 +7,9 @@ import { coteSeul, type Cible, type Magazine } from "../magazine";
 import { MAX_PHOTOS_PAGE } from "../grilles";
 import {
   ajouter, ajouterSurPlanche, autreGabarit, choisirGabarit, cibleSurPlanche, creerDoubles, deplacerPhoto, deplacerPlanche, echangerIssue, fusionner,
-  insererDouble, issue, remplacer, reordonner, retirer, separer, supprimerPlanche, vider,
+  insererDouble, issue, reglerGabaritPlanche, remplacer, reordonner, retirer, separer, supprimerPlanche, vider,
 } from "./operations";
+import { reglagesVides } from "../reglagesGabarit";
 import { affectation, dimsCadre, dispositionOuNull, idsDispo, indexPlanche } from "./outils";
 import { estTour, etiqueter, etiquetteRetiree, garderPosees, marqueDe, marqueEffective, marquePourZone, marquer, reglerVisees, ETIQUETTES, type Marque } from "./tri";
 import { selectionOrdonnee } from "./bibliotheque";
@@ -273,6 +274,12 @@ function planifierBrut(e: EtatEditeur, g: GesteModifiant): Plan | null {
       /* T-208 : R va au type suivant, V (`variante`) à la variante suivante du même type */
       const is = autreGabarit(m, g.plancheId, g.cible, g.sens, cat, e.familleGabarits, g.variante ? "variante" : "type");
       return { op: "autreGabarit", libelle: g.variante ? "Autre variante" : "Autre disposition", plancheId: g.plancheId, issue: is, args: { plancheId: g.plancheId, cible: g.cible } };
+    }
+    case "reglerGabarit": {
+      /* 01/12 après-midi (C23) : miroir, fond par côté, textes par zone ; l'id posé porte les réglages (`@R1.`) */
+      if (g.plancheId === ID_COUVERTURE) return planRien(e);
+      const is = reglerGabaritPlanche(m, g.plancheId, g.cible, g.reglages ?? null, cat);
+      return { op: "reglerGabarit", libelle: g.reglages && !reglagesVides(g.reglages) ? "Régler le gabarit" : "Gabarit d'origine", plancheId: g.plancheId, issue: is, args: { plancheId: g.plancheId, cible: g.cible } };
     }
     case "fusionner": {
       const id = courante(e, g.plancheId);

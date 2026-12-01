@@ -39,6 +39,14 @@ export const REGLAGES_CHOIX = Object.freeze({
   PART_MAX_RECONNAISSABLES: 0.25,
   /** CG-02 et CG-08 : ce que coûte, au premier tour, une affectation qui les violerait (oriente la méthode hongroise avant le refus). */
   PEN_ORIENTE: 5,
+  /** CG-14 (01/12 après-midi) : mm au plus dont un texte du gabarit posé sur une photo GLISSE pour trouver des cases froides (sinon il n'est pas posé là). */
+  GLISSEMENT_MAX_MM: 40,
+  /** CG-14 : le pas de la recherche (mm). */
+  GLISSEMENT_PAS_MM: 2,
+  /** CG-14 : un texte glissé reste à cette distance du bord de sa photo (mm). */
+  RETRAIT_TEXTE_PHOTO_MM: 2,
+  /** CG-15 (01/12 après-midi) : ce que coûte le MIROIR d'un gabarit au premier tour (à note égale, le gabarit tel qu'il est dessiné passe devant). */
+  PEN_MIROIR: 0.05,
 });
 
 export type RegleChoix = {
@@ -62,11 +70,13 @@ export const REGLES_CHOIX: readonly RegleChoix[] = [
   { id: "CG-05", quand: "pose", force: "jamais", regle: "Jamais un visage ni une personne coupés, au pli, sous un texte ou sous une autre photo.", raison: "C'est la première faute qu'on voit sur un tirage.", reprend: ["P3-00", "M-31", "M-08"] },
   { id: "CG-06", quand: "pose", force: "jamais", regle: "Jamais la zone importante entamée de plus de `ZONE_ENTAMEE_MAX` par le recadrage.", raison: "Ce qui compte, c'est ce qu'on coupe (M-29).", reprend: ["M-29", "N-55"] },
   { id: "CG-07", quand: "pose", force: "jamais", regle: "Une photo posée sur une autre ne tombe que sur des cases FROIDES de sa carte de chaleur (≤ `CHALEUR_FROIDE_MAX`), hors de sa zone importante et de ses visages ; sans carte de chaleur, aucune superposition.", raison: "Une photo par-dessus ne doit jamais cacher un sujet.", reprend: ["P3-02"] },
+  { id: "CG-14", quand: "pose", force: "jamais", regle: "Un texte du gabarit posé SUR une photo ne tombe que sur des cases FROIDES de sa carte de chaleur (le seuil de CG-07, `CHALEUR_FROIDE_MAX`), jamais sur un visage ni sur la zone importante ; sinon il GLISSE vers la place calme la plus proche dans la même photo (au plus `GLISSEMENT_MAX_MM`), sinon il n'est pas posé là ; sans carte de chaleur, il n'est pas posé sur la photo. La trace le dit.", raison: "Un titre sur un visage ou sur le sujet, c'est la photo gâchée.", reprend: ["P3-02", "CG-07"] },
   { id: "CG-08", quand: "affectation", force: "relachable", regle: "La photo la mieux notée de la planche prend le plus grand cadre, et une photo de note ≥ `NOTE_PHOTO_FORTE` tient au moins `PART_PAGE_PHOTO_FORTE` d'une page (jamais en vignette).", raison: "La meilleure photo du moment doit se voir la première.", reprend: ["DA-13", "P-13 bis", "M-32"] },
   { id: "CG-09", quand: "affectation", force: "preference", regle: "Les rôles de la trame : la pleine en pleine page, la double à cheval sur le pli, le héros au plus grand cadre.", raison: "La trame a déjà décidé du rythme ; la pose le tient.", reprend: ["P-13", "P-13 bis"] },
   { id: "CG-10", quand: "gabarit", force: "relachable", regle: "Jamais le même gabarit (la même famille pour un généré, le même type pour la bibliothèque) sur deux planches voisines ; pas deux fois en trois planches ; quatre fois au plus par 48 pages. Sous le réglage, une pleine page compte aussi.", raison: "La répétition est ce qui rend un magazine mécanique.", reprend: ["P2-01", "DA-7"] },
   { id: "CG-11", quand: "gabarit", force: "relachable", regle: "Un gabarit RECONNAISSABLE (`etiquettes.ts` : niveau 3, titre géant, petite photo seule, bandeau très allongé) se pose `EMPLOIS_MAX_RECONNAISSABLE` fois au plus, et les reconnaissables tiennent au plus `PART_MAX_RECONNAISSABLES` des planches.", raison: "Un gabarit qu'on remarque, on le remarque deux fois.", reprend: ["DA-7"] },
   { id: "CG-12", quand: "note", force: "preference", regle: "Entre les gabarits admissibles, la meilleure note : coupe des photos, poids et rôles, page vide ou trou blanc, textes sans cadre, origine (dessinés devant).", raison: "Quand tout est permis, la photo la moins rognée gagne.", reprend: ["R66", "DA-5", "M-07"] },
+  { id: "CG-15", quand: "gabarit", force: "preference", regle: "Avant de changer de gabarit, son MIROIR est essayé (`reglagesGabarit.ts`, gauche ↔ droite, textes compris, lecture respectée) : il concourt sur la même note, au prix de `PEN_MIROIR`, et il est posé en entier juste après lui quand le gabarit laisse une faute dure (l'autre coin pour CG-07, la photo forte côté extérieur). Le fond n'est jamais décidé par la machine.", raison: "Le même gabarit retourné garde la même ossature ; c'est souvent lui qui évite le sujet caché ou met la meilleure photo au bon endroit.", reprend: ["CG-07", "M-32"] },
   { id: "CG-13", quand: "note", force: "preference", regle: "Si aucun gabarit n'est admissible, la répétition cède d'abord (CG-11, CG-10, jamais la planche voisine), puis CG-08, CG-04, CG-03 et CG-02 ensemble, chaque règle encore enfreinte au prix d'un point ; et si toutes les formes ouvertes laissent une faute dure du contrôle (visage, personne, sujet, trou blanc, page presque vide, personnes en vignette), les formes écartées par ces quatre règles reviennent : la forme qui laisse le MOINS de fautes dures gagne, puis la note. La trace le dit ; CG-01, CG-05, CG-06 et CG-07 ne cèdent jamais.", raison: "Mieux vaut une forme un peu moins juste qu'une faute qui se voit, à condition de le dire.", reprend: ["P-13 bis", "P3-00"] },
 ];
 
@@ -151,6 +161,40 @@ export function sujetCache(chaleur: string | null | undefined, zone: R | null, v
   return null;
 }
 
+/* ─────────────────────────── CG-14 : un texte sur une photo, seulement sur des cases froides ─────────────────────────── */
+
+export type PlaceTexteSurPhoto = { rect: R; glisse: number; raison: null } | { rect: null; glisse: 0; raison: string };
+/**
+ * CG-14 (01/12 après-midi) : la place d'un texte du gabarit posé sur une photo. `texte` : son encre (mm, repère planche) ; `cadre` : le cadre de la
+ * photo (mm) ; `image` : l'image posée dans ce cadre (mm, le recadrage déjà appliqué : `cadrer`) ; `chaleur`, `zone`, `visages` : la
+ * lecture de la photo, en fractions de l'image ; `occupes` : les encres déjà posées. Le texte reste où le gabarit le met si `sujetCache`
+ * (le même barème que CG-07) n'y voit rien ; sinon la place libre la plus proche dans le cadre (au plus `GLISSEMENT_MAX_MM`) ; sinon null,
+ * avec la raison. Sans carte de chaleur : null (on ne sait pas ce qu'il y a dessous). Pur, déterministe.
+ */
+export function texteSurZoneCalme(texte: R, cadre: R, image: R, chaleur: string | null | undefined, zone: R | null, visages: readonly R[], occupes: readonly R[] = []): PlaceTexteSurPhoto {
+  const C = REGLAGES_CHOIX;
+  const frac = (q: R): R => ({ x: (q.x - image.x) / image.l, y: (q.y - image.y) / image.h, l: q.l / image.l, h: q.h / image.h });
+  const recoupe = (a: R, b: R) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 0 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0;
+  const libre = (q: R) => !occupes.some((o) => recoupe(o, q));
+  const premiere = sujetCache(chaleur, zone, visages, [frac(texte)]);
+  if (premiere === null && libre(texte)) return { rect: texte, glisse: 0, raison: null };
+  if (!chaleur || chaleur.length < 256) return { rect: null, glisse: 0, raison: MOT_CARTE_ABSENTE.replace("une photo posée sur une autre", "un texte posé sur une photo") };
+  const m = C.RETRAIT_TEXTE_PHOTO_MM;
+  const x0 = cadre.x + m, x1 = cadre.x + cadre.l - m - texte.l, y0 = cadre.y + m, y1 = cadre.y + cadre.h - m - texte.h;
+  if (x1 < x0 || y1 < y0) return { rect: null, glisse: 0, raison: `${(premiere ?? "la place est prise").replace("une photo posée", "le texte posé")} ; la photo est trop petite pour qu'il glisse` };
+  const essais: { q: R; d: number }[] = [];
+  const pas = C.GLISSEMENT_PAS_MM, max = C.GLISSEMENT_MAX_MM;
+  for (let dx = -max; dx <= max; dx += pas) for (let dy = -max; dy <= max; dy += pas) {
+    if (!dx && !dy) continue;
+    const q = { x: texte.x + dx, y: texte.y + dy, l: texte.l, h: texte.h };
+    if (q.x < x0 - 1e-6 || q.x > x1 + 1e-6 || q.y < y0 - 1e-6 || q.y > y1 + 1e-6) continue;
+    essais.push({ q, d: Math.hypot(dx, dy) });
+  }
+  essais.sort((a, b) => a.d - b.d || a.q.y - b.q.y || a.q.x - b.q.x);
+  for (const e of essais) if (libre(e.q) && sujetCache(chaleur, zone, visages, [frac(e.q)]) === null) return { rect: e.q, glisse: Math.round(e.d * 10) / 10, raison: null };
+  return { rect: null, glisse: 0, raison: `${(premiere ?? "la place est prise").replace("une photo posée", "le texte posé")} ; aucune place calme à moins de ${max} mm dans la photo` };
+}
+
 /* ─────────────────────────── en mots simples (la trace) ─────────────────────────── */
 
 /** Une raison technique de la pose, dite en mots simples pour la trace et le volet « Pourquoi » (la règle de la liste en tête). */
@@ -161,6 +205,7 @@ export function enMotsSimples(raison: string): string {
     [/^répétition : .*reconnaissable/, "CG-11 · gabarit reconnaissable déjà assez employé"],
     [/^répétition/, "CG-10 · déjà employé trop près ou trop souvent"],
     [/^CG-\d\d/, r],
+    [/^texte .*(glissé|pas posé sur la photo)/, "CG-14 · texte sur une photo : seulement sur une zone calme"],
     [/visage|personne/, "CG-05 · couperait ou cacherait quelqu'un"],
     [/zone importante|sujet entamé/, "CG-06 · couperait le sujet"],
     [/aplat/, "la couleur demandée ne s'y voit pas"],

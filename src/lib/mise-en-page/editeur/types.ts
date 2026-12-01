@@ -11,6 +11,7 @@ import type { Cote } from "../geometrie";
 import type { Orientation, Template } from "../types";
 import type { StyleMagazine } from "../style";
 import type { CouleurLibre } from "../couleursLibres";
+import type { ReglagesGabarit } from "../reglagesGabarit";
 import type { SourceMep } from "../sauvegarde";
 import type { Etiquette, Marque } from "./tri";
 import type { ActionHesitation } from "./hesitation";
@@ -253,6 +254,9 @@ export type GesteModifiant =
   | { type: "choisirGabarit"; plancheId: string; cible: Cible; templateId: string; confirme?: boolean }
   /* T-208 (16/11) : R passe au TYPE suivant ; `variante` (touche V) à la variante suivante du type posé */
   | { type: "autreGabarit"; plancheId: string; cible: Cible; sens: 1 | -1; confirme?: boolean; variante?: boolean }
+  /** 01/12 après-midi (C23) : RÉGLER le gabarit posé (miroir, fond par côté, textes par zone, `reglagesGabarit.ts`) ; `null` rend le gabarit de base.
+   *  Les réglages REMPLACENT ceux d'avant (l'écran envoie l'ensemble voulu). Une entrée d'historique. */
+  | { type: "reglerGabarit"; plancheId: string; cible: Cible; reglages: ReglagesGabarit | null; confirme?: boolean }
   | { type: "fusionner"; plancheId?: string; confirme?: boolean }
   | { type: "separer"; plancheId?: string; confirme?: boolean }
   | { type: "insererDouble"; apres?: string; confirme?: boolean }
@@ -389,7 +393,7 @@ export type GestePrimitif = GesteModifiant | GesteEcran;
 
 export type OpPlan =
   | "rien" | "ajouter" | "ajouterSurPlanche" | "remplacer" | "deplacerPhoto" | "echanger" | "retirer" | "reordonner"
-  | "choisirGabarit" | "autreGabarit" | "fusionner" | "separer" | "insererDouble" | "deplacerPlanche"
+  | "choisirGabarit" | "autreGabarit" | "reglerGabarit" | "fusionner" | "separer" | "insererDouble" | "deplacerPlanche"
   | "supprimerPlanche" | "vider" | "creerDoubles" | "marquer" | "reglerTri" | "etiqueter" | "hesiter"
   | "miroir" | "placerCadre" | "ajusterCadre" | "calque" | "poserLibre" | "retirerCadres" | "deplacerCadres" | "styler"
   /* lot B : la couverture */

@@ -15,7 +15,7 @@ Lues sur les cadres seuls, mémoïsées, pour TOUT gabarit (dessiné, généré,
 - **niveau 2** : un cadre hors de la grille 6 × 6, blanc tournant, bandeau (rapport ≥ 2,2), aplat partiel, bord, ombre, coins, titre géant ;
 - **niveau 1** : tout le reste (grille alignée).
 - **reconnaissable** : niveau 3, titre géant, petite photo seule (< 25 % de la page) ou bandeau très allongé (≥ 2,5).
-Répartition au 01/12 (niveaux 1/2/3, reconnaissables) : dessinés 23/25/24/32, bibliothèque 231/158/107/205 (figée au harnais).
+Répartition au 01/12 (niveaux 1/2/3, reconnaissables) : dessinés 23/25/24/32, bibliothèque 208/144/144/230 depuis les textes remis sur photo (figée au harnais ; 231/158/107/205 avant).
 
 ## 2. La bibliothèque (`src/lib/mise-en-page/bibliotheque/`)
 `donnees.ts` est GÉNÉRÉ par `scripts/gabarits-pinterest-vers-moteur.ts` depuis la bibliothèque Pinterest validée (hors git, seule notre
@@ -24,9 +24,15 @@ variantes (`~V…`). `non` exclu ; `partiel` entre sans son effet (grain, noir e
 pellicule : retirés et nommés). Doublons des gabarits existants écartés par la clé de type. Chaque entrée porte : l'origine `epingle` et
 ses codes V, les besoins en photos (nombre, orientation, plage de proportions, rôle), des zones de texte facultatives par forme, un fond
 par RÔLE seulement (`+f` : la version avec fond ; le gabarit marche avec et sans), le ton et la forme, le niveau, l'indicateur
-reconnaissable. Comptes : 496 entrées (demi-pages 330, pli 78, pages 46, ossatures 42), 186 partielles ; 269 exclues (159 sans photo,
+reconnaissable. Comptes : 496 entrées (demi-pages 330, pli 78, pages 46, ossatures 42), 152 partielles (186 avant les textes remis sur photo) ; 269 exclues (159 sans photo,
 34 à plus de 6 photos, 27 photos confondues, 18 illisibles, 17 « non », 7 chevauchant la photo du pli, 6 chevauchements, 1 à plus de 12) ;
 250 hors lot (couvertures, affiches) ; 50 types doublons d'existants.
+**Textes sur photo et verticaux (01/12 après-midi).** Les textes posés sur une photo dans l'épingle y restent (`CadreBib.sur: "photo"`) :
+172 textes sur 128 entrées, dont 55 remis (ils étaient déplacés hors de la photo). Les titres verticaux (±15° de 90°) restent verticaux
+(`CadreBib.vertical`, x/y/l/h = l'empreinte ; `cadreDe` en fait un cadre couché tourné) : 33 textes sur 23 entrées. Les ids n'ont pas bougé
+(les clés se calculent sur l'ancienne géométrie). Un titre en biais (60°, −75°) reste posé droit. L'export sait déjà tourner un texte
+(IDML `ItemTransform`, PDF `rotation`, comme les légendes ±90° de l'annexe, D28 FIDÈLE) ; aucun essai Affinity dédié n'a été refait.
+Un texte sur photo n'est posé que sur des cases FROIDES (CG-14), sinon il glisse, sinon il n'est pas posé.
 La bibliothèque n'entre PAS dans `candidats` (le tiroir de l'éditeur ne change pas) : seul le compositeur la propose, sous le réglage.
 
 ## 3. La liste ordonnée (`compositeur/choixGabarit.ts`, `REGLES_CHOIX`, au registre : `regles/choixGabarit0112.ts`)
@@ -46,16 +52,18 @@ Appliquée dans cet ordre ; une règle dure écarte, la note départage, le dern
 | CG-10 | relâchable | pas sur la planche voisine, pas deux fois en trois, 4 par 48 pages ; les pleines pages comptent | la répétition rend mécanique |
 | CG-11 | relâchable | un reconnaissable une fois au plus ; un quart des planches au plus | un gabarit qu'on remarque, on le remarque deux fois |
 | CG-12 | préférence | entre admissibles, la meilleure note de la pose | la photo la moins rognée gagne |
+| CG-14 | jamais | un texte sur une photo ne tombe que sur des cases FROIDES (seuil de CG-07), jamais sur un visage ni la zone ; sinon il glisse vers la zone calme la plus proche (`GLISSEMENT_MAX_MM`), sinon il n'est pas posé et la trace le dit | un titre ne cache jamais le sujet |
+| CG-15 | préférence | avant de changer de gabarit, son MIROIR (`@R1.m`) : essayé juste après le candidat qui garde une faute dure, et dans le classement à la note + `PEN_MIROIR` | la même forme retournée garde l'intention |
 | CG-13 | préférence | dernier recours : la répétition cède, puis CG-08, CG-04, CG-03, CG-02 ensemble (un point par règle enfreinte) ; si toutes les formes ouvertes laissent une faute dure, la forme qui en laisse le MOINS gagne | mieux vaut une forme un peu moins juste qu'une faute qui se voit |
 
 Sans carte de chaleur (photo jamais mesurée) : toute superposition sur elle est REFUSÉE (CG-07), la forme suivante est prise.
-Le « miroir » et les autres coins ne sont pas essayés en tant que tels : ils sont essayés quand ils existent comme gabarits (variantes `.h`,
-types voisins), comme toute autre forme.
+Depuis CG-15, le miroir d'un gabarit de la bibliothèque est essayé en tant que tel (pas celui d'un dessiné ni d'un généré). Le fond n'est
+JAMAIS décidé par la machine : il reste à l'atelier (le réglage, ou `colorerFond`).
 
 ### Seuils, tous À CONFIRMER PAR MATHIAS (`REGLAGES_CHOIX`, `REGLAGES_ETIQUETTES`, `TOLERANCE_RAPPORT_BIB`)
 NOTE_PHOTO_FORTE 0,8 · PART_PAGE_PHOTO_FORTE 0,2 · AIRE_PLUS_GRAND 0,95 · PERTE_CONTRE_SENS_MAX 0,35 · TOLERANCE_MM 0,6 ·
 CHALEUR_FROIDE_MAX 3 · ZONE_CACHEE_MAX 0,01 · ZONE_ENTAMEE_MAX 0,1 · EMPLOIS_MAX_RECONNAISSABLE 1 · PART_MAX_RECONNAISSABLES 0,25 ·
-PEN_ORIENTE 5 ; étiquettes : bandeau 2,2, bandeau reconnaissable 2,5, petite seule 0,25, texte sur photo 0,3, fond plein 0,5, blanc
+PEN_ORIENTE 5 · GLISSEMENT_MAX_MM 40 · GLISSEMENT_PAS_MM 2 · RETRAIT_TEXTE_PHOTO_MM 2 · PEN_MIROIR 0,05 ; étiquettes : bandeau 2,2, bandeau reconnaissable 2,5, petite seule 0,25, texte sur photo 0,3, fond plein 0,5, blanc
 tournant 0,4 ; bibliothèque : tolérance de proportions 1,1.
 
 ## 4. Ce que la trace en garde
@@ -67,14 +75,31 @@ deux suivants avec la règle qui les a écartés, en mots simples (`enMotsSimple
 `depuisEditeur.ts` (le voyage) et `index.ts` (le mot-titre). Ce qui change : le mot-titre de la page 1 et de la couverture, et le « Où » de
 la page Analyse, pour un voyage dont toutes les photos sont dans une seule région.
 
-## 6. L'écran « Gabarits » (à faire, rien d'écrit côté écran)
-Données : `ENTREES_BIBLIOTHEQUE` (familles, ton, forme, sources, reproductible) et `gabaritBibliotheque(id)` / `(id + "+f")` pour le
-Template ; `etiquettesDe(t)` pour le niveau et le reconnaissable. Appliquer : le geste existant qui change le gabarit d'une planche
-(`autreGabarit` / `composerDisposition(ids, portee, cat, precedent, templateId, …)` de `editeur/operations.ts`, qui accepte tout id que
-`templateParId` relit, la bibliothèque comprise). Planches filaires : `rejeu/catalogue-gabarits/` (hors git).
+## 6. Les réglages d'un gabarit (`src/lib/mise-en-page/reglagesGabarit.ts`, 01/12 après-midi)
+« Un gabarit = une ossature + des réglages. » `reglerGabarit(template, reglages)` est pur : réglages absents ou neutres = le MÊME objet.
+- **miroir** : une page, bord par bord (la marge intérieure reste intérieure) ; une double, symétrie autour du pli et fonds échangés. Un texte
+  tourné garde son sens de lecture.
+- **fond par côté** (`gauche`, `droite` ; sur une page, la clé est `droite`) : `aucun` (retire aussi le décor de ce côté), `couleur` (le rôle du
+  gabarit, sinon le fond relevé de l'épingle, sinon `aplatSourd`), `inverse` (`nuit`, textes hors photo en `blanc`). Un texte qui ne se lit plus
+  sur la couleur passe à la meilleure entre encre et blanc (contraste 4,5).
+- **textes par zone** (`t<n>`, zones de `zonesTexte(t)`) : présent ou non, taille 70 à 150 % au pas de 5 (plancher 6 pt), plan devant ou
+  derrière les photos, décalage ±10 mm au pas de 1, vertical.
+- **marges : PAS un réglage.** CG-04 exige des marges constantes, elles sont en dur dans `geometrie.ts` et toute la grille en dérive.
+Encodage dans l'id, sans migration : `<base>@R1.<segments>` (`m`, `fg<a|c|i>`, `fd<a|c|i>`, `t<zone>[n][s%][b|f][x][y][v|h]`), canonique ;
+`templateParId` le relit partout (écran, sauvegarde, IDML, PDF). Ce qui ne peut pas être tenu est rendu par `reglerGabaritAvecBilan` (`nonTenus`).
+Geste de l'éditeur : `reglerGabarit { plancheId, cible, reglages | null }` (annulable, invariants : photos et ordre, même base, autres planches).
+`colorerFond` traite déjà un seul côté d'une double.
+
+## 7. L'écran « Gabarits » (à faire, rien d'écrit côté écran)
+Lister et filtrer : `listerBibliotheque(filtres)` (famille, portée, nombre de photos, niveau, ton, forme, texte sur photo, variantes ;
+`TONS_RELEVES`, `FORMES_RELEVEES`). Fiche : `ficheBibliotheque(id)` (sources, effets retirés, besoins, zones de texte et leurs bornes, fond
+relevé, étiquettes, variantes, template). Appliquer : `choisirGabarit` (ou `idRegle(id, reglages)`). Régler : le geste `reglerGabarit` ;
+lire : `reglagesDeDisposition` ou `reglagesDeId`. Bornes : `BORNES_REGLAGES`. Planches filaires : `rejeu/catalogue-gabarits/` (hors git),
+dont `REGLAGES.jpg` (cinq gabarits sous les sept réglages).
 
 ## Tests
-`scripts/verif-mep-choix-gabarit.ts` (dans `verif-atelier.ts`).
+`scripts/verif-mep-choix-gabarit.ts` et `scripts/verif-mep-reglages-gabarit.ts` (dans `verif-atelier.ts`).
 
 ## Historique
 - 01/12/2026 : couche créée (branche `feat/madere-retours-da`), rejouée sur un voyage réel en A, D, E (niveau 2), F (niveau 3).
+- 01/12/2026 après-midi : textes remis sur photo et verticaux, réglages d'un gabarit (`@R1.`), CG-14 et CG-15, geste `reglerGabarit`, contrat de l'écran.
