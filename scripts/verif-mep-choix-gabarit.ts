@@ -13,7 +13,7 @@
  */
 
 import { composer, REGLAGES_V2_DEFAUT, type EntreeCompo, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
-import { REGLAGES_CHOIX, REGLES_CHOIX, SENS_CLASSES, aContreSens, enMotsSimples, margesConstantes, sujetCache } from "@/lib/mise-en-page/compositeur/choixGabarit";
+import { REGLAGES_CHOIX, REGLES_CHOIX, SENS_CLASSES, aContreSens, bilanCadrage, enMotsSimples, margesConstantes, sujetCache } from "@/lib/mise-en-page/compositeur/choixGabarit";
 import { lieuDuVoyage } from "@/lib/mise-en-page/compositeur/fiche";
 import { lireTrace, traceDe } from "@/lib/mise-en-page/compositeur/trace";
 import { etiquettesDe } from "@/lib/mise-en-page/etiquettes";
@@ -185,6 +185,20 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
       && sujetCache(CHALEUR, { x: 0, y: 0, l: 0.3, h: 0.3 }, [], [{ x: 0, y: 0, l: 0.2, h: 0.2 }]) !== null
       && sujetCache(CHALEUR, null, [{ x: 0.05, y: 0.05, l: 0.05, h: 0.05 }], [{ x: 0, y: 0, l: 0.2, h: 0.2 }]) !== null
       && /manque/.test(sujetCache(null, null, [], [{ x: 0, y: 0, l: 0.2, h: 0.2 }]) ?? ""));
+  {
+    const plein = { x: 0, y: 0, l: 1, h: 1 };
+    const visage = { x: 0.4, y: 0.4, l: 0.1, h: 0.1 };
+    const entier = bilanCadrage([visage], { x: 0.3, y: 0.3, l: 0.4, h: 0.4 }, plein);
+    const coupeVisage = bilanCadrage([visage], null, { x: 0, y: 0, l: 0.45, h: 1 });
+    const horsCadre = bilanCadrage([visage], null, { x: 0, y: 0, l: 0.3, h: 1 });
+    const zone = bilanCadrage([], { x: 0.2, y: 0.2, l: 0.4, h: 0.4 }, { x: 0.28, y: 0, l: 0.72, h: 1 });
+    const zoneOk = bilanCadrage([], { x: 0.2, y: 0.2, l: 0.4, h: 0.4 }, { x: 0.02, y: 0, l: 0.98, h: 1 });
+    ok("CG-05 / CG-06 : bilanCadrage (mesure pure de la pose) : rien de coupé sur la photo entière ; visage coupé, visage hors cadre, zone entamée au-delà de ZONE_ENTAMEE_MAX",
+      entier.visagesCoupes === 0 && entier.visagesHors === 0 && entier.zonePerdue < 1e-9
+        && coupeVisage.visagesCoupes === 1 && coupeVisage.pireVu < 0.98
+        && horsCadre.visagesHors === 1
+        && zone.zonePerdue > REGLAGES_CHOIX.ZONE_ENTAMEE_MAX && zoneOk.zonePerdue <= REGLAGES_CHOIX.ZONE_ENTAMEE_MAX);
+  }
   /* sans carte de chaleur : la pose sous réglage refuse la superposition, le contrôle n'en fait qu'un SIGNAL (rien n'est vu caché) */
   const sansCarte = lot().map((p) => ({ ...p, chaleur: null }));
   const rSans = composer(entree(sansCarte, REGLAGES_V2_DEFAUT));

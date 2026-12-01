@@ -33,7 +33,7 @@ import { gabaritsClasses, noterGabarit, partDansLePli, perteCadre } from "../edi
 import { PENALITE_PLI, POIDS_GRANDE_COUPE, SEUIL_DPI, TAILLE_DEFAUT } from "../editeur/outils";
 import { REGLAGES_POSE, REGLAGES_V2 } from "./reglagesCompositeur";
 import { ImpasseComposition } from "./trame";
-import { REGLAGES_CHOIX, aContreSens, enMotsSimples, margesConstantes, sujetCache, texteSurZoneCalme } from "./choixGabarit";
+import { REGLAGES_CHOIX, aContreSens, enMotsSimples, etatVisage, margesConstantes, sujetCache, texteSurZoneCalme, zonePerdueDe } from "./choixGabarit";
 import { empreinteCadre, idRegle } from "../reglagesGabarit";
 import { etiquettesDe } from "../etiquettes";
 import { bibliothequePour, entreeBibliotheque, estIdBibliotheque, photosVontAuGabarit } from "../bibliotheque";
@@ -585,22 +585,17 @@ export class Poseur {
     const bande: Rect = { x: 210 - R.MARGE_PLI_VISAGE, y: -50, l: 2 * R.MARGE_PLI_VISAGE, h: 400 };
     for (const v of info.visages) {
       const poids = Math.min(1, Math.max(0.3, v.h / 0.05));
-      const x0 = Math.max(0, v.x - R.AIR_COTE * v.l), y0 = Math.max(0, v.y - R.AIR_TETE * v.h);
-      const x1 = Math.min(1, v.x + v.l * (1 + R.AIR_COTE)), y1 = Math.min(1, v.y + v.h * 1.05);
-      const va: Rect = { x: x0, y: y0, l: x1 - x0, h: y1 - y0 };
-      const vu = inter(va, win) / Math.max(1e-12, aire(va));
+      const e = etatVisage(v, win, plusGrand);
+      const vu = e.vu;
       /* P-14 ter : un visage que la PHOTO coupe déjà (il touche le bord de l'image) pèse peu et se compte à part */
-      const auBord = v.x <= 0.01 || v.y <= 0.01 || v.x + v.l >= 0.99 || v.y + v.h >= 0.99;
-      if (auBord && vu < 0.98) { bord++; cout += R.W_VISAGE_COUPE * 0.1 * (1 - vu); if (vu < 0.02) continue; }
-      else if (vu < 0.02) {
+      if (e.nature === "bord") { bord++; cout += R.W_VISAGE_COUPE * 0.1 * (1 - vu); if (e.continuer) continue; }
+      else if (e.nature === "secondaire" || e.nature === "hors") {
         /* P3-00 : hors cadre, admis seulement pour une personne secondaire au bord de l'image */
-        const cx = v.x + v.l / 2, cy = v.y + v.h / 2;
-        const secondaire = v.h < R.SECONDAIRE_TAILLE * plusGrand && Math.min(cx, 1 - cx, cy, 1 - cy) < R.SECONDAIRE_BORD;
-        if (secondaire) { horsSec++; cout += R.W_VISAGE_HORS * 0.3 * poids; }
+        if (e.nature === "secondaire") { horsSec++; cout += R.W_VISAGE_HORS * 0.3 * poids; }
         else { hors++; cout += R.PEN_VISAGE_DUR; }
         continue;
       }
-      else if (vu < 0.98) { coupes++; cout += R.PEN_VISAGE_DUR * (1 - vu + 0.3); }
+      else if (e.nature === "coupe") { coupes++; cout += R.PEN_VISAGE_DUR * (1 - vu + 0.3); }
       const vp = interRect(versPlanche(v), F);
       if (!vp) continue;
       if (ctx.pli && inter(vp, bande) > 0) { pli++; cout += R.W_VISAGE_PLI * poids; }
@@ -618,7 +613,7 @@ export class Poseur {
     }
     let zonePerdue = 0, zoneCachee = 0;
     if (info.zone) {
-      zonePerdue = 1 - inter(info.zone, win) / Math.max(1e-12, aire(info.zone));
+      zonePerdue = zonePerdueDe(info.zone, win);
       const zp = interRect(versPlanche(info.zone), F);
       if (zp && ctx.dessus?.length) zoneCachee = Math.min(1, ctx.dessus.reduce((t, d) => t + inter(zp, d), 0) / Math.max(1e-9, aire(zp)));
     }

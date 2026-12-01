@@ -14,6 +14,7 @@
 
 import { FOND_PERDU, GRILLE, MARGES, PAGE_H, PAGE_L } from "../geometrie";
 import { orientationDe, type Template } from "../types";
+import { REGLAGES_POSE } from "./reglagesCompositeur";
 
 /** Les seuils nouveaux du choix. TOUS À CONFIRMER PAR MATHIAS (01/12) : réglages de départ, rejoués sur Madère. */
 export const REGLAGES_CHOIX = Object.freeze({
@@ -159,6 +160,62 @@ export function sujetCache(chaleur: string | null | undefined, zone: R | null, v
     if (surPhoto.some((d) => inter(d, cel) > 0.5 / 256)) return `une photo posée sur une case chaude (${chaleur[k]} sur 9) de la carte de chaleur`;
   }
   return null;
+}
+
+/* ─────────────────────────── CG-05 / CG-06 : ce que le CADRAGE coupe (mesure pure, 01/12) ─────────────────────────── */
+
+/**
+ * Ce que le cadrage d'une photo laisse voir d'un VISAGE : la part vue de son « air » (P-14), et sa nature. C'est la mesure que
+ * `Poseur.evaluer` (pose.ts) lisait en ligne ; elle vit ici pour que l'écran dise la même chose que la pose. `win` = la fenêtre visible
+ * en fractions de la photo. `plusGrand` = la hauteur du plus grand visage de la photo (P3-00, la personne secondaire).
+ * Natures : `bord` (la PHOTO coupe déjà ce visage, P-14 ter), `hors` (hors cadre, non secondaire), `secondaire` (hors cadre, au bord de
+ * l'image), `coupe` (vu à moins de 98 %), `entier`.
+ */
+export function etatVisage(v: R, win: R, plusGrand: number): { vu: number; nature: "bord" | "hors" | "secondaire" | "coupe" | "entier"; continuer: boolean } {
+  const P = REGLAGES_POSE;
+  const aire = (r: R) => Math.max(0, r.l) * Math.max(0, r.h);
+  const inter = (a: R, b: R) => {
+    const l = Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x);
+    const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return l > 0 && h > 0 ? l * h : 0;
+  };
+  const x0 = Math.max(0, v.x - P.AIR_COTE * v.l), y0 = Math.max(0, v.y - P.AIR_TETE * v.h);
+  const x1 = Math.min(1, v.x + v.l * (1 + P.AIR_COTE)), y1 = Math.min(1, v.y + v.h * 1.05);
+  const va: R = { x: x0, y: y0, l: x1 - x0, h: y1 - y0 };
+  const vu = inter(va, win) / Math.max(1e-12, aire(va));
+  const auBord = v.x <= 0.01 || v.y <= 0.01 || v.x + v.l >= 0.99 || v.y + v.h >= 0.99;
+  if (auBord && vu < 0.98) return { vu, nature: "bord", continuer: vu < 0.02 };
+  if (vu < 0.02) {
+    const cx = v.x + v.l / 2, cy = v.y + v.h / 2;
+    const secondaire = v.h < P.SECONDAIRE_TAILLE * plusGrand && Math.min(cx, 1 - cx, cy, 1 - cy) < P.SECONDAIRE_BORD;
+    return { vu, nature: secondaire ? "secondaire" : "hors", continuer: true };
+  }
+  if (vu < 0.98) return { vu, nature: "coupe", continuer: false };
+  return { vu, nature: "entier", continuer: false };
+}
+
+/** La part de la zone importante que la fenêtre `win` ne montre pas (0 à 1). */
+export function zonePerdueDe(zone: R, win: R): number {
+  const l = Math.min(zone.x + zone.l, win.x + win.l) - Math.max(zone.x, win.x);
+  const h = Math.min(zone.y + zone.h, win.y + win.h) - Math.max(zone.y, win.y);
+  const i = l > 0 && h > 0 ? l * h : 0;
+  return 1 - i / Math.max(1e-12, Math.max(0, zone.l) * Math.max(0, zone.h));
+}
+
+/**
+ * Le bilan du CADRAGE d'une photo (CG-05, CG-06, M-29, M-31) : visages coupés (vus à moins de 98 % de leur air, hors ceux que la photo
+ * coupe déjà), visages hors cadre (non secondaires), et la part de zone importante perdue. `win` = la fenêtre visible en fractions de la
+ * photo. Pur : la pose et l'écran lisent cette même mesure. Le seuil de la zone est `ZONE_ENTAMEE_MAX`.
+ */
+export function bilanCadrage(visages: readonly R[], zone: R | null, win: R): { zonePerdue: number; visagesCoupes: number; visagesHors: number; pireVu: number } {
+  const plusGrand = Math.max(0, ...visages.map((v) => v.h));
+  let visagesCoupes = 0, visagesHors = 0, pireVu = 1;
+  for (const v of visages) {
+    const e = etatVisage(v, win, plusGrand);
+    if (e.nature === "coupe") { visagesCoupes++; pireVu = Math.min(pireVu, e.vu); }
+    else if (e.nature === "hors") { visagesHors++; pireVu = Math.min(pireVu, e.vu); }
+  }
+  return { zonePerdue: zone ? zonePerdueDe(zone, win) : 0, visagesCoupes, visagesHors, pireVu };
 }
 
 /* ─────────────────────────── CG-14 : un texte sur une photo, seulement sur des cases froides ─────────────────────────── */
