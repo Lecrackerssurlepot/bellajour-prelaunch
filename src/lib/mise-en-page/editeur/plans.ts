@@ -22,6 +22,7 @@ import { appliquerPremierJet } from "./premierJet";
 import { colorerFond, colorerTexte, colorerTextes, libelleFond, libelleTexte } from "./couleurs";
 import { propositionRafale, rafaleDe } from "./lectureIA";
 import { ajouterTexte, type LecturePourTexte } from "./texteAjoute";
+import { cadreLie, contourTexte, doublerPhoto, estFenetre, habillerPhotos, reglerImage } from "./habillage";
 import { TRAMES, TRAME_DEFAUT } from "./grilleMiseEnPage";
 import { ID_COUVERTURE } from "../couverture";
 import type { ArgsPlan, CibleDepot, EtatEditeur, GesteModifiant, OpPlan, Plan, RefCadre, Refus, SourceGlisser } from "./types";
@@ -61,14 +62,18 @@ function planSurPlanche(e: EtatEditeur, plancheId: string, ids: string[]): Plan 
   return { op: "ajouterSurPlanche", libelle: libellePose(is.posees.length), plancheId, issue: is, args: { plancheId, ids } };
 }
 function planRemplacer(e: EtatEditeur, ref: RefCadre, photoId: string): Plan {
+  /* habillage : un cadre lié à un doublon voulu ne change pas de photo (habillage.ts, `cadreLie`) */
+  if (cadreLie(e.magazine, ref)) return { ...planRien(e), op: "remplacer" };
   const is = remplacer(e.magazine, ref, photoId, e.catalogue);
   return { op: "remplacer", libelle: is.echange ? "Intervertir deux photos" : "Remplacer une photo", plancheId: ref.plancheId, issue: is, args: { ref, photoId } };
 }
 function planDeplacer(e: EtatEditeur, de: RefCadre, vers: { plancheId: string; cible: Cible; position?: number }): Plan {
+  if (cadreLie(e.magazine, de)) return { ...planRien(e), op: "deplacerPhoto" };
   const is = deplacerPhoto(e.magazine, de, vers, e.catalogue);
   return { op: "deplacerPhoto", libelle: "Déplacer une photo", plancheId: de.plancheId, issue: is, args: { ref: de } };
 }
 function planEchanger(e: EtatEditeur, a: RefCadre, b: RefCadre): Plan {
+  if (cadreLie(e.magazine, a) || cadreLie(e.magazine, b)) return { ...planRien(e), op: "echanger" };
   const is = echangerIssue(e.magazine, a, b, e.catalogue);
   return { op: "echanger", libelle: "Intervertir deux photos", plancheId: a ? a.plancheId : e.plancheCourante, issue: is, args: {} };
 }
@@ -83,7 +88,7 @@ const LIBELLE_HESITER: Record<ActionHesitation, string> = {
 };
 /** L'hésitation (lot 3) : la photo mise derrière devient gardée, dans la même entrée d'historique. */
 function planHesiter(e: EtatEditeur, ref: RefCadre | null | undefined, action: ActionHesitation, photoId?: string): Plan {
-  if (!ref) return planRien(e);
+  if (!ref || cadreLie(e.magazine, ref)) return planRien(e);
   const is = hesiter(e.magazine, ref, action, e.catalogue, photoId);
   const m2 = !is.refus && action === "ajouter" && photoId ? garderPosees(is.magazine, [photoId]) : is.magazine;
   return { op: "hesiter", libelle: LIBELLE_HESITER[action] ?? "Hésitation", plancheId: ref.plancheId, issue: { ...is, magazine: m2 }, args: { ref, photoId } };
@@ -107,6 +112,7 @@ function planRetirerCadres(e: EtatEditeur, refs: RefCadre[]): Plan {
   return { op: "retirerCadres", libelle: n > 1 ? `Retirer ${n} photos` : "Retirer une photo", plancheId: refs?.[0]?.plancheId ?? e.plancheCourante, issue: is, args: { refs } };
 }
 function planDeplacerCadres(e: EtatEditeur, refs: RefCadre[], vers: { plancheId: string; cible: Cible }): Plan {
+  if (refs.some((r) => cadreLie(e.magazine, r))) return { ...planRien(e), op: "deplacerCadres" };
   const is = deplacerCadres(e.magazine, refs, vers, e.catalogue);
   return { op: "deplacerCadres", libelle: refs.length > 1 ? `Déplacer ${refs.length} photos` : "Déplacer une photo", plancheId: vers.plancheId, issue: is, args: { refs } };
 }
@@ -124,6 +130,7 @@ function planCadreLibre(e: EtatEditeur, ref: RefCadre, c: Extract<CibleDepot, { 
     if (!dims) return planRien(e);
     return planPlacer(e, ref, c.x - dims.l / 2, c.y - dims.h / 2, dims.l, dims.h, "Déplacer le cadre");
   }
+  if (cadreLie(m, ref)) return planRien(e);
   const r1 = retirer(m, ref, e.catalogue);
   const r2 = poserLibre(r1.magazine, c.plancheId, c.cible, [a.photoId], c.x, c.y, e.catalogue);
   const ok = !r1.refus && !r2.refus && r2.posees.length === 1;
@@ -326,7 +333,8 @@ function planifierBrut(e: EtatEditeur, g: GesteModifiant): Plan | null {
     case "miroir": return planMiroir(e, courante(e, g.plancheId));
     case "placerCadre": return g.ref ? planPlacer(e, g.ref, g.x, g.y, g.l, g.h, "Retoucher le cadre") : planRien(e);
     case "ajusterCadre":
-      return g.ref ? { op: "ajusterCadre", libelle: "Ajuster au format", plancheId: g.ref.plancheId, issue: ajusterCadre(m, g.ref, cat), args: { ref: g.ref } } : planRien(e);
+      /* une fenêtre garde le format que son groupe lui donne */
+      return g.ref && !estFenetre(m, g.ref) ? { op: "ajusterCadre", libelle: "Ajuster au format", plancheId: g.ref.plancheId, issue: ajusterCadre(m, g.ref, cat), args: { ref: g.ref } } : planRien(e);
     case "calque":
       return g.ref ? { op: "calque", libelle: LIBELLE_CALQUE[g.sens] ?? "Calque", plancheId: g.ref.plancheId, issue: calque(m, g.ref, g.sens), args: { ref: g.ref } } : planRien(e);
     case "retirerCadres": return planRetirerCadres(e, Array.isArray(g.refs) ? g.refs : []);
@@ -375,6 +383,24 @@ function planifierBrut(e: EtatEditeur, g: GesteModifiant): Plan | null {
       const parts = [p.garder.length ? `${p.garder.length} gardée${p.garder.length > 1 ? "s" : ""}` : "", p.ecarter.length ? `${p.ecarter.length} écartée${p.ecarter.length > 1 ? "s" : ""}` : ""].filter(Boolean);
       return simple("marquer", `Rafale · ${parts.join(", ")}`, e.plancheCourante, m2, { ids: [...p.garder, ...p.ecarter] });
     }
+    /* habillage (01/12 soir) : une entrée d'historique chacun ; la couverture n'en a pas */
+    case "habillerPhotos": {
+      if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
+      const n = g.portee === "magazine" ? "toutes les photos" : g.portee === "planche" ? "la double" : "la photo";
+      return { op: "habillerPhotos", libelle: `Bord de ${n}`, plancheId: g.ref.plancheId, issue: habillerPhotos(m, g.ref, g.portee, g.reglage ?? {}), args: { ref: g.ref, plancheId: g.portee === "magazine" ? undefined : g.ref.plancheId } };
+    }
+    case "reglerImage": {
+      if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
+      const libelle = g.action === "pivoter" ? "Tourner l'image" : g.action === "retourner" ? "Retourner l'image" : (g.flou ?? 0) > 0 ? "Flouter l'image" : "Image nette";
+      return { op: "reglerImage", libelle, plancheId: g.ref.plancheId, issue: reglerImage(m, g.ref, g.action, cat, g.flou), args: { ref: g.ref } };
+    }
+    case "doublerPhoto": {
+      if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
+      return { op: "doublerPhoto", libelle: g.mode === "fond" ? "Doubler en fond" : "Découper en fenêtres", plancheId: g.ref.plancheId, issue: doublerPhoto(m, g.ref, g.mode, cat, g.n), args: { ref: g.ref } };
+    }
+    case "contourTexte":
+      if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
+      return { op: "contourTexte", libelle: g.contour ? (g.contour.reserve ? "Texte en réserve" : "Contour du texte") : "Sans contour", plancheId: g.ref.plancheId, issue: contourTexte(m, g.ref, g.contour), args: { ref: g.ref } };
     case "creerDoubles": return planCreerDoubles(e, Array.isArray(g.ids) ? g.ids : [], g.index);
     case "ajouterSurPlanche": return planSurPlanche(e, g.plancheId, Array.isArray(g.ids) ? g.ids : selectionOrdonnee(e));
     default: return null;

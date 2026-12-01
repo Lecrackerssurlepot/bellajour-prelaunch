@@ -5,7 +5,8 @@
  * Tout ce qui change le magazine passe par `Magazine` (magazine.ts) ; ici, ce qui est propre à l'écran.
  */
 
-import type { Cible, Disposition, Magazine, PhotoRef, RefCadre } from "../magazine";
+import type { Cible, ContourTexte, Disposition, Magazine, PhotoRef, RefCadre } from "../magazine";
+import type { ActionImage, ModeDoublon, PorteeHabillage, ReglageBord } from "./habillage";
 import type { Recadrage } from "../recadrage";
 import type { Cote } from "../geometrie";
 import type { Orientation, Template } from "../types";
@@ -305,7 +306,15 @@ export type GesteModifiant =
   | { type: "ajouterTexte"; plancheId: string; cible: Cible; trame?: Trame; confirme?: boolean }
   /** Lot F (R145) : accepter ce que la lecture IA propose sur une rafale (sa tête) : les photos qu'elle garde, gardées ; les autres,
    *  écartées ; seulement celles encore sans marque. Une entrée d'historique, des propositions « IA » (un geste contraire = une leçon). */
-  | { type: "accepterRafale"; tete: string; confirme?: boolean };
+  | { type: "accepterRafale"; tete: string; confirme?: boolean }
+  /** Habillage (01/12 soir) : le BORD des photos (épaisseur, couleur, coins, ombre), sur un cadre, sa planche ou tout le magazine (habillage.ts). */
+  | { type: "habillerPhotos"; ref: RefCadre; portee: PorteeHabillage; reglage: ReglageBord; confirme?: boolean }
+  /** Habillage : l'image dans son cadre, un quart de tour, le miroir, ou le flou (`flou` en mm, 0 = nette). */
+  | { type: "reglerImage"; ref: RefCadre; action: ActionImage; flou?: number; confirme?: boolean }
+  /** Habillage : la même photo deux fois, voulue : en fond flouté derrière, ou en `n` fenêtres sur une seule image (doublons.ts). */
+  | { type: "doublerPhoto"; ref: RefCadre; mode: ModeDoublon; n?: number; confirme?: boolean }
+  /** Habillage : le contour d'un texte (`ref.index` compte les textes), `null` le retire. */
+  | { type: "contourTexte"; ref: RefCadre; contour: ContourTexte | null; confirme?: boolean };
 
 /** Les gestes composés : le réducteur les traduit en gestes primitifs (`primitif`). */
 export type GesteCompose =
@@ -405,7 +414,9 @@ export type OpPlan =
   /* lot G : les couleurs libres */
   | "colorerFond" | "colorerTexte" | "colorerTextes"
   /* T-212 : un texte ajouté proprement */
-  | "ajouterTexte";
+  | "ajouterTexte"
+  /* habillage (01/12 soir) */
+  | "habillerPhotos" | "reglerImage" | "doublerPhoto" | "contourTexte";
 
 /** Les arguments d'un plan, juste ce que les invariants relisent. */
 export type ArgsPlan = { ids?: readonly string[]; plancheId?: string; cible?: Cible; ref?: RefCadre; refs?: readonly RefCadre[]; photoId?: string; position?: number };

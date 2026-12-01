@@ -18,7 +18,7 @@
  */
 
 import { PAGE_L, PLANCHE_L } from "./geometrie";
-import { RECADRAGE_NEUTRE, ZOOM_MAX, ZOOM_MIN, recadrageParContenu, type Recadrage } from "./recadrage";
+import { RECADRAGE_NEUTRE, ZOOM_MAX, ZOOM_MIN, avecHabillage, recadrageParContenu, type Recadrage } from "./recadrage";
 import { TEMPLATES_ANNEXE } from "./templates";
 import { EPINGLES_RETIREES, TEMPLATES_EPINGLES } from "./epingles";
 import { TEMPLATES_SIGNATURES } from "./signatures";
@@ -40,10 +40,15 @@ export type PhotoRef = { id: string; nom: string; l: number; h: number; date: st
 /** L'hésitation (lot 3, 02/11) : une seconde photo DERRIÈRE celle du cadre. T les intervertit ; une fois tranchée (`tranchee`),
  *  la délaissée reste notée pour qu'on puisse revenir dessus. Seule la photo de devant (`photoId`) part à l'export. */
 export type Hesitation = { photoId: string; recadrage: Recadrage; tranchee?: true };
-export type Affectation = { photoId: string | null; recadrage: Recadrage; hesitation?: Hesitation };
+/** `doublon` (habillage, 01/12 soir, facultatif, écrit seulement à `true`) : ce placement REPREND une photo déjà posée dans la même disposition
+ *  (le fond flouté derrière, une fenêtre de plus sur la même image) ; il ne compte pas comme un usage. Règles D1 à D3 : doublons.ts. */
+export type Affectation = { photoId: string | null; recadrage: Recadrage; hesitation?: Hesitation; doublon?: true };
+/** Habillage (01/12 soir) : le CONTOUR d'un texte, en mm d'épaisseur (centré sur le dessin des lettres, comme le trait du PDF et de l'écran),
+ *  sa couleur (un rôle ou un hexa, couleursLibres.ts), et `reserve` : les lettres VIDES, seul leur contour se voit. */
+export type ContourTexte = { mm: number; couleur: CouleurLibre; reserve?: true };
 /** `couleur` (lot G, 14/11, facultative, écrite seulement quand elle existe) : la couleur CHOISIE pour ce texte, un rôle du nuancier
  *  ou un hexa (couleursLibres.ts) ; absente, c'est celle du gabarit (l'encre, ou « blanc »). Elle suit le texte d'un gabarit à l'autre. */
-export type TexteCadre = { contenu: string; taille: number; gras: boolean; couleur?: CouleurLibre };
+export type TexteCadre = { contenu: string; taille: number; gras: boolean; couleur?: CouleurLibre; contour?: ContourTexte };
 
 export type Disposition = {
   templateId: string;
@@ -368,7 +373,8 @@ export function dispositionDe(p: Planche, cible: Cible): Disposition | null {
 const avecDisposition = (p: Planche, cible: Cible, d: Disposition | null): Planche =>
   cible === "double" ? { ...p, mode: "double", double: d, gauche: null, droite: null } : { ...p, mode: "pages", double: null, [cible]: d };
 
-const idsDe = (d: Disposition | null): string[] => (d ? d.photos.flatMap((a) => (a.photoId ? [a.photoId] : [])) : []);
+/** Un doublon voulu (doublons.ts) n'est pas un usage de plus : la photo est posée une fois. */
+const idsDe = (d: Disposition | null): string[] => (d ? d.photos.flatMap((a) => (a.photoId && a.doublon !== true ? [a.photoId] : [])) : []);
 
 /** Résout des ids dans le catalogue ; un id inconnu est ignoré (photo retirée de la bibliothèque). */
 const resoudre = (ids: string[], photos: PhotoRef[]): PhotoRef[] => {
@@ -530,7 +536,8 @@ export function recadrer(m: Magazine, ref: RefCadre, recadrage: Recadrage): Maga
     dx: fini(recadrage.dx),
     dy: fini(recadrage.dy),
   };
-  return avecAffectation(m, ref, (a) => ({ ...a, recadrage: r }));
+  /* habillage (01/12 soir) : le quart, le miroir et le flou suivent (écrits seulement s'ils existent : un recadrage d'avant reste à l'octet) */
+  return avecAffectation(m, ref, (a) => ({ ...a, recadrage: avecHabillage(r, recadrage) }));
 }
 
 /** `ref.index` compte ici les cadres TEXTE de la disposition. */

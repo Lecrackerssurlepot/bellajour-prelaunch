@@ -38,6 +38,7 @@ export function cadresDeCouverture(e: EtatEditeur, dosMm: number): CadreCouvertu
       const v = ph ? 25.4 / cadrage.echelle : null;
       return {
         role: "photo", face: x.face, ref: refC(index), x: x.x, y: x.y, l: x.l, h: x.h, rotation: x.rotation || 0, bord: x.bord || 0, rayon: x.rayon || 0, ombre: !!x.ombre,
+        couleurBord: x.couleurBord ?? null, groupe: null, doublon: false,
         photoId: a.photoId, nom: ph ? ph.nom : a.photoId, indisponible: !!a.photoId && !ph, signalee: !!(ph && ph.signalee),
         recadrage: a.recadrage, cadrage, dpi: v, basseDef: v !== null && v < SEUIL_DPI, fois: a.photoId ? u.get(a.photoId) : 0, hesitation: null,
       };
@@ -48,7 +49,7 @@ export function cadresDeCouverture(e: EtatEditeur, dosMm: number): CadreCouvertu
       role: x.role, face: x.face, ref: refC(index), x: x.x, y: x.y, l: x.l, h: x.h, rotation: x.rotation || 0,
       contenu: t.contenu, vide: !t.saisi, taille: t.taille, gras: t.gras, blanc: x.couleur === "blanc", parDefaut: t.parDefaut, repeter: x.repeter ?? 1,
       style: e.magazine.style ? texteStyle(e.magazine.style, x.role, t.taille, t.couleur ?? x.couleur) : null,
-      teinte: t.couleur ?? null,
+      teinte: t.couleur ?? null, contour: null,
       /* finitions du 16/11 : la couverture a son propre rendu (`TexteCouv`, plancher de 6 px) et aucun cadre géant */
       geant: false, tient: true, grossir: 1,
     };

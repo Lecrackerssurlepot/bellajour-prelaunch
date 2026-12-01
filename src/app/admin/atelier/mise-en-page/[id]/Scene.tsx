@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import {
   actionsPlanche, aimanter, aplatsPlanche, lignesDeGrille, pagesPosees, apercuDepot, cadresPlanche, COTE_MIN, DEPLACEMENT, faitsDePage, fondsPlanche, lieuSur, lignesAimant, idsPlanche, LIBELLE, pageEntiere, REGLAGES_TEXTE_ECRAN, REPERE_GEANT, photosDe, rangCalque, reperesBibliotheque, resumeIssue,
-  SEUIL_DPI, SEUIL_DPI_CONFORT, selectionOrdonnee, type CadrePhoto, type CadrePlanche, type CadreTexte, type CibleDepot, type EtatEditeur, type Geste,
+  SEUIL_DPI, SEUIL_DPI_CONFORT, selectionOrdonnee, REGLAGES_HABILLAGE, type CadrePhoto, type CadrePlanche, type CadreTexte, type CibleDepot, type EtatEditeur, type Geste,
   type Guide, type Lignes, type SensCalque, type SourceGlisser,
 } from "@/lib/mise-en-page/editeur";
 import { coteSeul, dispositionDe, type Magazine, type Planche } from "@/lib/mise-en-page/magazine";
 import { choixDeLieux } from "@/lib/mise-en-page/lieux";
-import { cadrer } from "@/lib/mise-en-page/recadrage";
+import { cadrer, flouDe } from "@/lib/mise-en-page/recadrage";
 import { classeRole, texteTypo } from "@/lib/mise-en-page/style";
 import { cssDeCouleur } from "@/lib/mise-en-page/couleursLibres";
 import { OMBRE_DOUCE } from "@/lib/mise-en-page/signatures";
@@ -22,6 +22,7 @@ import { Chaleur } from "./Chaleur";
 import { Pastilles } from "./Gabarits";
 import { FondBord } from "./FondBord";
 import { BarreTexte } from "./BarreTexte";
+import { BarrePhoto } from "./BarrePhoto";
 import { zoneDuTexte } from "./modeleBibliotheque";
 import { alertesSujet, type AlerteSujet } from "./modeleAlertes";
 import { GrilleEcran } from "./GrilleArtiste";
@@ -260,7 +261,20 @@ function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus, alerte }:
     );
   }
   const k = f.cadrage;
-  const imgSt: React.CSSProperties = { left: pc(k.x, f.l), top: pc(k.y, f.h), width: pc(k.l, f.l), height: pc(k.h, f.h) };
+  /* habillage (01/12 soir) : `cadrage` décrit l'image VUE ; tournée d'un quart impair, l'image droite a les côtés échangés et se pose au
+     même centre, puis tourne et se retourne (CSS applique la transformation de droite à gauche : miroir, puis quart, comme
+     `matriceOrientation`) ; le flou est la même gaussienne que l'export, en mm de la page */
+  const q = f.recadrage.quart ?? 0;
+  const lDroite = q % 2 ? k.h : k.l, hDroite = q % 2 ? k.l : k.h;
+  const flou = flouDe(f.recadrage);
+  const habille = q !== 0 || f.recadrage.miroir === true || flou > 0;
+  const imgSt: React.CSSProperties = habille
+    ? {
+        left: pc(k.x + k.l / 2 - lDroite / 2, f.l), top: pc(k.y + k.h / 2 - hDroite / 2, f.h), width: pc(lDroite, f.l), height: pc(hDroite, f.h),
+        ...(q || f.recadrage.miroir ? { transform: `${q ? `rotate(${q * 90}deg)` : ""}${f.recadrage.miroir ? " scaleX(-1)" : ""}`.trim() } : {}),
+        ...(flou ? { filter: `blur(${mmEnCqw(flou)})` } : {}),
+      }
+    : { left: pc(k.x, f.l), top: pc(k.y, f.h), width: pc(k.l, f.l), height: pc(k.h, f.h) };
   const n = rep.utilisations.get(f.photoId) || 0;
   const ph = etat.catalogue.get(f.photoId);
   const am = ph ? ph.autresMagazines : [];
@@ -306,7 +320,7 @@ function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus, alerte }:
       }}>
       <img src={src} alt="" decoding="async" draggable={false} style={imgSt} />
       {ui.lecture && !fantome ? <Chaleur m={etat.lecture.mesures?.[f.photoId]} style={imgSt} /> : null}
-      {f.bord ? <span className="ed-bord" style={{ borderWidth: mmEnCqw(f.bord), borderRadius: f.rayon ? mmEnCqw(f.rayon) : undefined }} aria-hidden="true" /> : null}
+      {f.bord ? <span className="ed-bord" style={{ borderWidth: mmEnCqw(f.bord), borderRadius: f.rayon ? mmEnCqw(f.rayon) : undefined, ...(f.couleurBord ? { borderColor: cssDeCouleur(f.couleurBord) } : {}) }} aria-hidden="true" /> : null}
       {reps.length ? <span className="ed-cadre-reps">{reps}</span> : null}
       {hes && !fantome ? (
         <button type="button" className={cls("ed-hes", !hes.ouverte && "ed-hes--tranchee")} tabIndex={-1}
@@ -367,6 +381,8 @@ function Selections({ frames }: { frames: CadrePlanche[] }) {
 
 function BarreCadre({ f }: { f: CadrePhoto }) {
   const { etat, envoyer, majUi, ui } = useEd();
+  /* habillage (01/12 soir) : le volet du bord, de l'image et des doublons, sous la barre */
+  const [habiller, setHabiller] = useState(false);
   const refC = f.ref, hes = f.hesitation, indispo = f.indisponible;
   const rang = rangCalque(etat.magazine, refC);
   /* le menu « Position » appartient à CE cadre : il ne s'ouvre pas sur un autre */
@@ -398,7 +414,30 @@ function BarreCadre({ f }: { f: CadrePhoto }) {
       ) : null}
       {hes?.ouverte ? <button type="button" title="Double-clic sur le cadre" onClick={() => majUi({ confronter: refC })}>Comparer</button> : null}
       {hes && !hes.ouverte ? <button type="button" title={`Hésiter de nouveau avec ${hes.nom}`} onClick={() => envoyer({ type: "hesiter", ref: refC, action: "rouvrir" })}>Hésiter encore</button> : null}
+      {indispo ? null : <button type="button" aria-expanded={habiller} onClick={() => setHabiller(!habiller)}>Habiller</button>}
       <button type="button" onClick={() => envoyer({ type: "retirer", ref: refC })}>Retirer</button>
+      {habiller && !indispo ? <BarrePhoto f={f} /> : null}
+    </span>
+  );
+}
+
+/** Habillage (01/12 soir) : le contour du texte qu'on écrit (épaisseur, réserve), sa couleur celle du texte ou l'encre. Un geste chacun. */
+const MOT_CONTOUR = ["Sans contour", "Fin", "Moyen", "Épais"];
+function ContourTexteBarre({ f }: { f: CadreTexte }) {
+  const { envoyer, lectureSeule: ro } = useEd();
+  const c = f.contour;
+  const couleur = c?.couleur ?? f.teinte ?? (f.blanc ? "papier" : "encre");
+  /* comme la barre du texte : ce qui est tapé s'inscrit d'abord, sinon le geste le perdrait */
+  const poser = (mm: number, reserve: boolean) => {
+    if (document.querySelector(".ed-txt--edit")) fermerTexteDom(envoyer);
+    envoyer({ type: "contourTexte", ref: f.ref, contour: mm > 0 ? { mm, couleur, ...(reserve ? { reserve: true as const } : {}) } : null });
+  };
+  return (
+    <span className="ed-hab-ligne ed-hab-contour" role="group" aria-label="Contour du texte" onPointerDown={(e) => e.preventDefault()}>
+      {REGLAGES_HABILLAGE.CRANS_CONTOUR_MM.map((mm, i) => (
+        <button key={mm} type="button" disabled={ro} aria-pressed={(c?.mm ?? 0) === mm} onClick={() => poser(mm, !!c?.reserve)}>{MOT_CONTOUR[i] ?? `${mm} mm`}</button>
+      ))}
+      <button type="button" disabled={ro || !c} aria-pressed={!!c?.reserve} onClick={() => c && poser(c.mm, !c.reserve)}>En réserve</button>
     </span>
   );
 }
@@ -540,6 +579,11 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
         textTransform: ts.capitales ? "uppercase" : "none", ...(ts.approche ? { letterSpacing: `${ts.approche}em` } : {}),
       }
     : { ...st, fontSize: corpsEcran(f.taille), fontWeight: f.gras ? 600 : 400, ...(f.teinte ? { color: cssDeCouleur(f.teinte) } : f.blanc ? { color: "#fff" } : {}) };
+  /* habillage (01/12 soir) : le contour, centré sur le dessin des lettres comme le trait du PDF ; en réserve, les lettres sont vides */
+  if (f.contour) {
+    style.WebkitTextStroke = `${mmEnCqw(f.contour.mm)} ${cssDeCouleur(f.contour.couleur)}`;
+    if (f.contour.reserve) style.color = "transparent";
+  }
   /* finitions du 16/11 : un cadre GÉANT vide (ni texte, ni fait) montre un repère discret, lisible sur toute photo, jamais « TITRE » en 200 pt */
   const repereGeant = f.geant && libelle && !f.parDefaut;
   const enEdition = !fantome && !!etat.texte && memeRef(etat.texte.ref, refT);
@@ -581,6 +625,7 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
       <div className="ed-txt-outils" style={{ left: st.left, top: `calc(${String(st.top)} + ${String(st.height)})`, minWidth: st.width }}>
         <Nuances compact valeur={f.teinte} photos={plT ? idsPlanche(plT) : []} retirer="Couleur du gabarit"
           onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
+        <ContourTexteBarre f={f} />
         {choix.length ? (
           <div className="ed-lieux" role="listbox" aria-label="Lieux proposés">
             {choix.map((c) => <button key={c.valeur} type="button" role="option" aria-selected={false} title={c.sorte} className={c.sorte === "Lieu à vérifier" ? "ed-lieux-averifier" : c.sorte === "Lieu nommé" ? "ed-lieux-ia" : undefined} onPointerDown={choisir(c.valeur)}>{c.valeur}</button>)}

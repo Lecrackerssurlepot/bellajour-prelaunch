@@ -3,8 +3,9 @@
  * Purs : ils ne changent rien. À calculer UNE fois par rendu quand ils parcourent la bibliothèque entière.
  */
 
-import { cadresDe, coteSeul, decorDe, dispositionDe, estDerniere, utilisations, type Cible, type CoteSeul, type Magazine, type Planche } from "../magazine";
-import { cadrer, type Cadrage, type Recadrage } from "../recadrage";
+import { cadresDe, coteSeul, decorDe, dispositionDe, estDerniere, utilisations, type Cible, type ContourTexte, type CoteSeul, type Magazine, type Planche } from "../magazine";
+import { cadrageDuCadre, unionsDesGroupes } from "../doublons";
+import type { Cadrage, Recadrage } from "../recadrage";
 import type { Aplat, Template } from "../types";
 import { grossirSansStyle, placeDuTexte, texteStyle, type TexteStyle } from "../style";
 import { PLANCHE_L } from "../geometrie";
@@ -175,6 +176,8 @@ export type CadrePhoto = {
   role: "photo"; ref: RefCadre; x: number; y: number; l: number; h: number; rotation: number; bord: number; rayon: number;
   /** Lot Signatures (R184) : l'ombre douce d'un tirage posé. */
   ombre: boolean;
+  /** Habillage (01/12 soir) : la couleur du bord (null = le papier), la fenêtre d'un groupe, un doublon voulu (doublons.ts). */
+  couleurBord: CouleurLibre | null; groupe: string | null; doublon: boolean;
   photoId: string | null; nom: string | null; indisponible: boolean; signalee: boolean; recadrage: Recadrage; cadrage: Cadrage;
   dpi: number | null; basseDef: boolean; fois: number | undefined;
   /** La photo de derrière (lot 3) : `ouverte` tant qu'on hésite, sinon la délaissée notée. */
@@ -183,6 +186,8 @@ export type CadrePhoto = {
 export type CadreTexte = {
   role: "titre" | "texte" | "legende"; ref: RefCadre; x: number; y: number; l: number; h: number; rotation: number;
   contenu: string; vide: boolean; taille: number; gras: boolean; blanc: boolean;
+  /** Habillage (01/12 soir) : le contour du texte (null = aucun). */
+  contour: ContourTexte | null;
   /** 09/11 : le lieu qui remplace le libellé tant que rien n'est écrit (null : le libellé). */
   parDefaut: string | null;
   /** Lot C : ce que la feuille de style du magazine fait de ce texte (police, graisse, corps, capitales, couleur) ; null sans style. */
@@ -218,15 +223,19 @@ export function cadresPlanche(e: EtatEditeur, plancheId?: string): CadrePlanche[
     if (!d) continue;
     let iP = 0, iT = 0;
     const defauts = lieuxParDefaut(d, cible, e.catalogue);
-    for (const c of cadresDe(d, cible)) {
+    const tous = cadresDe(d, cible);
+    /* habillage : les fenêtres d'un groupe (doublons.ts) se cadrent sur leur rectangle commun, comme à l'export */
+    const unions = unionsDesGroupes(tous.filter((c) => c.role === "photo"));
+    for (const c of tous) {
       if (c.role === "photo") {
         const index = iP++;
         const a = d.photos[index];
         const ph = a.photoId ? e.catalogue.get(a.photoId) : null;
-        const cadrage = cadrer(ph ?? refPour(e.catalogue, a.photoId), { l: c.l, h: c.h }, a.recadrage);
+        const cadrage = cadrageDuCadre(ph ?? refPour(e.catalogue, a.photoId), c, a.recadrage, unions);
         const v = ph ? 25.4 / cadrage.echelle : null;
         out.push({ role: "photo", ref: { plancheId: p.id, cible, index }, x: c.x, y: c.y, l: c.l, h: c.h, rotation: c.rotation || 0,
           bord: c.bord || 0, rayon: c.rayon || 0, ombre: !!c.ombre,
+          couleurBord: c.couleurBord ?? null, groupe: c.groupe && unions.has(c.groupe) ? c.groupe : null, doublon: a.doublon === true,
           photoId: a.photoId, nom: ph ? ph.nom : a.photoId, indisponible: !!a.photoId && !ph, signalee: !!(ph && ph.signalee),
           recadrage: a.recadrage, cadrage, dpi: v, basseDef: v !== null && v < SEUIL_DPI,
           fois: a.photoId ? utilisations(e.magazine).get(a.photoId) : 0,
@@ -245,7 +254,7 @@ export function cadresPlanche(e: EtatEditeur, plancheId?: string): CadrePlanche[
         const place = style ? placeDuTexte(affiche, style, utile) : null;
         const ecrit = saisi(t) && !!t.contenu.trim();
         out.push({ role: c.role, ref: { plancheId: p.id, cible, index }, x: c.x, y: c.y, l: c.l, h: c.h, rotation: c.rotation || 0,
-          contenu: t.contenu, vide: !saisi(t), taille, gras: t.gras, blanc: c.couleur === "blanc", parDefaut, style,
+          contenu: t.contenu, vide: !saisi(t), taille, gras: t.gras, blanc: c.couleur === "blanc", parDefaut, style, contour: t.contour ?? null,
           teinte: t.couleur ?? null, geant: !!c.geant,
           tient: !place || place.tient || !(ecrit || parDefaut !== null),
           grossir: place ? place.grossir : style ? 1 : grossirSansStyle(affiche, taille, REGLAGES_TEXTE_ECRAN.INTERLIGNE_SANS_STYLE, utile, largeurArialGras) });

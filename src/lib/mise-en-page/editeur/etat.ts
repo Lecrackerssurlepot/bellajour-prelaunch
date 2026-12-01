@@ -282,7 +282,9 @@ export const MODIFIANTS: ReadonlySet<string> = new Set(["deposer", "retirer", "r
   /* lot G : les couleurs libres */
   "colorerFond", "colorerTexte", "colorerTextes",
   /* T-212 : un texte ajouté proprement */
-  "ajouterTexte"]);
+  "ajouterTexte",
+  /* habillage (01/12 soir) */
+  "habillerPhotos", "reglerImage", "doublerPhoto", "contourTexte"]);
 
 export const estModifiant = (g: GestePrimitif): g is GesteModifiant => MODIFIANTS.has(g.type);
 

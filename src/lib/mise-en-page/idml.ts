@@ -14,7 +14,8 @@
  */
 
 import { PAGE_H, PAGE_L, PT_PAR_MM, FOND_PERDU, MARGES, GRILLE, largeurCouverture } from "./geometrie";
-import { cadrer } from "./recadrage";
+import { dimsOrientees, flouDe, matriceOrientation, type Recadrage } from "./recadrage";
+import { cadrageDuCadre, unionsDesGroupes } from "./doublons";
 import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposition, type Magazine, type Planche } from "./magazine";
 import type { Aplat, Cadre, RoleCadre, Teinte } from "./types";
 import {
@@ -52,6 +53,52 @@ export function placementOriente(tag: number | undefined, l: number, h: number, 
     8: [0, -s, s, 0, tx, ty + s * ls],
   };
   return { m: m[t], ls, hs };
+}
+
+/**
+ * Habillage (01/12 soir), D28 : le CONTOUR d'un texte (`StrokeWeight`, `StrokeColor` sur la plage de caractères, `FillColor="Swatch/None"`
+ * pour la réserve) n'a PAS encore été relu dans Affinity. Tant que l'essai (`scripts/idml-essai-habillage.ts`) n'a pas dit FIDÈLE, il
+ * n'entre pas dans l'IDML : le PDF le porte, l'IDML part sans, et l'export le dit (`contoursHorsIdml`). Basculer à `true` après l'essai.
+ */
+export const CONTOUR_TEXTE_IDML = false;
+
+/** Les textes dont le contour ne part pas dans l'IDML (tant que `CONTOUR_TEXTE_IDML` est faux) : leur nombre, à dire à l'export. */
+export function contoursHorsIdml(magazine: Magazine): number {
+  if (CONTOUR_TEXTE_IDML) return 0;
+  let n = 0;
+  for (const p of magazine.planches) for (const d of [p.double, p.gauche, p.droite]) for (const t of d?.textes ?? []) if (t.contour && t.contenu.trim()) n++;
+  return n;
+}
+
+/** La partie linéaire [a, b, c, d] de l'orientation EXIF `tag` (celle de `placementOriente`, à l'échelle 1). */
+const lineaireDuTag = (tag: number): [number, number, number, number] => {
+  const { m } = placementOriente(tag, 1, 1, 1, 0, 0);
+  return [m[0], m[1], m[2], m[3]];
+};
+
+/**
+ * Habillage (01/12 soir) : l'orientation EXIF équivalente à « le fichier tel qu'il est stocké (`tag`), puis l'image tournée et retournée
+ * par l'atelier (`r`) ». Les huit orientations EXIF forment un groupe : la composée en est toujours une. Sans quart ni miroir, `tag`
+ * tel quel (l'IDML d'avant, octet pour octet).
+ */
+export function tagAvecHabillage(tag: number | undefined, r: Pick<Recadrage, "quart" | "miroir">): number {
+  const t = typeof tag === "number" && Number.isInteger(tag) && tag >= 1 && tag <= 8 ? tag : 1;
+  const u = matriceOrientation(r);
+  if (u[0] === 1 && u[1] === 0 && u[2] === 0 && u[3] === 1) return tag ?? 1;
+  const e = lineaireDuTag(t);
+  /* U · E, notation [a, b, c, d] = [[a, c], [b, d]] */
+  const p: [number, number, number, number] = [u[0] * e[0] + u[2] * e[1], u[1] * e[0] + u[3] * e[1], u[0] * e[2] + u[2] * e[3], u[1] * e[2] + u[3] * e[3]];
+  for (let k = 1; k <= 8; k++) { const q = lineaireDuTag(k); if (q.every((v, i) => v === p[i])) return k; }
+  return t;
+}
+
+/** La clé, dans les photos de l'export, de la version FLOUTÉE d'une photo (écart type en px de l'original, au dixième). */
+export const cleFlou = (photoId: string, sigmaPx: number): string => `${photoId}#flou${(Math.round(sigmaPx * 10) / 10).toFixed(1)}`;
+
+/** L'écart type du flou en pixels de l'image DROITE de l'export : le flou en mm divisé par la taille d'un pixel posé (mm). */
+function sigmaFlouPx(ph: { l: number; h: number }, e: { cadre: Cadre; groupe?: { x: number; y: number; l: number; h: number } }, r: Recadrage): number {
+  const cg = cadrageDuCadre({ l: ph.l, h: ph.h }, e.groupe ? { ...e.cadre, groupe: "g" } : { ...e.cadre, groupe: undefined }, r, e.groupe ? new Map([["g", e.groupe]]) : new Map());
+  return flouDe(r) / cg.echelle;
 }
 
 export type OptionsLiens =
@@ -179,7 +226,8 @@ const LIBELLES: Record<RoleCadre, string> = { photo: "Photo", titre: "Titre", te
 
 /** Ce qu'un cadre lit : une disposition de planche, ou la couverture (lot B), qui portent toutes deux photos et textes. */
 type Porteur = Pick<Disposition, "photos" | "textes">;
-type Element = { cadre: Cadre; disposition: Porteur; indexPhoto: number; indexTexte: number };
+/** `groupe` (habillage, 01/12 soir) : le rectangle commun des fenêtres d'un groupe (doublons.ts), repère planche, quand le cadre en est une. */
+type Element = { cadre: Cadre; disposition: Porteur; indexPhoto: number; indexTexte: number; groupe?: { x: number; y: number; l: number; h: number } };
 
 /** Les dispositions posées sur une planche, avec leur cible. `seul` : le côté de la page seule (la première : droite ; la dernière, lot E : gauche), `null` pour une planche courante. */
 function partsDe(p: Planche, seul: CoteSeul | null): { d: Disposition; cible: "double" | "gauche" | "droite" }[] {
@@ -200,8 +248,11 @@ function partsDe(p: Planche, seul: CoteSeul | null): { d: Disposition; cible: "d
 function elementsDe(p: Planche, seul: CoteSeul | null): Element[] {
   return partsDe(p, seul).flatMap(({ d, cible }) => {
     let iP = 0, iT = 0;
-    return cadresDe(d, cible).map((cadre) => {
-      const e: Element = { cadre, disposition: d, indexPhoto: cadre.role === "photo" ? iP : -1, indexTexte: cadre.role === "photo" ? -1 : iT };
+    const tous = cadresDe(d, cible);
+    const unions = unionsDesGroupes(tous.filter((c) => c.role === "photo"));
+    return tous.map((cadre) => {
+      const u = cadre.role === "photo" && cadre.groupe ? unions.get(cadre.groupe) : undefined;
+      const e: Element = { cadre, disposition: d, indexPhoto: cadre.role === "photo" ? iP : -1, indexTexte: cadre.role === "photo" ? -1 : iT, ...(u ? { groupe: u } : {}) };
       if (cadre.role === "photo") iP++; else iT++;
       return e;
     });
@@ -338,16 +389,25 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
     const pli = cadreAuPli(x, w);
     /* Cadre tourné : la rotation va dans la matrice du CADRE, l'image garde sa matrice non tournée (repère intérieur
        du cadre), comme l'essai Affinity du 29/10 « cadre photo tourné 15° ». */
-    const ouvre = `<Rectangle Self="${nid()}" Name="${echapperXml(nom)}" ItemLayer="${CALQUE}" ContentType="GraphicType" StoryTitle="$ID/" ${habillagePhoto(e.cadre, sty ? NUANCE_ROLE.papier.self : undefined)} ItemTransform="${transformRotation(e.cadre.rotation, pli.x, y, pli.w, h)}">${geom(pli.x, y, pli.w, h)}${ombreXml(e.cadre)}`
+    /* habillage : la couleur CHOISIE du bord (un rôle ou un hexa : sa nuance nommée), sinon le papier comme avant */
+    const couleurBord = e.cadre.couleurBord && e.cadre.bord && e.cadre.bord > 0 ? nuance(e.cadre.couleurBord) : sty ? NUANCE_ROLE.papier.self : undefined;
+    const ouvre = `<Rectangle Self="${nid()}" Name="${echapperXml(nom)}" ItemLayer="${CALQUE}" ContentType="GraphicType" StoryTitle="$ID/" ${habillagePhoto(e.cadre, couleurBord)} ItemTransform="${transformRotation(e.cadre.rotation, pli.x, y, pli.w, h)}">${geom(pli.x, y, pli.w, h)}${ombreXml(e.cadre)}`
       + `<FrameFittingOption FittingOnEmptyFrame="FillProportionally" FittingAlignment="CenterAnchor"/>`;
     const aff = e.disposition.photos[e.indexPhoto];
-    const ph = aff?.photoId ? photos.get(aff.photoId) : undefined;
-    if (!aff || !ph) return `${ouvre}</Rectangle>`;
-    const cg = cadrer({ l: ph.l, h: ph.h }, { l: e.cadre.l, h: e.cadre.h }, aff.recadrage);
+    const original = aff?.photoId ? photos.get(aff.photoId) : undefined;
+    if (!aff || !original) return `${ouvre}</Rectangle>`;
+    /* habillage : une image floutée part dans son propre fichier de Links/ (le flou est APLATI : IDML ne sait pas flouter une image) ;
+       absent, l'original nette (l'export le signale, `floutesIdml`) */
+    const fl = flouDe(aff.recadrage) ? photos.get(cleFlou(aff.photoId!, sigmaFlouPx(original, e, aff.recadrage))) : undefined;
+    const ph = fl ?? original;
+    const cg = cadrageDuCadre({ l: ph.l, h: ph.h }, e.groupe ? { ...e.cadre, groupe: "g" } : { ...e.cadre, groupe: undefined }, aff.recadrage, e.groupe ? new Map([["g", e.groupe]]) : new Map());
     const s = cg.echelle * K;
     const tx = x + cg.x * K;
     const ty = y + cg.y * K;
-    const po = placementOriente(ph.tag, ph.l, ph.h, s, tx, ty);
+    /* habillage : l'image tournée ou retournée dans son cadre = l'orientation du fichier composée avec celle de l'atelier (une des huit
+       orientations EXIF, que `placementOriente` écrit déjà) ; l'image VUE a les côtés échangés sous un quart impair */
+    const vue = dimsOrientees({ l: ph.l, h: ph.h }, aff.recadrage);
+    const po = placementOriente(tagAvecHabillage(ph.tag, aff.recadrage), vue.l, vue.h, s, tx, ty);
     /* L'écriture courte ne vaut que pour une image DROITE (tag 1) : le demi-tour (tag 3) a aussi m[0] === m[3]. */
     const it = po.m[1] === 0 && po.m[2] === 0 && po.m[0] === s && po.m[3] === s
       ? `${f(s, 6)} 0 0 ${f(s, 6)} ${f(tx, 4)} ${f(ty, 4)}`
@@ -355,6 +415,10 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
     return `${ouvre}<Image Self="${nid()}" ItemTransform="${it}" ActualPpi="72 72"><Properties><Profile type="string">$ID/Embedded</Profile><GraphicBounds Left="0" Top="0" Right="${po.ls}" Bottom="${po.hs}"/></Properties>`
       + `<Link Self="${nid()}" LinkResourceURI="${echapperXml(uriDeLien(ph.nomLien, options.liens))}" LinkResourceFormat="$ID/JPEG" StoredState="Normal"/></Image></Rectangle>`;
   };
+
+  /* habillage : le contour d'un texte, écrit seulement quand l'essai Affinity l'a dit FIDÈLE (`CONTOUR_TEXTE_IDML`, D28) */
+  const contourAttr = (t: { contour?: { mm: number; couleur: CouleurLibre; reserve?: true } } | undefined): string =>
+    CONTOUR_TEXTE_IDML && t?.contour ? ` StrokeWeight="${f(t.contour.mm * K, 4)}" StrokeColor="${nuance(t.contour.couleur)}"${t.contour.reserve ? ` FillColor="Swatch/None"` : ""}` : "";
 
   const texteXml = (e: Element, nom: string): string => {
     const { x, y, w, h } = convertir(e.cadre);
@@ -374,7 +438,7 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
       const nv = sty.paire.niveaux[e.cadre.role];
       /* lot G : une couleur choisie en hexa n'a pas de rôle : sa nuance « Libre » est déclarée et nommée */
       const remplissage = ts.role === null ? nuance(t?.couleur ?? (ts.couleur as CouleurLibre)) : ts.role !== "encre" ? NUANCE_ROLE[ts.role].self : null;
-      const ecart = (Math.abs(ts.corps - nv.corps) > 0.005 ? ` PointSize="${ts.corps}"` : "") + (remplissage ? ` FillColor="${remplissage}"` : "");
+      const ecart = (Math.abs(ts.corps - nv.corps) > 0.005 ? ` PointSize="${ts.corps}"` : "") + (remplissage ? ` FillColor="${remplissage}"` : "") + contourAttr(t);
       stories.push({
         sid,
         corps: `${ouvreStory}<ParagraphStyleRange AppliedParagraphStyle="${STYLE_PARAGRAPHE[e.cadre.role].self}"><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]"${ecart} AppliedLanguage="${LANGUE}">${contenuStory(texteTypo(contenu))}</CharacterStyleRange></ParagraphStyleRange></Story>`,
@@ -383,7 +447,7 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
     stories.push({
       sid,
       corps: `<Story Self="${sid}" AppliedTOCStyle="n" StoryTitle="$ID/"><StoryPreference FrameType="TextFrameType" StoryOrientation="Horizontal" StoryDirection="LeftToRightDirection"/>`
-        + `<ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/$ID/NormalParagraphStyle"><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]" PointSize="${taille}" FontStyle="${gras ? "Bold" : "Regular"}"${t?.couleur ? ` FillColor="${nuance(t.couleur)}"` : e.cadre.couleur === "blanc" ? ` FillColor="Color/Paper"` : ""} AppliedLanguage="${LANGUE}"><Properties><AppliedFont type="string">Arial</AppliedFont></Properties>${contenuStory(contenu)}</CharacterStyleRange></ParagraphStyleRange></Story>`,
+        + `<ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/$ID/NormalParagraphStyle"><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]" PointSize="${taille}" FontStyle="${gras ? "Bold" : "Regular"}"${t?.couleur ? ` FillColor="${nuance(t.couleur)}"` : e.cadre.couleur === "blanc" ? ` FillColor="Color/Paper"` : ""}${contourAttr(t)} AppliedLanguage="${LANGUE}"><Properties><AppliedFont type="string">Arial</AppliedFont></Properties>${contenuStory(contenu)}</CharacterStyleRange></ParagraphStyleRange></Story>`,
     });
     }
     return `<TextFrame Self="${nid()}" Name="${echapperXml(nom)}" ItemLayer="${CALQUE}" ParentStory="${sid}" ContentType="TextType" ItemTransform="${transformRotation(e.cadre.rotation, x, y, w, h)}">${geom(x, y, w, h)}<TextFramePreference TextColumnCount="1"/></TextFrame>`;
@@ -555,17 +619,43 @@ export function construireIdmlCouverture(couverture: Couverture, photos: Map<str
   if (sty && sty.style.couleurs.papier !== FOND_PAGE_BLANC) corps += papierXml(-FOND_PERDU * K, largeur + 2 * FOND_PERDU * K, FOND_PERDU * K);
   decorCouverture(couverture, dos).forEach((a, i) => { corps += aplatXml(a, i + 1); });
   /* le texte répété (titre en motif) part en lignes, comme l'écran le montre */
+  corps += elementsXml(elementsCouverture(couverture, dos));
+  return paquet([{ sid: "sp1", pc: 1, bl: 0, corps }], stories, { largeurPt: largeur, nbPages: 1, vis: false, marges, sty, libres });
+}
+
+/** Les cadres de la couverture pour ce dos, avec leurs photos et leurs textes prêts (le texte répété écrit ligne à ligne). */
+function elementsCouverture(couverture: Couverture, dos: number): Element[] {
   const cadres = cadresCouverture(couverture, dos);
   const textes = cadres.filter((c) => c.role !== "photo");
   const porteur: Porteur = { photos: couverture.photos, textes: couverture.textes.map((t, i) => ({ ...t, contenu: contenuImprime(t.contenu, textes[i] ?? {}) })) };
   let iP = 0, iT = 0;
-  corps += elementsXml(cadres.map(({ face: _f, motTitre: _m, repeter: _r, ...cadre }) => {
+  return cadres.map(({ face: _f, motTitre: _m, repeter: _r, ...cadre }) => {
     void _f; void _m; void _r;
     const e: Element = { cadre, disposition: porteur, indexPhoto: cadre.role === "photo" ? iP : -1, indexTexte: cadre.role === "photo" ? -1 : iT };
     if (cadre.role === "photo") iP++; else iT++;
     return e;
-  }));
-  return paquet([{ sid: "sp1", pc: 1, bl: 0, corps }], stories, { largeurPt: largeur, nbPages: 1, vis: false, marges, sty, libres });
+  });
+}
+
+/**
+ * Habillage (01/12 soir) : les images FLOUTÉES que l'export doit fabriquer avant `construireIdml` (une par photo et par écart type, en px de
+ * l'image droite décrite par `photos`) : l'IDML ne sait pas flouter une image, le flou est aplati dans un fichier de Links/ à part, et
+ * chaque cadre flouté le lie (`cleFlou`). Intérieur, puis couverture si son dos est connu. Vide sans flou : l'export d'avant.
+ */
+export function floutesIdml(magazine: Magazine, photos: ReadonlyMap<string, PhotoExport>, dosMm?: number | null): { cle: string; photoId: string; sigmaPx: number }[] {
+  const out = new Map<string, { cle: string; photoId: string; sigmaPx: number }>();
+  const lire = (e: Element) => {
+    if (e.cadre.role !== "photo") return;
+    const a = e.disposition.photos[e.indexPhoto];
+    const ph = a?.photoId ? photos.get(a.photoId) : undefined;
+    if (!a || !a.photoId || !ph || !flouDe(a.recadrage)) return;
+    const sigmaPx = Math.round(sigmaFlouPx(ph, e, a.recadrage) * 10) / 10;
+    const cle = cleFlou(a.photoId, sigmaPx);
+    if (!out.has(cle)) out.set(cle, { cle, photoId: a.photoId, sigmaPx });
+  };
+  magazine.planches.forEach((p, i) => elementsDe(p, coteSeul(magazine, i)).forEach(lire));
+  if (magazine.couverture && typeof dosMm === "number") elementsCouverture(magazine.couverture, dosMm).forEach(lire);
+  return [...out.values()];
 }
 
 /** Les photos posées, dans l'ordre du magazine, sans doublon (pour Links/ et photos-utilisees.txt). Celles de la

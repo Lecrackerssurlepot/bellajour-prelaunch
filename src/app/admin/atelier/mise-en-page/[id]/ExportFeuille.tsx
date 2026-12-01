@@ -14,6 +14,7 @@ import { exporterPdf, type ResultatExportPdf } from "./exporterPdf";
 import { facettesDe, paireParId } from "@/lib/mise-en-page/style";
 import { dosDeLEtat } from "./dosCouverture";
 import type { CouvertureExport } from "./exporter";
+import { ApercuVolet } from "./ApercuVolet";
 
 const mmFr = (v: number): string => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
@@ -34,7 +35,7 @@ type Etape =
   | { nom: "finPdf"; r: Extract<ResultatExportPdf, { ok: true }> }
   | { nom: "erreur"; message: string };
 
-type Sortie = "canva" | "affinity";
+type Sortie = "canva" | "affinity" | "apercu";
 const CLE_SORTIE = "bj-mep-sortie";
 const sortieMemorisee = (): Sortie => {
   try { return window.localStorage.getItem(CLE_SORTIE) === "affinity" ? "affinity" : "canva"; } catch { return "canva"; }
@@ -57,7 +58,7 @@ export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onEx
   const [sortie, setSortie] = useState<Sortie>(() => sortieMemorisee());
   const choisirSortie = (s: Sortie) => {
     setSortie(s);
-    try { window.localStorage.setItem(CLE_SORTIE, s); } catch { /* stockage refusé : Canva par défaut */ }
+    try { if (s !== "apercu") window.localStorage.setItem(CLE_SORTIE, s); } catch { /* stockage refusé : Canva par défaut */ }
   };
   const ctrl = useRef<AbortController | null>(null);
   const av = avertissementsExport(etat);
@@ -124,7 +125,7 @@ export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onEx
 
   return (
     <div className="ed-voile" onClick={(e) => { if (e.target === e.currentTarget && etape.nom !== "cours") onFermer(); }}>
-      <div className="ed-feuille-ex" role="dialog" aria-modal="true" aria-label="Exporter">
+      <div className={cls("ed-feuille-ex", sortie === "apercu" && etape.nom === "choix" && "ed-feuille-ex--apercu")} role="dialog" aria-modal="true" aria-label="Exporter">
         <div className="ed-ex-tete">
           <h2>Exporter</h2>
           <button type="button" className="ed-ico" aria-label="Fermer" onClick={onFermer} disabled={etape.nom === "cours"}>{Ico.fermer}</button>
@@ -132,13 +133,14 @@ export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onEx
         {etape.nom === "choix" ? (
           <>
             <span className="ed-seg ed-ex-sortie" role="group" aria-label="Pour">
-              {(["canva", "affinity"] as const).map((s) => (
+              {(["canva", "affinity", "apercu"] as const).map((s) => (
                 <button key={s} type="button" aria-pressed={sortie === s} onClick={() => choisirSortie(s)}>
-                  {s === "canva" ? "Canva" : "Affinity"}
+                  {s === "canva" ? "Canva" : s === "affinity" ? "Affinity" : "Aperçu client"}
                 </button>
               ))}
             </span>
-            {sortie === "canva" ? (
+            {sortie === "apercu" ? <ApercuVolet catalogue={catalogue} source={source} projet={projet} suite={suite} /> : null}
+            {sortie === "apercu" ? null : sortie === "canva" ? (
               <ul className="ed-ex-arbre" aria-label="Contenu de l'export">
                 <li><span>magazine.pdf</span><span>{pluriel(av.planches, "planche")} · {pluriel(idsInterieur, "photo")}</span></li>
                 {ligneCouv("couverture.pdf")}
@@ -168,7 +170,7 @@ export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onEx
             </ul>
             </>
             )}
-            {nbAvert ? (
+            {nbAvert && sortie !== "apercu" ? (
               <div className="ed-ex-avert">
                 {av.indisponibles.length ? <span className="ed-ex-rouge">{pluriel(av.indisponibles.length, "photo indisponible", "photos indisponibles")} · cadre vide</span> : null}
                 {av.titresTropLongs.slice(0, 3).map((z) => (
@@ -201,13 +203,13 @@ export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onEx
             {sortie === "affinity" && famillesDuStyle.length ? (
               <div className="ed-ex-avert"><span>Installer {famillesDuStyle.join(" et ")} sur ce Mac avant d&apos;ouvrir l&apos;IDML : sans elles, Affinity les remplace (les noms, les nuances et les styles arrivent quand même).</span></div>
             ) : null}
-            {av.indisponibles.length ? (
+            {av.indisponibles.length && sortie !== "apercu" ? (
               <label className="ed-ex-sans"><input type="checkbox" checked={sans} onChange={(e) => setSans(e.currentTarget.checked)} /> Exporter sans elles</label>
             ) : null}
-            <div className="ed-ex-actions">
+            {sortie === "apercu" ? null : <div className="ed-ex-actions">
               <button type="button" className="adm-btn adm-btn--ghost" onClick={onFermer}>Annuler</button>
               <button type="button" className="adm-btn" disabled={bloque || (sortie === "affinity" && !dossierOk.ok)} onClick={lancer}>Exporter</button>
-            </div>
+            </div>}
           </>
         ) : null}
         {etape.nom === "cours" ? (
@@ -258,6 +260,8 @@ export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onEx
             <LigneCouverture c={etape.r.couverture} fichier="couverture.idml" />
             {etape.r.indisponibles.length ? <p className="ed-ex-ligne ed-ex-rouge">{pluriel(etape.r.indisponibles.length, "photo illisible", "photos illisibles")} · cadre vide</p> : null}
             {etape.r.tournees.length ? <p className="ed-ex-ligne">{pluriel(etape.r.tournees.length, "photo couchée", "photos couchées")} à regarder en premier</p> : null}
+            {etape.r.floutesManquees.length ? <p className="ed-ex-ligne ed-ex-rouge">{pluriel(etape.r.floutesManquees.length, "flou non fabriqué", "flous non fabriqués")} · image nette</p> : null}
+            {etape.r.contoursHorsIdml ? <p className="ed-ex-ligne">{pluriel(etape.r.contoursHorsIdml, "contour de texte", "contours de texte")} à refaire dans Affinity</p> : null}
             <ol className="ed-ex-etapes">
               <li>Ouvrir magazine.idml dans Affinity</li>
               <li>Finir, exporter le PDF</li>

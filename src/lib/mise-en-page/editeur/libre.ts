@@ -10,7 +10,8 @@
 
 import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L, type Rect } from "../geometrie";
 import { TEMPLATE_LIBRE, cadresPropres, coteSeul, dispositionDe, versGabarit, type Cible, type Disposition, type Magazine } from "../magazine";
-import { cadrer } from "../recadrage";
+import { avecHabillage, cadrer, dimsOrientees } from "../recadrage";
+import { dimsDeRecadrage } from "../doublons";
 import type { Cadre } from "../types";
 import { ajouter, avecDispo, issue, refPour, remplacerPlanche, retirer, type CatalogueRef } from "./operations";
 import { CIBLES, affectation, borner, idsDispo, idsPlanche, indexPlanche, maxDe, neutre, photosDe, plancheDe, porteeDe } from "./outils";
@@ -101,9 +102,14 @@ export function placerCadre(m: Magazine, ref: RefCadre, rect: Rect, cat: Catalog
   if (Math.abs(r.x - c0.x) < eps && Math.abs(r.y - c0.y) < eps && Math.abs(r.l - c0.l) < eps && Math.abs(r.h - c0.h) < eps) return issue(m, "rien");
   cadres[k] = { ...c0, ...r };
   delete cadres[k].orientation;
-  const cad = cadrer(refPour(cat, a.photoId), { l: r.l, h: r.h }, a.recadrage);
   const photos = d.photos.slice();
-  photos[ref.index] = { ...a, recadrage: { zoom: cad.zoom, dx: cad.dx, dy: cad.dy } };
+  /* habillage : une fenêtre d'un groupe (doublons.ts) se reborne sur le rectangle du groupe, et toutes les fenêtres gardent le même recadrage */
+  const photosCadres = cadres.filter((c) => c.role === "photo");
+  const dims = dimsDeRecadrage(photosCadres, ref.index) ?? { l: r.l, h: r.h };
+  const cad = cadrer(refPour(cat, a.photoId), dims, a.recadrage);
+  const nouveau = avecHabillage(cad, a.recadrage);
+  const grp = photosCadres[ref.index]?.groupe;
+  photosCadres.forEach((c, j) => { if (j === ref.index || (grp && c.groupe === grp)) photos[j] = { ...photos[j], recadrage: nouveau }; });
   return issue(reposer(m, ref.plancheId, ref.cible, { ...d, photos, cadres }), null);
 }
 
@@ -118,7 +124,9 @@ export function ajusterCadre(m: Magazine, ref: RefCadre, cat: CatalogueRef): Iss
   const cadres = copie(d, ref.cible);
   const k = indexComplet(cadres, ref.index);
   if (k < 0) return issue(m, "rien");
-  const ph = refPour(cat, a.photoId);
+  /* habillage : le format est celui de l'image VUE (tournée d'un quart, elle échange ses côtés) */
+  const brut = refPour(cat, a.photoId);
+  const ph = dimsOrientees(brut, a.recadrage);
   const ratio = ph.l > 0 && ph.h > 0 ? ph.l / ph.h : 1;
   const c = cadres[k];
   if (Math.abs(c.l / c.h - ratio) / ratio < 1e-3 && a.recadrage.zoom === 1 && a.recadrage.dx === 0 && a.recadrage.dy === 0) return issue(m, "rien");
@@ -132,7 +140,7 @@ export function ajusterCadre(m: Magazine, ref: RefCadre, cat: CatalogueRef): Iss
   cadres[k] = { ...c, ...r };
   delete cadres[k].orientation;
   const photos = d.photos.slice();
-  photos[ref.index] = { ...a, recadrage: neutre() };
+  photos[ref.index] = { ...a, recadrage: avecHabillage(cadrer(brut, r, avecHabillage(neutre(), a.recadrage)), a.recadrage) };
   return issue(reposer(m, ref.plancheId, ref.cible, { ...d, photos, cadres }), null);
 }
 

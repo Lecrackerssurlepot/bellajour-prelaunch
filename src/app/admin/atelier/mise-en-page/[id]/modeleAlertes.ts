@@ -15,6 +15,7 @@
 import { CARTE_ABSENTE, REGLAGES_CHOIX, bilanCadrage, sujetCache } from "@/lib/mise-en-page/compositeur/choixGabarit";
 import type { CadrePhoto, CadrePlanche, Mesure } from "@/lib/mise-en-page/editeur";
 import { empreinteCadre } from "@/lib/mise-en-page/reglagesGabarit";
+import { fractionVersPhoto } from "@/lib/mise-en-page/recadrage";
 
 export type AlerteSujet = { mot: "Sujet caché" | "Visage caché" | "Visage coupé" | "Sujet coupé"; pourquoi: string };
 
@@ -40,7 +41,10 @@ export function alertesSujet(cadres: readonly CadrePlanche[], mesures: Record<st
     const cle = `${photo.ref.cible}|${photo.ref.index}`;
     const c = photo.cadrage;
     /* ce que le CADRE et le recadrage coupent : la fenêtre visible en fractions de la photo (comme `win` de la pose) */
-    const bilan = bilanCadrage(m.visages ?? [], m.zone ?? null, { x: -c.x / c.l, y: -c.y / c.h, l: cadre.l / c.l, h: cadre.h / c.h });
+    /* habillage (01/12 soir) : `cadrage` décrit l'image VUE ; tournée ou retournée, la fenêtre est ramenée dans la photo droite, celle des
+       mesures (visages, zone, chaleur), sinon l'alerte regarderait le mauvais coin */
+    const versPhoto = (r: R): R => fractionVersPhoto(r, photo.recadrage);
+    const bilan = bilanCadrage(m.visages ?? [], m.zone ?? null, versPhoto({ x: -c.x / c.l, y: -c.y / c.h, l: cadre.l / c.l, h: cadre.h / c.h }));
     const coupe: AlerteSujet | null = bilan.visagesCoupes + bilan.visagesHors > 0
       ? { mot: "Visage coupé", pourquoi: `Un visage coupé à ${Math.round((1 - bilan.pireVu) * 100)} % par le cadre (CG-05)` }
       : null;
@@ -51,11 +55,13 @@ export function alertesSujet(cadres: readonly CadrePlanche[], mesures: Record<st
     const dessus: R[] = [];
     for (const g of cadres.slice(i + 1)) {
       if (g.role === "photo" ? !g.photoId : !(g.contenu.trim() || g.parDefaut)) continue;
+      /* la même photo devant (un doublon VOULU : le fond flouté sous sa photo nette) ne cache pas son sujet, elle le montre */
+      if (g.role === "photo" && g.photoId === photo.photoId) continue;
       const r = inter(empreinteCadre(g), cadre);
       if (r && r.l * r.h > 1) dessus.push(r);
     }
     if (!dessus.length) { if (!coupe && entame) out.set(cle, entame); return; }
-    const enFraction = (r: R): R => ({ x: (r.x - cadre.x - c.x) / c.l, y: (r.y - cadre.y - c.y) / c.h, l: r.l / c.l, h: r.h / c.h });
+    const enFraction = (r: R): R => versPhoto({ x: (r.x - cadre.x - c.x) / c.l, y: (r.y - cadre.y - c.y) / c.h, l: r.l / c.l, h: r.h / c.h });
     const raison = sujetCache(m.chaleur, m.zone ?? null, m.visages ?? [], dessus.map(enFraction));
     /* une carte de chaleur absente ne prouve rien : le contrôle en fait un simple signal, l'écran se tait */
     if (!raison || CARTE_ABSENTE.test(raison)) { if (!coupe && entame) out.set(cle, entame); return; }

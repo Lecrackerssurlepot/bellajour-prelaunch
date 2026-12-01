@@ -149,3 +149,5 @@ export {
   estEtapeComplement, lireDemandeComplement, lireReponseClassement, lireReponseComplement, lireReponseRegardComplement, manque, planComplement,
 } from "./lectureComplete";
 export type { ChampsComplement, DemandeComplement, LuComplement, LuRegardComplement, PlanComplement, ResultatsComplement } from "./lectureComplete";
+/* habillage (01/12 soir) : bord, image tournée ou floutée, doublons voulus, contour de texte */
+export { COULEUR_BORD_DEFAUT, REGLAGES_HABILLAGE, cadreLie, contourTexte, doublerPhoto, estFenetre, flouBorne, habillerPhotos, reglerImage, bordApplique, type ActionImage, type ModeDoublon, type PorteeHabillage, type ReglageBord } from "./habillage";
