@@ -1,0 +1,80 @@
+# C23 · Le choix du gabarit, la bibliothèque des épingles, le niveau graphique
+
+Couche née le 01/12/2026, après la revue DA d'un voyage réel : la même pleine page partout (E-S1 sur 14 pages de 32), une photo forte
+en vignette, une statue cachée sous une photo posée par-dessus. Mathias : un magazine qui ne se répète pas, la meilleure photo en grand,
+et un curseur « à quel point c'est graphique ».
+
+**Statut : sur branche (`feat/madere-retours-da`), PAS en prod.** Tout joue derrière le réglage `niveauGraphique` (`ReglagesV2`),
+ABSENT par défaut : sans lui, le magazine est celui d'avant à l'octet (harnais). Deux choses changent SANS le réglage :
+- la faute dure « sujet caché » (CG-07) au contrôle, et sa ligne au journal de la pose ;
+- le lieu du voyage (DA-22) : une seule région lue nomme le voyage (voir plus bas).
+
+## 1. Les étiquettes (`src/lib/mise-en-page/etiquettes.ts`)
+Lues sur les cadres seuls, mémoïsées, pour TOUT gabarit (dessiné, généré, bibliothèque) :
+- **niveau 3** : chevauchement de photos, rotation, texte posé sur une photo, fond plein (`Template.fond` ou un aplat ≥ 50 % d'une page) ;
+- **niveau 2** : un cadre hors de la grille 6 × 6, blanc tournant, bandeau (rapport ≥ 2,2), aplat partiel, bord, ombre, coins, titre géant ;
+- **niveau 1** : tout le reste (grille alignée).
+- **reconnaissable** : niveau 3, titre géant, petite photo seule (< 25 % de la page) ou bandeau très allongé (≥ 2,5).
+Répartition au 01/12 (niveaux 1/2/3, reconnaissables) : dessinés 23/25/24/32, bibliothèque 231/158/107/205 (figée au harnais).
+
+## 2. La bibliothèque (`src/lib/mise-en-page/bibliotheque/`)
+`donnees.ts` est GÉNÉRÉ par `scripts/gabarits-pinterest-vers-moteur.ts` depuis la bibliothèque Pinterest validée (hors git, seule notre
+géométrie relevée entre au dépôt, jamais une image) et les ossatures. Un gabarit par TYPE (`typeDeGabarit`), les autres membres en
+variantes (`~V…`). `non` exclu ; `partiel` entre sans son effet (grain, noir et blanc, duotone, collage, découpe, photo dans la lettre,
+pellicule : retirés et nommés). Doublons des gabarits existants écartés par la clé de type. Chaque entrée porte : l'origine `epingle` et
+ses codes V, les besoins en photos (nombre, orientation, plage de proportions, rôle), des zones de texte facultatives par forme, un fond
+par RÔLE seulement (`+f` : la version avec fond ; le gabarit marche avec et sans), le ton et la forme, le niveau, l'indicateur
+reconnaissable. Comptes : 496 entrées (demi-pages 330, pli 78, pages 46, ossatures 42), 186 partielles ; 269 exclues (159 sans photo,
+34 à plus de 6 photos, 27 photos confondues, 18 illisibles, 17 « non », 7 chevauchant la photo du pli, 6 chevauchements, 1 à plus de 12) ;
+250 hors lot (couvertures, affiches) ; 50 types doublons d'existants.
+La bibliothèque n'entre PAS dans `candidats` (le tiroir de l'éditeur ne change pas) : seul le compositeur la propose, sous le réglage.
+
+## 3. La liste ordonnée (`compositeur/choixGabarit.ts`, `REGLES_CHOIX`, au registre : `regles/choixGabarit0112.ts`)
+Appliquée dans cet ordre ; une règle dure écarte, la note départage, le dernier recours relâche.
+
+| Règle | Force | Ce qu'elle dit | Pourquoi |
+|---|---|---|---|
+| CG-01 | jamais | autant de cadres que de photos, la bonne portée | un cadre vide se voit |
+| CG-02 | relâchable | aucune photo à contre-sens ; la plage de proportions du cadre | une verticale rognée en paysage n'est plus verticale |
+| CG-03 | relâchable | niveau du gabarit ≤ réglage (l'ouverture voulue passe) | c'est le curseur de Mathias |
+| CG-04 | relâchable | marges et gouttières constantes ; pas de trou blanc dans le bloc (DA-5) | une marge qui change se voit comme une erreur |
+| CG-05 | jamais | aucun visage, aucune personne coupés ou cachés | la première faute vue sur un tirage |
+| CG-06 | jamais | la zone importante entamée au plus de `ZONE_ENTAMEE_MAX` | ce qui compte, c'est ce qu'on coupe (M-29) |
+| CG-07 | jamais | une photo par-dessus ne tombe que sur des cases FROIDES, hors zone et visages ; sans carte de chaleur, refus | jamais un sujet caché |
+| CG-08 | relâchable | la mieux notée au plus grand cadre ; une forte (≥ 0,8) jamais sous un cinquième de page | la meilleure se voit la première |
+| CG-09 | préférence | les rôles de la trame (pleine, pli, héros) | la trame a décidé du rythme |
+| CG-10 | relâchable | pas sur la planche voisine, pas deux fois en trois, 4 par 48 pages ; les pleines pages comptent | la répétition rend mécanique |
+| CG-11 | relâchable | un reconnaissable une fois au plus ; un quart des planches au plus | un gabarit qu'on remarque, on le remarque deux fois |
+| CG-12 | préférence | entre admissibles, la meilleure note de la pose | la photo la moins rognée gagne |
+| CG-13 | préférence | dernier recours : la répétition cède, puis CG-08, CG-04, CG-03, CG-02 ensemble (un point par règle enfreinte) ; si toutes les formes ouvertes laissent une faute dure, la forme qui en laisse le MOINS gagne | mieux vaut une forme un peu moins juste qu'une faute qui se voit |
+
+Sans carte de chaleur (photo jamais mesurée) : toute superposition sur elle est REFUSÉE (CG-07), la forme suivante est prise.
+Le « miroir » et les autres coins ne sont pas essayés en tant que tels : ils sont essayés quand ils existent comme gabarits (variantes `.h`,
+types voisins), comme toute autre forme.
+
+### Seuils, tous À CONFIRMER PAR MATHIAS (`REGLAGES_CHOIX`, `REGLAGES_ETIQUETTES`, `TOLERANCE_RAPPORT_BIB`)
+NOTE_PHOTO_FORTE 0,8 · PART_PAGE_PHOTO_FORTE 0,2 · AIRE_PLUS_GRAND 0,95 · PERTE_CONTRE_SENS_MAX 0,35 · TOLERANCE_MM 0,6 ·
+CHALEUR_FROIDE_MAX 3 · ZONE_CACHEE_MAX 0,01 · ZONE_ENTAMEE_MAX 0,1 · EMPLOIS_MAX_RECONNAISSABLE 1 · PART_MAX_RECONNAISSABLES 0,25 ·
+PEN_ORIENTE 5 ; étiquettes : bandeau 2,2, bandeau reconnaissable 2,5, petite seule 0,25, texte sur photo 0,3, fond plein 0,5, blanc
+tournant 0,4 ; bibliothèque : tolérance de proportions 1,1.
+
+## 4. Ce que la trace en garde
+`ResultatCompo.gabarits` puis la trace (`doubles`, fiche C24) : pour chaque partie posée, le gabarit retenu, sa raison, son niveau et les
+deux suivants avec la règle qui les a écartés, en mots simples (`enMotsSimples`).
+
+## 5. Le lieu du voyage (DA-22, actif par défaut)
+`lieuDuVoyage` (fiche.ts) : titre saisi > lieu corrigé à la main (même hors v2) > UNE seule région lue > pays. Appelé dans
+`depuisEditeur.ts` (le voyage) et `index.ts` (le mot-titre). Ce qui change : le mot-titre de la page 1 et de la couverture, et le « Où » de
+la page Analyse, pour un voyage dont toutes les photos sont dans une seule région.
+
+## 6. L'écran « Gabarits » (à faire, rien d'écrit côté écran)
+Données : `ENTREES_BIBLIOTHEQUE` (familles, ton, forme, sources, reproductible) et `gabaritBibliotheque(id)` / `(id + "+f")` pour le
+Template ; `etiquettesDe(t)` pour le niveau et le reconnaissable. Appliquer : le geste existant qui change le gabarit d'une planche
+(`autreGabarit` / `composerDisposition(ids, portee, cat, precedent, templateId, …)` de `editeur/operations.ts`, qui accepte tout id que
+`templateParId` relit, la bibliothèque comprise). Planches filaires : `rejeu/catalogue-gabarits/` (hors git).
+
+## Tests
+`scripts/verif-mep-choix-gabarit.ts` (dans `verif-atelier.ts`).
+
+## Historique
+- 01/12/2026 : couche créée (branche `feat/madere-retours-da`), rejouée sur un voyage réel en A, D, E (niveau 2), F (niveau 3).

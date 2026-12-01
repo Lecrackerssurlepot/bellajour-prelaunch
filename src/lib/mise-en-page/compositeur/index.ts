@@ -13,8 +13,9 @@ import { COULEURS_ORIGINE, proposerNuancier } from "../nuancier";
 import { styleValide, type StyleMagazine } from "../style";
 import { FORMAT_PREMIER_JET, VERSION_PREMIER_JET, lirePremierJet, type PremierJet } from "../editeur/premierJet";
 import { controler } from "./controle";
-import { PAIRE_DU_PROFIL, chapitrer, devinerFiche, ficheEffective, profilDe, sobreDe, tailleACompose } from "./fiche";
+import { PAIRE_DU_PROFIL, chapitrer, devinerFiche, ficheEffective, lieuDuVoyage, profilDe, sobreDe, tailleACompose } from "./fiche";
 import { Poseur } from "./pose";
+import { enMotsSimples } from "./choixGabarit";
 import { charger, entonnoir } from "./selection";
 import { entonnoirV2 } from "./selectionV2";
 import { PARAMETRES_PROFIL } from "./reglagesCompositeur";
@@ -61,7 +62,7 @@ export function fondreChapitresMinuscules(P: ReadonlyMap<string, Ph>, cand: read
   }
 }
 import { templateParId, type Magazine } from "../magazine";
-import type { Decision, EntreeCompo, EtatPhoto, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
+import type { Decision, EntreeCompo, EtatPhoto, GabaritRetenu, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
 import { gabaritDuModele } from "../couverture";
 
 export * from "./types";
@@ -204,8 +205,9 @@ export function composer(e0: EntreeCompo): ResultatCompo {
   }
   const style = styleDe(e, PAIRE_DU_PROFIL[profil]);
   const parLieux = fiche.theme === "road_trip" || (!fiche.theme && e.voyage?.type === "road_trip");
-  /* v2 (V2-TXT-03) : le titre du client d'abord (le seul texte qu'on n'invente pas), puis le pays lu, puis le nom du projet */
-  const motTitre = (e.v2 ? (fiche.titreClient ?? "").trim() || (fiche.pays ?? "").trim() : "") || (e.voyage?.pays ?? "").trim() || e.titre.trim();
+  /* v2 (V2-TXT-03) : le titre du client d'abord (le seul texte qu'on n'invente pas), puis le lieu corrigé à la main (même hors v2),
+     puis le lieu lu (`lieuDuVoyage` : la région unique, sinon le pays, déjà résolu dans `voyage.pays`), puis le nom du projet */
+  const motTitre = lieuDuVoyage({ titre: e.v2 ? fiche.titreClient : null, corrige: fiche.pays, pays: e.voyage?.pays }) || e.titre.trim();
   /* C22 (30/11) : le modèle de couverture préféré à la commande met son gabarit en tête de la première proposition (lecture de l'atelier,
      à confirmer par Mathias) ; inconnu, « aucune » ou absent : rien ne change */
   const gabaritModele = gabaritDuModele(e.modeleCouverture);
@@ -286,7 +288,21 @@ export function composer(e0: EntreeCompo): ResultatCompo {
     ...(e.v2?.recadrage && e.v2.recadrage !== "aucun" ? { zones: Object.fromEntries([...P.values()].filter((x) => x.v2?.zone21).map((x) => [x.id, { coeur: x.v2!.zone21!.coeur ?? x.v2!.zone21!.zone, air: x.v2!.zone21!.zone, toutLeCadre: x.v2!.zone21!.toutLeCadre, recadrable: !!x.v2!.recadrable, conseil: x.v2!.conseil ?? null, ...(x.v2!.proteges ? { proteges: x.v2!.proteges.raison } : {}) }])) } : {}),
     couverture: pose.magazine.couverture && premiere ? { premiere: premiere.premiere, quatrieme: premiere.quatrieme ?? [] } : null,
     propositionsCouverture,
+    gabarits: gabaritsRetenus(pose.planches),
   };
+}
+
+/** C23 : pour chaque partie posée, le gabarit retenu, pourquoi, et les deux suivants avec la règle qui les a écartés, en mots simples.
+ *  Sous `niveauGraphique`, la pose les a déjà dits (`choix`) ; sinon ils se lisent dans ses écartés (premier de la liste = le plus proche). */
+function gabaritsRetenus(planches: ReturnType<Poseur["poser"]>["planches"]): GabaritRetenu[] {
+  const out: GabaritRetenu[] = [];
+  for (const p of planches) for (const x of p.parties) {
+    if (!x.gabarit || !x.photos.length) continue;
+    const ecartes = (x.choix?.suivants ?? x.ecartes.slice(0, 2).map((e) => ({ id: e.id, raison: enMotsSimples(e.raison) }))).slice(0, 2);
+    const raison = x.choix?.raison ?? `meilleure note de la pose parmi ${x.candidats} formes${x.rang_editeur ? ` (rang ${x.rang_editeur} au classement de l'éditeur)` : ""}`;
+    out.push({ planche: p.n, cote: x.cible as GabaritRetenu["cote"], retenu: x.gabarit, raison, ...(x.choix ? { niveau: x.choix.niveau } : {}), ecartes });
+  }
+  return out;
 }
 
 /** Les fautes dures et leur nombre, pour un bandeau. */

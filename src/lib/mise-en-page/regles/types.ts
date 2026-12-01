@@ -43,10 +43,10 @@ export const PROFIL_DE_CODE: Readonly<Record<string, Profil>> = {
 export const THEMES_ALBUM = ["road_trip", "ville", "plage", "montagne", "fete", "famille", "saisons"] as const;
 export type ThemeAlbum = (typeof THEMES_ALBUM)[number];
 
-/** M-…, S-…, C-…, F-…, R-T-…, N-…, DA-…, I-… (voir `ID_REGLE`). */
+/** M-…, S-…, C-…, F-…, R-T-…, N-…, DA-…, I-…, CG-… (le choix du gabarit, C23) (voir `ID_REGLE`). */
 export type IdRegle = string;
 /** La forme d'un identifiant : famille de lettres, numéro, lettre facultative (N-18b). */
-export const ID_REGLE = /^(?:(?:M|S|C|F|N|DA|I)-\d{1,3}[a-z]?|R-T-\d{2})$/;
+export const ID_REGLE = /^(?:(?:M|S|C|F|N|DA|I|CG)-\d{1,3}[a-z]?|R-T-\d{2})$/;
 
 /** Où une règle a été jouée hors du dépôt (le banc du tunnel, `design-explorations/tunnel-2026-11-17/`, hors git). */
 export type Banc = { ou: string; etat: "jouee" | "ecrite"; controle?: string };

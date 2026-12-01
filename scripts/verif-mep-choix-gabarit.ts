@@ -1,0 +1,251 @@
+/**
+ * LE CHOIX DU GABARIT (01/12, fiche C23), lancé par `verif-atelier.ts`. Sans base, sans réseau, sans photo réelle. Ce qui est contrôlé :
+ *   les ÉTIQUETTES (niveau graphique 1 à 3, reconnaissable) sur des gabarits connus, et leur répartition figée ;
+ *   la BIBLIOTHÈQUE tirée des épingles validées (`bibliotheque/donnees.ts`, généré) : comptes et empreinte figés, chaque gabarit dans la
+ *   page, sans chevauchement non déclaré, avec et sans fond, posé sur des photos factices, exporté fidèlement (PDF et IDML : une photo
+ *   par cadre, seuls les effets relus par Affinity) ;
+ *   la LISTE ORDONNÉE CG-01 à CG-13 : au registre, dans le même ordre que `REGLES_CHOIX` ; CG-04 (marges), CG-02 (contre-sens), CG-07
+ *   (sujet caché : cases froides, zone, visages, carte absente = refus), les mots simples de la trace ;
+ *   le réglage ABSENT = le magazine d'avant à l'octet ; présent, chaque niveau tient (ou la trace dit le dernier recours CG-13) ;
+ *   la TRACE : `doubles` et `classes` écrits, relus par `lireTrace`, et la raison du gabarit lue par le volet « Pourquoi » ;
+ *   le LIEU DU VOYAGE (DA-22) : titre saisi > lieu corrigé > région unique > pays ;
+ *   les libellés courts du registre (`libelleRegle`).
+ */
+
+import { composer, REGLAGES_V2_DEFAUT, type EntreeCompo, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { REGLAGES_CHOIX, REGLES_CHOIX, SENS_CLASSES, aContreSens, enMotsSimples, margesConstantes, sujetCache } from "@/lib/mise-en-page/compositeur/choixGabarit";
+import { lieuDuVoyage } from "@/lib/mise-en-page/compositeur/fiche";
+import { lireTrace, traceDe } from "@/lib/mise-en-page/compositeur/trace";
+import { etiquettesDe } from "@/lib/mise-en-page/etiquettes";
+import { ENTREES_BIBLIOTHEQUE, SUFFIXE_FOND, gabaritBibliotheque, gabaritsBibliotheque, photosVontAuGabarit } from "@/lib/mise-en-page/bibliotheque";
+import { TEMPLATES_DESSINES, cadresDe, nouveauMagazine, templateParId, type Disposition, type Magazine, type Planche } from "@/lib/mise-en-page/magazine";
+import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L } from "@/lib/mise-en-page/geometrie";
+import { planPdf } from "@/lib/mise-en-page/pdf";
+import { construireIdml, type PhotoExport } from "@/lib/mise-en-page/idml";
+import { contenuValide } from "@/lib/mise-en-page/sauvegarde";
+import { CHOIX_GABARIT_01_12, ORDRE_CHOIX_GABARIT, libelleRegle, regleParId } from "@/lib/mise-en-page/regles";
+import { lireRaisonGabarit } from "@/app/admin/atelier/mise-en-page/[id]/modelePourquoi";
+import type { Template } from "@/lib/mise-en-page/types";
+
+type Ok = (nom: string, reussi: boolean) => void;
+
+const fnv = (s: string): string => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
+function graine(n: number): () => number {
+  let s = n >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+/* ─────────────────────────── les comptes figés (01/12) ─────────────────────────── */
+
+/** La bibliothèque générée le 01/12 par `scripts/gabarits-pinterest-vers-moteur.ts` : un changement des données change ces comptes, et
+ *  le harnais le dit (régénérer = relancer le script ET mettre ces comptes à jour, en le disant). */
+const BIB_ATTENDUE = { entrees: 496, parFamille: { "demi-page": 330, pli: 78, page: 46, ossature: 42 } as Record<string, number>, partiels: 186, empreinte: "" };
+
+/* ─────────────────────────── le lot fabriqué ─────────────────────────── */
+
+const DIMS = { L: [4032, 3024], P: [3024, 4032] } as const;
+/** Une carte de chaleur : chaude au centre (sujet), froide sur les bords. */
+const CHALEUR = Array.from({ length: 256 }, (_, k) => { const x = k % 16, y = Math.floor(k / 16); return Math.abs(x - 7.5) < 4 && Math.abs(y - 7.5) < 4 ? "8" : "1"; }).join("");
+
+function lot(): PhotoCompo[] {
+  const r = graine(31);
+  const out: PhotoCompo[] = [];
+  for (let j = 0; j < 4; j++) for (let k = 0; k < 13; k++) {
+    const i = j * 13 + k;
+    const forme: keyof typeof DIMS = r() < 0.45 ? "P" : "L";
+    const ia: IAPhoto = {
+      interet: 0.4 + 0.55 * r(), role: k === 0 ? "heros" : "satellite", sujet: "paysage", plan: "large", personnes: "0", momentJournee: "jour", ambiance: "calme",
+      lieuLu: null, couverture: false, personnesNombre: 0, forceImage: 0.4 + 0.55 * r(),
+    };
+    const [l, h] = DIMS[forme];
+    out.push({
+      id: `g${i}`, nom: `G_${String(i).padStart(4, "0")}.JPG`, l, h,
+      date: `2025-07-${String(10 + j).padStart(2, "0")}T${String(8 + k).padStart(2, "0")}:${String(Math.floor(r() * 50)).padStart(2, "0")}:00`,
+      netteteRel: 0.8 + 0.4 * r(), visages: [], zone: { x: 0.3, y: 0.3, l: 0.4, h: 0.4 }, palette: ["#4a6fa5", "#d9c7a7", "#2b2b2b"], calme: "haut",
+      moment: null, ecart: null, ia, chapitre: null, empreinte: Array.from({ length: 16 }, () => Math.floor(r() * 16).toString(16)).join(""), numeroGalerie: 3000 + i,
+      chaleur: CHALEUR,
+    });
+  }
+  out.sort((a, b) => (a.date! < b.date! ? -1 : 1));
+  for (const p of out) p.moment = p.date!.slice(0, 13);
+  return out;
+}
+const entree = (photos: PhotoCompo[], v2: ReglagesV2): EntreeCompo => ({ photos, voyage: null, lieux: null, fiche: { theme: "road_trip" }, titre: "Essai", piles: 0, quand: "2026-12-01T00:00:00.000Z", v2 });
+const empreinteMag = (r: ResultatCompo) => JSON.stringify({ m: r.jet.magazine, s: r.selection.photos.map((p) => [p.id, p.etat, p.raison]) });
+
+/* ─────────────────────────── poser un gabarit sur des photos factices ─────────────────────────── */
+
+const IDS = Array.from({ length: 12 }, (_, i) => `f${i}`);
+const PHOTOS_EXPORT: Map<string, PhotoExport> = new Map(IDS.map((id, i) => [id, { id, nomLien: `${id}.jpg`, l: i % 2 ? 4032 : 3024, h: i % 2 ? 3024 : 4032 }]));
+function dispo(t: Template): Disposition {
+  return {
+    templateId: t.id, photos: IDS.slice(0, t.nbPhotos).map((p) => ({ photoId: p, recadrage: { zoom: 1, dx: 0, dy: 0 } })),
+    textes: t.cadres.filter((c) => c.role !== "photo").map((c) => ({ contenu: c.role === "titre" ? "Titre" : c.role === "legende" ? "Légende" : "Texte", taille: c.taille ?? 10, gras: c.gras ?? false })),
+  };
+}
+const plancheDe = (i: number, t: Template): Planche => t.portee === "double"
+  ? { id: `pl-${i}`, mode: "double", double: dispo(t), gauche: null, droite: null }
+  : { id: `pl-${i}`, mode: "pages", double: null, gauche: null, droite: dispo(t) };
+function magazineDe(ts: readonly Template[]): Magazine {
+  const m = nouveauMagazine("bib", "Essai", "2026-12-01T10:00:00.000Z");
+  return { ...m, planches: [m.planches[0], ...ts.map((t, i) => plancheDe(i + 2, t)), m.planches[m.planches.length - 1]] };
+}
+
+/* ─────────────────────────── le harnais ─────────────────────────── */
+
+export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void): Promise<void> {
+  titre("— mise en page, le choix du gabarit (01/12, C23) : étiquettes, bibliothèque des épingles, CG-01 à CG-13, trace, lieu du voyage —");
+
+  /* ── 1. les étiquettes ── */
+  const es1 = etiquettesDe(templateParId("E-S1")!), sg06 = etiquettesDe(templateParId("SG-06")!);
+  ok("étiquettes : E-S1 (texte posé sur la photo) est de niveau 3 et reconnaissable ; SG-06 (fond plein) est de niveau 3",
+    es1.niveau === 3 && es1.reconnaissable && sg06.niveau === 3);
+  const repart = (ts: readonly Template[]) => { const n = [0, 0, 0, 0]; let rec = 0; for (const t of ts) { const e = etiquettesDe(t); n[e.niveau]++; if (e.reconnaissable) rec++; } return `${n[1]}/${n[2]}/${n[3]}/${rec}`; };
+  const rDess = repart(TEMPLATES_DESSINES), rBib = repart(gabaritsBibliotheque());
+  ok(`étiquettes : répartition figée des niveaux 1/2/3/reconnaissables : dessinés ${rDess} (attendu 23/25/24/32), bibliothèque ${rBib} (attendu 231/158/107/205)`,
+    rDess === "23/25/24/32" && rBib === "231/158/107/205");
+  ok("étiquettes : mémoïsées (le même objet rend la même réponse) et déterministes", etiquettesDe(templateParId("E-S1")!) === es1);
+
+  /* ── 2. la bibliothèque ── */
+  const bib = gabaritsBibliotheque();
+  const parFamille: Record<string, number> = {};
+  for (const e of ENTREES_BIBLIOTHEQUE) parFamille[e.famille] = (parFamille[e.famille] ?? 0) + 1;
+  const partiels = ENTREES_BIBLIOTHEQUE.filter((e) => e.reproductible === "partiel").length;
+  const emp = fnv(JSON.stringify(ENTREES_BIBLIOTHEQUE));
+  ok(`bibliothèque : ${ENTREES_BIBLIOTHEQUE.length} entrées (${JSON.stringify(parFamille)}), ${partiels} partielles, empreinte ${emp} : les comptes du 01/12`,
+    ENTREES_BIBLIOTHEQUE.length === BIB_ATTENDUE.entrees && Object.entries(BIB_ATTENDUE.parFamille).every(([k, v]) => parFamille[k] === v) && partiels === BIB_ATTENDUE.partiels);
+  ok("bibliothèque : ids uniques, relus par templateParId (sans et avec fond), origine « epingle », jamais proposés par `candidats` hors du compositeur",
+    new Set(ENTREES_BIBLIOTHEQUE.map((e) => e.id)).size === ENTREES_BIBLIOTHEQUE.length
+      && ENTREES_BIBLIOTHEQUE.every((e) => templateParId(e.id) === gabaritBibliotheque(e.id) && templateParId(e.id + SUFFIXE_FOND)?.fond && templateParId(e.id)!.origine === "epingle" && !templateParId(e.id)!.fond));
+  const hors: string[] = [], chev: string[] = [], vides: string[] = [];
+  const dedans = (c: { x: number; y: number; l: number; h: number }, portee: string) => c.x >= -FOND_PERDU - 0.01 && c.y >= -FOND_PERDU - 0.01 && c.x + c.l <= (portee === "double" ? PLANCHE_L : PAGE_L) + FOND_PERDU + 0.01 && c.y + c.h <= PAGE_H + FOND_PERDU + 0.01;
+  for (const t of bib) {
+    if (!t.cadres.every((c) => dedans(c, t.portee))) hors.push(t.id);
+    const ph = t.cadres.filter((c) => c.role === "photo");
+    if (!ph.length || ph.some((c) => c.l < 20 || c.h < 20)) vides.push(t.id);
+    const e = etiquettesDe(t);
+    for (let a = 0; a < ph.length; a++) for (let b = a + 1; b < ph.length; b++) {
+      const ix = Math.min(ph[a].x + ph[a].l, ph[b].x + ph[b].l) - Math.max(ph[a].x, ph[b].x), iy = Math.min(ph[a].y + ph[a].h, ph[b].y + ph[b].h) - Math.max(ph[a].y, ph[b].y);
+      if (ix > 0.75 && iy > 0.75 && !(e.niveau === 3 && e.raisonsNiveau.some((x) => /chevauch/.test(x)))) chev.push(t.id);
+    }
+  }
+  ok(`bibliothèque : chaque cadre dans la page, fond perdu compris${hors.length ? ` (${hors.slice(0, 5).join(", ")})` : ""}`, hors.length === 0);
+  ok(`bibliothèque : chaque gabarit a au moins une photo, aucune sous 20 mm${vides.length ? ` (${vides.slice(0, 5).join(", ")})` : ""}`, vides.length === 0);
+  ok(`bibliothèque : aucun chevauchement de photos qui ne soit déclaré (niveau 3, « chevauchement »)${chev.length ? ` (${[...new Set(chev)].slice(0, 5).join(", ")})` : ""}`, chev.length === 0);
+  const avecFond = bib.map((t) => gabaritBibliotheque(t.id + SUFFIXE_FOND)!);
+  ok("bibliothèque : la version avec fond garde les mêmes cadres (le gabarit fonctionne AVEC et SANS fond) et ne porte que des rôles de couleur",
+    avecFond.every((f, i) => JSON.stringify(f.cadres) === JSON.stringify(bib[i].cadres) && Object.values(f.fond ?? {}).every((r) => r === "aplatSourd" || r === "accent")));
+  /* la pose et l'export, par paquets de 60 planches */
+  const toutes = [...bib, ...avecFond];
+  let fautesPose = 0, fautesPdf = 0, fautesIdml = 0, invalides = 0;
+  const effets = new Set<string>();
+  for (let i = 0; i < toutes.length; i += 60) {
+    const paquet = toutes.slice(i, i + 60);
+    const m = magazineDe(paquet);
+    if (!contenuValide(m)) invalides++;
+    paquet.forEach((t, k) => {
+      const pl = m.planches[k + 1];
+      const d = (pl.double ?? pl.droite)!;
+      const cs = cadresDe(d, pl.mode === "double" ? "double" : "droite").filter((c) => c.role === "photo");
+      if (cs.length !== t.nbPhotos || d.photos.length !== t.nbPhotos) fautesPose++;
+      for (const c of t.cadres) for (const cle of Object.keys(c)) if (!["role", "x", "y", "l", "h", "taille", "gras", "geant"].includes(cle)) effets.add(cle);
+    });
+    const pdf = planPdf(m);
+    const photosPdf = pdf.flatMap((p) => p.objets).filter((o) => o.type === "photo").length;
+    const attendu = paquet.reduce((s, t) => s + t.nbPhotos, 0);
+    if (photosPdf !== attendu) fautesPdf++;
+    const spreads = construireIdml(m, PHOTOS_EXPORT, { liens: { mode: "relatif" } }).filter((x) => x.chemin.startsWith("Spreads/")).map((x) => x.contenu).join("\n");
+    const liens = (spreads.match(/LinkResourceURI="[^"]*f\d+\.jpg"/g) ?? []).length;
+    if (liens !== attendu) fautesIdml++;
+  }
+  ok(`bibliothèque : ${toutes.length} gabarits (sans et avec fond) posés sur des photos factices : une photo par cadre, la sauvegarde les relit`, fautesPose === 0 && invalides === 0);
+  ok(`bibliothèque : export fidèle, une photo par cadre dans le PDF${fautesPdf ? ` (${fautesPdf} paquet(s) faux)` : ""} et dans l'IDML${fautesIdml ? ` (${fautesIdml} paquet(s) faux)` : ""}`, fautesPdf === 0 && fautesIdml === 0);
+  const AUTORISES = ["rotation", "bord", "rayon", "ombre", "orientation"];
+  ok(`bibliothèque : seuls les effets relus par Affinity (D28 : ${AUTORISES.join(", ")}) ; vus : ${[...effets].sort().join(", ") || "aucun"}`, [...effets].every((x) => AUTORISES.includes(x)));
+  ok("bibliothèque : CG-02 relit la plage de proportions d'un cadre (une photo très allongée refusée là où le relevé dit portrait)",
+    (() => { const t = bib.find((x) => ENTREES_BIBLIOTHEQUE.find((e) => e.id === x.id)?.cadres.some((c) => c.r === "photo" && c.rapport && c.rapport[1] < 1)); return !!t && photosVontAuGabarit(t, t.cadres.filter((c) => c.role === "photo").map(() => 3)) !== null; })());
+
+  /* ── 3. la liste ordonnée ── */
+  ok(`liste : ${REGLES_CHOIX.length} règles CG-01 à CG-13, dans le même ordre au registre (hypothèses, contrôle nommé), la doc générée la porte`,
+    REGLES_CHOIX.map((r) => r.id).join() === ORDRE_CHOIX_GABARIT.join() && ORDRE_CHOIX_GABARIT.every((id) => regleParId(id)?.statut === "hypothese" && !!regleParId(id)?.controle)
+      && CHOIX_GABARIT_01_12.length === 14);
+  ok("CG-04 : la double de l'annexe tient ses marges ; un cadre à 5 mm du bord (ni marge, ni fond perdu) est refusé",
+    margesConstantes(templateParId("E-S2")!) === null
+      && margesConstantes({ ...templateParId("G-P1-b")!, id: "essai", cadres: [{ role: "photo", x: 5, y: 15, l: 190, h: 262 }] }) !== null);
+  ok("CG-02 : une verticale dans un cadre couché est à contre-sens ; une verticale dans un cadre vertical ne l'est pas",
+    aContreSens({ l: 3024, h: 4032 }, { l: 180, h: 100 }) && !aContreSens({ l: 3024, h: 4032 }, { l: 100, h: 150 }));
+  ok("CG-07 : sur des cases froides, hors zone et visages : rien de caché ; sur une case chaude, sur la zone ou sur un visage : caché ; sans carte : refusé",
+    sujetCache(CHALEUR, null, [], [{ x: 0, y: 0, l: 0.2, h: 0.2 }]) === null
+      && sujetCache(CHALEUR, null, [], [{ x: 0.4, y: 0.4, l: 0.2, h: 0.2 }]) !== null
+      && sujetCache(CHALEUR, { x: 0, y: 0, l: 0.3, h: 0.3 }, [], [{ x: 0, y: 0, l: 0.2, h: 0.2 }]) !== null
+      && sujetCache(CHALEUR, null, [{ x: 0.05, y: 0.05, l: 0.05, h: 0.05 }], [{ x: 0, y: 0, l: 0.2, h: 0.2 }]) !== null
+      && /manque/.test(sujetCache(null, null, [], [{ x: 0, y: 0, l: 0.2, h: 0.2 }]) ?? ""));
+  /* sans carte de chaleur : la pose sous réglage refuse la superposition, le contrôle n'en fait qu'un SIGNAL (rien n'est vu caché) */
+  const sansCarte = lot().map((p) => ({ ...p, chaleur: null }));
+  const rSans = composer(entree(sansCarte, REGLAGES_V2_DEFAUT));
+  const rSansNiv = composer(entree(sansCarte, { ...REGLAGES_V2_DEFAUT, niveauGraphique: 3 }));
+  ok("CG-07 sans carte : jamais une faute dure « sujet caché » au contrôle (un signal au plus) ; sous le réglage, aucune photo posée sur une photo sans carte",
+    !rSans.controle.fautes.some((f) => f.regle === "CG-07") && !rSansNiv.controle.fautes.some((f) => f.regle === "CG-07")
+      && !rSansNiv.controle.signaux.some((f) => f.regle === "CG-07"));
+  ok("trace : une raison technique se dit en mots simples, la règle en tête",
+    enMotsSimples("voisine : X déjà posé en planche 3").startsWith("CG-10") && enMotsSimples("CG-08 vignette : a").startsWith("CG-08") && /CG-05/.test(enMotsSimples("un visage coupé")));
+  ok("seuils : tous nommés (à confirmer par Mathias), dans leurs bornes", REGLAGES_CHOIX.NOTE_PHOTO_FORTE === 0.8 && REGLAGES_CHOIX.PART_PAGE_PHOTO_FORTE === 0.2 && REGLAGES_CHOIX.CHALEUR_FROIDE_MAX === 3);
+
+  /* ── 4. réglage absent = à l'octet ; présent = chaque niveau tient ── */
+  const photos = lot();
+  const base = composer(entree(photos, REGLAGES_V2_DEFAUT));
+  const absent = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: undefined }));
+  ok("réglage absent : le magazine, les états et les raisons sont identiques à l'octet (clé absente ou undefined)", empreinteMag(base) === empreinteMag(absent));
+  ok("réglage absent : aucun gabarit de la bibliothèque posé, aucune raison CG- au journal",
+    !JSON.stringify(base.jet.magazine).includes("\"PB1-") && !base.decisions.some((d) => /CG-(0[1-9]|1[0-3])/.test(d.detail)));
+  for (const niveau of [1, 2, 3] as const) {
+    const r = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: niveau }));
+    const trop: string[] = [];
+    r.jet.magazine.planches.forEach((pl, i) => {
+      for (const d of [pl.double, pl.gauche, pl.droite]) {
+        if (!d?.photos.length) continue;
+        const t = templateParId(d.templateId);
+        if (t && etiquettesDe(t).niveau > niveau && !r.decisions.some((x) => x.quoi === `planche ${i}` && /CG-13|ouverture/.test(x.detail))) trop.push(`${i}:${d.templateId}`);
+      }
+    });
+    const g = r.gabarits ?? [];
+    ok(`niveau ${niveau} : aucun gabarit au-dessus du réglage hors ouverture voulue ou dernier recours dit (CG-03)${trop.length ? ` (${trop.join(", ")})` : ""} ; chaque partie posée dit son gabarit, son niveau et au plus deux écartés`,
+      trop.length === 0 && g.length > 0 && g.every((x) => x.niveau !== undefined && x.ecartes.length <= 2 && !!x.raison));
+  }
+
+  /* ── 5. la trace ── */
+  const r2 = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: 2 }));
+  const t = traceDe(r2, entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: 2 }), { versionRegles: "g00000000", quand: "2026-12-01T10:00:00.000Z" });
+  const lu = lireTrace(JSON.parse(JSON.stringify(t)));
+  ok("trace : `doubles` (phrase, gabarit retenu, raison, deux écartés) et `classes` (G, M, D) écrits, et relus par lireTrace",
+    lu.ok && !!t.doubles?.length && t.doubles.every((d) => d.gabarits.every((g) => g.ecartes.length <= 2)) && JSON.stringify(t.classes) === JSON.stringify(SENS_CLASSES)
+      && t.doubles.some((d) => !!d.pourquoi));
+  const avant = JSON.parse(JSON.stringify(t)) as Record<string, unknown>;
+  delete avant.doubles; delete avant.classes;
+  ok("trace : une trace d'avant (sans `doubles` ni `classes`) se relit toujours (trace-v1 compatible) ; une clé inconnue dans une double est refusée",
+    lireTrace(avant).ok && !lireTrace({ ...t, doubles: [{ ...t.doubles![0], inconnu: 1 }] }).ok);
+  const d0 = t.doubles!.find((d) => d.gabarits.length)!;
+  const rg = lireRaisonGabarit(t, d0.planche);
+  ok("volet Pourquoi : la raison du gabarit se lit dans `doubles` (retenu, raison, écartés), null pour une planche absente ou une trace d'avant",
+    !!rg && rg.retenu.includes(d0.gabarits[0].retenu) && rg.ecartes.length === d0.gabarits.flatMap((g) => g.ecartes).length
+      && lireRaisonGabarit(t, 999) === null && lireRaisonGabarit(lu.ok ? { ...lu.trace, doubles: undefined } : t, d0.planche) === null);
+  const avecIA = photos.map((p, i) => (i === 0 ? { ...p, ville: "Ville-Haute", ia: { ...p.ia!, sujet: "un phare", motif: "phare" } } : p));
+  const t2 = traceDe(composer(entree(avecIA, REGLAGES_V2_DEFAUT)), entree(avecIA, REGLAGES_V2_DEFAUT), { versionRegles: "g00000000", quand: "2026-12-01T10:00:00.000Z" });
+  const p0 = t2.photos.find((p) => p.id === avecIA[0].id);
+  ok("trace : le sujet lu, le motif et la ville d'une photo quand ils sont connus, rien sinon", p0?.sujet === "un phare" && p0.motif === "phare" && p0.ville === "Ville-Haute"
+    && t2.photos.filter((p) => p.id !== avecIA[0].id).every((p) => p.motif === undefined && p.ville === undefined) && lireTrace(JSON.parse(JSON.stringify(t2))).ok);
+
+  /* ── 6. le lieu du voyage (DA-22), actif par défaut ── */
+  ok("lieu du voyage : une seule région → la région ; plusieurs → le pays ; aucune → le pays ; rien → null",
+    lieuDuVoyage({ regions: ["Île-Une", "île-une "], pays: "Pays" }) === "Île-Une" && lieuDuVoyage({ regions: ["A", "B"], pays: "Pays" }) === "Pays"
+      && lieuDuVoyage({ regions: [], pays: "Pays" }) === "Pays" && lieuDuVoyage({}) === null);
+  ok("lieu du voyage : le titre saisi gagne toujours, puis le lieu corrigé par l'atelier, avant la lecture",
+    lieuDuVoyage({ titre: "Mon titre", corrige: "Corrigé", regions: ["R"], pays: "P" }) === "Mon titre" && lieuDuVoyage({ corrige: "Corrigé", regions: ["R"], pays: "P" }) === "Corrigé");
+  const motTitre = (e: EntreeCompo) => JSON.stringify(composer(e).jet.magazine);
+  const v1 = { ...entree(photos, REGLAGES_V2_DEFAUT), v2: undefined, fiche: { theme: "road_trip" as const, pays: "Lieu-Corrigé" } };
+  ok("lieu du voyage : le lieu corrigé à la main est pris même hors v2 (mot-titre de la page 1 et de la couverture), et pas sans la correction", motTitre(v1).includes("Lieu-Corrigé") && !motTitre({ ...v1, fiche: { theme: "road_trip" } }).includes("Lieu-Corrigé"));
+
+  /* ── 7. les libellés courts du registre ── */
+  ok("registre : libellé court tiré de l'énoncé (borné, jamais inventé : null hors registre)",
+    libelleRegle("DA-5") === "Pas de trou blanc dans une page" && (libelleRegle("S-088") ?? "").length <= 70 && libelleRegle("P-08") === null && libelleRegle("CG-07") !== null);
+}

@@ -229,6 +229,10 @@ export type ReglagesV2 = {
   ouvertureDebut?: boolean;
   /** DA-21 : une horizontale en dernière page se pose en bandeau (`GABARIT_DERNIERE_BANDEAU`), jamais recadrée en pleine page verticale. */
   derniereBandeau?: boolean;
+  /** 01/12 (C23) : LE CURSEUR de Mathias, « à quel point c'est graphique » : 1 sobre (grille alignée), 2 décalé (blanc tournant, bandeau),
+   *  3 très stylé (chevauchement, fond plein, texte sur photo). Présent : le choix du gabarit suit la liste ordonnée CG-01 à CG-13
+   *  (`choixGabarit.ts`) et la bibliothèque (`bibliotheque/`) est proposée. ABSENT = le comportement d'avant, à l'octet. */
+  niveauGraphique?: 1 | 2 | 3;
 };
 /** 01/12 : les huit changements de la revue du DA, tous activés (la variante C du rejeu). Jamais lu par l'éditeur. */
 export const REGLAGES_REVUE_DA: Required<Pick<ReglagesV2, "passants" | "plancherNote" | "vignetteDure" | "bandesVraies" | "lieuNouveau" | "ordre" | "derniere" | "paireMinute" | "motifs" | "ouvertureDebut" | "derniereBandeau">> = {
@@ -317,6 +321,20 @@ export type ResultatCompo = {
   zones?: Record<string, { coeur: [number, number, number, number]; air: [number, number, number, number]; toutLeCadre: boolean; recadrable: boolean; conseil: string | null; proteges?: string }>;
   /** v2 : les paires (N-50, « a|b ») que la trame garde ensemble, pour l'Analyse (les relations d'une photo). */
   paires?: string[];
+  /** 01/12 (C23) : pour chaque partie posée (une double, ou chaque page d'une double en deux pages), le gabarit retenu, pourquoi, et les
+   *  deux suivants avec la règle qui les a écartés, en mots simples. La trace les garde (`doubles`) ; le magazine n'en dépend pas. */
+  gabarits?: GabaritRetenu[];
+};
+
+/** Le gabarit retenu pour une partie de planche, et les deux suivants écartés (C23). `planche` = l'index dans le magazine proposé. */
+export type GabaritRetenu = {
+  planche: number;
+  cote: "double" | "gauche" | "droite";
+  retenu: string;
+  raison: string;
+  /** Le niveau graphique du retenu (1 à 3), seulement sous le réglage `niveauGraphique`. */
+  niveau?: number;
+  ecartes: { id: string; raison: string }[];
 };
 
 /** M-14 (18/11) : jamais d'impasse montrée telle quelle. Quand il n'y a vraiment pas de quoi composer, la phrase dit la cause et le

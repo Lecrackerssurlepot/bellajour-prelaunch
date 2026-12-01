@@ -8,6 +8,7 @@ import type { Catalogue } from "../editeur/types";
 import type { Lecture } from "../editeur/mesures";
 import type { LectureIAReliee } from "../editeur/lectureIA";
 import { nomComparable } from "../editeur/premierJet";
+import { lieuDuVoyage } from "./fiche";
 import { decoupage } from "../editeur/moments";
 import type { Boite } from "../editeur/saillance";
 import { REGLAGES_EDITEUR, type CorrectionsAtelier, type EntreeCompo, type Fiche, type LieuxChapitres, type Luminance, type PhotoCompo, type ReglagesV2, type Voyage } from "./types";
@@ -83,7 +84,8 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
   if (src?.voyage) {
     const v = src.voyage;
     voyage = {
-      pays: v.ou.pays.trim() || null, type: v.type_voyage, qui: v.qui.type, profil: v.profil,
+      /* le lieu du voyage : une seule région lue → la région (« Madère »), sinon le pays */
+      pays: lieuDuVoyage({ regions: v.ou.regions, pays: v.ou.pays }), type: v.type_voyage, qui: v.qui.type, profil: v.profil,
       chapitres: v.chapitres.map((c, i) => ({ numero: i + 1, titre: c.titre, photos: c.photos.map(idDe).filter((x): x is string => !!x) })),
     };
   }

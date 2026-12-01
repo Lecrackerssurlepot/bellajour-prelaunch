@@ -25,6 +25,7 @@ import { TEMPLATES_SIGNATURES } from "./signatures";
 import { MAX_PHOTOS_DOUBLE, MAX_PHOTOS_PAGE, grillesDouble, grillesPage, toutesLesGrilles } from "./grilles";
 import { genereParId, genereesPour } from "./genere";
 import { genereDoubleParId } from "./genereDouble";
+import { gabaritBibliotheque } from "./bibliotheque";
 import { decorPourCote, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
 import type { StyleMagazine } from "./style";
 import type { CouleurLibre, FondPlanche } from "./couleursLibres";
@@ -153,7 +154,9 @@ export const gabaritsEnregistres = (): readonly Template[] => enregistres;
 /** Tout le catalogue : enregistrés, annexe puis grilles. */
 export const tousLesTemplates = (): Template[] => [...index().values()];
 /** Les gabarits GÉNÉRÉS ne sont dans aucune table : l'id est leur recette. `GG1-…` (une page, lot D) ; `GD1-…` (une double : les recettes de ses deux pages, lot R). */
-export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id);
+/** 01/12 (C23) : la BIBLIOTHÈQUE (`PB1-…`, `OS1-…`, et leur version `+f` avec fond) se relit ici, hors du catalogue : elle n'entre ni dans
+ *  `tousLesTemplates` ni dans `candidats` (seule la pose la propose, sous `niveauGraphique`). */
+export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id) ?? gabaritBibliotheque(id);
 
 /** Le miroir d'un cadre dans une largeur (x' = L − x − l, rotation inversée) : involution. */
 export function miroirCadre<C extends Cadre>(c: C, largeur: number): C {

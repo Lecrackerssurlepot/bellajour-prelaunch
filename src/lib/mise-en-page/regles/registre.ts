@@ -16,6 +16,7 @@ import { DECISIONS_V2, REGLES_DEFINITION_V2 } from "./definitionV2";
 import { DECISIONS_SOCLE } from "./decisions1911";
 import { RETOURS_21_11 } from "./retours2111";
 import { REVUE_DA_01_12 } from "./revueDa0112";
+import { CHOIX_GABARIT_01_12 } from "./choixGabarit0112";
 import { DOMAINES, STATUTS, type Domaine, type IdRegle, type Regle, type Statut } from "./types";
 
 /** Une règle reprise, avec sa retouche. */
@@ -24,11 +25,34 @@ const retouchee = (r: Regle): Regle => {
   return s ? { ...r, ...s, id: r.id } : r;
 };
 
-export const REGISTRE: readonly Regle[] = [...RETOURS_MATHIAS, ...DECISIONS_V2, ...DECISIONS_SOCLE, ...RETOURS_21_11, ...REVUE_DA_01_12, ...INTERDITS_DURS, ...REGLES_DU_BANC, ...REGLES_DEFINITION_V2, ...REPRISE.map(retouchee)];
+export const REGISTRE: readonly Regle[] = [...RETOURS_MATHIAS, ...DECISIONS_V2, ...DECISIONS_SOCLE, ...RETOURS_21_11, ...REVUE_DA_01_12, ...CHOIX_GABARIT_01_12, ...INTERDITS_DURS, ...REGLES_DU_BANC, ...REGLES_DEFINITION_V2, ...REPRISE.map(retouchee)];
 
 const PAR_ID: ReadonlyMap<IdRegle, Regle> = new Map(REGISTRE.map((r) => [r.id, r]));
 
 export const regleParId = (id: IdRegle): Regle | undefined => PAR_ID.get(id);
+
+/** La longueur d'un libellé court (`libelleRegle`). */
+export const LIBELLE_COURT_MAX = 70;
+/** En dessous, la première proposition ne dit rien seule : l'énoncé entier (borné) la remplace. */
+export const LIBELLE_COURT_MIN = 16;
+/**
+ * Le LIBELLÉ COURT d'une règle, tiré du registre : son énoncé coupé à la première ponctuation forte (deux-points, point-virgule, point),
+ * borné à `LIBELLE_COURT_MAX` signes sur un mot entier. Null si le code n'est pas au registre (P-…, R… : d'autres cahiers) : rien n'est
+ * inventé, l'appelant affiche le code nu.
+ */
+export function libelleRegle(id: IdRegle): string | null {
+  const r = PAR_ID.get(id);
+  if (!r) return null;
+  const e = r.enonce.trim();
+  const premiere = e.split(/\s*[:;]\s|\.\s|\.$/)[0].trim();
+  /* un énoncé qui commence par un mot seul (« P1 : … », « Le cas courant : … ») se lit en entier */
+  const coupe = premiere.length >= LIBELLE_COURT_MIN ? premiere : e.replace(/\.$/, "");
+  if (coupe.length <= LIBELLE_COURT_MAX) return coupe;
+  const mots = coupe.slice(0, LIBELLE_COURT_MAX - 1).replace(/\s+\S*$/, "");
+  return `${mots}…`;
+}
+/** Les libellés courts d'une liste de codes, dans l'ordre, sans doublon : `[code, libellé ou null]`. */
+export const libellesRegles = (ids: readonly IdRegle[]): [IdRegle, string | null][] => [...new Set(ids)].map((id) => [id, libelleRegle(id)]);
 
 /** Une écriture stable d'une valeur (clés triées), pour l'empreinte. */
 function stable(x: unknown): string {

@@ -33,6 +33,9 @@ import { gabaritsClasses, noterGabarit, partDansLePli, perteCadre } from "../edi
 import { PENALITE_PLI, POIDS_GRANDE_COUPE, SEUIL_DPI, TAILLE_DEFAUT } from "../editeur/outils";
 import { REGLAGES_POSE, REGLAGES_V2 } from "./reglagesCompositeur";
 import { ImpasseComposition } from "./trame";
+import { REGLAGES_CHOIX, aContreSens, enMotsSimples, margesConstantes, sujetCache } from "./choixGabarit";
+import { etiquettesDe } from "../etiquettes";
+import { bibliothequePour, entreeBibliotheque, photosVontAuGabarit } from "../bibliotheque";
 import type { Luminance } from "./types";
 
 /** Le moteur de l'éditeur, par ses modules purs (le poseur du banc les recevait par chemin ; ici par import, rien n'est copié). */
@@ -54,6 +57,8 @@ export type PhotoTrame = {
   fichier: string; l: number; h: number; visages?: Boite[] | null; zone?: Boite | null; date?: string | null; corps?: Boite[] | null; personnes?: number; teinte?: string | null;
   /** M-31 (v2.1) : les côtés qu'aucun recadrage n'entame (des personnes peut-être au bord, non détectées). Absent = rien de plus que les visages. */
   proteges?: { gauche: boolean; droite: boolean; haut: boolean; bas: boolean };
+  /** 01/12 (CG-07) : la carte de chaleur 16 × 16 (256 chiffres de 0 à 9) : une photo posée dessus ne tombe que sur ses cases froides. */
+  chaleur?: string | null;
 };
 export type RolePhoto = "pleine" | "double" | "heros" | "satellite" | "detail" | "vue_ensemble";
 export type PhotoPlanche = { id: string; role: RolePhoto | string; poids?: number | null; fond_perdu?: boolean };
@@ -86,6 +91,9 @@ export type Trame = {
   /** 01/12 : la revue du DA, chacun derrière son réglage ; absent = la pose d'avant, à l'identique. `vignetteDure` (DA-13) : aucune photo
    *  sous 35 cm² ; `bandesVraies` (DA-14) : aucun cadre de texte hors photo laissé vide. */
   revue?: { vignetteDure?: boolean; bandesVraies?: boolean };
+  /** 01/12 (C23) : LE CHOIX DU GABARIT en liste ordonnée (`choixGabarit.ts`, CG-01 à CG-13), la bibliothèque proposée, le niveau graphique
+   *  au plus ; `notes` : la note S-001 de chaque photo (CG-08). Absent = la pose d'avant, à l'identique. */
+  choix?: { niveau: 1 | 2 | 3; notes: Record<string, number> };
 };
 
 /* Les réglages du poseur (REGLES-POSE.md) vivent dans `reglagesCompositeur.ts` (`REGLAGES_POSE`), mêmes noms, mêmes valeurs. */
@@ -102,6 +110,8 @@ export type BilanPhoto = {
   zone_perdue: number; zone_cachee: number; visages: number; visages_coupes: number; visages_au_bord: number; visages_hors_secondaires: number; visages_hors: number; visages_pli: number; visages_sous_texte: number; visages_sous_photo: number; corps_pli: number; dpi: number;
   /** M-31 (v2.1) : personnes coupées par ce recadrage (un corps détecté coupé en largeur, ou un côté protégé entamé). */
   personnes_coupees: number;
+  /** 01/12 (CG-07) : une photo posée par-dessus cache son sujet (case chaude, zone, visage, ou carte absente) : la raison. Absent = rien de caché. */
+  sujet_cache?: string;
 };
 export type BilanTexte = { role: string; contenu: string; lie_a: string | null; place: "gabarit" | "ajoute-vide" | "ajoute-sur-photo" | "sans-cadre"; cadre?: Rect; couleur?: string; sur_photo?: string; zone_sous_texte?: number };
 export type Ecarte = { id: string; rang: number; raison: string };
@@ -111,6 +121,8 @@ export type PosePartie = {
   rang_editeur: number; note_editeur: number; score: number; candidats: number;
   photos: BilanPhoto[]; textes: BilanTexte[]; couleur: { demandee: string | null; posee: string | null; comment: string };
   ecartes: Ecarte[]; ecarts: string[];
+  /** 01/12 (C23, sous `niveauGraphique`) : le gabarit retenu, son niveau, et les deux suivants avec la règle qui les a écartés, en mots simples. */
+  choix?: { niveau: number; raison: string; suivants: { id: string; raison: string }[] };
 };
 export type PosePlanche = { n: number; id: string; type: string; idee?: string; parties: PosePartie[]; ecarts: string[] };
 export type PoseCouverture = {
@@ -211,7 +223,7 @@ export function trouEnveloppe(cadres: Rect[], page: Rect): { l: number; h: numbe
 
 /* ─────────────────────────── Le poseur ─────────────────────────── */
 
-type InfoPhoto = { id: string; ref: PhotoRef; visages: Rect[]; zone: Rect | null; px: { l: number; h: number }; corps: Rect[]; personnes: number; proteges: PhotoTrame["proteges"] | null };
+type InfoPhoto = { id: string; ref: PhotoRef; visages: Rect[]; zone: Rect | null; px: { l: number; h: number }; corps: Rect[]; personnes: number; proteges: PhotoTrame["proteges"] | null; chaleur: string | null };
 /** Ce qui entoure un cadre au recadrage : le pli, les textes posés, les photos posées PAR-DESSUS (calques suivants). */
 type Ctx = { pli: boolean; textes: Rect[]; dessus?: Rect[] };
 type TexteGabarit = { role: RoleTexte; rect: Rect; cadre: Cadre; index: number; surPhoto: boolean };
@@ -259,6 +271,9 @@ export class Poseur {
   private readonly aplatsParRole = new Map<string, Template>();
   private readonly lum: ReadonlyMap<string, Luminance>;
   private nbPlanches = 0;
+  /** CG-11 (sous `niveauGraphique`) : les emplois des gabarits RECONNAISSABLES, par famille, et leur total. */
+  private readonly usagesReconnaissables = new Map<string, number>();
+  private totalReconnaissables = 0;
   /** L'horodatage du magazine (un module pur ne lit pas l'horloge). */
   private readonly quand: string;
 
@@ -277,7 +292,7 @@ export class Poseur {
       }
       const ref: PhotoRef = { id, nom: p.fichier, l: p.l, h: p.h, date: p.date ?? null, ...(zone ? { zone } : {}) };
       const corps = (p.corps ?? []).map(boiteEnRect).filter((r): r is Rect => !!r);
-      this.infos.set(id, { id, ref, visages, zone, px: { l: p.l, h: p.h }, corps, personnes: p.personnes ?? 0, proteges: p.proteges ?? null });
+      this.infos.set(id, { id, ref, visages, zone, px: { l: p.l, h: p.h }, corps, personnes: p.personnes ?? 0, proteges: p.proteges ?? null, chaleur: p.chaleur ?? null });
     }
     const st = trame.style ? { paire: trame.style.paire, couleurs: { ...trame.style.couleurs } } : null;
     this.style = st && this.M.style.styleValide(st) ? (st as StyleMagazine) : null;
@@ -350,6 +365,9 @@ export class Poseur {
   /** P2-01 : la clé de répétition d'un gabarit : son id pour un dessiné ; pour un GÉNÉRÉ, sa FAMILLE (le schéma de la grammaire et le nombre
    *  de photos : IN-0022 et IN-0222 ne diffèrent que par la place de la vignette, c'est le même moule à l'œil). */
   private famille(t: Template): string {
+    /* CG-10 : une variante de la bibliothèque est le même moule que la tête de son type */
+    const eb = this.trame.choix ? entreeBibliotheque(t.id) : null;
+    if (eb) return eb.type;
     const m = /^GG1-([A-Z]{2})/.exec(t.id);
     if (m) return `GG1-${m[1]}/${t.nbPhotos}`;
     const d = /^GD1-([A-Z]{2})[^_]*_([A-Z]{2})/.exec(t.id);
@@ -359,8 +377,10 @@ export class Poseur {
 
   /** Les clés de répétition d'une forme : la famille du gabarit, ou celles des pages non neutres d'une forme « deux pages ». */
   private clesForme(g: InfoGabarit): string[] {
-    if (g.pages) return [g.pages.gauche, g.pages.droite].filter((t) => !this.neutre(t)).map((t) => this.famille(t));
-    return this.neutre(g.t) ? [] : [this.famille(g.t)];
+    /* CG-10 (sous `niveauGraphique`) : une pleine page compte aussi (E-S1 servait 14 pages sur 32 sans jamais compter) */
+    const compte = (t: Template) => !!this.trame.choix || !this.neutre(t);
+    if (g.pages) return [g.pages.gauche, g.pages.droite].filter(compte).map((t) => this.famille(t));
+    return compte(g.t) ? [this.famille(g.t)] : [];
   }
 
   /** La forme « deux pages » de ces deux gabarits de page : cadres en repère planche (gauche en miroir, droite décalée). */
@@ -738,6 +758,115 @@ export class Poseur {
     return { ok: true, encre };
   }
 
+  /* ───── le choix en liste ordonnée (C23, `choixGabarit.ts`), sous `niveauGraphique` ───── */
+
+  /** Les templates qui composent une forme (les deux pages d'une forme « deux pages »). */
+  private static templatesDe(g: InfoGabarit): Template[] { return g.pages ? [g.pages.gauche, g.pages.droite] : [g.t]; }
+
+  /** CG-03, CG-04, CG-11 : ce qui se lit sur le gabarit seul. Rend la raison d'écart, ou null. L'ouverture voulue (`force`) passe. */
+  private choixSurGabarit(g: InfoGabarit, partie: Partie): string | null {
+    const ch = this.trame.choix;
+    if (!ch || partie.force) return null;
+    const niv = etiquettesDe(g.t).niveau;
+    if (niv > ch.niveau) return `CG-03 niveau : niveau graphique ${niv} (${etiquettesDe(g.t).raisonsNiveau.join(", ")}) au-dessus du réglage ${ch.niveau}`;
+    const m = margesConstantes(g.t);
+    if (m) return `CG-04 marges : ${m}`;
+    if (partie.repetitionVoulue) return null;
+    for (const t of Poseur.templatesDe(g)) {
+      const e = etiquettesDe(t);
+      if (!e.reconnaissable) continue;
+      const cle = this.famille(t);
+      const u = this.usagesReconnaissables.get(cle) ?? 0;
+      if (u >= REGLAGES_CHOIX.EMPLOIS_MAX_RECONNAISSABLE) return `répétition : ${cle} reconnaissable (${e.raisonReconnaissable}) déjà posé ${u} fois (CG-11)`;
+      const max = Math.max(1, Math.floor(REGLAGES_CHOIX.PART_MAX_RECONNAISSABLES * Math.max(1, this.nbPlanches - 1)));
+      if (this.totalReconnaissables >= max) return `répétition : déjà ${this.totalReconnaissables} gabarits reconnaissables (au plus ${max}, CG-11)`;
+    }
+    return null;
+  }
+
+  /** La photo de la partie la mieux notée (S-001), et sa note. */
+  private mieuxNotee(partie: Partie): { i: number; note: number } | null {
+    const notes = this.trame.choix?.notes;
+    if (!notes) return null;
+    let b: { i: number; note: number } | null = null;
+    partie.photos.forEach((p, i) => { const s = notes[p.id]; if (typeof s === "number" && (!b || s > b.note)) b = { i, note: s }; });
+    return b;
+  }
+
+  /** CG-02 et CG-08 : ce qui se lit sur l'affectation des photos aux cadres. Rend la raison d'écart, ou null. */
+  private choixSurAffectation(partie: Partie, g: InfoGabarit, perm: number[]): string | null {
+    const ch = this.trame.choix;
+    if (!ch || partie.force) return null;
+    const infos = partie.photos.map((p) => this.infos.get(p.id)!);
+    for (let i = 0; i < infos.length; i++) if (aContreSens(infos[i].px, g.photos[perm[i]])) return `CG-02 contre-sens : ${partie.photos[i].id} irait à contre-sens dans son cadre`;
+    if (!g.pages) {
+      const rapports = new Array<number>(perm.length);
+      perm.forEach((j, i) => { rapports[j] = infos[i].px.l / infos[i].px.h; });
+      const r = photosVontAuGabarit(g.t, rapports);
+      if (r) return `CG-02 proportions : ${r}`;
+    }
+    const b = this.mieuxNotee(partie);
+    if (b && partie.photos.length > 1 && g.aireRel[perm[b.i]] < REGLAGES_CHOIX.AIRE_PLUS_GRAND) return `CG-08 la mieux notée : ${partie.photos[b.i].id} (${b.note.toFixed(2)}) n'aurait pas le plus grand cadre`;
+    const page = 210 * 297;
+    for (let i = 0; i < partie.photos.length; i++) {
+      const s = ch.notes[partie.photos[i].id];
+      const F = g.photos[perm[i]];
+      if (typeof s === "number" && s >= REGLAGES_CHOIX.NOTE_PHOTO_FORTE && F.l * F.h < REGLAGES_CHOIX.PART_PAGE_PHOTO_FORTE * page) return `CG-08 vignette : ${partie.photos[i].id} (${s.toFixed(2)}) serait en vignette (${Math.round((F.l * F.h) / 100)} cm²)`;
+    }
+    return null;
+  }
+
+  /** CG-04 (suite) : un trou blanc dans le bloc de photos d'une page (DA-5, faute dure du contrôle) écarte la forme dès le premier tour,
+   *  hors respiration voulue et page de titre (ouverture, itinéraire), comme le contrôle. Relâchable (CG-13), jamais compté en silence. */
+  private choixSurTrou(partie: Partie, raisons: string[]): string | null {
+    if (!this.trame.choix || partie.force || partie.respiration) return null;
+    const idee = String(this.trame.planches.find((x) => x.n === partie.n)?.idee ?? "");
+    if (idee === "ouverture" || idee === "itineraire") return null;
+    const t = raisons.find((r) => r.startsWith("trou blanc de "));
+    return t ? `CG-04 trou blanc : ${t}` : null;
+  }
+
+  /** CG-13 : TOUTES les règles relâchables qu'une forme enfreint (CG-03, CG-04, CG-02, CG-08), pour le prix du dernier recours. */
+  private violationsRelachables(partie: Partie, g: InfoGabarit, perm: number[], raisons: string[]): string[] {
+    const ch = this.trame.choix;
+    if (!ch) return [];
+    const v: string[] = [];
+    const niv = etiquettesDe(g.t).niveau;
+    if (niv > ch.niveau) v.push(`CG-03 niveau ${niv}`);
+    const m = margesConstantes(g.t);
+    if (m) v.push(`CG-04 marges : ${m}`);
+    const t = this.choixSurTrou(partie, raisons);
+    if (t) v.push(t);
+    const infos = partie.photos.map((p) => this.infos.get(p.id)!);
+    if (infos.some((x, i) => aContreSens(x.px, g.photos[perm[i]]))) v.push("CG-02 contre-sens");
+    const b = this.mieuxNotee(partie);
+    if (b && partie.photos.length > 1 && g.aireRel[perm[b.i]] < REGLAGES_CHOIX.AIRE_PLUS_GRAND) v.push("CG-08 la mieux notée hors du plus grand cadre");
+    const page = 210 * 297;
+    for (let i = 0; i < partie.photos.length; i++) {
+      const s = ch.notes[partie.photos[i].id], F = g.photos[perm[i]];
+      if (typeof s === "number" && s >= REGLAGES_CHOIX.NOTE_PHOTO_FORTE && F.l * F.h < REGLAGES_CHOIX.PART_PAGE_PHOTO_FORTE * page) v.push(`CG-08 vignette : ${partie.photos[i].id}`);
+    }
+    return v;
+  }
+
+  /** CG-02, CG-08 : au premier tour, ce que coûterait une affectation interdite, pour que la méthode hongroise la fuie avant le refus. */
+  private orienter(partie: Partie, g: InfoGabarit, C: number[][]): void {
+    const ch = this.trame.choix;
+    if (!ch || partie.force) return;
+    const P = REGLAGES_CHOIX.PEN_ORIENTE, page = 210 * 297;
+    const b = this.mieuxNotee(partie);
+    partie.photos.forEach((p, i) => {
+      const info = this.infos.get(p.id)!;
+      const s = ch.notes[p.id];
+      for (let j = 0; j < C[i].length; j++) {
+        const F = g.photos[j];
+        if (aContreSens(info.px, F)) C[i][j] += P;
+        if (b && b.i === i && partie.photos.length > 1 && g.aireRel[j] < REGLAGES_CHOIX.AIRE_PLUS_GRAND) C[i][j] += P;
+        if (typeof s === "number" && s >= REGLAGES_CHOIX.NOTE_PHOTO_FORTE && F.l * F.h < REGLAGES_CHOIX.PART_PAGE_PHOTO_FORTE * page) C[i][j] += P;
+      }
+    });
+  }
+
   private premierTour(partie: Partie, g: InfoGabarit, precedent: string | null): { perm: number[]; note: number; s1: number; raisons: string[]; pagesS1: number } {
     const n = partie.photos.length;
     const infos = partie.photos.map((p) => this.infos.get(p.id)!);
@@ -750,6 +879,7 @@ export class Poseur {
         C[i].push(editeur + extra); E[i].push(extra);
       }
     }
+    if (this.trame.choix) this.orienter(partie, g, C);
     const perm = n === 1 ? [0] : hongrois(C);
     const parCadre: PhotoRef[] = new Array(n);
     perm.forEach((j, i) => { parCadre[j] = infos[i].ref; });
@@ -1217,6 +1347,17 @@ export class Poseur {
         recadrage_editeur: { zoom: 1, dx: r2(rec[i].editeur.dx), dy: r2(rec[i].editeur.dy) }, ...rec[i].bilan,
       };
     });
+    /* CG-07 : une photo posée par-dessus ne cache jamais un sujet (cases chaudes de la carte de chaleur, zone, visages ; sans carte : refusé) */
+    partie.photos.forEach((_, i) => {
+      const j = perm[i], F = g.photos[j];
+      const dessusR = g.photos.filter((f, q) => q > j && inter(f, F) > 1).map((f) => interRect(f, F)).filter((r): r is Rect => !!r);
+      if (!dessusR.length) return;
+      const info = infos[i];
+      const c = this.M.rec.cadrer(info.px, F, rec[i].bilan.recadrage);
+      const enFraction = (r: Rect): Rect => ({ x: (r.x - F.x - c.x) / c.l, y: (r.y - F.y - c.y) / c.h, l: r.l / c.l, h: r.h / c.h });
+      const raison = sujetCache(info.chaleur, info.zone, info.visages, dessusR.map(enFraction));
+      if (raison) { bilansP[i].sujet_cache = raison; ecarts.push(`${bilansP[i].id} : ${raison} (CG-07)`); }
+    });
     for (const b of bilansP) {
       if (b.visages_coupes) ecarts.push(`${b.id} : ${b.visages_coupes} visage(s) coupé(s) : AUCUNE forme du classement ne le garde entier (règle dure P3-00)`);
       if (b.visages_hors_secondaires) ecarts.push(`${b.id} : ${b.visages_hors_secondaires} visage(s) d'une personne secondaire au bord laissé(s) hors du cadre`);
@@ -1339,6 +1480,12 @@ export class Poseur {
       const f = classes.filter((c) => c.template.id === partie.force);
       if (f.length) classes = f; else ecarts.push(`gabarit voulu ${partie.force} hors du classement de l'éditeur : forme libre`);
     }
+    /* C23 (sous `niveauGraphique`) : la BIBLIOTHÈQUE (relevé Pinterest, ossatures) concourt avec les gabarits de l'éditeur, sur la même note */
+    if (this.trame.choix && !partie.force) {
+      const deja = new Set(classes.map((c) => c.template.id));
+      const bib = bibliothequePour(p2.portee, photos.length).filter((t) => !deja.has(t.id) && (!this.trame.sobre || !t.cadres.some((k) => !!k.rotation)));
+      if (bib.length) classes = [...classes, ...bib.map((template) => ({ template, note: this.M.ops.noterGabarit(template, refs, precedent) }))].sort((a, b) => a.note - b.note);
+    }
 
     /* la couleur (P-17) : l'aplat vient du DÉCOR d'un gabarit dessiné (E-D14a/b, E-D8c), ou des cadres d'un autre gabarit posés sur
        l'aplat d'un de ceux-là (P-17 bis) ; les deux concourent sur la même note. */
@@ -1390,13 +1537,32 @@ export class Poseur {
       }
     }
 
+    /* C23 (sous `niveauGraphique`) : une double est aussi DEUX DEMI-PAGES (le vocabulaire relevé : 190 demi-pages), les photos coupées dans
+       l'ordre de la trame près du milieu, chaque page prise parmi les meilleures de l'éditeur et de la bibliothèque */
+    if (this.trame.choix && p2.cible === "double" && !R && !partie.force && photos.length >= 2) {
+      const n = photos.length;
+      const meilleures = (ps: PhotoPlanche[]): Template[] => {
+        const rs = ps.map((p) => this.infos.get(p.id)!.ref);
+        const l = [...this.M.ops.gabaritsClasses("page", rs, null), ...bibliothequePour("page", ps.length).map((template) => ({ template, note: this.M.ops.noterGabarit(template, rs, null) }))]
+          .filter((x) => !this.trame.sobre || !x.template.cadres.some((k) => !!k.rotation)).sort((a, b) => a.note - b.note);
+        return l.slice(0, REGLAGES_POSE.FORMES_PAGE).map((x) => x.template);
+      };
+      for (let k = Math.max(1, n - 6); k <= Math.min(6, n - 1); k++) {
+        if (Math.abs(k - n / 2) > 1) continue;
+        const gs = meilleures(photos.slice(0, k)), ds = meilleures(photos.slice(k));
+        for (const tg of gs) for (const td of ds) infosG.push(this.deuxPages(tg, td));
+      }
+    }
+
     /* premier tour */
     const cands: Candidat[] = infosG.map((g, rang) => {
       const f = filtre(g);
-      const exclu = f.exclu ?? this.repetition(this.clesForme(g), p2);
+      const exclu = f.exclu ?? this.choixSurGabarit(g, p2) ?? this.repetition(this.clesForme(g), p2);
       if (exclu) return { g, rang, perm: [], note: 0, s1: Infinity, raisons: [], exclu, aplat: f.aplat };
       const r = this.premierTour(p2, g, precedent);
-      return { g, rang, perm: r.perm, note: r.note, s1: r.s1 + (f.aplat ? REGLAGES_POSE.PEN_SUR_APLAT : 0), raisons: r.raisons, exclu: null, aplat: f.aplat, pagesS1: r.pagesS1 };
+      /* CG-02, CG-08 : l'affectation des photos aux cadres */
+      const ex2 = this.choixSurAffectation(p2, g, r.perm) ?? this.choixSurTrou(p2, r.raisons);
+      return { g, rang, perm: r.perm, note: r.note, s1: r.s1 + (f.aplat ? REGLAGES_POSE.PEN_SUR_APLAT : 0), raisons: r.raisons, exclu: ex2, aplat: f.aplat, pagesS1: r.pagesS1 };
     });
     if (R && p2.portee === "double" && !cands.some((c) => !c.exclu || c.exclu.startsWith("répétition") || c.exclu.startsWith("voisine"))) {
       ecarts.push(`couleur ${R} non posée : aucun gabarit ne la laisse voir avec ces ${photos.length} photo(s)`);
@@ -1415,6 +1581,18 @@ export class Poseur {
         Object.assign(c, { perm: r.perm, note: r.note, s1: r.s1 + REGLAGES_POSE.PEN_REPETITION_FORCEE + (c.aplat ? REGLAGES_POSE.PEN_SUR_APLAT : 0), raisons: [...r.raisons, c.exclu!], exclu: null, pagesS1: r.pagesS1 });
       }
       ouverts = cands.filter((c) => !c.exclu);
+    }
+    /* CG-13 : en dernier recours, les règles relâchables du choix (CG-08, CG-04, CG-03, CG-02) cèdent ENSEMBLE : chaque forme qu'elles écartaient
+       revient, au prix d'un point par règle qu'elle enfreint encore (toutes comptées, pas seulement la première) ; la moins fautive gagne.
+       Les règles dures (CG-01, CG-05, CG-06, CG-07) ne cèdent jamais. */
+    if (this.trame.choix && !ouverts.length) {
+      for (const c of cands) if (c.exclu && /^CG-0[2348]/.test(c.exclu)) {
+        const r = this.premierTour(p2, c.g, precedent);
+        const v = this.violationsRelachables(p2, c.g, r.perm, r.raisons);
+        Object.assign(c, { perm: r.perm, note: r.note, s1: r.s1 + REGLAGES_POSE.PEN_REPETITION_FORCEE * Math.max(1, v.length), raisons: [...r.raisons, ...v.map((x) => `relâchée (CG-13) : ${x}`)], exclu: null, pagesS1: r.pagesS1 });
+      }
+      ouverts = cands.filter((c) => !c.exclu);
+      if (ouverts.length) ecarts.push("dernier recours (CG-13) : aucune forme ne tenait toutes les règles du choix, la moins fautive est posée");
     }
     if (!ouverts.length) { ecarts.push("aucun gabarit de l'éditeur ne convient"); return vides; }
     ouverts.sort((a, b) => a.s1 - b.s1 || a.rang - b.rang);
@@ -1448,29 +1626,66 @@ export class Poseur {
       const coupe = COUPES[pg.page as "gauche" | "droite"];
       return !k.textes.some((t) => !!t.contenu && t.contenu.trim() !== "" && !!t.cadre && inter(t.cadre, coupe) > 0);
     });
-    const dur = (k: Construit) => k.photos.some((b) => b.visages_coupes > 0 || b.visages_hors > 0 || b.personnes_coupees > 0) || pageVide(k);
+    const ch = this.trame.choix;
+    /* CG-04 (sous `niveauGraphique`) : un trou blanc dans le bloc de photos d'une page (DA-5, faute dure du contrôle, hors respiration et
+       page de titre) est aussi dur qu'un visage coupé : la pose essaie les formes suivantes au lieu de le laisser au contrôle */
+    const trouBlanc = (k: Construit) => !partie.respiration && !pageDeTitre && pagesDe(p2.cible).some((pg) => {
+      const t = trouEnveloppe(k.photos.map((b) => b.cadre), COUPES[pg]);
+      return !!t && t.h >= REGLAGES_POSE.TROU_H && t.l >= REGLAGES_POSE.TROU_L;
+    });
+    /* CG-05, CG-06, CG-07 (sous `niveauGraphique`) : un sujet caché ou entamé est aussi dur qu'un visage coupé */
+    const dur = (k: Construit) => k.photos.some((b) => b.visages_coupes > 0 || b.visages_hors > 0 || b.personnes_coupees > 0
+      || (!!ch && (b.sujet_cache !== undefined || b.visages_sous_photo > 0 || b.zone_perdue > REGLAGES_CHOIX.ZONE_ENTAMEE_MAX))) || pageVide(k)
+      || (!!ch && trouBlanc(k));
+    /* sous le réglage, une forme sans faute dure passe toujours devant une forme fautive, quelle que soit la note */
+    /* sous le réglage, on compte les fautes dures : moins de fautes passe devant, puis la note */
+    const nDur = (k: Construit) => k.photos.filter((b) => b.visages_coupes > 0 || b.visages_hors > 0 || b.personnes_coupees > 0
+      || b.sujet_cache !== undefined || b.visages_sous_photo > 0 || b.zone_perdue > REGLAGES_CHOIX.ZONE_ENTAMEE_MAX).length
+      + (pageVide(k) ? 1 : 0) + (trouBlanc(k) ? 1 : 0)
+      /* M-08 : une photo de personnes trop petite est une faute dure du contrôle */
+      + k.photos.filter((b) => (this.infos.get(b.id)?.personnes ?? 0) >= 1
+        && (Math.min(b.cadre.l, b.cadre.h) < REGLAGES_POSE.PERSONNES_COTE_MIN || b.cadre.l * b.cadre.h < REGLAGES_POSE.PERSONNES_AIRE_MIN)).length;
+    const mieux = (k: Construit, m: Construit) => (ch && nDur(k) !== nDur(m) ? nDur(k) < nDur(m) : k.score < m.score - 1e-9);
     /* P3-00 : tant que la meilleure forme coupe un visage (ou sort un visage principal), on pose les suivantes, par paquets, jusqu'à 96 */
     for (let debut = 0; debut < Math.min(ouverts.length, 96); debut += REGLAGES_POSE.TOP_K) {
-      if (meilleur && !dur(meilleur.k)) break;
+      if (meilleur && !(ch ? nDur(meilleur.k) > 0 : dur(meilleur.k))) break;
       for (const c of ouverts.slice(debut, debut + REGLAGES_POSE.TOP_K)) {
         const k = this.construire(p2, c);
         construits.set(c, k);
-        if (!meilleur || k.score < meilleur.k.score - 1e-9) meilleur = { c, k };
+        if (!meilleur || mieux(k, meilleur.k)) meilleur = { c, k };
       }
     }
     /* P3-00 : la règle des visages passe AVANT la répétition : si toutes les formes ouvertes coupent un visage, les formes écartées pour
        répétition (planche voisine comprise) reviennent, avec le point de répétition forcée */
     if (meilleur && dur(meilleur.k)) {
-      const repris = cands.filter((x) => x.exclu && (x.exclu.startsWith("répétition") || x.exclu.startsWith("voisine"))).map((x) => {
+      const repris = cands.filter((x) => x.exclu && (x.exclu.startsWith("répétition") || x.exclu.startsWith("voisine"))).flatMap((x) => {
         const r = this.premierTour(p2, x.g, precedent);
-        return { ...x, perm: r.perm, note: r.note, s1: r.s1 + REGLAGES_POSE.PEN_REPETITION_FORCEE + (x.aplat ? REGLAGES_POSE.PEN_SUR_APLAT : 0), raisons: [...r.raisons, `répétition : ${x.exclu!.replace(/^(répétition|voisine) : /, "")}`], exclu: null, pagesS1: r.pagesS1 } as Candidat;
+        /* CG-08 et CG-02 tiennent aussi pour une forme reprise malgré la répétition (CG-13 : la répétition cède avant elles) */
+        if (this.choixSurAffectation(p2, x.g, r.perm)) return [];
+        return [{ ...x, perm: r.perm, note: r.note, s1: r.s1 + REGLAGES_POSE.PEN_REPETITION_FORCEE + (x.aplat ? REGLAGES_POSE.PEN_SUR_APLAT : 0), raisons: [...r.raisons, `répétition : ${x.exclu!.replace(/^(répétition|voisine) : /, "")}`], exclu: null, pagesS1: r.pagesS1 } as Candidat];
       }).sort((a, b) => a.s1 - b.s1).slice(0, 32);
       for (const x of repris) {
         const k = this.construire(p2, x);
         construits.set(x, k);
-        if (dur(meilleur.k) ? (!dur(k) || k.score < meilleur.k.score) : (!dur(k) && k.score < meilleur.k.score)) meilleur = { c: x, k };
+        if (ch ? mieux(k, meilleur.k) : (dur(meilleur.k) ? (!dur(k) || k.score < meilleur.k.score) : (!dur(k) && k.score < meilleur.k.score))) meilleur = { c: x, k };
       }
       if (!dur(meilleur.k)) ecarts.push(`un visage aurait été coupé par toutes les formes non répétées : ${meilleur.c.g.t.id} repris malgré la répétition (P3-00 passe avant P2-01)`);
+    }
+    /* CG-13 (suite) : si toutes les formes ouvertes laissent une faute dure du contrôle, les formes écartées par une règle relâchable du
+       choix (CG-08, CG-04, CG-03, CG-02) reviennent, au prix d'un point par règle enfreinte : une faute dure pèse plus qu'une règle du choix */
+    if (ch && meilleur && nDur(meilleur.k) > 0) {
+      const avant = meilleur.c;
+      const relaches = cands.filter((x) => x.exclu && /^CG-0[2348]/.test(x.exclu)).map((x) => {
+        const r = this.premierTour(p2, x.g, precedent);
+        const v = this.violationsRelachables(p2, x.g, r.perm, r.raisons);
+        return { ...x, perm: r.perm, note: r.note, s1: r.s1 + REGLAGES_POSE.PEN_REPETITION_FORCEE * Math.max(1, v.length), raisons: [...r.raisons, ...v.map((y) => `relâchée (CG-13) : ${y}`)], exclu: null, pagesS1: r.pagesS1 } as Candidat;
+      }).sort((a, b) => a.s1 - b.s1).slice(0, 32);
+      for (const x of relaches) {
+        const k = this.construire(p2, x);
+        construits.set(x, k);
+        if (mieux(k, meilleur.k)) meilleur = { c: x, k };
+      }
+      if (meilleur.c !== avant) ecarts.push(`dernier recours (CG-13) : toutes les formes ouvertes laissaient une faute dure ; ${meilleur.c.g.t.id} en laisse moins`);
     }
     const { c, k } = meilleur!;
     /* M-31 (N-60) : si AUCUNE forme ne garde une personne entière, le cadre se plie à la photo (dans sa case, centré) : un peu de blanc,
@@ -1514,6 +1729,29 @@ export class Poseur {
       photos: k.photos, textes: k.textes, couleur: { demandee: p2.couleur, posee: couleurPosee, comment },
       pages_imprimees: k.couverturePages, ecartes, ecarts: [...ecarts, ...k.ecarts],
     };
+    if (ch) {
+      const e = etiquettesDe(c.g.t);
+      const b = this.mieuxNotee(p2);
+      const admissibles = cands.filter((x) => !x.exclu).length;
+      const relache = c.raisons.find((r) => r.startsWith("relâchée (CG-13)"));
+      pose.choix = {
+        niveau: e.niveau,
+        raison: [
+          partie.force ? `la forme d'ouverture voulue par la trame` : `le mieux noté des ${admissibles} gabarits admissibles (CG-12)`,
+          `niveau ${e.niveau}${e.raisonsNiveau.length ? ` : ${e.raisonsNiveau.join(", ")}` : " : grille alignée"} (réglage ${ch.niveau})`,
+          ...(b && p2.photos.length > 1 ? [`la photo la mieux notée (${p2.photos[b.i].id}, ${b.note.toFixed(2)}) dans le plus grand cadre`] : []),
+          ...(nDur(k) > 0 ? ["aucune forme sans faute dure : la moins fautive"] : []),
+          ...(relache ? [relache] : []),
+        ].join(" ; "),
+        suivants: ecartes.slice(0, 2).map((x) => ({ id: x.id, raison: enMotsSimples(x.raison) })),
+      };
+      if (!partie.force && !partie.repetitionVoulue) for (const t of Poseur.templatesDe(c.g)) {
+        if (!etiquettesDe(t).reconnaissable) continue;
+        const cle = this.famille(t);
+        this.usagesReconnaissables.set(cle, (this.usagesReconnaissables.get(cle) ?? 0) + 1);
+        this.totalReconnaissables++;
+      }
+    }
     for (const cle of this.clesForme(c.g)) {
       const u = this.usages.get(cle) ?? [];
       u.push(p2.index);

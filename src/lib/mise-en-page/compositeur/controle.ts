@@ -11,6 +11,7 @@
 
 import type { Magazine } from "../magazine";
 import { REGLAGES_POSE } from "./reglagesCompositeur";
+import { CARTE_ABSENTE } from "./choixGabarit";
 import { trouEnveloppe, type PlancheTrame, type Resultat, type Trame } from "./pose";
 import type { Controle, Faute } from "./types";
 
@@ -64,6 +65,12 @@ export function controler(trame: Trame & { faits: string[] }, pose: Resultat, ma
         if ((trame.photos[b.id]?.personnes ?? 0) >= 1 && (Math.min(b.cadre.l, b.cadre.h) < REGLAGES_POSE.PERSONNES_COTE_MIN || b.cadre.l * b.cadre.h < REGLAGES_POSE.PERSONNES_AIRE_MIN))
           dur("photo de personnes trop petite", ou, `${nom(b.id)} dans ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm`, "M-08");
         if (b.visages_sous_texte + b.visages_sous_photo > 0) dur("visage caché", ou, `${nom(b.id)} sous un texte ou une photo`, "P-16");
+        /* 01/12 (CG-07) : une photo posée par-dessus ne cache jamais un sujet (case chaude de la carte de chaleur, zone importante, visage ;
+           sans carte de chaleur, toute superposition qui touche la photo : on ne sait pas ce qu'il y a dessous) */
+        /* CG-07 : un sujet VU caché (zone, visage, case chaude) est une faute dure ; une carte de chaleur absente ne prouve rien : un signal
+           (la pose, sous `niveauGraphique`, refuse quand même cette superposition par prudence) */
+        if (b.sujet_cache && CARTE_ABSENTE.test(b.sujet_cache)) signal("sujet peut-être caché", ou, `${nom(b.id)} : ${b.sujet_cache}`, "CG-07");
+        else if (b.sujet_cache) dur("sujet caché", ou, `${nom(b.id)} : ${b.sujet_cache}`, "CG-07");
         if (b.zone_perdue > 0.5) dur("zone importante coupée", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante`, "P-14");
         else if (trame.recadrage && b.zone_perdue > ZONE_AIR_PERDUE_MAX) dur("sujet entamé par le recadrage", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante (cœur de la zone)`, "M-29");
         if (trame.recadrage?.toutLeCadre.includes(b.id) && b.coupe.gauche + b.coupe.droite > TOUT_LE_CADRE_LARGEUR_PERDUE + 1e-6) dur("photo où tout le cadre compte, rognée en largeur", ou, `${nom(b.id)} perd ${Math.round((b.coupe.gauche + b.coupe.droite) * 100)} % de sa largeur`, "N-57");

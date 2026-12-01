@@ -1338,6 +1338,8 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       fichier: x.nom, l: x.l, h: x.h, visages: x.visages.length ? x.visages : null, zone: (x.v2?.zone21?.coeur ?? x.zone) as Boite4 | null, corps: x.corps.length ? x.corps : null,
       personnes: x.nbPers, teinte: teinteDe(x), ...(x.date ? { date: x.date } : {}),
       ...(x.v2?.proteges ? { proteges: { gauche: x.v2.proteges.gauche, droite: x.v2.proteges.droite, haut: x.v2.proteges.haut, bas: x.v2.proteges.bas } } : {}),
+      /* 01/12 (CG-07) : la carte de chaleur, pour qu'une photo posée par-dessus ne cache jamais un sujet */
+      ...(x.v2?.chaleur ? { chaleur: x.v2.chaleur } : {}),
     };
   }
   const chapitresT: Record<string, { titre: string; statut: string; repli: string }> = {};
@@ -1354,6 +1356,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     },
     faits: [...faits].sort(), sommet: sommet?.id ?? null, chapitres: chapitresT, m10: traceM10,
     ...(V2 && (V2.reglages.vignetteDure || V2.reglages.bandesVraies) ? { revue: { ...(V2.reglages.vignetteDure ? { vignetteDure: true } : {}), ...(V2.reglages.bandesVraies ? { bandesVraies: true } : {}) } } : {}),
+    ...(V2?.reglages.niveauGraphique ? { choix: { niveau: V2.reglages.niveauGraphique, notes: Object.fromEntries(tous_.map((x) => [x.id, x.s])) } } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),
   };
   const chapitres: ChapitreCompo[] = chaps.map((c) => ({ numero: c, titre: titreDe.get(c)!, statut: statutDe.get(c)!, repli: ctx.chapNom.get(c) ?? `Chapitre ${c}` }));

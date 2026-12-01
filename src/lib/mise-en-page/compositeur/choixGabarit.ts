@@ -1,0 +1,176 @@
+/**
+ * LE CHOIX DU GABARIT, EN UNE LISTE ORDONNÉE DE RÈGLES (01/12/2026, fiche C23, `docs/moteur/couches/C23-choix-du-gabarit.md`).
+ *
+ * « On ne peut pas définir des petites règles par-ci par-là, on doit avoir une liste de règles qui fait que cela fonctionne » (Mathias).
+ * La pose (`pose.ts`) applique `REGLES_CHOIX` DANS CET ORDRE : une règle dure écarte un gabarit (il n'est plus admissible) ; entre les
+ * admissibles, la note décide (CG-12) ; si plus rien n'est admissible, on relâche de la DERNIÈRE relâchable vers la première (CG-13), jamais
+ * une règle `jamais`. Chaque règle reprend ce qui existait (P-13, DA-7, DA-13, M-08, M-29, M-31, P3-00, DA-5) au lieu d'en ajouter.
+ *
+ * Tout ceci ne joue que sous le réglage `niveauGraphique` (`ReglagesV2`) : absent, la pose d'avant à l'identique. Seul CG-07 a aussi une
+ * FAUTE au contrôle (« sujet caché »), toujours active (un fait, pas un goût).
+ *
+ * Module PUR : ni React, ni réseau, ni horloge.
+ */
+
+import { FOND_PERDU, GRILLE, MARGES, PAGE_H, PAGE_L } from "../geometrie";
+import { orientationDe, type Template } from "../types";
+
+/** Les seuils nouveaux du choix. TOUS À CONFIRMER PAR MATHIAS (01/12) : réglages de départ, rejoués sur Madère. */
+export const REGLAGES_CHOIX = Object.freeze({
+  /** CG-08 : une photo de note S-001 au moins égale à cela est FORTE : jamais en vignette. */
+  NOTE_PHOTO_FORTE: 0.8,
+  /** CG-08 : une photo forte tient au moins cette part d'une page (0,2 = un cinquième de page, ≈ 125 cm²). */
+  PART_PAGE_PHOTO_FORTE: 0.2,
+  /** CG-08 : la photo la mieux notée prend le plus grand cadre : son cadre fait au moins cette part du plus grand (les gouttières). */
+  AIRE_PLUS_GRAND: 0.95,
+  /** CG-02 : une photo posée dans un cadre d'orientation contraire perd au plus cette part de son rapport (au-delà : à contre-sens). */
+  PERTE_CONTRE_SENS_MAX: 0.35,
+  /** CG-04 : tolérance de mesure des marges et des gouttières (mm). */
+  TOLERANCE_MM: 0.6,
+  /** CG-07 : une case de la carte de chaleur (0 à 9) au plus à cette valeur est FROIDE : on peut poser une photo dessus. */
+  CHALEUR_FROIDE_MAX: 3,
+  /** CG-07 : part de la zone importante (ou d'un visage) qu'une photo posée dessus peut couvrir : rien. */
+  ZONE_CACHEE_MAX: 0.01,
+  /** CG-06 : part de la zone importante qu'un recadrage peut entamer (M-29, la v2.1 : la même valeur que le contrôle). */
+  ZONE_ENTAMEE_MAX: 0.1,
+  /** CG-11 : un gabarit RECONNAISSABLE se pose au plus ce nombre de fois par magazine. */
+  EMPLOIS_MAX_RECONNAISSABLE: 1,
+  /** CG-11 : les reconnaissables tiennent au plus cette part des planches du magazine. */
+  PART_MAX_RECONNAISSABLES: 0.25,
+  /** CG-02 et CG-08 : ce que coûte, au premier tour, une affectation qui les violerait (oriente la méthode hongroise avant le refus). */
+  PEN_ORIENTE: 5,
+});
+
+export type RegleChoix = {
+  id: string;
+  /** Quand elle se lit : sur le gabarit seul, sur l'affectation des photos (premier tour), ou sur la pose entière (second tour). */
+  quand: "gabarit" | "affectation" | "pose" | "note";
+  /** « jamais » ne se relâche pas ; « relachable » peut céder en dernier recours (CG-13), et c'est écrit. */
+  force: "jamais" | "relachable" | "preference";
+  regle: string;
+  raison: string;
+  /** Les règles d'avant qu'elle range (aucune n'est retirée du registre). */
+  reprend: string[];
+};
+
+/** LA LISTE, dans l'ordre où la pose l'applique. Une raison par ligne (Mathias, 01/12). */
+export const REGLES_CHOIX: readonly RegleChoix[] = [
+  { id: "CG-01", quand: "gabarit", force: "jamais", regle: "Le gabarit a autant de cadres photo que la planche a de photos, et sa portée (page ou double).", raison: "Un cadre vide ou une photo sans cadre se voit tout de suite.", reprend: ["P-08"] },
+  { id: "CG-02", quand: "affectation", force: "relachable", regle: "Aucune photo à contre-sens (verticale dans un cadre couché ou l'inverse, au-delà de `PERTE_CONTRE_SENS_MAX`), et chaque photo dans la plage de proportions de son cadre quand le gabarit en porte une.", raison: "Une verticale rognée en paysage perd ce qui la faisait verticale.", reprend: ["P-14", "H-08"] },
+  { id: "CG-03", quand: "gabarit", force: "relachable", regle: "Le niveau graphique du gabarit (1 sobre, 2 décalé, 3 très stylé, `etiquettes.ts`) ne dépasse pas le réglage `niveauGraphique` ; l'ouverture voulue par la trame passe toujours.", raison: "C'est le curseur de Mathias : à quel point le magazine est graphique.", reprend: ["M-06"] },
+  { id: "CG-04", quand: "gabarit", force: "relachable", regle: "Marges et gouttières constantes : une photo qui n'est pas au fond perdu tient dans la zone utile du magazine, et deux photos voisines se touchent ou sont séparées d'au moins une gouttière ; et pas de trou blanc dans le bloc de photos d'une page (DA-5), hors respiration voulue et page de titre.", raison: "Une marge qui change d'une page à l'autre, ou un trou dans un bloc, se voit comme une erreur.", reprend: ["DA-5"] },
+  { id: "CG-05", quand: "pose", force: "jamais", regle: "Jamais un visage ni une personne coupés, au pli, sous un texte ou sous une autre photo.", raison: "C'est la première faute qu'on voit sur un tirage.", reprend: ["P3-00", "M-31", "M-08"] },
+  { id: "CG-06", quand: "pose", force: "jamais", regle: "Jamais la zone importante entamée de plus de `ZONE_ENTAMEE_MAX` par le recadrage.", raison: "Ce qui compte, c'est ce qu'on coupe (M-29).", reprend: ["M-29", "N-55"] },
+  { id: "CG-07", quand: "pose", force: "jamais", regle: "Une photo posée sur une autre ne tombe que sur des cases FROIDES de sa carte de chaleur (≤ `CHALEUR_FROIDE_MAX`), hors de sa zone importante et de ses visages ; sans carte de chaleur, aucune superposition.", raison: "Une photo par-dessus ne doit jamais cacher un sujet.", reprend: ["P3-02"] },
+  { id: "CG-08", quand: "affectation", force: "relachable", regle: "La photo la mieux notée de la planche prend le plus grand cadre, et une photo de note ≥ `NOTE_PHOTO_FORTE` tient au moins `PART_PAGE_PHOTO_FORTE` d'une page (jamais en vignette).", raison: "La meilleure photo du moment doit se voir la première.", reprend: ["DA-13", "P-13 bis", "M-32"] },
+  { id: "CG-09", quand: "affectation", force: "preference", regle: "Les rôles de la trame : la pleine en pleine page, la double à cheval sur le pli, le héros au plus grand cadre.", raison: "La trame a déjà décidé du rythme ; la pose le tient.", reprend: ["P-13", "P-13 bis"] },
+  { id: "CG-10", quand: "gabarit", force: "relachable", regle: "Jamais le même gabarit (la même famille pour un généré, le même type pour la bibliothèque) sur deux planches voisines ; pas deux fois en trois planches ; quatre fois au plus par 48 pages. Sous le réglage, une pleine page compte aussi.", raison: "La répétition est ce qui rend un magazine mécanique.", reprend: ["P2-01", "DA-7"] },
+  { id: "CG-11", quand: "gabarit", force: "relachable", regle: "Un gabarit RECONNAISSABLE (`etiquettes.ts` : niveau 3, titre géant, petite photo seule, bandeau très allongé) se pose `EMPLOIS_MAX_RECONNAISSABLE` fois au plus, et les reconnaissables tiennent au plus `PART_MAX_RECONNAISSABLES` des planches.", raison: "Un gabarit qu'on remarque, on le remarque deux fois.", reprend: ["DA-7"] },
+  { id: "CG-12", quand: "note", force: "preference", regle: "Entre les gabarits admissibles, la meilleure note : coupe des photos, poids et rôles, page vide ou trou blanc, textes sans cadre, origine (dessinés devant).", raison: "Quand tout est permis, la photo la moins rognée gagne.", reprend: ["R66", "DA-5", "M-07"] },
+  { id: "CG-13", quand: "note", force: "preference", regle: "Si aucun gabarit n'est admissible, la répétition cède d'abord (CG-11, CG-10, jamais la planche voisine), puis CG-08, CG-04, CG-03 et CG-02 ensemble, chaque règle encore enfreinte au prix d'un point ; et si toutes les formes ouvertes laissent une faute dure du contrôle (visage, personne, sujet, trou blanc, page presque vide, personnes en vignette), les formes écartées par ces quatre règles reviennent : la forme qui laisse le MOINS de fautes dures gagne, puis la note. La trace le dit ; CG-01, CG-05, CG-06 et CG-07 ne cèdent jamais.", raison: "Mieux vaut une forme un peu moins juste qu'une faute qui se voit, à condition de le dire.", reprend: ["P-13 bis", "P3-00"] },
+];
+
+/* ─────────────────────────── CG-04 : marges et gouttières ─────────────────────────── */
+
+type R = { x: number; y: number; l: number; h: number };
+const memoMarges = new WeakMap<Template, string | null>();
+
+/** CG-04 sur la géométrie seule (repère page ou planche) : null si les marges et les gouttières sont celles du magazine, sinon la raison. */
+export function margesConstantes(t: Template): string | null {
+  if (memoMarges.has(t)) return memoMarges.get(t)!;
+  const T = REGLAGES_CHOIX.TOLERANCE_MM;
+  const photos = t.cadres.filter((c) => c.role === "photo" && !c.rotation);
+  const largeur = t.portee === "double" ? 2 * PAGE_L : PAGE_L;
+  let raison: string | null = null;
+  /* la zone utile de la page où tombe le cadre (une photo à cheval sur le pli prend l'extérieur des deux pages) */
+  const zone = (c: R): { x0: number; x1: number } => {
+    if (t.portee === "page") return { x0: MARGES.interieure, x1: PAGE_L - MARGES.exterieure };
+    const gauche = c.x + c.l / 2 < PAGE_L;
+    const traverse = c.x < PAGE_L - 5 && c.x + c.l > PAGE_L + 5;
+    if (traverse) return { x0: MARGES.exterieure, x1: largeur - MARGES.exterieure };
+    return gauche ? { x0: MARGES.exterieure, x1: PAGE_L - MARGES.interieure } : { x0: PAGE_L + MARGES.interieure, x1: largeur - MARGES.exterieure };
+  };
+  for (const c of photos) {
+    const z = zone(c);
+    const pli = t.portee === "page" ? 0 : PAGE_L;
+    const bordG = c.x <= (t.portee === "page" ? T : -FOND_PERDU + T) || Math.abs(c.x - pli) <= T;
+    const bordD = c.x + c.l >= largeur - T || (t.portee === "double" && Math.abs(c.x + c.l - PAGE_L) <= T);
+    const bordH = c.y <= T, bordB = c.y + c.h >= PAGE_H - T;
+    if ((!bordG && c.x < z.x0 - T) || (!bordD && c.x + c.l > z.x1 + T) || (!bordH && c.y < MARGES.haut - T) || (!bordB && c.y + c.h > PAGE_H - MARGES.bas + T)) { raison = "une photo sort de la zone utile sans aller au fond perdu"; break; }
+  }
+  if (!raison) {
+    outer: for (let i = 0; i < photos.length; i++) for (let j = i + 1; j < photos.length; j++) {
+      const a = photos[i], b = photos[j];
+      const gx = Math.max(a.x, b.x) - Math.min(a.x + a.l, b.x + b.l), gy = Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h);
+      /* voisines : elles se font face sur un axe (recouvrement sur l'autre) */
+      const ecart = gx > 0 && gy < 0 ? gx : gy > 0 && gx < 0 ? gy : null;
+      if (ecart !== null && ecart > T && ecart < GRILLE.gouttiere - T) { raison = `deux photos séparées de ${Math.round(ecart * 10) / 10} mm, moins qu'une gouttière`; break outer; }
+    }
+  }
+  memoMarges.set(t, raison);
+  return raison;
+}
+
+/* ─────────────────────────── CG-02 : à contre-sens ─────────────────────────── */
+
+/** CG-02 : la photo (l × h) va-t-elle à contre-sens dans ce cadre ? Un carré n'est jamais à contre-sens. */
+export function aContreSens(photo: { l: number; h: number }, cadre: { l: number; h: number }): boolean {
+  const op = orientationDe(photo.l, photo.h), oc = orientationDe(cadre.l, cadre.h);
+  if (op === "C" || oc === "C" || op === oc) return false;
+  const rp = photo.l / photo.h, rc = cadre.l / cadre.h;
+  return 1 - Math.min(rp, rc) / Math.max(rp, rc) > REGLAGES_CHOIX.PERTE_CONTRE_SENS_MAX;
+}
+
+/* ─────────────────────────── CG-07 : jamais un sujet caché ─────────────────────────── */
+
+/**
+ * CG-07 : la part couverte, en fractions de la PHOTO DU DESSOUS, de ce qui ne doit jamais être caché : les cases chaudes de sa carte de
+ * chaleur (16 × 16, valeurs 0 à 9, `chaleurCompacte`), sa zone importante, ses visages. `dessus` : les rectangles posés par-dessus, en
+ * fractions de la photo (déjà ramenés par le recadrage). Sans carte de chaleur, toute superposition qui touche la photo CACHE (le défaut
+ * prudent : on ne sait pas ce qu'il y a dessous). Rend la raison, ou null.
+ */
+/** CG-07 : la raison quand la carte de chaleur manque (le contrôle en fait un SIGNAL, la pose sous réglage un refus). */
+export const MOT_CARTE_ABSENTE = "une photo posée sur une autre dont la carte de chaleur manque (superposition refusée par prudence)";
+export const CARTE_ABSENTE = /carte de chaleur manque/;
+export function sujetCache(chaleur: string | null | undefined, zone: R | null, visages: readonly R[], dessus: readonly R[]): string | null {
+  const surPhoto = dessus.map((d) => ({ x: Math.max(0, d.x), y: Math.max(0, d.y), l: Math.min(1, d.x + d.l) - Math.max(0, d.x), h: Math.min(1, d.y + d.h) - Math.max(0, d.y) })).filter((d) => d.l > 0 && d.h > 0);
+  if (!surPhoto.length) return null;
+  const inter = (a: R, b: R) => Math.max(0, Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  for (const v of visages) if (surPhoto.some((d) => inter(d, v) > 0)) return "une photo posée sur un visage";
+  if (zone) {
+    const c = surPhoto.reduce((s, d) => s + inter(d, zone), 0) / Math.max(1e-9, zone.l * zone.h);
+    if (c > REGLAGES_CHOIX.ZONE_CACHEE_MAX) return `une photo posée sur ${Math.round(c * 100)} % de la zone importante`;
+  }
+  if (!chaleur || chaleur.length < 256) return MOT_CARTE_ABSENTE;
+  for (let k = 0; k < 256; k++) {
+    if (Number(chaleur[k]) <= REGLAGES_CHOIX.CHALEUR_FROIDE_MAX) continue;
+    const cel: R = { x: (k % 16) / 16, y: Math.floor(k / 16) / 16, l: 1 / 16, h: 1 / 16 };
+    /* une case chaude couverte à plus de la moitié */
+    if (surPhoto.some((d) => inter(d, cel) > 0.5 / 256)) return `une photo posée sur une case chaude (${chaleur[k]} sur 9) de la carte de chaleur`;
+  }
+  return null;
+}
+
+/* ─────────────────────────── en mots simples (la trace) ─────────────────────────── */
+
+/** Une raison technique de la pose, dite en mots simples pour la trace et le volet « Pourquoi » (la règle de la liste en tête). */
+export function enMotsSimples(raison: string): string {
+  const r = raison.trim();
+  const regles: [RegExp, string][] = [
+    [/^voisine/, "CG-10 · déjà posé sur la planche voisine"],
+    [/^répétition : .*reconnaissable/, "CG-11 · gabarit reconnaissable déjà assez employé"],
+    [/^répétition/, "CG-10 · déjà employé trop près ou trop souvent"],
+    [/^CG-\d\d/, r],
+    [/visage|personne/, "CG-05 · couperait ou cacherait quelqu'un"],
+    [/zone importante|sujet entamé/, "CG-06 · couperait le sujet"],
+    [/aplat/, "la couleur demandée ne s'y voit pas"],
+    [/pas en pleine page|ne traverse pas le pli|plus grand cadre|traverse le pli/, "CG-09 · ne tient pas le rôle voulu par la trame"],
+    [/hors des \d+ posés en entier|premier tour/, "CG-12 · moins bonne note dès le premier tri"],
+    [/score/, "CG-12 · posé en entier, moins bonne note"],
+  ];
+  for (const [re, mot] of regles) if (re.test(r)) return mot === r ? r : `${mot} (${r.length > 140 ? `${r.slice(0, 137)}…` : r})`;
+  return r.length > 160 ? `${r.slice(0, 157)}…` : r;
+}
+
+/** Le sens des classes de forme de la trame (G, M, D) en un mot, pour la trace. */
+export const SENS_CLASSES: Readonly<Record<"G" | "M" | "D", string>> = Object.freeze({ G: "grande : une ou deux photos en grand", M: "moyenne : deux à cinq photos, un héros et ses voisines", D: "dense : six photos et plus, ou le moment tel quel" });

@@ -21,9 +21,13 @@
  * 01/12 : un projet EXPORTÉ de l'éditeur (`scripts/projet-vers-banc.ts`) se rejoue de même ; il porte `passe-1/projet.json` (fiche de départ,
  * modèle de couverture, style proposé) et pas de lieux lus. `--preuve` écrit l'empreinte de chaque variante (`preuve-banc.json`).
  * Les lectures du complément (passe-2/ia-complement.json) sont fondues dans la lecture quand elles existent (la v1 les ignore).
+ * 01/12 (CG-07) : `--chaleur` recalcule la carte de chaleur des photos qui n'en ont pas (le banc n'en garde pas) avec LES fonctions de
+ * l'éditeur (`carteSaillance`, `chaleurCompacte`) sur la vignette de 1 024 px ramenée à 256 px en gris, comme `mesuresClient.ts` ;
+ * écrit `chaleur-recalculee.json` dans la sortie. Toutes les variantes de la matrice reçoivent la même.
  * Sortie par variante : planche-contact.jpg, magazine.pdf, photos-posees-et-laissees.html, selection.json ; puis COMPARAISON.html.
  */
 
+import { lieuDuVoyage } from "@/lib/mise-en-page/compositeur/fiche";
 import fs from "node:fs";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
@@ -34,6 +38,7 @@ import { cadrer } from "@/lib/mise-en-page/recadrage";
 import type { StyleMagazine } from "@/lib/mise-en-page/style";
 import { REGLAGES_V2_DEFAUT, type CorrectionsAtelier, type Fiche, type ReglagesV2 } from "@/lib/mise-en-page/compositeur";
 import { empreinteDe } from "./compositeur-empreinte";
+import { carteSaillance, chaleurCompacte } from "@/lib/mise-en-page/editeur/saillance";
 import { comparaison, magazinePdf, magazinePdfEditeur, planchesContact, planchesEnImages, posesEtLaissees, sectionRognes, type Sources, type Variante } from "./compositeur-planche-tests";
 
 type J = Record<string, unknown>;
@@ -128,7 +133,8 @@ function entree(): Omit<EntreeCompo, "fiche" | "couverture"> {
     };
   });
   const voyage: Voyage = {
-    pays: chaine(objet(voyageB.ou).pays), type: chaine(voyageB.type_voyage), qui: chaine(objet(voyageB.qui).type), profil: chaine(voyageB.profil) as Voyage["profil"],
+    /* le lieu du voyage (DA-22), comme `depuisEditeur` : une seule région lue → la région ; un banc sans régions garde le pays */
+    pays: lieuDuVoyage({ regions: (Array.isArray(objet(voyageB.ou).regions) ? (objet(voyageB.ou).regions as unknown[]) : []).filter((x): x is string => typeof x === "string"), pays: chaine(objet(voyageB.ou).pays) }), type: chaine(voyageB.type_voyage), qui: chaine(objet(voyageB.qui).type), profil: chaine(voyageB.profil) as Voyage["profil"],
     chapitres: liste(voyageB.chapitres).map((c) => ({ numero: Number(c.numero), titre: String(c.titre), photos: liste(c.photos).map((f) => idDe(String(f))) })),
   };
   const reperes = new Map(liste(lc.reperes).map((r) => [String(r.label), String(r.fichier)]));
@@ -229,8 +235,27 @@ const FICHE_DE_BASE: Fiche = PROJET ? (objet(lire(PROJET).fiche) as Fiche) : { t
 type LigneMatrice = { nom: string; titre?: string; version?: 1 | 2; taille?: "tout" | "machine" | number; reglages?: Partial<ReglagesV2> | string; reponses?: Fiche | string; corrections?: CorrectionsAtelier | string };
 const lireOuObjet = <X>(v: X | string | undefined, base: string): X | undefined => (typeof v === "string" ? (JSON.parse(fs.readFileSync(path.resolve(base, v), "utf8")) as X) : v);
 
+/** CG-07 : la carte de chaleur, recalculée comme l'éditeur la mesure (256 px de grand côté, en gris, résidu spectral). */
+async function chaleurDe(fichier: string): Promise<string | null> {
+  const f = path.join(V1024, fichier);
+  if (!fs.existsSync(f)) return null;
+  const { data, info } = await sharp(f).resize(256, 256, { fit: "inside" }).greyscale().raw().toBuffer({ resolveWithObject: true });
+  return chaleurCompacte(carteSaillance(data, info.width, info.height));
+}
+
 async function matrice(fichier: string | null, seule: LigneMatrice | null): Promise<void> {
   const e0 = entree();
+  if (ARGS.includes("--chaleur")) {
+    const fichiers = new Map(liste(lire(path.join(ENTREES, "photos.json"))).map((p) => [idDe(String(p.fichier)), String(p.fichier)]));
+    const faites: Record<string, string> = {};
+    for (const p of e0.photos) {
+      if (p.chaleur) continue;
+      const c = await chaleurDe(fichiers.get(p.id) ?? "");
+      if (c) { p.chaleur = c; faites[p.nom] = c; }
+    }
+    fs.writeFileSync(path.join(sortie, "chaleur-recalculee.json"), JSON.stringify(faites, null, 1));
+    console.log(`carte de chaleur recalculée pour ${Object.keys(faites).length} photo(s)`);
+  }
   const lum = await luminances(e0.photos.map((p) => p.id));
   const fichierDe = new Map(liste(lire(path.join(ENTREES, "photos.json"))).map((p) => [idDe(String(p.fichier)), String(p.fichier)]));
   const s: Sources = {
