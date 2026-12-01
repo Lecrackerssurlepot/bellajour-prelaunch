@@ -1,7 +1,7 @@
 # Scripts — lequel est inoffensif, lequel touche la production
 
-Chargé dès qu'on touche un script. Aucun n'est branché dans `package.json` : tous se lancent
-à la main. Lire cette table AVANT d'en lancer un.
+Chargé dès qu'on touche un script. Seuls `verif:atelier` et `garde:ecran` sont branchés dans
+`package.json` ; les autres se lancent à la main. Lire cette table AVANT d'en lancer un.
 
 ## Sans danger — lecture seule ou local
 
