@@ -92,6 +92,22 @@
 .ec-espace .ec-pr-aplat {
   background: var(--ec-creux);
 }
+/* Le livre 3D (LivreProposition) : même boîte que l'image à plat, posé dessus. Prêt, la boîte
+   perd son fond, son ombre et son recadrage (le modèle a les siens) ; l'image reste en dessous,
+   invisible, pour le repli et le texte alternatif. Aucun geste sur le canvas : la page défile. */
+.ec-espace .ec-pr-livre {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ec-espace .ec-pr-couv-grande.est-pret {
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+.ec-espace .ec-pr-couv-grande.est-pret img {
+  opacity: 0;
+}
 .ec-espace .ec-pr-cote {
   display: flex;
   flex-direction: column;
