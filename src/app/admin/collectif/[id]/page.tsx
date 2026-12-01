@@ -32,7 +32,7 @@ import { PARTS_TEXTE } from "@/lib/collectif/brief";
 import { TEXTES_GOUTS, avancementGouts, etiquetteAtelier, lignesGoutsAtelier, lireGouts, rienDit, styleOuvertPour } from "@/lib/collectif/gouts";
 import { premierNouveau } from "@/lib/collectif/nouveaux";
 import { depotOuvert, quandOuvre } from "@/lib/collectif/ouverture";
-import { etiquetteMagazine, ETAPES_EDITION, rangEtape, type CleEtape } from "@/lib/collectif/saisie";
+import { etiquetteMagazine, libelleMagazine, ETAPES_EDITION, rangEtape, type CleEtape } from "@/lib/collectif/saisie";
 import { phrasePhotosEffacees } from "@/lib/collectif/retention";
 import BarreAtelier, { liensEditions } from "../../BarreAtelier";
 import { chargerEdition, compterConversationsEnAttente, compterNonLus } from "../donnees";
@@ -538,7 +538,7 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
                   <section key={m.id} className="eca-carte">
                     <span className="eca-carte-tete">
                       <h2 className="eca-carte-titre">
-                        Magazine {m.rang} · {m.nom}
+                        {libelleMagazine(m.rang, m.nom)}
                       </h2>
                       <span className={`eca-puce eca-puce--${p.ton}`}>{p.texte}</span>
                     </span>

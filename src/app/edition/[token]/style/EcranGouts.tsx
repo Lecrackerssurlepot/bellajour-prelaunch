@@ -9,6 +9,8 @@
    - la place du texte (trois choix) ;
    - puis le récapitulatif : « Vos réglages » (un toucher change un duel), « Le texte »,
      « Votre mur », « Recommencer » (une confirmation légère).
+   Une proposition PUBLIÉE change la page (02/12) : trois vues (VuesProposition.tsx), dont « Vos goûts » en
+   LECTURE, un rappel (une ligne de résumé, puis les réglages, le texte, le mur). Plus de repli sous la proposition.
    Tous les mots viennent de `TEXTES_GOUTS` (gouts.ts) ; les règles (l'ordre, l'avancement,
    ce qu'un geste change) aussi : cet écran n'en réécrit aucune.
 
@@ -37,8 +39,9 @@ import {
   type Gouts,
 } from "@/lib/collectif/gouts";
 import { EnTeteEcran } from "../../_composants/Ecran";
-import { BASE_PAS_A_JOUR } from "../photos/Corbeille";
+import { BASE_PAS_A_JOUR } from "@/lib/collectif/textesBase";
 import { PageDuMur, PagesDuel, type Photos } from "./GoutsPages";
+import VuesProposition, { lireVue, type MagazinePublie } from "./VuesProposition";
 import "./gouts.css";
 
 const ERREUR_MIGRATION = "migration_style_absente";
@@ -52,9 +55,12 @@ type Props = {
   photos: Photos;
   /** Une proposition de style est publiée : les goûts sont figés, « L'atelier s'en est servi. » (lot 2, tranche 3). */
   fige?: boolean;
-  /** Ce que l'atelier a publié (lecture sobre), posé AU-DESSUS du récapitulatif : c'est ce que le client vient voir. */
-  propositionPubliee?: React.ReactNode;
-  /** « L'atelier prépare votre proposition », SOUS le récapitulatif (ou à la place de « Rien n'est encore dit »). */
+  /** Les magazines dont la proposition est publiée : la page passe alors en trois vues (La proposition, Le déroulé, Vos goûts). */
+  propositionPubliee?: readonly MagazinePublie[] | null;
+  /** La vue demandée par l'adresse (`?vue=`) et le magazine (`?m=`) ; une valeur inconnue = la proposition, le premier magazine. */
+  vueInitiale?: string;
+  rangInitial?: number;
+  /** « L'atelier prépare votre proposition » : SOUS le récapitulatif (ou à la place de « Rien n'est encore dit »), ou dans la vue Proposition. */
   propositionAttente?: React.ReactNode;
 };
 
@@ -116,7 +122,72 @@ function MurDePages({ gouts, photos, onAimer }: { gouts: Gouts; photos: Photos; 
   );
 }
 
-export default function EcranGouts({ token, gouts: initiaux, modifiable, photos, fige = false, propositionPubliee = null, propositionAttente = null }: Props) {
+/** La ligne de résumé, en mots : « Dense · peu de texte · aplats de couleur ». Les « sans avis » n'y figurent pas. */
+function resumeGouts(g: Gouts): string {
+  const mots = DUELS.flatMap((d) => {
+    const v = g.duels[d.cle];
+    return v === 0 || v === 1 ? [d.court[v]] : [];
+  });
+  const ligne = mots.join(" · ");
+  return ligne.charAt(0).toUpperCase() + ligne.slice(1);
+}
+
+/** Les trois rubriques du récapitulatif : « Vos réglages », « Le texte », « Votre mur ». `dire` absent : tout se lit, rien ne se touche. */
+function CorpsRecap({ gouts, photos, dire, aimer }: { gouts: Gouts; photos: Photos; dire?: (g: GesteGout) => void; aimer?: (cle: ClePageMur, aime: boolean) => void }) {
+  return (
+    <>
+      <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.vosReglages}</p>
+      <div className="ec-gt-regl">
+        {DUELS.map((d) => {
+          const v = gouts.duels[d.cle];
+          const sans = v !== 0 && v !== 1;
+          const dessin = (
+            <>
+              <PagesDuel cle={d.cle} option={v === 1 ? 1 : 0} photos={photos} />
+              <span className="ec-gt-etiq">{sans ? TEXTES_GOUTS.sansAvis : d.options[v].libelle}</span>
+            </>
+          );
+          const libelle = `${d.nom} : ${sans ? TEXTES_GOUTS.sansAvis : d.options[v].libelle}`;
+          return dire ? (
+            <button
+              key={d.cle}
+              type="button"
+              className={sans ? "ec-gt-choix ec-gt-choix--sans" : "ec-gt-choix"}
+              aria-label={libelle}
+              onClick={() => dire({ type: "duel", cle: d.cle, valeur: v === 0 ? 1 : 0 })}
+            >
+              {dessin}
+            </button>
+          ) : (
+            <div key={d.cle} className={sans ? "ec-gt-choix ec-gt-choix--sans ec-gt-choix--lu" : "ec-gt-choix ec-gt-choix--lu"} role="group" aria-label={libelle}>
+              {dessin}
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.leTexte}</p>
+      <div className="ec-gt-puces">
+        {CHOIX_TEXTE.map((c) =>
+          dire ? (
+            <button key={c.cle} type="button" className="ec-gt-puce" aria-pressed={gouts.texte === c.cle} onClick={() => dire({ type: "texte", texte: c.cle })}>
+              {c.court}
+            </button>
+          ) : (
+            <span key={c.cle} className="ec-gt-puce" data-on={gouts.texte === c.cle ? "oui" : "non"}>
+              {c.court}
+            </span>
+          ),
+        )}
+      </div>
+
+      <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.votreMur}</p>
+      <MurDePages gouts={gouts} photos={photos} onAimer={aimer} />
+    </>
+  );
+}
+
+export default function EcranGouts({ token, gouts: initiaux, modifiable, photos, fige = false, propositionPubliee = null, vueInitiale, rangInitial, propositionAttente = null }: Props) {
   const router = useRouter();
   const [gouts, setGouts] = useState<Gouts>(() => lireGouts(initiaux));
   const [erreur, setErreur] = useState<string | null>(null);
@@ -276,74 +347,66 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
     );
   }
 
+  /* ───── une proposition est publiée : trois vues, « Vos goûts » en lecture ───── */
+  if (propositionPubliee && propositionPubliee.length > 0) {
+    const resume = resumeGouts(gouts);
+    const rang = propositionPubliee.some((m) => m.rang === rangInitial) ? (rangInitial as number) : propositionPubliee[0].rang;
+    return (
+      <section className="ec-ecran ec-gt">
+        <EnTeteEcran titre="Style" />
+        <div className="ec-ecran-corps">
+          <div className="ec-defile ec-gt-defile">
+            <div className="ec-gt-q" key="vues">
+              <VuesProposition
+                magazines={propositionPubliee}
+                rangInitial={rang}
+                vueInitiale={lireVue(vueInitiale)}
+                attente={propositionAttente}
+                panneauGouts={
+                  <section className="ec-pr ec-pr-lecture" aria-label={TEXTES_GOUTS.titre}>
+                    <div className="ec-gt-tete">
+                      <h2 className="ec-gt-titre">{TEXTES_GOUTS.titre}</h2>
+                      <p className="ec-gt-chapo">{TEXTES_GOUTS.recapFige}</p>
+                    </div>
+                    {rienDit(gouts) ? (
+                      <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p>
+                    ) : (
+                      <>
+                        {resume ? <p className="ec-pr-resume">{resume}</p> : null}
+                        <CorpsRecap gouts={gouts} photos={photos} />
+                      </>
+                    )}
+                  </section>
+                }
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   /* ───── le récapitulatif (huit faites, ou lecture seule) ───── */
   const vide = !modifiable && rienDit(gouts);
-  /* Une proposition est publiée (tranche 4) : elle prend la place, « Vos goûts » se replie dessous. */
-  const replie = Boolean(propositionPubliee);
-  const attenteDansRecap = replie ? null : propositionAttente;
-  const recap = (
-    <>
+  return (
+    <section className="ec-ecran ec-gt">
+      <EnTeteEcran titre="Style" />
+      <div className="ec-ecran-corps">
+        <div className="ec-defile ec-gt-defile">
+          <div className="ec-gt-q" key="recap">
             <div className="ec-gt-tete">
-              {replie ? null : (
-                <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
-                  {TEXTES_GOUTS.titre}
-                </h2>
-              )}
+              <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
+                {TEXTES_GOUTS.titre}
+              </h2>
               {modifiable ? <p className="ec-gt-chapo">{TEXTES_GOUTS.recapModifiable}</p> : fige ? <p className="ec-gt-chapo">{TEXTES_GOUTS.recapFige}</p> : null}
             </div>
 
             {vide ? (
-              (attenteDansRecap ?? <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p>)
+              (propositionAttente ?? <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p>)
             ) : (
               <>
-                <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.vosReglages}</p>
-                <div className="ec-gt-regl">
-                  {DUELS.map((d) => {
-                    const v = gouts.duels[d.cle];
-                    const sans = v !== 0 && v !== 1;
-                    const dessin = (
-                      <>
-                        <PagesDuel cle={d.cle} option={v === 1 ? 1 : 0} photos={photos} />
-                        <span className="ec-gt-etiq">{sans ? TEXTES_GOUTS.sansAvis : d.options[v].libelle}</span>
-                      </>
-                    );
-                    const libelle = `${d.nom} : ${sans ? TEXTES_GOUTS.sansAvis : d.options[v].libelle}`;
-                    return modifiable ? (
-                      <button
-                        key={d.cle}
-                        type="button"
-                        className={sans ? "ec-gt-choix ec-gt-choix--sans" : "ec-gt-choix"}
-                        aria-label={libelle}
-                        onClick={() => dire({ type: "duel", cle: d.cle, valeur: v === 0 ? 1 : 0 })}
-                      >
-                        {dessin}
-                      </button>
-                    ) : (
-                      <div key={d.cle} className={sans ? "ec-gt-choix ec-gt-choix--sans ec-gt-choix--lu" : "ec-gt-choix ec-gt-choix--lu"} role="group" aria-label={libelle}>
-                        {dessin}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.leTexte}</p>
-                <div className="ec-gt-puces">
-                  {CHOIX_TEXTE.map((c) =>
-                    modifiable ? (
-                      <button key={c.cle} type="button" className="ec-gt-puce" aria-pressed={gouts.texte === c.cle} onClick={() => dire({ type: "texte", texte: c.cle })}>
-                        {c.court}
-                      </button>
-                    ) : (
-                      <span key={c.cle} className="ec-gt-puce" data-on={gouts.texte === c.cle ? "oui" : "non"}>
-                        {c.court}
-                      </span>
-                    ),
-                  )}
-                </div>
-
-                <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.votreMur}</p>
-                <MurDePages gouts={gouts} photos={photos} onAimer={modifiable ? aimer : undefined} />
-                {attenteDansRecap}
+                <CorpsRecap gouts={gouts} photos={photos} dire={modifiable ? dire : undefined} aimer={modifiable ? aimer : undefined} />
+                {propositionAttente}
               </>
             )}
 
@@ -379,24 +442,6 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
                 )}
               </div>
             ) : null}
-    </>
-  );
-  return (
-    <section className="ec-ecran ec-gt">
-      <EnTeteEcran titre="Style" />
-      <div className="ec-ecran-corps">
-        <div className="ec-defile ec-gt-defile">
-          <div className="ec-gt-q" key="recap">
-            {propositionPubliee}
-            {replie ? propositionAttente : null}
-            {replie ? (
-              <details className="ec-gt-repli">
-                <summary>{TEXTES_GOUTS.titre}</summary>
-                <div className="ec-gt-repli-corps">{recap}</div>
-              </details>
-            ) : (
-              recap
-            )}
           </div>
         </div>
       </div>

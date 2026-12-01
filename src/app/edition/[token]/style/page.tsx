@@ -1,6 +1,8 @@
 /* /edition/[token]/style — le mur des styles (PRD §4.2, maquette Styles).
    `?m=<rang>` ouvre directement le brief d'un magazine (retour depuis la page
    d'un style). Style ouvert pour l'édition : « Vos goûts » prend la place (01/12).
+   Une proposition publiée : trois vues (`?vue=deroule`, `?vue=gouts` ; absente = la proposition) et, avec
+   plusieurs magazines, `?m=<rang>` choisit celui qu'on regarde (02/12).
    Une proposition de style PUBLIÉE se montre même si le Style est refermé (tranche 3, 01/12) :
    le client ne doit pas perdre ce que l'atelier lui a remis. */
 
@@ -11,6 +13,7 @@ import { etatEffectif } from '@/lib/collectif/etats'
 import { goutsModifiables, lireGouts, styleOuvertPour } from '@/lib/collectif/gouts'
 import { stylesOuverts } from '@/lib/collectif/interrupteur'
 import { estPubliee } from '@/lib/collectif/propositionStyle'
+import { libelleMagazine } from '@/lib/collectif/saisie'
 import { chargerEspace, chargerMur, chargerVignettesGouts } from '../donnees'
 import { chargerPropositionsStyle, type PropositionsEdition } from '../donneesProposition'
 import EcranGouts from './EcranGouts'
@@ -26,7 +29,7 @@ export default async function PageStyle({
   searchParams,
 }: {
   params: Promise<{ token: string }>
-  searchParams: Promise<{ m?: string }>
+  searchParams: Promise<{ m?: string; vue?: string }>
 }) {
   const { token } = await params
   const acces = await chargerEspace(token)
@@ -51,6 +54,7 @@ export default async function PageStyle({
     const magazines = propositions?.magazines ?? []
     const plusieurs = magazines.length > 1
     const enAttente = magazines.filter((m) => !estPubliee(m.etat))
+    const demande = await searchParams
     return (
       <EcranGouts
         token={token}
@@ -60,13 +64,18 @@ export default async function PageStyle({
         fige={propositions?.publieeDansEdition ?? false}
         propositionPubliee={
           publiees.length
-            ? publiees.map((m) => (
+            ? publiees.map((m) => ({
+                rang: m.rang,
+                cle: m.magazine_id,
+                libelle: libelleMagazine(m.rang, m.nom),
                 /* La clé suit la version et l'état : après `router.refresh()` (l'atelier a repris la main, la proposition a bougé),
                    l'écran repart de ce que le serveur dit. */
-                <VueProposition key={`${m.magazine_id}:${m.proposition?.version}:${m.etat}`} token={token} magazine={m} avecNom={plusieurs} modifiable={peutValider} />
-              ))
+                noeud: <VueProposition key={`${m.magazine_id}:${m.proposition?.version}:${m.etat}`} token={token} magazine={m} avecNom={plusieurs} modifiable={peutValider} />,
+              }))
             : null
         }
+        vueInitiale={demande.vue}
+        rangInitial={Number(demande.m)}
         propositionAttente={
           ouvert && enAttente.length ? enAttente.map((m) => <EncartAttente key={m.magazine_id} nom={plusieurs ? m.nom : undefined} />) : null
         }

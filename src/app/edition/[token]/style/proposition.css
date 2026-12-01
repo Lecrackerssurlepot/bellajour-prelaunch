@@ -1,6 +1,7 @@
 /* La proposition de style côté client (lot 2, tranches 3 et 4, 01/12) : l'encart « L'atelier prépare votre
    proposition » et l'écran vivant de ce qui est publié (VueProposition.tsx) : couverture, titre, ambiance,
-   déroulé en chapitres, feuille de note, « Valider ».
+   déroulé en chapitres, feuille de note, « Valider ». Depuis le 02/12 : trois vues (la pastille segmentée, la
+   rangée de magazines) et la barre du bas collée.
    Tout sous `.ec-espace .ec-pr*` ; jetons de l'espace seulement (jour et nuit), aucune couleur écrite
    ici : les quatre couleurs d'une palette viennent des DONNÉES et se posent en style en ligne.
    Chargée APRÈS `gouts.css` (importée par le composant, lui-même importé par l'écran) : les classes
@@ -192,6 +193,9 @@
   width: 100%;
   max-width: 360px;
   height: auto;
+  /* La place est réservée avant le chargement (les dimensions réelles ne sont pas connues du serveur) :
+     `auto` rend la main au rapport naturel de l'image dès qu'elle est là. */
+  aspect-ratio: auto 3 / 1;
   padding: var(--m-espace-2);
   box-sizing: border-box;
   border-radius: var(--m-rayon-champ);
@@ -277,44 +281,7 @@
   align-self: stretch;
 }
 
-/* « Le déroulé ↓ » : le repère qui dit qu'on peut descendre. */
-.ec-espace .ec-pr-suite {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--m-espace-2);
-  min-height: var(--m-cible-mini);
-  margin-top: auto;
-  padding: 0 var(--m-espace-3);
-  border: 0;
-  border-radius: var(--m-rayon-pilule);
-  background: transparent;
-  color: var(--ec-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.ec-espace .ec-pr-suite:hover {
-  color: var(--ec-text);
-}
-.ec-espace .ec-pr-suite:focus-visible {
-  outline: 2px solid var(--ec-accent);
-  outline-offset: 2px;
-}
-.ec-espace .ec-pr-suite svg {
-  animation: ec-pr-descend 2.4s var(--ease) infinite;
-}
-@keyframes ec-pr-descend {
-  50% {
-    transform: translateY(3px);
-  }
-}
-
 /* ── Le déroulé, en chapitres : un temps après l'autre ── */
-.ec-espace .ec-pr-deroule {
-  display: flex;
-  flex-direction: column;
-  gap: var(--m-espace-4);
-  scroll-margin-top: calc(var(--ec-barre-h) + var(--ec-barre-marge) + var(--m-espace-4));
-}
 .ec-espace .ec-pr-deroule > .ec-gt-eti {
   margin: 0;
 }
@@ -420,18 +387,8 @@
 .ec-espace .ec-pr-accuse {
   color: var(--ec-ok);
 }
-.ec-espace .ec-pr-bas {
-  height: 1px;
-}
 
-/* ── « Valider », puis sa confirmation ── */
-.ec-espace .ec-pr-valider {
-  display: flex;
-  flex-direction: column;
-  gap: var(--m-espace-3);
-  padding-top: var(--m-espace-4);
-  border-top: 1px solid var(--ec-line);
-}
+/* ── La barre du bas : ce qui est retenu, « Valider », puis sa confirmation ── */
 .ec-espace .ec-pr-confirme {
   display: flex;
   flex-direction: column;
@@ -520,9 +477,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--m-espace-5);
   }
-  .ec-espace .ec-pr-suite {
-    margin-top: 0;
-  }
   .ec-espace .ec-pr-couvs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
@@ -531,22 +485,212 @@
   .ec-espace .ec-pr-feuille {
     padding: var(--m-espace-3) 0 0;
   }
-  .ec-espace .ec-pr-valider .ec-bouton--plein {
-    min-height: var(--m-cible-mini);
-  }
   .ec-espace .ec-pr-confirme-gestes .ec-bouton {
     flex: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ec-espace .ec-pr-suite svg {
-    animation: none;
-  }
   .ec-espace .ec-pr-palette > span,
   .ec-espace .ec-pr-points > span,
   .ec-espace .ec-pr-photos--aplat > span,
-  .ec-espace .ec-pr-couv {
+  .ec-espace .ec-pr-couv,
+  .ec-espace .ec-pr-seg > button,
+  .ec-espace .ec-pr-mag {
     transition: none;
+  }
+  .ec-espace .ec-pr-panneau:not([hidden]) {
+    animation: none;
+  }
+}
+
+/* ── Les trois vues : la pastille segmentée de Photos (`ec-ph-seg`), collée en haut du conteneur qui défile ── */
+.ec-espace .ec-pr-haut {
+  position: sticky;
+  top: 0;
+  z-index: var(--ec-z-collant);
+  padding: var(--m-espace-1) 0;
+  background: var(--ec-bg);
+}
+.ec-espace .ec-pr-seg {
+  display: flex;
+  gap: var(--m-espace-1);
+  max-width: 520px;
+  padding: var(--m-espace-1);
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-seg > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--m-cible-mini);
+  padding: 0 var(--m-espace-3);
+  border: 0;
+  border-radius: var(--m-rayon-pilule);
+  background: transparent;
+  color: var(--ec-text);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+/* Le choix actif : le papier sur le creux, un filet, le texte en gras (le creux et l'actif de Photos ont la même teinte : ici on veut le voir). */
+.ec-espace .ec-pr-seg > button[aria-selected="true"] {
+  background: var(--ec-bg);
+  box-shadow: inset 0 0 0 1px var(--ec-line-fort);
+  font-weight: 600;
+}
+.ec-espace .ec-pr-seg > button:focus-visible {
+  outline: 3px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-espace .ec-pr-seg-court {
+  display: none;
+}
+
+/* Plusieurs magazines : une pastille par magazine, au-dessus de la barre des vues. */
+.ec-espace .ec-pr-mags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-pr-mag {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--m-cible-mini);
+  max-width: 100%;
+  padding: 0 var(--m-espace-4);
+  border: 1px solid var(--ec-line-fort);
+  border-radius: var(--m-rayon-pilule);
+  background: transparent;
+  color: var(--ec-muted);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.ec-espace .ec-pr-mag--on {
+  border-color: transparent;
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  font-weight: 600;
+}
+.ec-espace .ec-pr-mag:focus-visible {
+  outline: 3px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+
+/* Un panneau de vue : masqué par `hidden` (un `display` d'auteur ne le contredit pas), fondu court à l'apparition. */
+.ec-espace .ec-pr-panneau[hidden],
+.ec-espace .ec-pr[hidden],
+.ec-espace .ec-pr-attentes[hidden] {
+  display: none;
+}
+.ec-espace .ec-pr-panneau:not([hidden]) {
+  animation: ec-pr-fondu 0.18s var(--ease);
+}
+@keyframes ec-pr-fondu {
+  from {
+    opacity: 0;
+  }
+}
+.ec-espace .ec-pr-attentes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+}
+
+/* « Vos goûts » en lecture : un rappel, une ligne de résumé en tête. */
+.ec-espace .ec-pr-resume {
+  margin: 0;
+  font-size: var(--m-taille-base);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ec-text);
+}
+
+/* La barre du bas : collée au bas du conteneur qui défile (ordinateur) ou de l'écran (téléphone), dernière à l'écran quelle que soit sa place
+   dans le DOM (`order`). Dans le flux : en bout de page elle prend sa place et ne cache rien ; la zone sûre de l'iPhone est dans son décalage. */
+.ec-espace .ec-pr-bar {
+  order: 99;
+  position: sticky;
+  bottom: calc(var(--m-espace-2) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--ec-z-collant);
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+  box-sizing: border-box;
+  padding: var(--m-espace-3) var(--m-espace-4);
+  border: 1px solid var(--ec-line-fort);
+  border-radius: var(--m-rayon-bloc);
+  background: var(--ec-carte-pleine);
+}
+.ec-espace .ec-pr-bar-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-3);
+  min-width: 0;
+}
+.ec-espace .ec-pr-bar-retenu {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-bar-retenu img,
+.ec-espace .ec-pr-bar-vide {
+  flex: none;
+  display: block;
+  width: 30px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 3px;
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-bar-texte {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--m-taille-petit);
+  color: var(--ec-muted);
+}
+.ec-espace .ec-pr-bar-texte strong {
+  font-weight: 600;
+  color: var(--ec-text);
+}
+.ec-espace .ec-pr-bar-ligne .ec-bouton {
+  flex: none;
+  min-height: var(--m-cible-mini);
+}
+.ec-espace .ec-pr-bar .ec-pr-erreur {
+  margin: 0;
+}
+
+/* Téléphone : la barre des vues passe sous la barre du haut (qui colle aussi) ; libellés courts quand la ligne serait trop pleine. */
+@media (max-width: 860px) {
+  .ec-espace .ec-pr-haut {
+    top: calc(var(--ec-barre-h) + var(--ec-barre-marge) + env(safe-area-inset-top, 0px) + var(--m-espace-1));
+  }
+  .ec-espace .ec-pr-seg {
+    max-width: none;
+  }
+}
+@media (max-width: 420px) {
+  .ec-espace .ec-pr-seg > button {
+    padding: 0 var(--m-espace-2);
+  }
+  .ec-espace .ec-pr-seg-long {
+    display: none;
+  }
+  .ec-espace .ec-pr-seg-court {
+    display: inline;
   }
 }

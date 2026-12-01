@@ -893,6 +893,16 @@
   font-size: var(--m-taille-etiquette);
   letter-spacing: 0.08em;
 }
+/* Téléphone : le compte et l'état court ne se serrent plus sur une ligne (chacun se coupait en deux). Le compte
+   d'abord, l'état dessous, en petit. Écrit APRÈS la règle de base de la tête (même spécificité), seulement pour
+   la carte qui porte `.ec-ph-total`. */
+@media (max-width: 520px) {
+  .ec-espace .ec-tdb-carte-tete:has(> .ec-ph-total) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--m-espace-1);
+  }
+}
 .ec-espace .ec-ph-mosaique {
   flex: 1 1 0;
   min-height: 160px;

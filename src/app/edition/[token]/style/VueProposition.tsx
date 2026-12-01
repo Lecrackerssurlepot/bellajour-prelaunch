@@ -3,13 +3,14 @@
 /* La proposition de style, vue et TOUCHÉE par le client (lot 2, tranche 4, 01/12).
 
    - `EncartAttente` : « L'atelier prépare votre proposition », tant que rien n'est publié.
-   - `VueProposition` : l'écran vivant d'UN magazine. La couverture retenue en grand, le titre qui se
-     tape en place (Entrée ou sortie du champ : enregistré ; vide : le titre de l'atelier), les
-     couvertures candidates, l'ambiance (nom, pastilles, échantillon de typographies EN IMAGE) et
-     « Autre style », puis « Le déroulé » en piste Chapitres (les trois pistes de la maquette
-     n'étaient qu'une démonstration : une seule est portée), chaque temps avec sa « Note ». « Valider »
-     n'apparaît qu'une fois tous les temps vus, puis demande de confirmer. Validée, ou en lecture seule
-     (lien d'équipe, appareil inconnu) : le même écran sans aucun geste.
+   - `VueProposition` : l'écran vivant d'UN magazine, en DEUX panneaux d'onglets (la barre « La proposition ·
+     Le déroulé · Vos goûts » vit dans VuesProposition.tsx, la vue courante arrive par `ContexteVues`) :
+     « La proposition » (la couverture retenue en grand, le titre qui se tape en place, les couvertures
+     candidates, l'ambiance et « Autre style ») et « Le déroulé » (les temps en chapitres, chacun avec sa
+     « Note »). Les deux restent MONTÉS : changer d'onglet ne perd ni la file d'envoi ni un titre en cours.
+     Une BARRE DU BAS collée (ce qui est retenu en une ligne, « Valider ») suit toutes les vues ; toucher
+     « Valider » la déplie en confirmation. Aucune condition de lecture : le bouton est toujours là.
+     Validée, ou en lecture seule (lien d'équipe, appareil inconnu) : les mêmes vues sans barre ni geste.
 
    Les mots viennent de `TEXTES_PROPOSITION` ; les règles (ce qu'un geste change, ce qui manque pour
    valider, quand « Autre style » demande une note) de `propositionStyle.ts`, la MÊME que la route
@@ -25,7 +26,7 @@
    écrites ici. Aucune police n'est servie. */
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   TEXTES_PROPOSITION,
   appliquerChoix,
@@ -41,7 +42,7 @@ import {
   type GesteProposition,
 } from "@/lib/collectif/propositionStyle";
 import Fenetre from "../../_composants/Fenetre";
-import { BASE_PAS_A_JOUR } from "../photos/Corbeille";
+import { BASE_PAS_A_JOUR } from "@/lib/collectif/textesBase";
 import type { AmbianceClient, MagazineProposition, PhotoClient, PropositionClient, TempsClient } from "../donneesProposition";
 import "./proposition.css";
 
@@ -54,6 +55,11 @@ type Retour = { statut: number; json: Json };
 type Erreur = { texte: string; rafraichir: boolean; reprise: boolean };
 type Feuille = { genre: "note"; temps: TempsClient } | { genre: "reprise" };
 type Retenu = { ambiance: string | null; couverture: string | null; titre: string };
+
+/** Les trois vues de la page Style quand une proposition est publiée (l'URL porte `?vue=`). */
+export type VueCle = "proposition" | "deroule" | "gouts";
+/** La vue courante et le magazine regardé (`rang`), posés par VuesProposition. Sans fournisseur : tout se montre. */
+export const ContexteVues = createContext<{ vue: VueCle; rang: number | null }>({ vue: "proposition", rang: null });
 
 export function EncartAttente({ nom }: { nom?: string }) {
   const e = encartClient("brouillon");
@@ -94,8 +100,6 @@ function lireErreur(statut: number, json: Json): Erreur {
   if (statut === 422) return faire(json.message ?? "Non enregistré. Rien n'a changé.");
   return faire("Non enregistré. Rien n'a changé.");
 }
-
-const mouvementReduit = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function Pastilles({ couleurs, nom }: { couleurs: readonly string[]; nom: string }) {
   return (
@@ -200,13 +204,11 @@ function Proposition({ token, magazine, p, avecNom, modifiable }: { token: strin
   const [feuille, setFeuille] = useState<Feuille | null>(null);
   const [declencheur, setDeclencheur] = useState<HTMLElement | null>(null);
   const [accuse, setAccuse] = useState<{ ou: string; texte: string } | null>(null);
-  const [vus, setVus] = useState<ReadonlySet<string>>(() => new Set());
   const [confirmer, setConfirmer] = useState(false);
   const [enValidation, setEnValidation] = useState(false);
   const [figee, setFigee] = useState<Retenu | null>(null);
-  const deroule = useRef<HTMLDivElement>(null);
-  const liste = useRef<HTMLOListElement>(null);
-  const sentinelle = useRef<HTMLDivElement>(null);
+  const { vue: vueCourante, rang: rangCourant } = useContext(ContexteVues);
+  const regarde = rangCourant === null || rangCourant === magazine.rang;
 
   const validee = p.etat === "validee" || figee !== null;
   const ecriture = modifiable && !validee;
@@ -220,47 +222,7 @@ function Proposition({ token, magazine, p, avecNom, modifiable }: { token: strin
   const ambiance: AmbianceClient | null = p.ambiances.find((a) => a.cle === vue.ambiance) ?? p.ambiances[0] ?? null;
   const couverture: PhotoClient | null = p.couvertures.find((c) => c.id.toLowerCase() === vue.couverture) ?? null;
   const couleurs = ambiance?.palette?.couleurs ?? [];
-  const toutVu = p.deroule.every((t) => vus.has(t.cle));
   const ligneModule = p.document ?? (validee ? ligneDocumentProposition("validee", ambiance?.nom ?? null) : null);
-
-  /* ───── tous les temps vus : un observateur par temps, et le bas de la liste vaut « tout vu » ───── */
-  useEffect(() => {
-    if (!ecriture) return;
-    const tout = () => setVus(new Set(p.deroule.map((t) => t.cle)));
-    if (typeof IntersectionObserver === "undefined") {
-      /* Pas d'observateur : on ne bloque jamais le bouton. */
-      const id = window.setTimeout(tout, 0);
-      return () => window.clearTimeout(id);
-    }
-    let recu = false;
-    const io = new IntersectionObserver(
-      (entrees) => {
-        recu = true;
-        const ajout: string[] = [];
-        for (const e of entrees) {
-          if (e.target === sentinelle.current) {
-            if (e.isIntersecting || e.boundingClientRect.top < 0) tout();
-            continue;
-          }
-          const cle = (e.target as HTMLElement).dataset.temps;
-          /* Vu : à l'écran, ou déjà passé (au-dessus). */
-          if (cle && (e.isIntersecting || e.boundingClientRect.top < 0)) ajout.push(cle);
-        }
-        if (ajout.length) setVus((v) => (ajout.every((c) => v.has(c)) ? v : new Set([...v, ...ajout])));
-      },
-      { rootMargin: "0px 0px -12% 0px" },
-    );
-    liste.current?.querySelectorAll("[data-temps]").forEach((el) => io.observe(el));
-    if (sentinelle.current) io.observe(sentinelle.current);
-    /* Un onglet figé n'appelle jamais l'observateur : sans réponse, on ne bloque pas. */
-    const filet = window.setTimeout(() => {
-      if (!recu) tout();
-    }, 2500);
-    return () => {
-      io.disconnect();
-      window.clearTimeout(filet);
-    };
-  }, [ecriture, p.deroule]);
 
   /* L'accusé d'envoi s'efface seul. */
   useEffect(() => {
@@ -425,159 +387,158 @@ function Proposition({ token, magazine, p, avecNom, modifiable }: { token: strin
     revenir(lireErreur(rep.statut, rep.json));
   }
 
-  function descendre() {
-    deroule.current?.scrollIntoView({ behavior: mouvementReduit() ? "auto" : "smooth", block: "start" });
-  }
-
   /* ───── l'écran ───── */
 
   const rang = effectif.nbAmbiances > 1 ? TEXTES_PROPOSITION.rangAmbiance(effectif.rangAmbiance, effectif.nbAmbiances) : null;
   const sourceCouv = couverture ? (couverture.moyenne ?? couverture.vignette) : null;
   const candidates = validee ? [] : p.couvertures;
+  const barre = ecriture && regarde;
+  const idPanneau = (v: VueCle) => `ec-pr-pan-${v}-${magazine.rang}`;
 
   return (
-    <section className="ec-pr" aria-label={`${TEXTES_PROPOSITION.etiquette}${avecNom ? `, ${magazine.nom}` : ""}`}>
-      <div className="ec-pr-tete">
-        <p className="ec-gt-eti">
-          {TEXTES_PROPOSITION.etiquette}
-          {avecNom ? ` · ${magazine.nom}` : ""}
-        </p>
-        <span className={validee ? "ec-pr-etat ec-pr-etat--ok" : "ec-pr-etat"}>{validee ? TEXTES_PROPOSITION.documentValidee : TEXTES_PROPOSITION.documentAValider}</span>
-      </div>
-      {validee && ligneModule ? (
-        <p className="ec-note ec-pr-module">
-          {ligneModule.titre} · {ligneModule.sous}
-        </p>
-      ) : null}
-
-      <div className="ec-pr-scene">
-        <div className="ec-pr-couv-grande">
-          {sourceCouv ? (
-            <img src={sourceCouv} alt={TEXTES_PROPOSITION.retenuCouverture} decoding="async" />
-          ) : (
-            <span className="ec-pr-aplat" style={couleurs.length ? { background: `linear-gradient(140deg, ${couleurs.join(", ")})` } : undefined} aria-hidden="true" />
-          )}
+    <>
+      <section
+        className="ec-pr ec-pr-panneau"
+        id={idPanneau("proposition")}
+        role="tabpanel"
+        aria-labelledby="ec-pr-tab-proposition"
+        hidden={!(regarde && vueCourante === "proposition")}
+      >
+        <div className="ec-pr-tete">
+          <p className="ec-gt-eti">
+            {TEXTES_PROPOSITION.etiquette}
+            {avecNom ? ` · ${magazine.nom}` : ""}
+          </p>
+          <span className={validee ? "ec-pr-etat ec-pr-etat--ok" : "ec-pr-etat"}>{validee ? TEXTES_PROPOSITION.documentValidee : TEXTES_PROPOSITION.documentAValider}</span>
         </div>
+        {validee && ligneModule ? (
+          <p className="ec-note ec-pr-module">
+            {ligneModule.titre} · {ligneModule.sous}
+          </p>
+        ) : null}
 
-        <div className="ec-pr-cote">
-          {ecriture ? (
-            <div className="ec-pr-titre-champ">
-              <input
-                className="ec-pr-titre-saisie"
-                type="text"
-                value={saisie ?? effectif.titre}
-                maxLength={TITRE_MAX}
-                autoComplete="off"
-                enterKeyHint="done"
-                aria-label={TEXTES_PROPOSITION.titreAria}
-                onFocus={() => setSaisie((s) => s ?? effectif.titre)}
-                onChange={(e) => setSaisie(e.target.value)}
-                onBlur={validerTitre}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                  if (e.key === "Escape") {
-                    setSaisie(null);
-                    e.currentTarget.blur();
-                  }
-                }}
-              />
-              {saisie !== null ? (
-                <span className="ec-pr-compteur" aria-hidden="true">
-                  {saisie.length}/{TITRE_MAX}
-                </span>
-              ) : null}
-            </div>
-          ) : (
-            <h2 className="ec-gt-titre ec-pr-titre">{vue.titre}</h2>
-          )}
+        <div className="ec-pr-scene">
+          <div className="ec-pr-couv-grande">
+            {sourceCouv ? (
+              <img src={sourceCouv} alt={TEXTES_PROPOSITION.retenuCouverture} decoding="async" />
+            ) : (
+              <span className="ec-pr-aplat" style={couleurs.length ? { background: `linear-gradient(140deg, ${couleurs.join(", ")})` } : undefined} aria-hidden="true" />
+            )}
+          </div>
 
-          {ambiance ? (
-            <div className="ec-pr-ambiance">
-              <div className="ec-pr-ambiance-tete">
-                <strong className="ec-pr-ambiance-nom">{ambiance.nom}</strong>
-                {ecriture ? (
-                  <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={autreStyle}>
-                    {TEXTES_PROPOSITION.autreStyle}
-                    {rang ? <small className="ec-pr-rang">{rang}</small> : null}
-                  </button>
+          <div className="ec-pr-cote">
+            {ecriture ? (
+              <div className="ec-pr-titre-champ">
+                <input
+                  className="ec-pr-titre-saisie"
+                  type="text"
+                  value={saisie ?? effectif.titre}
+                  maxLength={TITRE_MAX}
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  aria-label={TEXTES_PROPOSITION.titreAria}
+                  onFocus={() => setSaisie((s) => s ?? effectif.titre)}
+                  onChange={(e) => setSaisie(e.target.value)}
+                  onBlur={validerTitre}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                    if (e.key === "Escape") {
+                      setSaisie(null);
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
+                {saisie !== null ? (
+                  <span className="ec-pr-compteur" aria-hidden="true">
+                    {saisie.length}/{TITRE_MAX}
+                  </span>
                 ) : null}
               </div>
-              {ambiance.palette ? <Pastilles couleurs={ambiance.palette.couleurs} nom={ambiance.palette.nom} /> : null}
-              {ambiance.typo ? (
-                ambiance.typo.echantillon ? (
-                  <img
-                    className="ec-pr-echantillon"
-                    src={ambiance.typo.echantillon}
-                    srcSet={ambiance.typo.echantillonSrcSet ?? undefined}
-                    sizes={ambiance.typo.echantillonSrcSet ? "(max-width: 860px) 90vw, 360px" : undefined}
-                    alt={`Typographies ${[ambiance.typo.titres, ambiance.typo.texte].filter(Boolean).join(" et ")}`}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ) : (
-                  <span className="ec-pr-aa">
-                    <b aria-hidden="true">Aa</b>
-                    <span>{[ambiance.typo.titres, ambiance.typo.texte].filter(Boolean).join(" et ")}</span>
-                  </span>
-                )
-              ) : null}
-              {accuse?.ou === "reprise" ? (
-                <p className="ec-note ec-pr-accuse" role="status">
-                  {accuse.texte}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+            ) : (
+              <h2 className="ec-gt-titre ec-pr-titre">{vue.titre}</h2>
+            )}
 
-          {candidates.length > 1 ? (
-            <ul className="ec-pr-couvs" aria-label={TEXTES_PROPOSITION.choisirCouverture}>
-              {candidates.map((c, i) => {
-                const choisie = c.id.toLowerCase() === vue.couverture;
-                const image = c.vignette ? <img src={c.vignette} alt="" loading="lazy" decoding="async" /> : <span className="ec-pr-couv-vide" aria-hidden="true" />;
-                return (
-                  <li key={c.id}>
-                    {ecriture ? (
-                      <button
-                        type="button"
-                        className="ec-pr-couv"
-                        aria-pressed={choisie}
-                        aria-label={`${TEXTES_PROPOSITION.choisirCouverture} ${i + 1}`}
-                        onClick={() => dire({ type: "couverture", photo: c.id.toLowerCase() })}
-                      >
-                        {image}
-                      </button>
-                    ) : (
-                      <span className="ec-pr-couv ec-pr-couv--lue" data-choisie={choisie ? "oui" : "non"}>
-                        {image}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
+            {ambiance ? (
+              <div className="ec-pr-ambiance">
+                <div className="ec-pr-ambiance-tete">
+                  <strong className="ec-pr-ambiance-nom">{ambiance.nom}</strong>
+                  {ecriture ? (
+                    <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={autreStyle}>
+                      {TEXTES_PROPOSITION.autreStyle}
+                      {rang ? <small className="ec-pr-rang">{rang}</small> : null}
+                    </button>
+                  ) : null}
+                </div>
+                {ambiance.palette ? <Pastilles couleurs={ambiance.palette.couleurs} nom={ambiance.palette.nom} /> : null}
+                {ambiance.typo ? (
+                  ambiance.typo.echantillon ? (
+                    <img
+                      className="ec-pr-echantillon"
+                      src={ambiance.typo.echantillon}
+                      srcSet={ambiance.typo.echantillonSrcSet ?? undefined}
+                      sizes={ambiance.typo.echantillonSrcSet ? "(max-width: 860px) 90vw, 360px" : undefined}
+                      alt={`Typographies ${[ambiance.typo.titres, ambiance.typo.texte].filter(Boolean).join(" et ")}`}
+                      loading="eager"
+                      decoding="async"
+                    />
+                  ) : (
+                    <span className="ec-pr-aa">
+                      <b aria-hidden="true">Aa</b>
+                      <span>{[ambiance.typo.titres, ambiance.typo.texte].filter(Boolean).join(" et ")}</span>
+                    </span>
+                  )
+                ) : null}
+                {accuse?.ou === "reprise" ? (
+                  <p className="ec-note ec-pr-accuse" role="status">
+                    {accuse.texte}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
-          {erreur ? (
-            <p className="ec-note ec-note--erreur ec-pr-erreur" role="alert">
-              {erreur}
-            </p>
-          ) : null}
-
-          <button type="button" className="ec-pr-suite" onClick={descendre}>
-            <span className="ec-gt-eti">{TEXTES_PROPOSITION.leDeroule}</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 5v14M6 13l6 6 6-6" />
-            </svg>
-          </button>
+            {candidates.length > 1 ? (
+              <ul className="ec-pr-couvs" aria-label={TEXTES_PROPOSITION.choisirCouverture}>
+                {candidates.map((c, i) => {
+                  const choisie = c.id.toLowerCase() === vue.couverture;
+                  const image = c.vignette ? <img src={c.vignette} alt="" loading="lazy" decoding="async" /> : <span className="ec-pr-couv-vide" aria-hidden="true" />;
+                  return (
+                    <li key={c.id}>
+                      {ecriture ? (
+                        <button
+                          type="button"
+                          className="ec-pr-couv"
+                          aria-pressed={choisie}
+                          aria-label={`${TEXTES_PROPOSITION.choisirCouverture} ${i + 1}`}
+                          onClick={() => dire({ type: "couverture", photo: c.id.toLowerCase() })}
+                        >
+                          {image}
+                        </button>
+                      ) : (
+                        <span className="ec-pr-couv ec-pr-couv--lue" data-choisie={choisie ? "oui" : "non"}>
+                          {image}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div className="ec-pr-deroule" ref={deroule}>
+      <section
+        className="ec-pr ec-pr-panneau ec-pr-deroule"
+        id={idPanneau("deroule")}
+        role="tabpanel"
+        aria-labelledby="ec-pr-tab-deroule"
+        hidden={!(regarde && vueCourante === "deroule")}
+      >
         <p className="ec-gt-eti">
           {TEXTES_PROPOSITION.leDeroule} · {TEXTES_PROPOSITION.nTemps(p.deroule.length)}
           {p.pages !== null ? ` · ${p.pages} pages` : ""}
         </p>
-        <ol className="ec-pr-temps" ref={liste}>
+        <ol className="ec-pr-temps">
           {p.deroule.map((t, i) => {
             const points = couleursDuTemps(couleurs, i);
             const idTemps = `${uid}-t${i}`;
@@ -624,11 +585,15 @@ function Proposition({ token, magazine, p, avecNom, modifiable }: { token: strin
             );
           })}
         </ol>
-        <div ref={sentinelle} className="ec-pr-bas" aria-hidden="true" />
-      </div>
+      </section>
 
-      {ecriture && toutVu ? (
-        <div className="ec-pr-valider">
+      {barre ? (
+        <div className="ec-pr-bar" role="region" aria-label={TEXTES_PROPOSITION.valider}>
+          {erreur ? (
+            <p className="ec-note ec-note--erreur ec-pr-erreur" role="alert">
+              {erreur}
+            </p>
+          ) : null}
           {confirmer ? (
             <div className="ec-pr-confirme" role="group" aria-label={TEXTES_PROPOSITION.valider}>
               <div className="ec-pr-confirme-corps">
@@ -656,9 +621,18 @@ function Proposition({ token, magazine, p, avecNom, modifiable }: { token: strin
               </div>
             </div>
           ) : (
-            <button type="button" className="ec-bouton ec-bouton--plein" onClick={demanderValider}>
-              {TEXTES_PROPOSITION.valider}
-            </button>
+            <div className="ec-pr-bar-ligne">
+              <span className="ec-pr-bar-retenu">
+                {couverture?.vignette ? <img src={couverture.vignette} alt="" decoding="async" /> : <span className="ec-pr-bar-vide" aria-hidden="true" />}
+                <span className="ec-pr-bar-texte">
+                  <strong>{vue.titre}</strong>
+                  {ambiance ? ` · ${ambiance.nom}` : ""}
+                </span>
+              </span>
+              <button type="button" className="ec-bouton ec-bouton--plein" onClick={demanderValider}>
+                {TEXTES_PROPOSITION.valider}
+              </button>
+            </div>
           )}
         </div>
       ) : null}
@@ -682,6 +656,6 @@ function Proposition({ token, magazine, p, avecNom, modifiable }: { token: strin
           />
         )
       ) : null}
-    </section>
+    </>
   );
 }

@@ -15,11 +15,38 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReponsePhotosEditionMep } from "@/app/admin/atelier/mise-en-page/typesPhotos";
-import CarteProposition, { BASE_PAS_A_JOUR } from "./CarteProposition";
+import CarteProposition from "./CarteProposition";
+import { BASE_PAS_A_JOUR } from "@/lib/collectif/textesBase";
 import type { PhotosEtat } from "./SelecteurPhotos";
 import type { ReponseProposition, StyleCatalogue } from "./propositionEdition";
+import { libelleMagazine } from "@/lib/collectif/saisie";
 import { TEXTES_PROPOSITION } from "@/lib/collectif/propositionStyle";
 import "../proposition.css";
+
+type Lecture = { statut: number; ok: boolean; json: (Partial<ReponseProposition> & { error?: string }) | null };
+
+/* Les lectures « avec catalogue » en vol, par adresse : deux montages qui se chevauchent (mode strict, remontage de
+   l'onglet, relecture de la page) partagent UNE seule requête. Elle s'efface dès qu'elle a répondu : une relecture
+   après un enregistrement, une publication ou un conflit repart toujours au réseau. */
+const lecturesEnVol = new Map<string, Promise<Lecture>>();
+
+function lireReseau(url: string, partagee: boolean): Promise<Lecture> {
+  const enVol = partagee ? lecturesEnVol.get(url) : undefined;
+  if (enVol) return enVol;
+  const requete = fetch(url, { cache: "no-store" }).then(async (rep) => ({
+    statut: rep.status,
+    ok: rep.ok,
+    json: (await rep.json().catch(() => null)) as Lecture["json"],
+  }));
+  if (partagee) {
+    lecturesEnVol.set(url, requete);
+    const effacer = () => {
+      if (lecturesEnVol.get(url) === requete) lecturesEnVol.delete(url);
+    };
+    requete.then(effacer, effacer);
+  }
+  return requete;
+}
 
 type Etat = { genre: "chargement" } | { genre: "ok"; rep: ReponseProposition } | { genre: "erreur"; texte: string };
 
@@ -34,14 +61,14 @@ export default function PropositionsStyle({ id, paginationPrevue }: { id: string
   const lire = useCallback(
     async (avecCatalogue: boolean): Promise<ReponseProposition | null> => {
       try {
-        const rep = await fetch(avecCatalogue ? `${adresse}?catalogue=1` : adresse, { cache: "no-store" });
-        const json = (await rep.json().catch(() => null)) as (Partial<ReponseProposition> & { error?: string }) | null;
-        if (rep.status === 503) {
+        const rep = await lireReseau(avecCatalogue ? `${adresse}?catalogue=1` : adresse, avecCatalogue);
+        const json = rep.json;
+        if (rep.statut === 503) {
           setEtat({ genre: "erreur", texte: BASE_PAS_A_JOUR });
           return null;
         }
         if (!rep.ok || !json || json.ok !== true || !Array.isArray(json.magazines)) {
-          setEtat({ genre: "erreur", texte: `Les propositions n'ont pas pu se lire (erreur ${rep.status}).` });
+          setEtat({ genre: "erreur", texte: `Les propositions n'ont pas pu se lire (erreur ${rep.statut}).` });
           return null;
         }
         const nouvelle = json as ReponseProposition;
@@ -132,10 +159,12 @@ export default function PropositionsStyle({ id, paginationPrevue }: { id: string
             <span className="eca-carte-tete">
               <h2 className="eca-carte-titre">
                 {TEXTES_PROPOSITION.carteTitre}
-                <span className="eca-prop-mag">
-                  {" "}
-                  · Magazine {m.rang} · {m.nom}
-                </span>
+                {rep.magazines.length > 1 ? (
+                  <span className="eca-prop-mag">
+                    {" "}
+                    · {libelleMagazine(m.rang, m.nom)}
+                  </span>
+                ) : null}
               </h2>
             </span>
             <p className="eca-bandeau" role="note">
@@ -155,6 +184,7 @@ export default function PropositionsStyle({ id, paginationPrevue }: { id: string
           key={m.magazine_id}
           id={id}
           mag={m}
+          nbMagazines={rep.magazines.length}
           etatEdition={rep.etatEdition}
           momentDePublier={rep.momentDePublier}
           catalogue={catalogue}

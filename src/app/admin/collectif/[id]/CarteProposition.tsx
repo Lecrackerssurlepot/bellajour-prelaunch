@@ -31,6 +31,7 @@ import {
   type Densite,
 } from "@/lib/collectif/propositionStyle";
 import type { EtatEdition } from "@/lib/collectif/etats";
+import { libelleMagazine } from "@/lib/collectif/saisie";
 import { formaterInstantParis } from "@/lib/collectif/dates";
 import ChoixCatalogue, { Echantillon, Pastilles, type OptionCatalogue } from "./ChoixCatalogue";
 import SelecteurPhotos, { type PhotosEtat } from "./SelecteurPhotos";
@@ -51,9 +52,7 @@ import {
   type StyleCatalogue,
 } from "./propositionEdition";
 
-/* « Mise à jour en attente » (BASE_PAS_A_JOUR, `edition/[token]/photos/Corbeille.tsx`) : recopiée ici pour ne pas
-   tirer l'écran Photos du client dans l'admin. À tenir égale aux deux endroits. */
-export const BASE_PAS_A_JOUR = "Mise à jour en attente";
+import { BASE_PAS_A_JOUR } from "@/lib/collectif/textesBase";
 const ERREUR_MIGRATION = "migration_proposition_style_absente";
 const PLUS_DE_PUBLICATION = "Plus de publication possible.";
 const A_ENREGISTRER_D_ABORD = "Enregistrer d'abord.";
@@ -74,6 +73,7 @@ const liste = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is s
 export default function CarteProposition({
   id,
   mag,
+  nbMagazines,
   etatEdition,
   momentDePublier,
   catalogue,
@@ -84,6 +84,8 @@ export default function CarteProposition({
 }: {
   id: string;
   mag: MagazineProposition;
+  /** Le nombre de magazines de l'édition : avec un seul, le titre ne le nomme pas. */
+  nbMagazines: number;
   etatEdition: EtatEdition;
   momentDePublier: boolean;
   catalogue: StyleCatalogue[];
@@ -337,10 +339,12 @@ export default function CarteProposition({
       <span className="eca-carte-tete">
         <h2 className="eca-carte-titre" id={`${uid}-titre`}>
           {TEXTES_PROPOSITION.carteTitre}
-          <span className="eca-prop-mag">
-            {" "}
-            · Magazine {mag.rang} · {mag.nom}
-          </span>
+          {nbMagazines > 1 ? (
+            <span className="eca-prop-mag">
+              {" "}
+              · {libelleMagazine(mag.rang, mag.nom)}
+            </span>
+          ) : null}
         </h2>
         <span className={`eca-puce eca-puce--${puce.ton}`}>{puce.texte}</span>
       </span>

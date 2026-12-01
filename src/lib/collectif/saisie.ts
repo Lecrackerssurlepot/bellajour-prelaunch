@@ -75,6 +75,15 @@ export function nomMagazineParDefaut(rang: number): string {
   return `Magazine ${rang}`;
 }
 
+/**
+ * Comment on nomme un magazine dans un titre : « Magazine 2 » quand son nom est celui d'office (ou vide),
+ * « Magazine 2 · Gala » quand l'atelier l'a nommé. Jamais « Magazine 2 · Magazine 2 ».
+ */
+export function libelleMagazine(rang: number, nom: string | null | undefined): string {
+  const n = (nom ?? "").trim();
+  return n === "" || n === nomMagazineParDefaut(rang) ? nomMagazineParDefaut(rang) : `${nomMagazineParDefaut(rang)} · ${n}`;
+}
+
 /** Un nom que l'atelier n'a pas choisi : « Magazine » et un numéro. */
 const NOM_PAR_DEFAUT = /^Magazine \d+$/;
 
