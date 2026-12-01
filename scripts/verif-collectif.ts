@@ -2534,7 +2534,7 @@ titre("— T-152 : les documents s'ouvrent dans la page, on repond a un message 
   ok("reponse : « Répondre » sur la bulle (pour qui ecrit), la citation dans la zone d'ecriture et dans la bulle, un clic y ramene",
     /repondre=\{p\.ecrire \? \(\) => setReponse\(el\.message\) : undefined\}/.test(parler) && /Réponse à \{auteurDe\(e\.reponse, e\.tu\)\}/.test(parler) && /allerAuMessage\(m\.reponseA\.id\)/.test(parler) && /reponseA: e\.reponse\?\.id \?\? null/.test(parler));
   ok("Documents : « Répondre » ouvre la conversation, le document deja cite (pour qui ecrit seulement)",
-    /\?citer=\$\{d\.id\}/.test(lire("src/app/edition/[token]/dossier/ListeDocuments.tsx")) && /peut\(role, 'ecrire_message'\) \? versAtelier : null/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /documents\.some\(\(d\) => d\.id === citer\) \? citer : null/.test(lire("src/app/edition/[token]/atelier/page.tsx")));
+    /\?citer=\$\{d\.id\}/.test(lire("src/app/edition/[token]/dossier/ListeDocuments.tsx")) && /const ecrire = peut\(role, 'ecrire_message'\)/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /versAtelier=\{ecrire \? versAtelier : null\}/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /documents\.some\(\(d\) => d\.id === citer\) \? citer : null/.test(lire("src/app/edition/[token]/atelier/page.tsx")));
 }
 
 titre("— 15/10 : Porcelaine le jour, Charbon la nuit, du verre et des arrondis —");
@@ -2625,20 +2625,20 @@ titre("— T-152 : l'atelier, un seul logiciel (barre commune, boite de receptio
       /\.ec-espace \.ec-coquille::before \{[^}]*right: -200px;[^}]*top: -260px;/.test(css) && /\[data-ec-mode="jour"\] \.ec-coquille::before \{[^}]*left: -160px;/.test(css));
     ok("maquettes : jour | nuit en deux boutons (soleil et lune), le mode en cours eclaire",
       /className="ec-mode-choix" role="group"/.test(lire("src/app/edition/[token]/Coquille.tsx")) && (lire("src/app/edition/[token]/Coquille.tsx").match(/className="ec-mode" aria-pressed=/g) ?? []).length === 2);
-    ok("tableau de bord : deux colonnes (1 et 1,08), « À envoyer » sous le style et le message sous les photos, DANS la grille",
-      /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.08fr\);\s*grid-template-rows: minmax\(0, 1fr\) auto;/.test(tab)
+    ok("tableau de bord (30/11, retour de Mathias) : les photos en grand a gauche, le style a droite (1,7 et 1), « À envoyer » et le message DANS la grille",
+      /grid-template-columns: minmax\(0, 1\.7fr\) minmax\(0, 1fr\);/.test(tab) && tdb.indexOf("<CartePhotos") < tdb.indexOf("<CarteStyle ") && tdb.indexOf("<CartePhotos") > tdb.indexOf('className="ec-tdb-grille"')
       && tdb.indexOf("<LigneContenus") > tdb.indexOf('className="ec-tdb-grille"') && tdb.indexOf('className="ec-tdb-message"') < tdb.indexOf("</div>\n      </div>\n    </section>"));
     ok("tableau de bord : l'encart Style dit « Fait » quand tout est valide, l'eventail Lisbonne / Aussie / Côte d'Azur (couvertures de Bellajour, jamais celles d'essai), une tuile par magazine et « Modifier »",
       /className="ec-tdb-fait"/.test(tdb) && /\{ nom: 'lisbonne', place: 'gauche' \},\s*\{ nom: 'aussie', place: 'droite' \},\s*\{ nom: 'cote-azur', place: 'centre' \},/.test(tdb) && /\/images\/v2\/accueil\/couverture-\$\{c\.nom\}-360\.webp/.test(tdb) && !/styleCouverture|tableau\.eventail/.test(tdb) && /className=\{reste \? 'ec-tdb-tuile ec-tdb-tuile--a-faire' : 'ec-tdb-tuile'\}/.test(tdb) && /\{ecrire \? 'Modifier' : 'Voir'\}/.test(tdb));
-    ok("tableau de bord : une vignette par dossier et son nombre, plus de point ni de fleche",
-      /className="ec-tdb-dossier-couv"/.test(carte) && !/ec-tdb-chevron|ec-tdb-point/.test(carte) && /couvertureDe\(groupes, d\.cle, edition\.responsable_nom\)/.test(lire("src/app/edition/[token]/donnees.ts"))
+    ok("tableau de bord (01/12) : une pastille par dossier et son nombre, plus de point ni de fleche",
+      /className="ec-ph-pastille"/.test(carte) && /className="ec-ph-pastille-n"/.test(carte) && !/ec-tdb-chevron|ec-tdb-point/.test(carte) && /couvertureDe\(groupes, d\.cle, edition\.responsable_nom\)/.test(lire("src/app/edition/[token]/donnees.ts"))
         && /dansLeDossier\(g, cle, responsable\)/.test(lire("src/lib/collectif/resumePhotos.ts")));
     const fen = lire("src/app/edition/_composants/Fenetre.tsx");
     ok("fenetres : toujours ouvertes dans la colonne de contenu (portail), jamais prisonnieres d'un panneau de verre",
       /document\.querySelector\("\.ec-contenu"\)/.test(fen) && /createPortal\(fenetre, hote\)/.test(fen) && /useSyncExternalStore\(rien, \(\) => true, \(\) => false\)/.test(fen));
-    ok("tableau de bord : a partir de TROIS contenus, « À envoyer » prend toute la largeur et le message passe dessous (regle de Mathias)",
+    ok("tableau de bord (30/11) : « À envoyer » et le message prennent TOUJOURS toute la largeur, sous les deux encarts (la regle des trois contenus du 15/10 devient le cas general)",
       /const LIGNE_LONGUE = 3;/.test(lire("src/app/edition/[token]/LigneContenus.tsx")) && /contenus\.length >= LIGNE_LONGUE/.test(lire("src/app/edition/[token]/LigneContenus.tsx"))
-      && /\.ec-tdb-grille > \.ec-tdb-ligne--longue,\s*\.ec-espace \.ec-tdb-grille > \.ec-tdb-ligne--longue \+ \.ec-tdb-message \{\s*grid-column: 1 \/ -1;/.test(tab));
+      && /\.ec-tdb-grille > \.ec-tdb-ligne,\s*\.ec-espace \.ec-tdb-grille > \.ec-tdb-message \{[^}]*grid-column: 1 \/ -1;/.test(tab));
     ok("Photos : la colonne de listes DANS le panneau de verre ; la grille est rangée par jour (plus de « Dernières arrivées »)",
       col.indexOf('aria-label="Regarder les photos"') > col.indexOf('"ec-ph-panneau') && !/Dernières arrivées/.test(lirePagePhotosCode()));
   }
@@ -6968,7 +6968,7 @@ async function verifPhotosW2() {
     /body: JSON\.stringify\(\{ token: p\.token, photoIds: lot, preselection \}\)/.test(collecte) && !/unaUne|photoId: id\b/.test(collecte) && /const lots = enLots\(ids\);/.test(collecte) && FiltresPhotos.LOT_ECRITURE === 500 && /"\/api\/collectif\/photos\/corbeille", \{ method: "POST", headers: \{ "content-type": "application\/json" \}, body: JSON\.stringify\(\{ token: p\.token, action, photoIds: lot \}\) \}\)/.test(collecte)
       && /annuler: \(\) => void annulerSuppression\(faites, retrait, v0\)/.test(collecte) && /issue = await ecrireCorbeille\("restaurer", ids\);/.test(collecte) && /issue = await ecrireCorbeille\("supprimer", ids\);/.test(collecte));
   ok("le lien d'équipe ne voit ni Supprimer, ni la corbeille, ni un geste sur une personne : `p.ecrire` partout, la route lui répond 403",
-    /onSupprimer=\{p\.ecrire \? \(\) => void mettreALaCorbeille\(\[photoAgrandie\.id\]\) : undefined\}/.test(collecte) && /voirCorbeille=\{p\.ecrire\}/.test(collecte) && /\{l\.voirCorbeille \? \(/.test(listesTsx)
+    /onSupprimer=\{p\.ecrire \? \(\) => void mettreALaCorbeille\(\[photoAgrandie\.id\]\) : undefined\}/.test(collecte) && /voirCorbeille=\{p\.ecrire\}/.test(collecte) && /\{l\.voirCorbeille && f\.corbeille \? \(/.test(listesTsx)
       && /return d\.corbeille && !p\.ecrire \? FILTRES_VIDES : d;/.test(collecte) && /const nf = nf0\.corbeille && !p\.ecrire \? \{ \.\.\.nf0, corbeille: false \} : nf0;/.test(collecte) && /if \(occupe \|\| !ids\.length \|\| !p\.ecrire\) return;/.test(collecte)
       && /\{f\.ecrire && p \? \(\s*<div className="ec-pe-gestes">/.test(personneTsx) && /const propositions = f\.ecrire && !ignorees/.test(personneTsx) && peut("equipe", "gerer_corbeille") === false && peut("equipe", "gerer_personnes") === false);
   ok("sans la migration 20261023 (503 `migration_personnes_absente`) : l'écran dit « Mise à jour en attente », jamais le message brut de la route (il nomme le fichier SQL)",
@@ -7413,7 +7413,7 @@ async function verifRetention30() {
     ok("le bon a tirer de l'espace : la phrase AVANT de signer la moindre page", /const batEfface = phraseBatEfface\(edition\.photos_supprimees_le\)\s*if \(batEfface\) return <Verrou titre="Bon à tirer" raison=\{batEfface\} \/>/.test(bat) && bat.indexOf("phraseBatEfface(") < bat.indexOf("chargerBat("));
     const carte = code("src/app/edition/[token]/CartePhotos.tsx");
     ok("le tableau de bord : la phrase a la place des dossiers et de la mosaique",
-      /effacees=\{phrasePhotosEffacees\(edition\.photos_supprimees_le\)\}/.test(code("src/app/edition/[token]/page.tsx")) && /\{p\.effacees \? \(\s*<p className="ec-texte ec-tdb-effacees">\{p\.effacees\}\.<\/p>\s*\) : \(/.test(carte) && /p\.mosaique\.length && !p\.effacees/.test(carte));
+      /effacees=\{phrasePhotosEffacees\(edition\.photos_supprimees_le\)\}/.test(code("src/app/edition/[token]/page.tsx")) && /\{p\.effacees \? \(\s*<p className="ec-texte ec-tdb-effacees">\{p\.effacees\}\.<\/p>\s*\) : \(\s*<>\s*\{p\.mosaique\.length \? \(/.test(carte));
     for (const [f, avant] of [["src/app/api/collectif/photos/route.ts", "makeSupabase()"], ["src/app/api/collectif/depot/album/route.ts", "makeSupabase()"], ["src/app/api/admin/collectif/editions/[id]/lot/route.ts", "lireHorsCorbeille("]] as const) {
       const c = code(f);
       ok(`${f.replace("src/app/api/", "")} : 410 \`photos_effacees\` avec la phrase, avant de lire ou signer une photo`,
@@ -7905,8 +7905,8 @@ async function verifFinCollecte() {
     ok("terminée : « Déposer des photos » reste ÉTEINT à l'ordinateur (disabled, avec la raison : title et aria-describedby sur la ligne d'état) ; au téléphone le « + » disparaît (planche 9, vue 11D : « rien ne s'ajoute plus ») ; le tableau de bord les MASQUE (28/10 : rien d'éteint, le serveur refuse tout dépôt après la clôture)",
       (fin.match(/disabled title=\{RAISON_COLLECTE_TERMINEE\} aria-describedby=\{ID_LIGNE_FIN\}/g) ?? []).length === 1 && /Déposer des photos/.test(fin) && !/ec-ph-plus/.test(fin) && !/ec-ph-fab/.test(fin) && !/Créer un lien/.test(fin) && !/<ActionsFinCollecte[^>]*variante="tel"/.test(collecte)
         && !/disabled title=\{RAISON_COLLECTE_TERMINEE\}/.test(carte) && (carte.match(/Inviter quelqu&apos;un/g) ?? []).length === 1);
-    ok("la ligne d'état s'affiche quand la collecte est terminée : complète sur le tableau de bord ET à l'ordinateur, avec la date de la clôture ; au téléphone une pastille calme « Collecte terminée le 15 novembre » (planche 9, vue 11D) ; l'oubli seulement pour le responsable, tant que l'atelier peut rouvrir",
-      /\{!ouverte \? <LigneFinCollecte id=\{ID_LIGNE_FIN\} le=\{termineLe\} tu=\{p\.tu\} oubli=\{\(p\.oubli \|\| fin === "fait"\) && p\.terminer\} \/> : null\}/.test(carte)
+    ok("la ligne d'état s'affiche quand la collecte est terminée : courte sur le tableau de bord (01/12 : la date à droite, l'oubli en note), complète à l'ordinateur, avec la date de la clôture ; au téléphone une pastille calme « Collecte terminée le 15 novembre » (planche 9, vue 11D) ; l'oubli seulement pour le responsable, tant que l'atelier peut rouvrir",
+      !/LigneFinCollecte/.test(carte) && /const etatCourt = !ouverte \? pastilleCollecteTerminee\(termineLe\) : p\.statut;/.test(carte) && /\{\(p\.oubli \|\| fin === "fait"\) && p\.terminer \? ` \$\{ligneOubli\(p\.tu\)\}` : ""\}/.test(carte)
         && /\{!p\.ouverte \? <LigneFinCollecte id=\{ID_LIGNE_FIN\} le=\{p\.fin\.le\} tu=\{p\.tu\} oubli=\{p\.fin\.terminer && p\.fin\.oubli\} className="ec-ph-ordi" \/> : null\}/.test(collecte)
         && /<p className="ec-s-banniere ec-ph-tel" role="status">[\s\S]{0,160}\{pastilleCollecteTerminee\(p\.fin\.le\)\}/.test(collecte)
         && /termineLe=\{ouverte \? null : edition\.cloture_le\}/.test(tableau) && /oubli=\{etat === 'composition'\}/.test(tableau) && /le: ouverte \? null : edition\.cloture_le/.test(pagePhotos));
@@ -8116,7 +8116,7 @@ async function verifTempsReel() {
   const carte = sansComm(lire("src/app/edition/[token]/CartePhotos.tsx"));
   ok("tableau de bord : le NOMBRE et les participants viennent du sondage (la page du serveur ne repeint pas toujours) ; l'encart passe de « Lien envoyé » aux photos sans attendre la relecture",
     /const enRetard = enDirect !== null && enDirect\.photos !== p\.photos;/.test(carte) && /const etat = photos > 0 \? "photos" :/.test(carte) && /corpsSondagePhotos\(p\.token, null, photos\)/.test(carte)
-    && /<strong>\{photos\.toLocaleString\("fr-FR"\)\}<\/strong>/.test(carte) && !/enDirect \?\? p\.photos/.test(carte) && /router\.refresh\(\)/.test(carte));
+    && /<strong>\s*\{photos\.toLocaleString\("fr-FR"\)\} photo\{photos > 1 \? "s" : ""\}\s*<\/strong>/.test(carte) && !/enDirect \?\? p\.photos/.test(carte) && /router\.refresh\(\)/.test(carte));
 
   titre("— 21/10 : le tiroir du menu se ferme à chaque navigation —");
   const coq = sansComm(lire("src/app/edition/[token]/Coquille.tsx"));
@@ -9072,9 +9072,9 @@ async function verifPhotosSimples() {
   const simple = sansCom(lire(`${D}/simple.css`));
   const photosCss = sansCom(lire(`${D}/photos.css`));
   const regle = (css: string, sel: string) => new RegExp(`(?:^|\\n)\\s*${sel} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
-  ok("l'intertitre d'un jour COLLE sous la barre du haut (`position: sticky`, la couche `--ec-z-collant`, au téléphone sous la barre : son jeton, son écart et la zone sûre) ; aucun écouteur de défilement ni bibliothèque",
-    /position: sticky;/.test(regle(simple, "\\.ec-espace \\.ec-s-jour")) && /z-index: var\(--ec-z-collant\);/.test(regle(simple, "\\.ec-espace \\.ec-s-jour")) && /top: calc\(var\(--ec-barre-marge\) \+ env\(safe-area-inset-top, 0px\) \+ var\(--ec-barre-h\) \+ 6px\);/.test(simple)
-      && !/addEventListener\("scroll"|onScroll/.test(codeSeul(`${D}/Grille.tsx`)) && /<h2 className="ec-s-jour">/.test(lire(`${D}/Grille.tsx`)));
+  ok("l'intertitre d'un jour est une ligne d'étiquette DISCRÈTE qui défile avec la grille (30/11, retour de Mathias : « les barres de jour, pas très beau ») : ni collé, ni fond ; aucun écouteur de défilement ni bibliothèque",
+    /position: static;/.test(regle(simple, "\\.ec-espace \\.ec-s-jour")) && /text-transform: uppercase;/.test(regle(simple, "\\.ec-espace \\.ec-s-jour")) && !/backdrop-filter|background:/.test(regle(simple, "\\.ec-espace \\.ec-s-jour"))
+      && !/addEventListener\("scroll"|onScroll/.test(codeSeul(`${D}/Grille.tsx`)) && /<div className="ec-s-jour">\s*<h2 className="ec-s-jour-titre">/.test(lire(`${D}/Grille.tsx`)));
   ok("l'ordre : « Par jour » est LA vue de la grille (la route rend `jour` pour toute grille, `TRI_JOUR` les jours les plus récents en haut) ; plus de choix de jour ni de « Plus récentes d'abord » dans l'écran",
     ["tout", "lien:x", "qui:léa", "liens"].every((d) => F.requeteDe({ ...F.FILTRES_VIDES, dossier: d.startsWith("lien") ? null : d === "liens" ? null : d === "tout" ? null : d, lien: d.startsWith("lien") ? d : null }).vue === "jour")
       && !("jour" in F.FILTRES_VIDES) && !("ordre" in F.FILTRES_VIDES));

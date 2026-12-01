@@ -1,17 +1,22 @@
 /* Parler à l'atelier (révision §14.5) — tout sous `.ec-espace`.
-   Rien ne défile : l'en-tête, puis le corps en deux colonnes. À gauche, le
-   fil (il défile chez lui) et la zone d'écriture fixe en bas ; à droite
-   (320 px), le rendez-vous et « Vos demandes ». */
+   Rien ne défile : l'en-tête, puis le corps en UNE colonne centrée (lecture
+   confortable). Une bande fine au-dessus porte le rendez-vous et « Vos
+   demandes » quand il y en a ; puis le fil (il défile chez lui) et la zone
+   d'écriture fixe en bas. */
 
 /* 15/10 : deux panneaux de verre qui flottent, plus de traits entre eux. */
 .ec-espace .ec-parler-corps {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: var(--m-espace-4);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  gap: var(--m-espace-3);
 }
 .ec-espace .ec-parler-colonne {
+  flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -349,7 +354,11 @@
   backdrop-filter: blur(24px);
   box-shadow: none;
 }
-.ec-espace .ec-parler-menu button {
+.ec-espace .ec-parler-menu button,
+.ec-espace .ec-parler-menu a {
+  min-height: var(--m-cible-mini);
+  box-sizing: border-box;
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: var(--m-espace-3);
@@ -364,7 +373,9 @@
   cursor: pointer;
 }
 .ec-espace .ec-parler-menu button:hover,
-.ec-espace .ec-parler-menu button:focus-visible {
+.ec-espace .ec-parler-menu button:focus-visible,
+.ec-espace .ec-parler-menu a:hover,
+.ec-espace .ec-parler-menu a:focus-visible {
   background: rgba(var(--ec-fg-rgb), 0.06);
 }
 .ec-espace .ec-parler-menu button svg {
@@ -383,6 +394,11 @@
   padding: var(--m-espace-3) var(--m-espace-3) var(--m-espace-2);
   border-top: 1px solid var(--ec-line);
 }
+.ec-espace .ec-parler-menu-filet {
+  flex: none;
+  margin: var(--m-espace-1) 0;
+  border-top: 1px solid var(--ec-line);
+}
 .ec-espace .ec-parler-menu-vide {
   padding: var(--m-espace-1) var(--m-espace-3) var(--m-espace-2);
 }
@@ -396,13 +412,13 @@
   padding: var(--m-espace-4) var(--m-espace-6) var(--m-espace-5);
 }
 
-/* La colonne de droite. */
-.ec-espace .ec-parler-cote {
-  min-height: 0;
+/* La bande au-dessus du fil : rendez-vous et demandes, compacts. */
+.ec-espace .ec-parler-bande {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: var(--m-espace-4);
-  padding: var(--m-espace-5) var(--m-espace-5);
+  gap: var(--m-espace-2);
+  padding: var(--m-espace-3) var(--m-espace-4);
   border: 1px solid var(--ec-carte-bord);
   border-radius: var(--ec-r-panneau);
   background: var(--ec-carte);
@@ -414,18 +430,17 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--m-espace-3);
+  gap: var(--m-espace-2);
 }
 .ec-espace .ec-parler-bloc--filet {
-  padding: var(--m-espace-4);
-  border-radius: var(--m-rayon-bloc);
-  background: var(--ec-surface);
+  padding-top: var(--m-espace-2);
+  border-top: 1px solid var(--ec-carte-bord);
+  align-self: stretch;
 }
 .ec-espace .ec-parler-cote-titre {
-  font-family: var(--m-police-titre-famille);
-  font-weight: 400;
-  font-size: var(--m-taille-h3);
-  line-height: 1.1;
+  font-weight: 500;
+  font-size: var(--m-taille-petit);
+  line-height: 1.3;
 }
 .ec-espace .ec-parler-demandes {
   list-style: none;
@@ -434,32 +449,51 @@
   align-self: stretch;
   display: flex;
   flex-direction: column;
-  gap: var(--m-espace-3);
+  gap: var(--m-espace-2);
 }
 .ec-espace .ec-parler-demandes li {
   display: flex;
-  flex-direction: column;
-  gap: var(--m-espace-1);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--m-espace-1) var(--m-espace-3);
   font-size: var(--m-taille-petit);
   overflow-wrap: anywhere;
 }
 .ec-espace .ec-parler-demandes li > span:last-child {
   font-size: var(--m-taille-etiquette);
 }
+.ec-espace .ec-parler-plie {
+  align-self: stretch;
+}
+.ec-espace .ec-parler-plie summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: var(--m-taille-petit);
+}
 .ec-espace .ec-parler-pied {
-  margin: auto 0 0;
+  flex: none;
+  margin: 0;
+  padding: var(--m-espace-2) var(--m-espace-6) 0;
+  text-align: center;
+  font-size: var(--m-taille-etiquette);
 }
 
-/* Les rendez-vous (D23) : à droite, et en carte dans le fil. */
+/* Les rendez-vous (D23) : une ligne dans la bande, et en carte dans le fil. */
 .ec-espace .ec-parler-rdv {
   align-self: stretch;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--m-espace-2);
-  padding: var(--m-espace-4) var(--m-espace-4);
-  border-radius: var(--m-rayon-bloc);
-  background: var(--ec-surface);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-espace-1) var(--m-espace-4);
+}
+.ec-espace .ec-parler-bande .ec-lien-discret {
+  min-height: 44px;
+  padding-inline: var(--m-espace-2);
+}
+.ec-espace .ec-parler-bande .ec-bouton--petit {
+  min-height: 44px;
 }
 .ec-espace .ec-parler-rdv-gestes {
   display: flex;
@@ -599,7 +633,11 @@
   .ec-espace .ec-parler-lecture {
     padding: var(--m-espace-4) var(--m-espace-4);
   }
-  .ec-espace .ec-parler-cote {
-    padding: var(--m-espace-5) var(--m-espace-4) var(--m-espace-5);
+  .ec-espace .ec-parler-bande {
+    padding: var(--m-espace-2) var(--m-espace-3);
+    border-radius: var(--ec-r-carte);
+  }
+  .ec-espace .ec-parler-pied {
+    padding: var(--m-espace-2) var(--m-espace-4) 0;
   }
 }

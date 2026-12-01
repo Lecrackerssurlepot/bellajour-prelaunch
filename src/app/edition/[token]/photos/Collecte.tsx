@@ -174,6 +174,22 @@ const Points = ({ taille = 22 }: { taille?: number }) => (
   </svg>
 );
 
+/* Le bouton de taille des vignettes (30/11) : la grille serrée 3×3 quand elle est large, 2×2 quand elle est déjà serrée. */
+const IconeTaille = ({ serre }: { serre: boolean }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+    {serre ? (
+      <>
+        <rect x="3" y="3" width="6" height="6" rx="1.2" />
+        <rect x="11" y="3" width="6" height="6" rx="1.2" />
+        <rect x="3" y="11" width="6" height="6" rx="1.2" />
+        <rect x="11" y="11" width="6" height="6" rx="1.2" />
+      </>
+    ) : (
+      [3, 8, 13].flatMap((y) => [3, 8, 13].map((x) => <rect key={`${x}-${y}`} x={x} y={y} width="4" height="4" rx=".9" />))
+    )}
+  </svg>
+);
+
 /**
  * La fin de collecte se montre AU CLIC (21/10) : « Terminer la collecte » rend l'écran fermé tout de
  * suite (les boutons de dépôt s'éteignent, la ligne d'état dit quand), sans attendre que la relecture
@@ -250,6 +266,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const [preferees, setPreferees] = useState<Choix | null>(null);
   const menuHaut = useMenuLien();
   const [copie, setCopie] = useState(false);
+  /* Le bouton de taille (30/11) : vignettes resserrées ou non. Un état d'affichage local, jamais gardé. */
+  const [serre, setSerre] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
   const zone = useRef<HTMLDivElement>(null);
   const version = useRef(0);
@@ -1066,6 +1084,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
             ? nomOuvert
             : "Toutes les photos";
   const filtree = Boolean(f.lien || f.personnes.length || f.dossier || f.favoris);
+  /* « Favoris » n'est proposé que s'il y en a au moins un, ou si on est déjà dans cette vue (30/11) : sans favori, le choix n'est qu'une vue vide. */
+  const voirFavoris = (compteurs?.selection ?? 0) > 0 || f.favoris;
   const note = albums
     ? ""
     : f.mode === "liens" && ouvertNoeud && !dossierNoeud
@@ -1184,12 +1204,15 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       nomPersonne={nomPersonne}
       corbeille={stats?.corbeille ?? null}
       voirCorbeille={p.ecrire}
+      voirFavoris={voirFavoris}
       basculerPersonne={(cle) => appliquer({ ...avecPersonne(f, cle), mode: "tout", lien: null, dossier: null })}
       personnesDuLien={lienDePastilles ? personnesDuLien : null}
       choisiesDuLien={nomsChoisis}
       basculerDuLien={basculerPastille}
       toutLeMondeDuLien={() => setChoixPastilles({ lien: f.lien, cles: new Set() })}
       dossiers={glisser}
+      fin={!vide && !albums && !f.corbeille ? boutonTaille("ec-bouton ec-bouton--clair ec-ph-zoom") : null}
+      dessous={actifsOrdi}
     />
   );
   /** Cocher, ou décocher, la pastille d'une personne d'un lien (la grille se filtre dans le navigateur). */
@@ -1410,6 +1433,31 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
     </>
   );
 
+  /* Le bouton de taille : le MÊME geste à l'ordinateur (dans les outils de la zone) et au téléphone (à côté de « Personnes »). */
+  const boutonTaille = (classe: string) => (
+    <button type="button" className={classe} aria-label="Photos plus petites" aria-pressed={serre} onClick={() => setSerre((x) => !x)}>
+      <IconeTaille serre={serre} />
+    </button>
+  );
+  /* Un lien ouvert, collecte ouverte : « Partager » et « QR code » se voient sans menu, au téléphone comme à l'ordinateur (30/11). */
+  const partageTel = partageable && !cocherActif && !prefereesActif ? (
+    <div className="ec-ph-partage ec-ph-tel">
+      <button type="button" className="ec-bouton ec-bouton--petit" onClick={() => void copierMessageDuLien()}>
+        {peutPartager ? "Partager" : copie ? "Copié" : "Copier le message"}
+      </button>
+      <button
+        type="button"
+        className="ec-bouton ec-bouton--clair ec-bouton--petit"
+        onClick={() => {
+          const l = lienPartage();
+          if (l) setGrandQr(l);
+        }}
+      >
+        QR code
+      </button>
+    </div>
+  ) : null;
+
   /* ─────────────────────────────── le rendu ─────────────────────────────── */
   const telLienOuvert = f.mode === "liens" && ouvertNoeud && !f.corbeille;
   /* Téléphone : la corbeille et « Choisir d'abord mes préférées » ont leur propre titre ; l'en-tête ordinaire et la barre se taisent. */
@@ -1473,6 +1521,34 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       </span>
     </p>
   ) : null;
+  /* Les filtres actifs, avec leur croix (ordinateur), sous la barre : le lien, Favoris, le dossier, les personnes (de « Toutes » ou d'un lien ouvert). Chaque pastille se retire d'un toucher. */
+  const croix = (nom: string, retirer: () => void) => (
+    <span key={nom} className="ec-ph-puce">
+      {nom}
+      <button type="button" aria-label={`Retirer le filtre « ${nom} »`} onClick={retirer}>
+        <Trace d={TRACE.fermer} taille={12} epais={2.4} />
+      </button>
+    </span>
+  );
+  const lienActif = f.mode === "tout" && f.lien && ouvertNoeud ? nomOuvert : null;
+  const chipsPersonnesDuLien = personnesDuLien.filter((x) => nomsChoisis.has(x.cle));
+  const actifsOrdi =
+    !vide && ((f.mode === "tout" && filtree) || chipsPersonnesDuLien.length) ? (
+      <div className="ec-ph-actifs ec-ph-ordi">
+        {lienActif ? croix(lienActif, () => appliquer({ ...f, lien: null, dossier: null })) : null}
+        {f.mode === "tout" && f.favoris && !f.personnes.length ? croix("Favoris", () => appliquer({ ...f, favoris: false })) : null}
+        {f.mode === "tout" && f.dossier && dossierNoeud ? croix(dossierNoeud.nom, () => appliquer({ ...f, dossier: null })) : null}
+        {f.mode === "tout"
+          ? f.personnes.map((cle) => {
+              const n = arbre ? noeudDe(arbre, cle) : undefined;
+              const nom = n ? nomPersonne(n) : cle.slice(4);
+              return croix(nom, () => appliquer({ ...f, personnes: f.personnes.filter((c) => c !== cle) }));
+            })
+          : null}
+        {chipsPersonnesDuLien.map((x) => croix(x.nom, () => basculerPastille(x.cle)))}
+      </div>
+    ) : null;
+
   const puces =
     f.personnes.length && grilleVisible ? (
       <div className="ec-s-puces" role="group" aria-label="Personnes choisies">
@@ -1540,9 +1616,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
         {!cocherActif && !prefereesActif && !f.corbeille && entreesHaut.length ? boutonPlus : null}
       </EnTeteEcran>
 
-      {/* La collecte est terminée : la page le DIT, sous le titre, pour tous les rôles (21/10). */}
-      {!p.ouverte ? <LigneFinCollecte id={ID_LIGNE_FIN} le={p.fin.le} tu={p.tu} oubli={p.fin.terminer && p.fin.oubli} className="ec-ph-ordi" /> : null}
-
       {erreur && !supprimer && !modifier ? (
         <p className="ec-note ec-note--erreur ec-ph-erreur" role="alert">
           {erreur}
@@ -1574,21 +1647,25 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       ) : null}
       {puces && !prefereesActif ? <div className="ec-ph-tel">{puces}</div> : null}
 
-      {stats && !f.corbeille ? (
-        <div className="ec-ph-chiffres ec-ph-ordi">
-          <span className="ec-ph-chiffre">
-            <strong>{nombre(stats.photos)}</strong> photo{stats.photos > 1 ? "s" : ""} · <strong>{nombre(stats.personnes)}</strong> personne{stats.personnes > 1 ? "s" : ""}
-          </span>
-          {stats.enCours ? <span className="ec-ph-chiffre ec-ph-chiffre--cours">{nombre(stats.enCours)} en cours</span> : null}
+      {/* UNE ligne discrète (1er/12) : les chiffres et l'état de la collecte. Terminée, la page le DIT toujours, pour tous les rôles (21/10) : la date, « Un oubli ? », rien ne se perd. */}
+      {(stats && !f.corbeille) || !p.ouverte ? (
+        <div className="ec-ph-chiffres ec-ph-ligne ec-ph-ordi">
+          {stats && !f.corbeille ? (
+            <span className="ec-ph-chiffre">
+              <strong>{nombre(stats.photos)}</strong> photo{stats.photos > 1 ? "s" : ""} · <strong>{nombre(stats.personnes)}</strong> personne{stats.personnes > 1 ? "s" : ""}
+            </span>
+          ) : null}
+          {stats?.enCours && !f.corbeille ? <span className="ec-ph-chiffre ec-ph-chiffre--cours">{nombre(stats.enCours)} en cours</span> : null}
+          {!p.ouverte ? <LigneFinCollecte id={ID_LIGNE_FIN} le={p.fin.le} tu={p.tu} oubli={p.fin.terminer && p.fin.oubli} className="ec-ph-ordi" /> : null}
           {/* Ordinateur : « Nouveau lien », LE bouton, à côté des chiffres (la tuile et la ligne de la colonne n'existent plus ici). */}
-          {p.ecrire && p.ouverte ? (
+          {stats && !f.corbeille && p.ecrire && p.ouverte ? (
             <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit ec-ph-nouveau" onClick={() => setCreerLien("")}>
               <Trace d={TRACE.plus} taille={16} epais={2.2} />
               Nouveau lien
             </button>
           ) : null}
           <span className="ec-ph-chiffres-fin">
-            {p.cloture && p.ouverte ? <span className="ec-note">Clôture le {p.cloture}</span> : null}
+            {stats && !f.corbeille && p.cloture && p.ouverte ? <span className="ec-note">Clôture le {p.cloture}</span> : null}
           </span>
         </div>
       ) : null}
@@ -1678,40 +1755,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                 </div>
               ) : null}
 
-              {/* Les personnes et le lien choisis, avec leur croix (ordinateur) : pas de « Tout effacer », chaque puce se retire d'un toucher. */}
-              {f.mode === "tout" && filtree && !vide ? (
-                <div className="ec-ph-actifs ec-ph-ordi">
-                  {f.favoris && !f.personnes.length ? (
-                    <span className="ec-ph-puce">
-                      Favoris
-                      <button type="button" aria-label="Retirer le filtre « Favoris »" onClick={() => appliquer({ ...f, favoris: false })}>
-                        <Trace d={TRACE.fermer} taille={12} epais={2.4} />
-                      </button>
-                    </span>
-                  ) : null}
-                  {f.dossier && dossierNoeud ? (
-                    <span className="ec-ph-puce">
-                      {dossierNoeud.nom}
-                      <button type="button" aria-label={`Retirer le filtre « ${dossierNoeud.nom} »`} onClick={() => appliquer({ ...f, dossier: null })}>
-                        <Trace d={TRACE.fermer} taille={12} epais={2.4} />
-                      </button>
-                    </span>
-                  ) : null}
-                  {f.personnes.map((cle) => {
-                    const n = arbre ? noeudDe(arbre, cle) : undefined;
-                    const nom = n ? nomPersonne(n) : cle.slice(4);
-                    return (
-                      <span key={cle} className="ec-ph-puce">
-                        {nom}
-                        <button type="button" aria-label={`Retirer le filtre « ${nom} »`} onClick={() => appliquer({ ...f, personnes: f.personnes.filter((c) => c !== cle) })}>
-                          <Trace d={TRACE.fermer} taille={12} epais={2.4} />
-                        </button>
-                      </span>
-                    );
-                  })}
-                </div>
-              ) : null}
-
               {annonce ? (
                 <div className="ec-ph-annonce ec-ph-ordi" role="status">
                   <span className="ec-ph-annonce-point" aria-hidden="true" />
@@ -1733,6 +1776,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     <TuileDeLAlbum t={tuileDeLAlbum} />
                   </div>
                 ) : null}
+                {tuileActive && !cocherActif ? partageTel : null}
                 {tuileActive && lienDePastilles && personnesDuLien.length >= 2 ? (
                   <div className="ec-ph-tel">
                     <PastillesDePersonnes personnes={personnesDuLien} total={lienDePastilles.n} choisies={nomsChoisis} toutes={() => setChoixPastilles({ lien: f.lien, cles: new Set() })} basculer={basculerPastille} />
@@ -1862,6 +1906,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                       }
                     }}
                     onCocherJour={p.ecrire ? cocherLeJour : null}
+                    serre={serre}
                   />
                 ) : null}
                 <div ref={fin} />
@@ -1951,10 +1996,12 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   Toutes
                 </button>
                 {/* « Favoris » (28/10) : la même place que « Toutes » et « Par lien », sans bouton de plus ailleurs ; l'état se lit tout de suite (le segment est plein). */}
-                <button type="button" aria-current={f.mode === "tout" && f.favoris && !f.personnes.length ? "true" : undefined} onClick={() => appliquer({ ...FILTRES_VIDES, favoris: true })}>
-                  <Trace d={ICONES.coeur} taille={24} plein={f.mode === "tout" && f.favoris && !f.personnes.length} epais={1.8} />
-                  Favoris
-                </button>
+                {voirFavoris ? (
+                  <button type="button" aria-current={f.mode === "tout" && f.favoris && !f.personnes.length ? "true" : undefined} onClick={() => appliquer({ ...FILTRES_VIDES, favoris: true })}>
+                    <Trace d={ICONES.coeur} taille={24} plein={f.mode === "tout" && f.favoris && !f.personnes.length} epais={1.8} />
+                    Favoris
+                  </button>
+                ) : null}
                 <button type="button" aria-current={f.mode === "liens" ? "true" : undefined} onClick={() => appliquer({ ...f, mode: "liens", lien: null, dossier: null, personnes: [], favoris: false })}>
                   <Trace d={ICONES.liens} taille={24} plein={f.mode === "liens"} epais={1.8} />
                   Par lien
@@ -1966,6 +2013,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   {f.personnes.length ? <i aria-hidden="true" /> : null}
                 </button>
               ) : null}
+              {!albums ? boutonTaille("ec-s-bas-rond") : null}
             </div>
           )}
         </>

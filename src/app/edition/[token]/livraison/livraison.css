@@ -65,12 +65,11 @@
 .ec-espace .ec-livraison-etape:last-child::before {
   display: none;
 }
-.ec-espace .ec-livraison-etape--faite::before,
-.ec-espace .ec-livraison-etape--courante::before {
-  background: rgba(var(--ec-ac-rgb), 0.55);
+.ec-espace .ec-livraison-etape--faite::before {
+  background: var(--ec-orange);
 }
 .ec-espace .ec-livraison-etape--courante::before {
-  background: linear-gradient(90deg, rgba(var(--ec-ac-rgb), 0.55), var(--ec-filet-fort));
+  background: linear-gradient(90deg, var(--ec-orange), var(--ec-filet-fort));
 }
 .ec-espace .ec-livraison-point {
   position: absolute;
@@ -99,6 +98,22 @@
 .ec-espace .ec-livraison-libelle {
   font-weight: 500;
 }
+.ec-espace .ec-livraison-carte {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--m-espace-6);
+  margin-bottom: var(--m-espace-6);
+}
+.ec-espace .ec-livraison-bloc {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--m-espace-3);
+  min-width: 0;
+}
+.ec-espace .ec-livraison-bloc .ec-livraison-ligne {
+  align-self: stretch;
+}
 .ec-espace .ec-livraison-ligne {
   display: flex;
   justify-content: space-between;
@@ -117,7 +132,7 @@
 }
 .ec-espace .ec-livraison-copier {
   flex: none;
-  min-height: 32px;
+  min-height: var(--m-cible-mini);
   padding: 0 var(--m-espace-3);
   font-size: var(--m-taille-petit);
   white-space: nowrap;
@@ -132,23 +147,17 @@
   .ec-espace .ec-livraison-ligne {
     flex-wrap: wrap;
   }
-  .ec-espace .ec-livraison-etapes {
+  .ec-espace .ec-livraison-carte {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--m-espace-4);
+    gap: var(--m-espace-5);
   }
-  .ec-espace .ec-livraison-etape {
-    padding: 0 0 0 var(--m-espace-6);
+  /* Deux par deux : le fil court dans chaque ligne, jamais d'une ligne à l'autre. */
+  .ec-espace .ec-livraison-etapes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--m-espace-5) var(--m-espace-4);
   }
-  .ec-espace .ec-livraison-etape::before {
-    top: 18px;
-    left: 7px;
-    right: auto;
-    bottom: -18px;
-    width: 2px;
-    height: auto;
-  }
-  .ec-espace .ec-livraison-etape--courante::before {
-    background: var(--ec-filet-fort);
+  .ec-espace .ec-livraison-etape:nth-child(2n)::before {
+    display: none;
   }
 }
 

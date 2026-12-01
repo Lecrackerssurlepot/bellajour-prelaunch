@@ -8,8 +8,9 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: auto;
   gap: var(--m-espace-4);
 }
 /* L'en-tête du tableau de bord : « Bonjour » SOUS l'événement. */
@@ -138,16 +139,32 @@
   box-shadow: var(--ec-ombre-couv-forte);
 }
 
+/* Les rangs « 1 · » / « 2 · » mentiraient : les photos passent avant le style. */
+.ec-espace .ec-tdb-rang {
+  display: none;
+}
+/* « Parler à l'atelier » : à droite du titre, à côté de la pilule d'échéance. */
+.ec-espace .ec-tdb-parler {
+  align-self: center;
+  white-space: nowrap;
+}
+
 /* ── le style : une tuile par magazine, puis « Modifier » ── */
 /* Plus petit que la maquette (Mathias, 15/10 : « que ça prenne un peu moins de place »). */
+/* Le pied cède de la place avant la carte : avec trois magazines ou plus, les tuiles défilent (finement) dans leur zone et « Modifier » reste épinglé en bas. Un seul magazine tient : rien ne défile. */
 .ec-espace .ec-tdb-style-pied {
-  flex: none;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--m-espace-2);
 }
 .ec-espace .ec-tdb-tuile {
-  flex: 1 1 0;
+  flex: 1 1 110px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -186,7 +203,11 @@
   color: var(--ec-accent-texte);
 }
 .ec-espace .ec-tdb-modifier {
-  flex: none;
+  position: sticky;
+  bottom: 0;
+  flex: 1 0 100%;
+  justify-content: center;
+  min-height: var(--m-cible-mini);
   display: inline-flex;
   align-items: center;
   height: 36px;
@@ -527,18 +548,10 @@
 }
 
 /* ── le dernier message ── */
-/* Le message vit sous les photos ; sans ligne « À envoyer » (aucun contenu
-   demandé), il prend toute la largeur. */
+/* 30/11 : les photos (grandes, à gauche) puis le style (étroit, à droite) ; la ligne « À envoyer » et le
+   dernier message prennent toute la largeur, l'un sous l'autre (plus de colonne par encart). */
+.ec-espace .ec-tdb-grille > .ec-tdb-ligne,
 .ec-espace .ec-tdb-grille > .ec-tdb-message {
-  grid-column: 2;
-}
-.ec-espace .ec-tdb-grille > .ec-tdb-carte + .ec-tdb-carte + .ec-tdb-message {
-  grid-column: 1 / -1;
-}
-/* Trois contenus ou plus (règle de Mathias, 15/10) : la ligne « À envoyer »
-   prend toute la largeur, chaque puce visible, et le message passe dessous. */
-.ec-espace .ec-tdb-grille > .ec-tdb-ligne--longue,
-.ec-espace .ec-tdb-grille > .ec-tdb-ligne--longue + .ec-tdb-message {
   grid-column: 1 / -1;
 }
 .ec-espace .ec-tdb-message {
@@ -695,6 +708,7 @@
     grid-template-rows: none;
     overflow-y: auto;
   }
+  .ec-espace .ec-tdb-grille > .ec-tdb-ligne,
   .ec-espace .ec-tdb-grille > .ec-tdb-message {
     grid-column: auto;
   }
@@ -855,6 +869,140 @@
 @media (hover: none) and (pointer: coarse) {
   .ec-espace .ec-tdb .ec-bouton--petit,
   .ec-espace .ec-tdb-puce {
+    min-height: var(--m-cible-mini);
+  }
+}
+
+/* ─────────── La carte « Les photos », refaite (01/12) ───────────
+   Une ligne de tête (« 66 photos · 3 participants » et l'état court), la mosaïque au centre (une grande
+   photo, quatre petites, elle prend la hauteur libre), tous les dossiers en pastilles « Nom 24 », la ligne
+   discrète de fin de collecte, puis les gestes. Les règles `ec-tdb-total`, `-dossier*` et `-mosaique` plus
+   haut ne servent plus à cette carte. */
+.ec-espace .ec-ph-total {
+  min-width: 0;
+  font-size: var(--m-taille-chapo);
+  line-height: 1.2;
+  color: var(--ec-muted);
+  font-variant-numeric: lining-nums;
+}
+.ec-espace .ec-ph-total strong {
+  font-weight: 500;
+  color: var(--ec-titre);
+}
+.ec-espace .ec-ph-total .ec-tdb-rang {
+  font-size: var(--m-taille-etiquette);
+  letter-spacing: 0.08em;
+}
+.ec-espace .ec-ph-mosaique {
+  flex: 1 1 0;
+  min-height: 160px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-ph-mosaique img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: var(--m-rayon-champ);
+  background: var(--ec-creux);
+}
+.ec-espace .ec-ph-mosaique img:first-child {
+  grid-area: 1 / 1 / 3 / 3;
+}
+/* Peu de photos : la grande prend la place qui reste. */
+.ec-espace .ec-ph-mosaique[data-n="1"] img:first-child {
+  grid-area: 1 / 1 / 3 / 5;
+}
+.ec-espace .ec-ph-mosaique[data-n="2"] img:nth-child(2) {
+  grid-area: 1 / 3 / 3 / 5;
+}
+.ec-espace .ec-ph-mosaique[data-n="3"] img:nth-child(2) {
+  grid-area: 1 / 3 / 2 / 5;
+}
+.ec-espace .ec-ph-mosaique[data-n="3"] img:nth-child(3) {
+  grid-area: 2 / 3 / 3 / 5;
+}
+.ec-espace .ec-ph-mosaique[data-n="4"] img:nth-child(2) {
+  grid-area: 1 / 3 / 3 / 5;
+}
+.ec-espace .ec-ph-mosaique[data-n="4"] img:nth-child(3) {
+  grid-area: 1 / 3 / 2 / 5;
+}
+.ec-espace .ec-ph-mosaique[data-n="4"] img:nth-child(4) {
+  grid-area: 2 / 3 / 3 / 5;
+}
+.ec-espace .ec-ph-pastilles {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ec-espace .ec-ph-pastilles li {
+  min-width: 0;
+  max-width: 100%;
+}
+.ec-espace .ec-ph-pastille {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--m-espace-2);
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 var(--m-espace-3);
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-creux);
+  color: var(--ec-text);
+  font-size: var(--m-taille-petit);
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+.ec-espace .ec-ph-pastille::after {
+  content: "";
+  position: absolute;
+  inset: -6px -2px;
+}
+.ec-espace .ec-ph-pastille:hover {
+  background: var(--ec-actif);
+  box-shadow: var(--ec-actif-ombre);
+}
+.ec-espace .ec-ph-pastille:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-espace .ec-ph-pastille-nom {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ec-espace .ec-ph-pastille-n {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ec-espace .ec-ph-pastille--plus {
+  font-weight: 600;
+}
+.ec-espace .ec-ph-fin {
+  flex: none;
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  /* Une carte sans hauteur fixe : la mosaïque prend sa hauteur de ses proportions (quatre colonnes, deux rangées carrées). */
+  .ec-espace .ec-ph-mosaique {
+    flex: none;
+    min-height: 0;
+    aspect-ratio: 2 / 1;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .ec-espace .ec-ph-pastille {
     min-height: var(--m-cible-mini);
   }
 }

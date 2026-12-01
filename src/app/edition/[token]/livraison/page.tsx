@@ -10,7 +10,10 @@
    approximatif). Les « derniers passages » sont la phase 7.
 
    Révision §14.7 : l'en-tête commun, le corps qui défile chez lui si
-   l'écran ne suffit pas, « Écrire à l'atelier » mène à Parler à l'atelier. */
+   l'écran ne suffit pas, « Écrire à l'atelier » mène à Parler à l'atelier.
+
+   30/11 : le colis et l'adresse tiennent sur UNE carte (deux colonnes, une
+   seule sur téléphone) ; les étapes sont une frise de quatre colonnes. */
 
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -74,8 +77,8 @@ export default async function Page({ params }: { params: Promise<{ token: string
         ))}
       </ol>
 
-      <div className="ec-cartes">
-        <section className="ec-carte" aria-labelledby="ec-colis">
+      <div className="ec-carte ec-livraison-carte">
+        <section className="ec-livraison-bloc" aria-labelledby="ec-colis">
           <h2 className="ec-h2" id="ec-colis">
             Le colis
           </h2>
@@ -111,7 +114,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
           )}
         </section>
 
-        <section className="ec-carte" aria-labelledby="ec-adresse">
+        <section className="ec-livraison-bloc" aria-labelledby="ec-adresse">
           <h2 className="ec-h2" id="ec-adresse">
             L&apos;adresse
           </h2>

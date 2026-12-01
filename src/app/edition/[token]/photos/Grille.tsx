@@ -93,6 +93,8 @@ type Props = {
   onAppuiLong: (photo: Photo) => void;
   /** Cocher, ou décocher, toutes les photos d'un jour (un jour pas encore lu en entier se lit d'abord : c'est l'affaire du parent). */
   onCocherJour: ((jour: GroupeJour<Photo>, tout: boolean) => void) | null;
+  /** Vignettes resserrées (le bouton de taille de la page) ; l'état vit dans `Collecte`, il n'est pas gardé. */
+  serre?: boolean;
 };
 
 export default function Grille(g: Props) {
@@ -111,21 +113,19 @@ export default function Grille(g: Props) {
         const toutCoche = jour.complet && jour.photos.length > 0 && jour.photos.every((p) => g.estCochee(p.id));
         return (
           <section key={`${jour.cle}-${jour.photos[0]?.id}`} className="ec-s-groupe" aria-label={jour.titre}>
-            <h2 className="ec-s-jour">
-              <span>{jour.titre}</span>
-              {(jour.complet && g.groupes.length > 1) || (g.cocher && g.onCocherJour) ? (
-                <small>
-                  {/* Un seul jour : son nombre redirait le total de la page. */}
-                  {jour.complet && g.groupes.length > 1 ? nombre(jour.n) : null}
-                  {g.cocher && g.onCocherJour ? (
-                    <button type="button" className="ec-s-jour-case" aria-pressed={toutCoche} aria-label={toutCoche ? `Ne plus prendre tout le jour (${jour.titre})` : `Prendre tout le jour (${jour.titre})`} onClick={() => g.onCocherJour?.(jour, !toutCoche)}>
-                      <Trace d={ICONES.coche} taille={14} epais={3} />
-                    </button>
-                  ) : null}
-                </small>
+            <div className="ec-s-jour">
+              <h2 className="ec-s-jour-titre">
+                <span>{jour.titre}</span>
+                {/* Un seul jour : son nombre redirait le total de la page. */}
+                {jour.complet && g.groupes.length > 1 ? <small>{nombre(jour.n)}</small> : null}
+              </h2>
+              {g.cocher && g.onCocherJour ? (
+                <button type="button" className="ec-s-jour-case" aria-pressed={toutCoche} aria-label={`${toutCoche ? "Aucune" : "Tout le jour"}, ${jour.titre}`} onClick={() => g.onCocherJour?.(jour, !toutCoche)}>
+                  {toutCoche ? "Aucune" : "Tout le jour"}
+                </button>
               ) : null}
-            </h2>
-            <div className={`ec-ph-g${g.cocher ? " ec-ph-g--cocher" : ""}`}>
+            </div>
+            <div className={`ec-ph-g${g.cocher ? " ec-ph-g--cocher" : ""}${g.serre ? " ec-ph-g--serre" : ""}`}>
               {jour.photos.map((ph) => {
                 const cochee = g.estCochee(ph.id);
                 return (
@@ -200,7 +200,7 @@ export default function Grille(g: Props) {
         );
       })}
       {g.attente > 0 ? (
-        <div className="ec-ph-g">
+        <div className={g.serre ? "ec-ph-g ec-ph-g--serre" : "ec-ph-g"}>
           {Array.from({ length: g.attente }, (_, i) => (
             <div key={`attente-${i}`} className="ec-ph-t ec-ph-t--attente" aria-hidden="true" />
           ))}
