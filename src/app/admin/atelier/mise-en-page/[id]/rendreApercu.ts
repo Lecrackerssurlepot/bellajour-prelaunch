@@ -9,11 +9,11 @@
  */
 
 import type * as PdfJs from "pdfjs-dist";
-import { photosDuPlan, ecrirePdf, policesDuPlan, type PagePdf } from "@/lib/mise-en-page/pdf";
+import { photosDuPlan, ecrirePdf, policesDuPlan, type MasqueDecoupe, type PagePdf } from "@/lib/mise-en-page/pdf";
 import type { CatalogueCharge, SourceCatalogue } from "./chargerCatalogue";
 import { enParallele, lecteurOriginaux } from "./exporter";
 import { chargerPolices, decoder, depuisAdresse } from "./exporterPdf";
-import { jpegDeLObjet } from "./dessinPhoto";
+import { jpegDeLObjet, masqueDeLObjet } from "./dessinPhoto";
 import { DPI_APERCU, LARGEUR_IMAGE_PX, QUALITE_JPEG_APERCU } from "./apercuPur";
 
 const PDFJS_URL = "/pdfjs/pdf.min.mjs";
@@ -73,6 +73,8 @@ export async function pdfDeLaPage(args: {
   const parId = new Map(lecteur.catalogue().photos.map((p) => [p.id, p]));
   const parPhoto = photosDuPlan([page]);
   const images = new Map<string, Uint8Array>();
+  /* détourage (01/12 nuit) : le masque de chaque découpe détourée, aux mesures de son JPEG */
+  const masques = new Map<string, MasqueDecoupe>();
   const indisponibles: string[] = [];
   await enParallele([...parPhoto.keys()], async (id) => {
     const ph = lecteur.catalogue().photos.find((p) => p.id === id) ?? parId.get(id);
@@ -86,11 +88,13 @@ export async function pdfDeLaPage(args: {
       for (const o of parPhoto.get(id) ?? []) {
         const jpeg = await jpegDeLObjet(image, o, args.dpi ?? DPI_APERCU, 0.88);
         if (jpeg) images.set(o.cle, jpeg);
+        const mq = masqueDeLObjet(image, o, args.dpi ?? DPI_APERCU);
+        if (mq) masques.set(o.cle, mq);
       }
     } finally { image.close(); }
   }, signal);
   const polices = await chargerPolices(policesDuPlan([page]), signal);
-  const r = await ecrirePdf([page], images, args.titre, polices);
+  const r = await ecrirePdf([page], images, args.titre, polices, masques);
   return { octets: r.octets, indisponibles };
 }
 

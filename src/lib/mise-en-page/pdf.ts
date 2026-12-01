@@ -22,6 +22,8 @@ import fontkit from "@pdf-lib/fontkit";
 import {
   BlendMode,
   PDFDocument,
+  PDFName,
+  PDFRawStream,
   StandardFonts,
   appendBezierCurve,
   clip,
@@ -52,6 +54,7 @@ import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposi
 import type { Cadre, Teinte } from "./types";
 import { AVANCE_FINE_EM, paireParId, policeParId, premiereBase, roleDeTeinte, teinteAncienne, texteSousStyle, texteStyle, type StyleMagazine } from "./style";
 import { hexVersRgb } from "./nuancier";
+import { masquePose, type Detourage } from "./detourage";
 import { OMBRE_DOUCE } from "./signatures";
 import { hexDeCouleur, piecesDuFond, type CouleurLibre } from "./couleursLibres";
 import { FINE } from "./francais";
@@ -78,7 +81,9 @@ export type ObjetPdf =
   | { type: "aplat"; rect: Rect; teinte: Teinte; couleur?: string }
   /** `couleurBord` : la couleur du bord intérieur, en hexa : celle CHOISIE pour ce cadre (habillage, `Cadre.couleurBord`), sinon le papier du
    *  style (absente : blanc). `groupe` (habillage) : le rectangle commun des fenêtres d'un groupe (doublons.ts), même repère que le cadre. */
-  | { type: "photo"; cle: string; cadre: Cadre; photoId: string | null; recadrage: Recadrage; couleurBord?: string; groupe?: Rect }
+  | { type: "photo"; cle: string; cadre: Cadre; photoId: string | null; recadrage: Recadrage; couleurBord?: string; groupe?: Rect;
+      /** Détourage (01/12 nuit) : le masque posé sur la photo droite (detourage.ts) ; le PDF le porte en masque doux (SMask). */
+      detourage?: Detourage }
   /** `interligne` (lot B) : celui de la couverture (120 %, comme Affinity) ; absent = celui de l'écran (`INTERLIGNE`). `style` (lot C) : sous un style, le contenu est déjà celui qu'on écrit (typographie française, capitales). */
   | { type: "texte"; cadre: Cadre; contenu: string; taille: number; gras: boolean; interligne?: number; style?: StyleTextePdf;
       /** Lot G, sans style : la couleur CHOISIE pour ce texte, en hexa (absente : le noir, ou le blanc du gabarit). Sous un style, elle est dans `style.couleur`. */
@@ -137,7 +142,7 @@ export function planPdf(magazine: Magazine): PagePdf[] {
           const a = d.photos[iP++];
           const u = cadre.groupe ? unions.get(cadre.groupe) : undefined;
           const bord = cadre.couleurBord ? { couleurBord: hexDeCouleur(cadre.couleurBord, sty) } : sty ? { couleurBord: sty.couleurs.papier } : {};
-          objets.push({ type: "photo", cle: `${i}-${n++}`, cadre, photoId: a?.photoId ?? null, recadrage: a?.recadrage ?? { zoom: 1, dx: 0, dy: 0 }, ...bord, ...(u ? { groupe: u } : {}) });
+          objets.push({ type: "photo", cle: `${i}-${n++}`, cadre, photoId: a?.photoId ?? null, recadrage: a?.recadrage ?? { zoom: 1, dx: 0, dy: 0 }, ...bord, ...(u ? { groupe: u } : {}), ...(a?.detourage ? { detourage: a.detourage } : {}) });
         } else {
           const t = d.textes[iT++];
           const contenu = t?.contenu ?? "", taille = t?.taille ?? cadre.taille ?? 10, gras = t?.gras ?? cadre.gras ?? false;
@@ -239,6 +244,46 @@ export function dessinDecoupe(photoPx: { l: number; h: number }, o: Extract<Obje
   const tx = -(a * cx + c * cy) + vue.l / 2 - d.sx;
   const ty = -(b * cx + dd * cy) + vue.h / 2 - d.sy;
   return { matrice: [k * a, k * b, k * c, k * dd, k * tx + marge, k * ty + marge], flouPx, marge };
+}
+
+/** Un masque de découpe, en niveaux de gris (0 = transparent), aux mesures du JPEG de la découpe : le masque doux (SMask) du PDF. */
+export type MasqueDecoupe = { l: number; h: number; octets: Uint8Array };
+
+/**
+ * Détourage (01/12 nuit) : le MASQUE de la découpe d'une photo détourée, aux mesures exactes du JPEG (`decoupe`), par la MÊME matrice que
+ * l'image (`dessinDecoupe` : fenêtre, quart de tour, miroir) : chaque pixel de sortie relit le masque posé (detourage.ts, bord net ou doux)
+ * au point de la photo droite qu'il montre, en interpolation bilinéaire (celle du navigateur qui agrandit le masque à l'écran). Pur : le
+ * harnais le rejoue sans canvas. null sans détourage ou si le masque ne se relit pas (la photo part alors entière, et l'export le dit).
+ */
+export function masqueDeLaDecoupe(photoPx: { l: number; h: number }, o: Extract<ObjetPdf, { type: "photo" }>, d: ReturnType<typeof decoupe>): MasqueDecoupe | null {
+  if (!o.detourage) return null;
+  const mq = masquePose(o.detourage);
+  if (!mq) return null;
+  const { matrice, marge } = dessinDecoupe(photoPx, o, d);
+  const [a, b, c, dd, e0, f0] = matrice;
+  const e = e0 - marge, f = f0 - marge;
+  const det = a * dd - b * c;
+  if (!det) return null;
+  /* l'inverse : sortie (u, v) → photo droite (X, Y) */
+  const ia = dd / det, ib = -b / det, ic = -c / det, id = a / det;
+  const sx = mq.l / Math.max(1, photoPx.l), sy = mq.h / Math.max(1, photoPx.h);
+  const out = new Uint8Array(d.l * d.h);
+  const L = mq.l, H = mq.h, px = mq.px;
+  for (let v = 0; v < d.h; v++) {
+    for (let u = 0; u < d.l; u++) {
+      const pu = u + 0.5 - e, pv = v + 0.5 - f;
+      const X = ia * pu + ic * pv, Y = ib * pu + id * pv;
+      let mx = X * sx - 0.5, my = Y * sy - 0.5;
+      mx = mx < 0 ? 0 : mx > L - 1 ? L - 1 : mx;
+      my = my < 0 ? 0 : my > H - 1 ? H - 1 : my;
+      const x0 = Math.floor(mx), y0 = Math.floor(my), x1 = Math.min(L - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1);
+      const tx = mx - x0, ty = my - y0;
+      const haut = px[y0 * L + x0] * (1 - tx) + px[y0 * L + x1] * tx;
+      const bas = px[y1 * L + x0] * (1 - tx) + px[y1 * L + x1] * tx;
+      out[v * d.l + u] = Math.round(haut * (1 - ty) + bas * ty);
+    }
+  }
+  return { l: d.l, h: d.h, octets: out };
 }
 
 /* ─────────────────────────── Le texte ─────────────────────────── */
@@ -407,7 +452,9 @@ export type ResultatPdf = {
  * Écrit le PDF. `images` : le JPEG recadré de chaque photo posée, par `cle` (absent = cadre vide, gris clair,
  * comme le cadre vide de l'IDML reste visible dans Affinity). `lieux` déjà appliqués au magazine par l'appelant.
  */
-export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Uint8Array>, titre: string, octetsPolices?: ReadonlyMap<string, Uint8Array>): Promise<ResultatPdf> {
+export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Uint8Array>, titre: string, octetsPolices?: ReadonlyMap<string, Uint8Array>,
+  /** Détourage (01/12 nuit) : le masque de chaque découpe détourée, par `cle` (`masqueDeLaDecoupe`) ; absent = la photo entière. */
+  masques?: ReadonlyMap<string, MasqueDecoupe>): Promise<ResultatPdf> {
   const doc = await PDFDocument.create({ updateMetadata: false });
   doc.setTitle(titre || "Magazine");
   doc.setCreator("Bellajour · mise en page");
@@ -461,7 +508,18 @@ export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Ui
         if (r > 0) page.pushOperators(...chemin(-l / 2, -h / 2, l, h, r), clip(), endPath());
         const jpeg = images.get(o.cle);
         if (jpeg) {
-          page.drawImage(await doc.embedJpg(jpeg), { x: -l / 2, y: -h / 2, width: l, height: h });
+          const img = await doc.embedJpg(jpeg);
+          /* détourage : le masque doux (SMask, gris 8 bits, Flate) aux mesures du JPEG ; sans masque, rien n'est écrit (le PDF d'avant) */
+          const mq = masques?.get(o.cle);
+          if (mq && mq.l === img.width && mq.h === img.height && mq.octets.length === mq.l * mq.h) {
+            await img.embed();
+            const flux = doc.context.lookup(img.ref);
+            if (flux instanceof PDFRawStream) {
+              const smask = doc.context.flateStream(mq.octets, { Type: "XObject", Subtype: "Image", Width: mq.l, Height: mq.h, ColorSpace: "DeviceGray", BitsPerComponent: 8 });
+              flux.dict.set(PDFName.of("SMask"), doc.context.register(smask));
+            }
+          }
+          page.drawImage(img, { x: -l / 2, y: -h / 2, width: l, height: h });
           photosPosees += 1;
         } else {
           page.drawRectangle({ x: -l / 2, y: -h / 2, width: l, height: h, color: VIDE, borderWidth: 0 });

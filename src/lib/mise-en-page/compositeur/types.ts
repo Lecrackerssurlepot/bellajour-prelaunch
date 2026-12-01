@@ -233,6 +233,9 @@ export type ReglagesV2 = {
    *  3 très stylé (chevauchement, fond plein, texte sur photo). Présent : le choix du gabarit suit la liste ordonnée CG-01 à CG-13
    *  (`choixGabarit.ts`) et la bibliothèque (`bibliotheque/`) est proposée. ABSENT = le comportement d'avant, à l'octet. */
   niveauGraphique?: 1 | 2 | 3;
+  /** 03/12 (banc A/B, `REGLES_GOUT` de `choixGabarit.ts`) : les règles de GOÛT allumées, par leur id (CG-16…). Ne jouent que sous
+   *  `niveauGraphique` (le choix en liste ordonnée). ABSENT ou vide = le comportement d'avant, à l'octet. Jamais lu par l'éditeur. */
+  gout?: readonly string[];
 };
 /** 01/12 : les huit changements de la revue du DA, tous activés (la variante C du rejeu). Jamais lu par l'éditeur. */
 export const REGLAGES_REVUE_DA: Required<Pick<ReglagesV2, "passants" | "plancherNote" | "vignetteDure" | "bandesVraies" | "lieuNouveau" | "ordre" | "derniere" | "paireMinute" | "motifs" | "ouvertureDebut" | "derniereBandeau">> = {

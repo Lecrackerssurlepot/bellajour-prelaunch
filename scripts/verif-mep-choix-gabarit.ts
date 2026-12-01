@@ -13,8 +13,9 @@
  */
 
 import { composer, REGLAGES_V2_DEFAUT, type EntreeCompo, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
-import { REGLAGES_CHOIX, REGLES_CHOIX, SENS_CLASSES, aContreSens, bilanCadrage, enMotsSimples, margesConstantes, sujetCache } from "@/lib/mise-en-page/compositeur/choixGabarit";
+import { REGLAGES_BLANC, REGLAGES_CHOIX, REGLAGES_GOUT, REGLES_CHOIX, REGLES_GOUT, SENS_CLASSES, blancMort, goutAllume, aContreSens, bilanCadrage, enMotsSimples, margesConstantes, sujetCache } from "@/lib/mise-en-page/compositeur/choixGabarit";
 import { lieuDuVoyage } from "@/lib/mise-en-page/compositeur/fiche";
+import { teinteDe, teinteProfondeDe } from "@/lib/mise-en-page/compositeur/trame";
 import { lireTrace, traceDe } from "@/lib/mise-en-page/compositeur/trace";
 import { etiquettesDe } from "@/lib/mise-en-page/etiquettes";
 import { ENTREES_BIBLIOTHEQUE, SUFFIXE_FOND, gabaritBibliotheque, gabaritsBibliotheque, photosVontAuGabarit } from "@/lib/mise-en-page/bibliotheque";
@@ -23,7 +24,7 @@ import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L } from "@/lib/mise-en-page/geomet
 import { planPdf } from "@/lib/mise-en-page/pdf";
 import { construireIdml, type PhotoExport } from "@/lib/mise-en-page/idml";
 import { contenuValide } from "@/lib/mise-en-page/sauvegarde";
-import { CHOIX_GABARIT_01_12, ORDRE_CHOIX_GABARIT, libelleRegle, regleParId } from "@/lib/mise-en-page/regles";
+import { CHOIX_GABARIT_01_12, ORDRE_CHOIX_GABARIT, ORDRE_GOUT, libelleRegle, regleParId } from "@/lib/mise-en-page/regles";
 import { lireRaisonGabarit } from "@/app/admin/atelier/mise-en-page/[id]/modelePourquoi";
 import type { Template } from "@/lib/mise-en-page/types";
 import { empreinteCadre } from "@/lib/mise-en-page/reglagesGabarit";
@@ -173,7 +174,7 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
   /* ── 3. la liste ordonnée ── */
   ok(`liste : ${REGLES_CHOIX.length} règles CG-01 à CG-15, dans le même ordre au registre (hypothèses, contrôle nommé), la doc générée la porte`,
     REGLES_CHOIX.map((r) => r.id).join() === ORDRE_CHOIX_GABARIT.join() && ORDRE_CHOIX_GABARIT.every((id) => regleParId(id)?.statut === "hypothese" && !!regleParId(id)?.controle)
-      && CHOIX_GABARIT_01_12.length === 16);
+      && CHOIX_GABARIT_01_12.length === 22);
   ok("CG-04 : la double de l'annexe tient ses marges ; un cadre à 5 mm du bord (ni marge, ni fond perdu) est refusé",
     margesConstantes(templateParId("E-S2")!) === null
       && margesConstantes({ ...templateParId("G-P1-b")!, id: "essai", cadres: [{ role: "photo", x: 5, y: 15, l: 190, h: 262 }] }) !== null);
@@ -230,6 +231,38 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
     const g = r.gabarits ?? [];
     ok(`niveau ${niveau} : aucun gabarit au-dessus du réglage hors ouverture voulue ou dernier recours dit (CG-03)${trop.length ? ` (${trop.join(", ")})` : ""} ; chaque partie posée dit son gabarit, son niveau et au plus deux écartés`,
       trop.length === 0 && g.length > 0 && g.every((x) => x.niveau !== undefined && x.ecartes.length <= 2 && !!x.raison));
+  }
+
+  /* ── 4 bis. les règles de goût (banc A/B du 03/12) : éteintes par défaut, chacune allumée par son id ── */
+  ok(`goût : ${REGLES_GOUT.length} règles CG-16 à CG-21, recopiées au registre dans le même ordre, en ombre, contrôle nommé`,
+    REGLES_GOUT.map((r) => r.id).join() === ORDRE_GOUT.join() && ORDRE_GOUT.every((id) => regleParId(id)?.statut === "en_ombre" && !!regleParId(id)?.controle));
+  ok("goût : `goutAllume` ne s'allume que sur l'id demandé (trame sans choix, sans goût, autre id : éteint)",
+    !goutAllume({}, "CG-16") && !goutAllume({ choix: {} }, "CG-16") && !goutAllume({ choix: { gout: ["CG-17"] } }, "CG-16") && goutAllume({ choix: { gout: ["CG-16"] } }, "CG-16"));
+  {
+    /* CG-16 : la mesure du blanc mort (calée sur les quatre refus du DA, 20 doubles sur 20 au banc) */
+    const zu = { x: 15, y: 15 };
+    const coin = [{ x: zu.x, y: zu.y, l: 90, h: 120 }];
+    const pleine = [{ x: -3, y: -3, l: 213, h: 303 }];
+    const moitie = [{ x: -3, y: -3, l: 213, h: 120 }];
+    const plusDeMoitie = [{ x: -3, y: -3, l: 213, h: 170 }];
+    const titre = [{ x: 120, y: 200, l: 70, h: 30 }];
+    ok("CG-16 : une photo dans un coin sans texte = blanc mort ; pleine page, page colorée ou titre de corps assez grand = pas mort ; une photo sur le haut de la page (moins de la moitié) = mort, sur plus de la moitié = pas mort",
+      blancMort(coin, [], 0, false).mort && !blancMort(pleine, [], 0, false).mort && !blancMort(coin, [], 0, true).mort
+        && !blancMort(coin, titre, 0, false, REGLAGES_BLANC.TITRE_PART * 297 + 1).mort && blancMort(moitie, [], 0, false).mort && !blancMort(plusDeMoitie, [], 0, false).mort
+        && blancMort(coin.map((r) => ({ ...r, x: r.x + 210 })), [], 210, false).mort);
+    ok("CG-20 : la teinte profonde garde la couleur dominante de la teinte pâle (même teinte, plus sombre), rien sans couleur",
+      (() => { const p = teinteProfondeDe({ palette: ["#808080", "#b0603a"] }), c = teinteDe({ palette: ["#808080", "#b0603a"] }); const lum = (h: string) => [1, 3, 5].reduce((s2, k) => s2 + parseInt(h.slice(k, k + 2), 16), 0);
+        return !!p && !!c && lum(p) < lum(c) / 3 && parseInt(p.slice(1, 3), 16) > parseInt(p.slice(5, 7), 16) && teinteProfondeDe({ palette: ["#808080"] }) === null; })());
+    ok("goût : seuils nommés de départ (blanc mort 0,5 / 1/3 / 1/4, hiérarchie × 2 pour un point, page vide sans texte un point)",
+      REGLAGES_BLANC.OCCUPATION_MAX === 0.5 && Math.abs(REGLAGES_BLANC.VIDE_MIN - 1 / 3) < 1e-9 && REGLAGES_GOUT.RAPPORT_HIERARCHIE === 2 && REGLAGES_GOUT.PEN_HIERARCHIE === 1 && REGLAGES_GOUT.PEN_PAGE_VIDE_SANS_TEXTE === 1);
+    const n2 = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: 2 }));
+    const vide = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: 2, gout: [] }));
+    const inconnu = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: 2, gout: ["CG-99"] }));
+    ok("goût absent, vide ou inconnu : le magazine du niveau 2 à l'octet", empreinteMag(n2) === empreinteMag(vide) && empreinteMag(n2) === empreinteMag(inconnu));
+    const tous = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, niveauGraphique: 2, gout: REGLES_GOUT.map((r) => r.id) }));
+    ok("goût allumé (CG-16 à CG-21) : le magazine reste valide (sauvegarde relue), même nombre de planches, pas plus de fautes dures au contrôle",
+      contenuValide(JSON.parse(JSON.stringify(tous.jet.magazine))) && tous.jet.magazine.planches.length === n2.jet.magazine.planches.length
+        && tous.controle.fautes.length <= n2.controle.fautes.length);
   }
 
   /* ── 5. la trace ── */

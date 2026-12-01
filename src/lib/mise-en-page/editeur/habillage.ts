@@ -17,7 +17,8 @@ import { FLOU_MAX_MM, FLOU_MIN_MM, cadrer, flouDe, quartDe, type Recadrage } fro
 import { couleurLibreValide, type CouleurLibre } from "../couleursLibres";
 import { estDoublon, unionsDesGroupes } from "../doublons";
 import type { Cadre } from "../types";
-import { avecDispo, issue, recadrerCadre, refPour, remplacerPlanche, type CatalogueRef } from "./operations";
+import { avecDispo, issue, recadrerCadre, refPour, remplacerPlanche, retirer, type CatalogueRef } from "./operations";
+import { bordDe, detourage as detourageDe, detourageValide, lireMasque, masqueAccorde, type BordDetourage, type Detourage } from "../detourage";
 import { CIBLES, affectation, borner, cadresPhotoDe, dispositionOuNull, egal, estCouverture, indexPlanche, plancheDe } from "./outils";
 import type { Issue } from "./types";
 import { COTE_MIN } from "./libre";
@@ -290,3 +291,190 @@ export function contourTexte(m: Magazine, ref: RefCadre, contour: ContourTexte |
 
 /** La page ou la double du cadre est-elle une page seule (première, dernière) ? (l'écran règle alors « fond » sur la page) */
 export const estPageSeule = (m: Magazine, plancheId: string): boolean => coteSeul(m, indexPlanche(m, plancheId)) !== null;
+
+/* ─────────────────────────── le détourage (01/12 nuit) ─────────────────────────── */
+
+const memeRectangle = (a: Cadre, b: Cadre): boolean =>
+  Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6 && Math.abs(a.l - b.l) < 1e-6 && Math.abs(a.h - b.h) < 1e-6;
+
+/**
+ * Le COUPLE « texte derrière le sujet » d'une disposition, vu depuis le cadre photo n° `k` : deux cadres d'un même groupe, au même
+ * rectangle, la même photo ; le FOND (le placement d'origine, la photo entière) et le SUJET (un doublon voulu qui porte le détourage,
+ * posé plus haut dans les calques). Les numéros sont ceux des photos (`photos[...]`). null hors d'un couple.
+ */
+export function coupleDe(d: Disposition | null | undefined, k: number, cible?: RefCadre["cible"]): { fond: number; sujet: number } | null {
+  if (!d) return null;
+  const cP = (cadresPropres(d, cible) ?? []).filter((c) => c.role === "photo");
+  const g = cP[k]?.groupe;
+  if (!g) return null;
+  const membres = cP.map((c, j) => (c.groupe === g ? j : -1)).filter((j) => j >= 0);
+  if (membres.length !== 2) return null;
+  const [i, j] = membres;
+  if (!memeRectangle(cP[i], cP[j])) return null;
+  const a = d.photos[i], b = d.photos[j];
+  if (!a?.photoId || a.photoId !== b?.photoId) return null;
+  if (!estDoublon(a) && estDoublon(b) && b.detourage) return { fond: i, sujet: j };
+  if (!estDoublon(b) && estDoublon(a) && a.detourage) return { fond: j, sujet: i };
+  return null;
+}
+
+/** Le cadre que vise un geste de détourage depuis `ref` : le sujet d'un couple quand on vise son fond, sinon `ref` lui-même. */
+export function cibleDetourage(m: Magazine, ref: RefCadre): RefCadre {
+  const c = coupleDe(dispositionOuNull(m, ref), ref.index, ref.cible);
+  return c ? { ...ref, index: c.sujet } : ref;
+}
+
+/** Une disposition dont le placement n° `k` porte ce détourage (`null` le retire) ; la même si rien ne change. */
+function avecDetourageEn(d: Disposition, k: number, det: Detourage | null): Disposition {
+  const a = d.photos[k];
+  if (!a) return d;
+  const { detourage: avant, ...sans } = a;
+  if (!det && !avant) return d;
+  if (det && avant && det.masque === avant.masque && det.bord === avant.bord) return d;
+  const photos = d.photos.slice();
+  photos[k] = det ? { ...sans, detourage: det } : sans;
+  return { ...d, photos };
+}
+
+/**
+ * DÉTOURER la photo du cadre visé : poser son masque (`det`, calculé dans le navigateur : `[id]/detourageClient.ts`), changer son bord
+ * (le même masque, un autre `bord`), ou RESTAURER la photo entière (`det = null`). Visé depuis le fond d'un couple, le geste s'applique au
+ * sujet ; restaurer le sujet d'un couple retire ce sujet (la photo redevient une, entière, le texte reste devant).
+ * Refus : couverture, cadre vide, masque illisible ou d'un autre format que la photo (`masqueAccorde`).
+ */
+export function detourer(m: Magazine, ref: RefCadre, det: Detourage | null, cat: CatalogueRef): Issue {
+  if (!ref || estCouverture(ref) || !CIBLES.includes(ref.cible)) return issue(m, "rien");
+  const cible = cibleDetourage(m, ref);
+  const d = dispositionOuNull(m, cible);
+  const a = d?.photos[cible.index];
+  if (!d || !a || !a.photoId) return issue(m, "rien");
+  if (!det) {
+    const cp = coupleDe(d, cible.index, cible.cible);
+    if (cp && a.detourage) {
+      const r = retirer(m, cible, cat);
+      return r.refus ? issue(m, "rien") : issue(r.magazine, null, { actif: { ...cible, index: cp.fond < cp.sujet ? cp.fond : cp.fond - 1 } });
+    }
+  } else {
+    if (!detourageValide(det)) return issue(m, "rien");
+    const mq = lireMasque(det.masque);
+    if (!mq || !masqueAccorde(mq, refPour(cat, a.photoId))) return issue(m, "rien");
+  }
+  const n = avecDetourageEn(d, cible.index, det ? detourageDe(det.masque, bordDe(det)) : null);
+  return n === d ? issue(m, "rien") : issue(reposer(m, cible.plancheId, cible.cible, n), null);
+}
+
+/** Le bord seul d'un détourage déjà posé (net, doux) : le même masque. */
+export function bordDuDetourage(m: Magazine, ref: RefCadre, bord: BordDetourage, cat: CatalogueRef): Issue {
+  const cible = cibleDetourage(m, ref);
+  const a = affectation(m, cible);
+  if (!a?.detourage) return issue(m, "rien");
+  return detourer(m, cible, detourageDe(a.detourage.masque, bord), cat);
+}
+
+/** Le rectangle commun de deux cadres (repère du gabarit), ou null. */
+function recouvrement(a: Cadre, b: Cadre): number {
+  const l = Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return l > 0 && h > 0 ? l * h : 0;
+}
+
+/** Ce que le geste « texte derrière le sujet » ferait du texte visé : le poser derrière (`derriere`), le remettre devant (`devant`), ou rien. */
+export function texteEtSujet(m: Magazine, ref: RefCadre): "derriere" | "devant" | null {
+  if (!ref || estCouverture(ref) || !CIBLES.includes(ref.cible)) return null;
+  const d = dispositionOuNull(m, ref);
+  const propres = d ? cadresPropres(d, ref.cible) : null;
+  if (!d || !propres || !d.textes[ref.index]) return null;
+  return planTexteSujet(d, propres, ref.index)?.sens ?? null;
+}
+
+type PlanTexteSujet =
+  | { sens: "devant"; texte: number; sujet: number; fond: number }
+  | { sens: "derriere"; texte: number; photo: number; k: number };
+
+/** `texte` : le n° du cadre texte ; les autres numéros comptent TOUS les cadres (sauf `k`, celui de la photo). */
+function planTexteSujet(d: Disposition, cadres: readonly Cadre[], iTexte: number): PlanTexteSujet | null {
+  let n = -1, t = -1;
+  for (let i = 0; i < cadres.length; i++) if (cadres[i].role !== "photo" && ++n === iTexte) { t = i; break; }
+  if (t < 0) return null;
+  const ct = cadres[t];
+  /* les numéros de photo de chaque cadre */
+  const kDe: number[] = [];
+  let k = -1;
+  for (const c of cadres) kDe.push(c.role === "photo" ? ++k : -1);
+  /* déjà derrière : un couple dont le fond est sous le texte et le sujet au-dessus, qui le recouvre */
+  for (let s = cadres.length - 1; s > t; s--) {
+    if (cadres[s].role !== "photo" || !recouvrement(cadres[s], ct)) continue;
+    const cp = coupleDe(d, kDe[s]);
+    if (!cp || cp.sujet !== kDe[s]) continue;
+    const f = kDe.indexOf(cp.fond);
+    if (f >= 0 && f < t) return { sens: "devant", texte: t, sujet: s, fond: f };
+  }
+  /* le plus haut cadre photo détouré (hors couple, hors fenêtres, non tourné) que le texte recouvre */
+  for (let i = cadres.length - 1; i >= 0; i--) {
+    const c = cadres[i];
+    if (c.role !== "photo" || !recouvrement(c, ct)) continue;
+    const a = d.photos[kDe[i]];
+    if (!a?.photoId || !a.detourage || estDoublon(a) || c.groupe || (c.rotation && c.rotation % 360 !== 0)) continue;
+    return { sens: "derriere", texte: t, photo: i, k: kDe[i] };
+  }
+  return null;
+}
+
+/**
+ * « TEXTE DERRIÈRE LE SUJET », en un geste, sur un texte qui recoupe une photo détourée : la photo ENTIÈRE au fond, le texte par-dessus,
+ * le SUJET détouré par-dessus le texte. Rien de neuf : un doublon voulu (doublons.ts, D1 à D3) et les calques. La photo détourée devient
+ * le fond (elle rend son masque), un doublon au même rectangle, du même groupe (une seule image : recadrer l'un recadre l'autre, les
+ * déplacer les déplace ensemble) porte le masque, posé juste au-dessus du texte ; le texte monte juste au-dessus du fond s'il était dessous.
+ * Le sujet ne porte ni bord ni ombre (ils restent au fond). Le même geste sur un texte déjà derrière le remet DEVANT (le sujet retiré, son
+ * masque rendu au fond) : on revient exactement à la photo détourée.
+ * Refus : couverture, aucun cadre détouré sous le texte, trop de cadres.
+ */
+export function texteDerriereSujet(m: Magazine, ref: RefCadre, cat: CatalogueRef): Issue {
+  if (!ref || estCouverture(ref) || !CIBLES.includes(ref.cible)) return issue(m, "rien");
+  const d = dispositionOuNull(m, ref);
+  const propres = d ? cadresPropres(d, ref.cible) : null;
+  if (!d || !propres || !d.textes[ref.index]) return issue(m, "rien");
+  const plan = planTexteSujet(d, propres, ref.index);
+  if (!plan) return issue(m, "rien");
+
+  /* chaque cadre avec ce qu'il porte : l'ordre des cadres EST l'ordre des calques, et celui des photos et des textes en découle */
+  type Entree = { c: Cadre } & ({ photo: Disposition["photos"][number] } | { texte: TexteCadre });
+  let iP = 0, iT = 0;
+  const entrees: Entree[] = propres.map((c) => (c.role === "photo" ? { c, photo: d.photos[iP++] } : { c, texte: d.textes[iT++] }));
+  const estPhoto = (e: Entree): e is { c: Cadre; photo: Disposition["photos"][number] } => "photo" in e;
+
+  if (plan.sens === "devant") {
+    const sujet = entrees[plan.sujet], fond = entrees[plan.fond];
+    if (!estPhoto(sujet) || !estPhoto(fond) || !sujet.photo.detourage) return issue(m, "rien");
+    const { groupe: _g, ...cadreFond } = fond.c;
+    void _g;
+    entrees[plan.fond] = { c: cadreFond, photo: { ...fond.photo, detourage: sujet.photo.detourage } };
+    entrees.splice(plan.sujet, 1);
+  } else {
+    if (propres.length + 1 > CADRES_MAX) return issue(m, "pleine");
+    const e = entrees[plan.photo];
+    if (!estPhoto(e) || !e.photo.photoId || !e.photo.detourage) return issue(m, "rien");
+    const groupe = groupeNeuf(propres);
+    const { orientation: _o, ...cadre } = e.c;
+    void _o;
+    const { detourage: det, ...fondPhoto } = e.photo;
+    const { bord: _b, couleurBord: _cb, ombre: _om, ...cadreSujet } = cadre;
+    void _b; void _cb; void _om;
+    entrees[plan.photo] = { c: { ...cadre, groupe }, photo: fondPhoto };
+    const sujet: Entree = { c: { ...cadreSujet, groupe }, photo: { photoId: e.photo.photoId, recadrage: e.photo.recadrage, doublon: true, detourage: det! } };
+    const texte = entrees[plan.texte];
+    if (plan.texte > plan.photo) entrees.splice(plan.texte + 1, 0, sujet);
+    else {
+      /* le texte était sous la photo : il monte juste au-dessus du fond, le sujet juste au-dessus de lui */
+      entrees.splice(plan.texte, 1);
+      const f = plan.photo - 1;
+      entrees.splice(f + 1, 0, texte, sujet);
+    }
+  }
+  const cadres = entrees.map((x) => x.c);
+  const photos = entrees.filter(estPhoto).map((x) => x.photo);
+  const textes = entrees.flatMap((x) => ("texte" in x ? [x.texte] : []));
+  const n: Disposition = { ...d, photos, textes, cadres };
+  const m2 = reposer(m, ref.plancheId, ref.cible, n);
+  void cat;
+  return issue(m2, null);
+}

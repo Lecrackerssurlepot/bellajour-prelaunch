@@ -31,6 +31,7 @@ import { decorPourCote, orientationCadre, orientationDe, type Aplat, type Cadre,
 import type { StyleMagazine } from "./style";
 import type { CouleurLibre, FondPlanche } from "./couleursLibres";
 import type { Couverture } from "./couverture";
+import type { Detourage } from "./detourage";
 
 /* ─────────────────────────── Les données ─────────────────────────── */
 
@@ -42,7 +43,9 @@ export type PhotoRef = { id: string; nom: string; l: number; h: number; date: st
 export type Hesitation = { photoId: string; recadrage: Recadrage; tranchee?: true };
 /** `doublon` (habillage, 01/12 soir, facultatif, écrit seulement à `true`) : ce placement REPREND une photo déjà posée dans la même disposition
  *  (le fond flouté derrière, une fenêtre de plus sur la même image) ; il ne compte pas comme un usage. Règles D1 à D3 : doublons.ts. */
-export type Affectation = { photoId: string | null; recadrage: Recadrage; hesitation?: Hesitation; doublon?: true };
+/** `detourage` (01/12 nuit, facultatif, écrit seulement quand il existe) : le fond de la photo EFFACÉ, son masque posé sur la photo droite
+ *  (detourage.ts) ; il suit sa photo d'un cadre à l'autre, et part quand la photo du cadre change. Sans lui, le placement d'avant à l'octet. */
+export type Affectation = { photoId: string | null; recadrage: Recadrage; hesitation?: Hesitation; doublon?: true; detourage?: Detourage };
 /** Habillage (01/12 soir) : le CONTOUR d'un texte, en mm d'épaisseur (centré sur le dessin des lettres, comme le trait du PDF et de l'écran),
  *  sa couleur (un rôle ou un hexa, couleursLibres.ts), et `reserve` : les lettres VIDES, seul leur contour se voit. */
 export type ContourTexte = { mm: number; couleur: CouleurLibre; reserve?: true };

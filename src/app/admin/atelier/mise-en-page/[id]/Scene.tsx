@@ -24,6 +24,8 @@ import { Pastilles } from "./Gabarits";
 import { FondBord } from "./FondBord";
 import { BarreTexte } from "./BarreTexte";
 import { BarrePhoto } from "./BarrePhoto";
+import { useMasqueEcran } from "./detourageClient";
+import { BoutonTexteSujet } from "./Detoureur";
 import { zoneDuTexte } from "./modeleBibliotheque";
 import { alertesSujet, type AlerteSujet } from "./modeleAlertes";
 import { GrilleEcran } from "./GrilleArtiste";
@@ -212,6 +214,8 @@ function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus, alerte }:
 }) {
   const { etat, envoyer, envoyerAvec, adresses, ui, majUi, lectureSeule: ro, commencerAppui, clicSupprime } = useEd();
   const hd = useHd(f.role === "photo" ? f.photoId : null);
+  /* détourage (01/12 nuit) : le masque posé (bord compris), en image à transparence, posé sur l'image en `mask-image` */
+  const masqueUrl = useMasqueEcran(f.role === "photo" ? f.detourage : null);
   const st: React.CSSProperties = {
     left: pc(f.x, PLANCHE_L), top: pc(f.y, PAGE_H), width: pc(f.l, PLANCHE_L), height: pc(f.h, PAGE_H),
     ...(f.rotation ? { transform: `rotate(${f.rotation}deg)` } : {}), ...(sous ? { opacity: 0 } : {}),
@@ -269,13 +273,19 @@ function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus, alerte }:
   const lDroite = q % 2 ? k.h : k.l, hDroite = q % 2 ? k.l : k.h;
   const flou = flouDe(f.recadrage);
   const habille = q !== 0 || f.recadrage.miroir === true || flou > 0;
+  /* détourage : le masque couvre l'image DROITE (celle que l'élément dessine avant sa rotation), il tourne et se retourne avec elle, et
+     s'applique après le flou (l'ordre CSS : filtre, puis masque), comme le PDF (JPEG flouté, puis masque doux) */
+  const masqueSt: React.CSSProperties = masqueUrl
+    ? { maskImage: `url(${masqueUrl})`, WebkitMaskImage: `url(${masqueUrl})`, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskMode: "alpha" }
+    : {};
   const imgSt: React.CSSProperties = habille
     ? {
         left: pc(k.x + k.l / 2 - lDroite / 2, f.l), top: pc(k.y + k.h / 2 - hDroite / 2, f.h), width: pc(lDroite, f.l), height: pc(hDroite, f.h),
         ...(q || f.recadrage.miroir ? { transform: `${q ? `rotate(${q * 90}deg)` : ""}${f.recadrage.miroir ? " scaleX(-1)" : ""}`.trim() } : {}),
         ...(flou ? { filter: `blur(${mmEnCqw(flou)})` } : {}),
+        ...masqueSt,
       }
-    : { left: pc(k.x, f.l), top: pc(k.y, f.h), width: pc(k.l, f.l), height: pc(k.h, f.h) };
+    : { left: pc(k.x, f.l), top: pc(k.y, f.h), width: pc(k.l, f.l), height: pc(k.h, f.h), ...masqueSt };
   const n = rep.utilisations.get(f.photoId) || 0;
   const ph = etat.catalogue.get(f.photoId);
   const am = ph ? ph.autresMagazines : [];
@@ -289,7 +299,7 @@ function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus, alerte }:
   if (am.length) reps.push(<span key="m" className="ed-rep ed-rep--mag">Mag. {am[0]}</span>);
   if (recad) {
     return (
-      <div className="ed-cadre ed-cadre--recadrage" style={st} {...attrs}
+      <div className={cls("ed-cadre ed-cadre--recadrage", f.detourage && "ed-cadre--detoure")} style={st} {...attrs}
         onPointerDown={(e) => debutRecadrage(e, f, envoyerAvec)}
         ref={(el) => {
           if (!el) return;
@@ -310,7 +320,7 @@ function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus, alerte }:
     );
   }
   return (
-    <div className={cls("ed-cadre", (actif || arme) && "ed-cadre--actif", (trainee || (!fantome && !!d && d.source.type === "cadres" && dansSel)) && "ed-cadre--trainee", cible && "ed-cadre--cible", (flash || eclair) && "ed-cadre--flash", fantome && nouv && "ed-cadre--nouv")}
+    <div className={cls("ed-cadre", f.detourage && "ed-cadre--detoure", (actif || arme) && "ed-cadre--actif", (trainee || (!fantome && !!d && d.source.type === "cadres" && dansSel)) && "ed-cadre--trainee", cible && "ed-cadre--cible", (flash || eclair) && "ed-cadre--flash", fantome && nouv && "ed-cadre--nouv")}
       style={st} {...attrs}
       tabIndex={fantome ? -1 : 0} role={fantome ? undefined : "button"} aria-label={fantome ? undefined : `${f.nom ?? "Photo"}, ${NOM_COTE[ref.cible]}`}
       onPointerDown={appui} onClick={clic}
@@ -634,6 +644,8 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
         <Nuances compact valeur={f.teinte} photos={plT ? idsPlanche(plT) : []} retirer="Couleur du gabarit"
           onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
         <ContourTexteBarre f={f} />
+        {/* détourage (01/12 nuit) : le texte passe derrière le sujet détouré qu'il recoupe, ou revient devant */}
+        <span className="ed-hab-ligne ed-hab-sujet"><BoutonTexteSujet refTexte={refT} /></span>
         {choix.length ? (
           <div className="ed-lieux" role="listbox" aria-label="Lieux proposés">
             {choix.map((c) => <button key={c.valeur} type="button" role="option" aria-selected={false} title={c.sorte} className={c.sorte === "Lieu à vérifier" ? "ed-lieux-averifier" : c.sorte === "Lieu nommé" ? "ed-lieux-ia" : undefined} onPointerDown={choisir(c.valeur)}>{c.valeur}</button>)}

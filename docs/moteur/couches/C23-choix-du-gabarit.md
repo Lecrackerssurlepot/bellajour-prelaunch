@@ -97,9 +97,28 @@ relevé, étiquettes, variantes, template). Appliquer : `choisirGabarit` (ou `id
 lire : `reglagesDeDisposition` ou `reglagesDeId`. Bornes : `BORNES_REGLAGES`. Planches filaires : `rejeu/catalogue-gabarits/` (hors git),
 dont `REGLAGES.jpg` (cinq gabarits sous les sept réglages).
 
+## 8. Les règles de goût (banc A/B du 03/12, `REGLES_GOUT`, réglage `gout`, toutes ÉTEINTES par défaut)
+Nées du banc A/B (`scripts/banc-ab.ts`, sorties hors git dans `design-explorations/banc-ab-2026-12-03/`, `RESULTATS.pdf`). Chacune ne
+joue que si son id est dans `ReglagesV2.gout` (sous `niveauGraphique`) ; absentes, vide ou inconnues : le magazine est le même à l'octet
+(harnais, et empreintes du banc de Madère et du voyage en famille relevées avant et après : identiques).
+- **CG-16** pas de blanc mort (`blancMort`, mesure pure calée sur les 4 refus du DA, 20 doubles sur 20 ; `VIDE_MIN_SANS_TEXTE` n'est calé
+  que sur une double : risque de sur-ajustement). Dans la pose, une page morte pèse `POIDS_BLANC_MORT` (un quart) de faute dure : compté
+  pour une faute entière, il faisait choisir des formes plus coupées (fautes du contrôle 10 > 13 sur un voyage). Banc : +19, +23, -9 sur
+  Madère, +2 sur le voyage en famille, aucune faute de plus : **gagne sur un seul voyage, non généralisée**.
+- **CG-17** colorer la page morte (M-07 étendu) : écartée (juge : 1 gagne, 2 perdent, 3 égales ; la teinte pâle est lue comme du blanc).
+- **CG-18** la photo forte deux fois plus grande que la suivante : presque sans effet (CG-08 le fait déjà).
+- **CG-19** une ouverture de chapitre sur deux libre : les ouvertures pareilles baissent (4 > 2, 7 > 4), mais les doubles perdent (-11, -4)
+  et une personne passe sur le pli : écartée.
+- **CG-20** la teinte PROFONDE de la photo au lieu de la pâle pour M-07 (`teinteProfondeDe`, trame.ts) : +5 et +2 sur deux doubles, trop
+  peu pour conclure.
+- **CG-21** le texte de la double sur la page peu imprimée : aucune double changée sur les deux voyages.
+Le juge : gpt-5.4, étalonné sur les 20 doubles du DA (15 verdicts sur 20, aucun refus manqué, corrélation du score 0,90) ; critères fiables :
+hiérarchie, blanc, fond, tenue. Seuils de départ : `REGLAGES_BLANC`, `REGLAGES_GOUT` (choixGabarit.ts), `REGLAGES_TEINTE_PROFONDE`.
+
 ## Tests
 `scripts/verif-mep-choix-gabarit.ts` et `scripts/verif-mep-reglages-gabarit.ts` (dans `verif-atelier.ts`).
 
 ## Historique
 - 01/12/2026 : couche créée (branche `feat/madere-retours-da`), rejouée sur un voyage réel en A, D, E (niveau 2), F (niveau 3).
 - 01/12/2026 après-midi : textes remis sur photo et verticaux, réglages d'un gabarit (`@R1.`), CG-14 et CG-15, geste `reglerGabarit`, contrat de l'écran.
+- 03/12/2026 : banc A/B des doubles, règles de goût CG-16 à CG-21 éteintes par défaut (section 8), `Poseur.variantesDePlanche`, `composerAvecTrame`.

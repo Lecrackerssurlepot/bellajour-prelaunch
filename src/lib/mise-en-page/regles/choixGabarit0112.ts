@@ -51,14 +51,31 @@ const LIGNES: readonly Ligne[] = [
   { id: "CG-13", force: "preference", enonce: "En dernier recours, les règles relâchables cèdent, chacune au prix d'un point, et la forme qui laisse le moins de fautes dures gagne.", quand: "aucun gabarit n'est admissible, ou toutes les formes ouvertes laissent une faute dure du contrôle", alors: "la répétition cède d'abord, puis CG-08, CG-04, CG-03 et CG-02 ensemble ; CG-01, CG-05, CG-06 et CG-07 ne cèdent jamais ; la trace le dit", donnees: ["règles enfreintes", "fautes dures"] },
 ];
 
+/** LES RÈGLES DE GOÛT (banc A/B du 03/12), recopiées de `REGLES_GOUT` : éteintes par défaut (réglage `gout`), donc « en ombre ». */
+const GOUT: readonly (Ligne & { controle: string })[] = [
+  { id: "CG-16", force: "jamais", enonce: "Pas de blanc mort : une page occupée à moins de la moitié, avec un vide d'un seul tenant de plus d'un tiers de sa zone utile (un quart sans texte), sans fond ni titre, est une faute dure de la pose.", quand: "le réglage `gout` porte CG-16, hors respiration voulue et page de titre", alors: "la forme suivante est essayée ; sous CG-17, la page est colorée au lieu d'être cherchée", donnees: ["cadres posés", "textes écrits", "fonds"], controle: "compositeur/choixGabarit.ts#blancMort" },
+  { id: "CG-17", force: "preference", enonce: "Une page en blanc mort reçoit un fond : la teinte de sa photo, ou l'aplat clair du nuancier si elle porte un texte.", quand: "le réglage `gout` porte CG-17", alors: "la page morte prend un fond, le texte reste lisible", donnees: ["cadres posés", "textes écrits", "teinte des photos", "nuancier"], controle: "compositeur/pose.ts#mortCg17" },
+  { id: "CG-18", force: "preference", enonce: "Une photo forte commande : une forme où elle n'a pas deux fois la surface de la suivante coûte au premier tour.", quand: "le réglage `gout` porte CG-18, deux photos ou plus, hors série et ouverture voulue", alors: "la forme coûte `PEN_HIERARCHIE`", donnees: ["notes des photos", "surfaces des cadres"], controle: "compositeur/pose.ts#RAPPORT_HIERARCHIE" },
+  { id: "CG-19", force: "preference", enonce: "La forme d'ouverture voulue par la trame s'impose une ouverture sur deux ; l'autre concourt avec la bibliothèque.", quand: "le réglage `gout` porte CG-19 et la trame nomme une forme d'ouverture", alors: "une ouverture sur deux est posée comme une double ordinaire", donnees: ["trame", "ouvertures précédentes"], controle: "compositeur/pose.ts#ouvertureForcee" },
+  { id: "CG-20", force: "preference", enonce: "Le fond posé sur une page peu imprimée est la teinte profonde de sa photo, jamais la teinte pâle.", quand: "le réglage `gout` porte CG-20 et M-07 colore une page", alors: "la page prend la couleur dominante de sa plus grande photo en profond", donnees: ["palette des photos", "part imprimée de la page"], controle: "compositeur/trame.ts#teinteProfondeDe" },
+  { id: "CG-21", force: "preference", enonce: "Quand la double porte un texte, la page peu imprimée le porte.", quand: "le réglage `gout` porte CG-21 et une page est imprimée à moins de la moitié", alors: "une forme qui pose le texte sur l'autre page coûte `PEN_PAGE_VIDE_SANS_TEXTE`", donnees: ["cadres posés", "textes de la double", "part imprimée des pages"], controle: "compositeur/pose.ts#PEN_PAGE_VIDE_SANS_TEXTE" },
+];
+
 export const CHOIX_GABARIT_01_12: readonly Regle[] = [
   ...LIGNES.map((l): Regle => ({
     id: l.id, domaine: "pose", famille: l.force === "preference" ? "preference" : "interdit", ...(l.force === "preference" ? { poids: 1 } : {}),
     enonce: l.enonce, quand: l.quand, alors: l.alors, profils: "tous", donnees: l.donnees, statut: "hypothese",
     source: `${S}${l.force === "relachable" ? ", relâchable en dernier recours (CG-13)" : ""}`, depuis: J, controle: CONTROLES[l.id],
   })),
+  ...GOUT.map((l): Regle => ({
+    id: l.id, domaine: "pose", famille: l.force === "preference" ? "preference" : "interdit", ...(l.force === "preference" ? { poids: 1 } : {}),
+    enonce: l.enonce, quand: l.quand, alors: l.alors, profils: "tous", donnees: l.donnees, statut: "en_ombre",
+    source: "banc A/B du 03/12 (grille du DA, juge IA étalonné), éteinte par défaut", depuis: "2026-12-03", controle: l.controle,
+  })),
   { id: "DA-22", domaine: "texte", famille: "preference", poids: 2, enonce: "Le voyage se nomme par le lieu le plus juste : une seule région lue nomme le voyage, sinon le pays ; un titre saisi gagne toujours, puis le lieu corrigé par l'atelier.", quand: "toujours (actif par défaut) : la lecture IA donne le pays et les régions du voyage", alors: "le mot-titre et le « Où » du projet prennent la région quand elle est unique, le pays sinon", profils: "tous", donnees: ["lieu IA", "titre saisi", "lieu corrigé"], statut: "hypothese", source: "retour de Mathias du 01/12 (le pays nommait un voyage tout entier dans une seule île)", depuis: J, controle: "compositeur/fiche.ts#lieuDuVoyage" },
 ];
 
 /** L'ordre de la liste (les identifiants), pour que le harnais le compare à `REGLES_CHOIX`. */
 export const ORDRE_CHOIX_GABARIT: readonly string[] = LIGNES.map((l) => l.id);
+/** L'ordre des règles de goût, comparé à `REGLES_GOUT` par le harnais. */
+export const ORDRE_GOUT: readonly string[] = GOUT.map((l) => l.id);

@@ -8,8 +8,49 @@
  * navigateur ne sait pas.
  */
 
-import { decoupeObjet, dessinDecoupe, DPI_PDF, QUALITE_JPEG_PDF, type ObjetPdf } from "@/lib/mise-en-page/pdf";
+import { decoupeObjet, dessinDecoupe, masqueDeLaDecoupe, DPI_PDF, QUALITE_JPEG_PDF, type MasqueDecoupe, type ObjetPdf } from "@/lib/mise-en-page/pdf";
 import { FLOU_MARGE_SIGMAS, flouDe, quartDe } from "@/lib/mise-en-page/recadrage";
+import { masquePose, type Detourage, type Masque } from "@/lib/mise-en-page/detourage";
+
+/** Un masque en canvas : noir, l'alpha = le masque (le canvas l'agrandit en bilinéaire, comme l'écran et `masqueDeLaDecoupe`). */
+export function canvasDuMasque(m: Masque): OffscreenCanvas | null {
+  const cv = new OffscreenCanvas(m.l, m.h);
+  const ctx = cv.getContext("2d");
+  if (!ctx) return null;
+  const im = ctx.createImageData(m.l, m.h);
+  for (let i = 0; i < m.px.length; i++) im.data[i * 4 + 3] = m.px[i];
+  ctx.putImageData(im, 0, 0);
+  return cv;
+}
+
+/**
+ * Détourage (01/12 nuit), pour l'IDML quand il le porte (`DETOURAGE_IDML`) : l'image droite ENTIÈRE en PNG à transparence, le fond effacé
+ * par le masque posé (bord compris), floutée avant si `sigmaPx` (bords prolongés, comme `jpegFloute`). Le fichier est stocké droit (tag 1).
+ */
+export async function pngDetoure(image: ImageBitmap, det: Detourage, sigmaPx: number): Promise<{ octets: Uint8Array; l: number; h: number } | null> {
+  try {
+    const mq = masquePose(det);
+    const cm = mq ? canvasDuMasque(mq) : null;
+    if (!cm) return null;
+    const W = image.width, H = image.height;
+    const cv = new OffscreenCanvas(W, H);
+    const ctx = cv.getContext("2d");
+    if (!ctx) return null;
+    if (sigmaPx > 0) {
+      const flou = await jpegFloute(image, sigmaPx, 1);
+      const b = flou ? await createImageBitmap(new Blob([flou.octets as BlobPart])) : null;
+      if (!b) return null;
+      ctx.drawImage(b, 0, 0);
+      b.close();
+    } else ctx.drawImage(image, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(cm, 0, 0, W, H);
+    return { octets: new Uint8Array(await (await cv.convertToBlob({ type: "image/png" })).arrayBuffer()), l: W, h: H };
+  } catch {
+    return null;
+  }
+}
 
 type ObjetPhoto = Extract<ObjetPdf, { type: "photo" }>;
 
@@ -46,6 +87,20 @@ export async function jpegDeLObjet(image: ImageBitmap, o: ObjetPhoto, dpi = DPI_
     cb.filter = `blur(${flouPx}px)`;
     cb.drawImage(a, -marge, -marge);
     return await versOctets(b, qualite);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Détourage (01/12 nuit) : le masque de la découpe d'une photo détourée, aux mesures exactes de son JPEG (`jpegDeLObjet`, même `dpi`).
+ * Le calcul est pur (`masqueDeLaDecoupe`, pdf.ts) : ici, seulement les mesures de l'image décodée. null sans détourage.
+ */
+export function masqueDeLObjet(image: { width: number; height: number }, o: ObjetPhoto, dpi = DPI_PDF): MasqueDecoupe | null {
+  if (!o.detourage) return null;
+  try {
+    const px = { l: image.width, h: image.height };
+    return masqueDeLaDecoupe(px, o, decoupeObjet(px, o, dpi));
   } catch {
     return null;
   }

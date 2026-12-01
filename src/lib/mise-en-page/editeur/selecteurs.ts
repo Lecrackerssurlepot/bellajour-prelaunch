@@ -3,8 +3,10 @@
  * Purs : ils ne changent rien. À calculer UNE fois par rendu quand ils parcourent la bibliothèque entière.
  */
 
-import { cadresDe, coteSeul, decorDe, dispositionDe, estDerniere, utilisations, type Cible, type ContourTexte, type CoteSeul, type Magazine, type Planche } from "../magazine";
+import { cadresDe, coteSeul, decorDe, dispositionDe, estDerniere, utilisations, type Cible, type ContourTexte, type CoteSeul, type Disposition, type Magazine, type Planche } from "../magazine";
 import { cadrageDuCadre, unionsDesGroupes } from "../doublons";
+import type { Detourage } from "../detourage";
+import { coupleDe } from "./habillage";
 import type { Cadrage, Recadrage } from "../recadrage";
 import type { Aplat, Template } from "../types";
 import { grossirSansStyle, placeDuTexte, texteStyle, type TexteStyle } from "../style";
@@ -178,6 +180,8 @@ export type CadrePhoto = {
   ombre: boolean;
   /** Habillage (01/12 soir) : la couleur du bord (null = le papier), la fenêtre d'un groupe, un doublon voulu (doublons.ts). */
   couleurBord: CouleurLibre | null; groupe: string | null; doublon: boolean;
+  /** Détourage (01/12 nuit) : le masque posé (null = la photo entière) ; `couple` : ce cadre est le fond ou le sujet d'un « texte derrière le sujet ». */
+  detourage: Detourage | null; couple: "fond" | "sujet" | null;
   photoId: string | null; nom: string | null; indisponible: boolean; signalee: boolean; recadrage: Recadrage; cadrage: Cadrage;
   dpi: number | null; basseDef: boolean; fois: number | undefined;
   /** La photo de derrière (lot 3) : `ouverte` tant qu'on hésite, sinon la délaissée notée. */
@@ -213,6 +217,12 @@ export type CadrePlanche = CadrePhoto | CadreTexte;
 export const REGLAGES_TEXTE_ECRAN = { PLANCHER_PX: 9, RETRAIT_MM: 0.0015 * PLANCHE_L, INTERLIGNE_SANS_STYLE: 1.15 } as const;
 
 /** Les cadres d'une planche en repère PLANCHE (mm), prêts à dessiner. */
+/** Le rôle du cadre photo n° `k` dans un couple « texte derrière le sujet » (habillage.ts), ou null. */
+function coupleEn(d: Disposition, k: number, cible: Cible): "fond" | "sujet" | null {
+  const c = coupleDe(d, k, cible);
+  return !c ? null : c.sujet === k ? "sujet" : "fond";
+}
+
 export function cadresPlanche(e: EtatEditeur, plancheId?: string): CadrePlanche[] {
   const p = plancheDe(e.magazine, courante(e, plancheId));
   if (!p) return [];
@@ -236,6 +246,7 @@ export function cadresPlanche(e: EtatEditeur, plancheId?: string): CadrePlanche[
         out.push({ role: "photo", ref: { plancheId: p.id, cible, index }, x: c.x, y: c.y, l: c.l, h: c.h, rotation: c.rotation || 0,
           bord: c.bord || 0, rayon: c.rayon || 0, ombre: !!c.ombre,
           couleurBord: c.couleurBord ?? null, groupe: c.groupe && unions.has(c.groupe) ? c.groupe : null, doublon: a.doublon === true,
+          detourage: a.detourage ?? null, couple: coupleEn(d, index, cible),
           photoId: a.photoId, nom: ph ? ph.nom : a.photoId, indisponible: !!a.photoId && !ph, signalee: !!(ph && ph.signalee),
           recadrage: a.recadrage, cadrage, dpi: v, basseDef: v !== null && v < SEUIL_DPI,
           fois: a.photoId ? utilisations(e.magazine).get(a.photoId) : 0,

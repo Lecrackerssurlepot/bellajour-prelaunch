@@ -262,6 +262,7 @@ export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onEx
             {etape.r.tournees.length ? <p className="ed-ex-ligne">{pluriel(etape.r.tournees.length, "photo couchée", "photos couchées")} à regarder en premier</p> : null}
             {etape.r.floutesManquees.length ? <p className="ed-ex-ligne ed-ex-rouge">{pluriel(etape.r.floutesManquees.length, "flou non fabriqué", "flous non fabriqués")} · image nette</p> : null}
             {etape.r.contoursHorsIdml ? <p className="ed-ex-ligne">{pluriel(etape.r.contoursHorsIdml, "contour de texte", "contours de texte")} à refaire dans Affinity</p> : null}
+            {etape.r.detouragesHorsIdml ? <p className="ed-ex-ligne">{pluriel(etape.r.detouragesHorsIdml, "détourage", "détourages")} à refaire dans Affinity</p> : null}
             <ol className="ed-ex-etapes">
               <li>Ouvrir magazine.idml dans Affinity</li>
               <li>Finir, exporter le PDF</li>

@@ -16,6 +16,7 @@
 import { PAGE_H, PAGE_L, PT_PAR_MM, FOND_PERDU, MARGES, GRILLE, largeurCouverture } from "./geometrie";
 import { dimsOrientees, flouDe, matriceOrientation, type Recadrage } from "./recadrage";
 import { cadrageDuCadre, unionsDesGroupes } from "./doublons";
+import { cleDetourage, type Detourage } from "./detourage";
 import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposition, type Magazine, type Planche } from "./magazine";
 import type { Aplat, Cadre, RoleCadre, Teinte } from "./types";
 import {
@@ -91,6 +92,27 @@ export function tagAvecHabillage(tag: number | undefined, r: Pick<Recadrage, "qu
   for (let k = 1; k <= 8; k++) { const q = lineaireDuTag(k); if (q.every((v, i) => v === p[i])) return k; }
   return t;
 }
+
+/**
+ * Détourage (01/12 nuit), D28 : une photo DÉTOURÉE part dans l'IDML comme un PNG à transparence (l'image droite entière, le fond effacé
+ * par le masque posé, le flou aplati s'il y en a un), lié à la place de l'original (`detoureesIdml`, `cleDetouree`). Ce lien PNG n'a PAS
+ * encore été relu dans Affinity : tant que l'essai n'a pas dit FIDÈLE, le détourage n'entre pas dans l'IDML. Sans lui, une photo
+ * détourée part ENTIÈRE et le sujet d'un « texte derrière le sujet » ne part pas (le texte reste lisible, devant la photo) ; l'export le
+ * dit (`detouragesHorsIdml`) et le PDF, lui, le porte. Basculer à `true` après l'essai (ou `options.detourage` pour l'essai lui-même).
+ */
+export const DETOURAGE_IDML = false;
+
+/** Les photos détourées que l'IDML ne porte pas (tant que `DETOURAGE_IDML` est faux) : leur nombre, à dire à l'export. */
+export function detouragesHorsIdml(magazine: Magazine, porte = DETOURAGE_IDML): number {
+  if (porte) return 0;
+  let n = 0;
+  for (const p of magazine.planches) for (const d of [p.double, p.gauche, p.droite]) for (const a of d?.photos ?? []) if (a.photoId && a.detourage) n++;
+  return n;
+}
+
+/** La clé, dans les photos de l'export, de la version DÉTOURÉE d'une photo (le masque et son bord, le flou en px s'il y en a un). */
+export const cleDetouree = (photoId: string, det: Detourage, sigmaPx: number): string =>
+  `${photoId}#detour${cleDetourage(det)}${sigmaPx > 0 ? `-flou${(Math.round(sigmaPx * 10) / 10).toFixed(1)}` : ""}`;
 
 /** La clé, dans les photos de l'export, de la version FLOUTÉE d'une photo (écart type en px de l'original, au dixième). */
 export const cleFlou = (photoId: string, sigmaPx: number): string => `${photoId}#flou${(Math.round(sigmaPx * 10) / 10).toFixed(1)}`;
@@ -371,9 +393,10 @@ const FOND_PAGE_BLANC = "#ffffff";
  * `convertir` passe du repère mm de l'élément aux points du Spread.
  */
 type Spread = { sid: string; pc: number; bl: number; corps: string };
-function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLiens }, convertir: (c: { x: number; y: number; l: number; h: number }) => { x: number; y: number; w: number; h: number }, sty: StyleActif | null = null, ajusterTitres = false) {
+function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLiens; detourage?: boolean }, convertir: (c: { x: number; y: number; l: number; h: number }) => { x: number; y: number; w: number; h: number }, sty: StyleActif | null = null, ajusterTitres = false) {
   let uid = 100;
   const nid = (p = "u"): string => { uid += 1; return `${p}${uid.toString(16)}`; };
+  const porteDetourage = options.detourage ?? DETOURAGE_IDML;
   const stories: { sid: string; corps: string }[] = [];
   /* lot G : les nuances que les couleurs LIBRES demandent (un hexa, ou un rôle sans style), déclarées dans Graphic.xml dans l'ordre
      de leur premier usage ; aucune tant que le magazine n'a ni fond ni couleur de texte (l'IDML d'avant, octet pour octet) */
@@ -399,7 +422,11 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
     /* habillage : une image floutée part dans son propre fichier de Links/ (le flou est APLATI : IDML ne sait pas flouter une image) ;
        absent, l'original nette (l'export le signale, `floutesIdml`) */
     const fl = flouDe(aff.recadrage) ? photos.get(cleFlou(aff.photoId!, sigmaFlouPx(original, e, aff.recadrage))) : undefined;
-    const ph = fl ?? original;
+    /* détourage (D28 : seulement quand le lien PNG est porté, `DETOURAGE_IDML`) : le PNG à transparence, flou compris, à la place */
+    const dt = porteDetourage && aff.detourage
+      ? photos.get(cleDetouree(aff.photoId!, aff.detourage, flouDe(aff.recadrage) ? Math.round(sigmaFlouPx(original, e, aff.recadrage) * 10) / 10 : 0))
+      : undefined;
+    const ph = dt ?? fl ?? original;
     const cg = cadrageDuCadre({ l: ph.l, h: ph.h }, e.groupe ? { ...e.cadre, groupe: "g" } : { ...e.cadre, groupe: undefined }, aff.recadrage, e.groupe ? new Map([["g", e.groupe]]) : new Map());
     const s = cg.echelle * K;
     const tx = x + cg.x * K;
@@ -413,7 +440,7 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
       ? `${f(s, 6)} 0 0 ${f(s, 6)} ${f(tx, 4)} ${f(ty, 4)}`
       : `${po.m.slice(0, 4).map((v) => (v === 0 ? "0" : f(v, 6))).join(" ")} ${f(po.m[4], 4)} ${f(po.m[5], 4)}`;
     return `${ouvre}<Image Self="${nid()}" ItemTransform="${it}" ActualPpi="72 72"><Properties><Profile type="string">$ID/Embedded</Profile><GraphicBounds Left="0" Top="0" Right="${po.ls}" Bottom="${po.hs}"/></Properties>`
-      + `<Link Self="${nid()}" LinkResourceURI="${echapperXml(uriDeLien(ph.nomLien, options.liens))}" LinkResourceFormat="$ID/JPEG" StoredState="Normal"/></Image></Rectangle>`;
+      + `<Link Self="${nid()}" LinkResourceURI="${echapperXml(uriDeLien(ph.nomLien, options.liens))}" LinkResourceFormat="${dt ? "$ID/Portable Network Graphics (PNG)" : "$ID/JPEG"}" StoredState="Normal"/></Image></Rectangle>`;
   };
 
   /* habillage : le contour d'un texte, écrit seulement quand l'essai Affinity l'a dit FIDÈLE (`CONTOUR_TEXTE_IDML`, D28) */
@@ -474,7 +501,11 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
   const elementsXml = (tous: Element[]): string => {
     /* lot R (D2, 12/11) : un cadre de texte VIDE n'est jamais écrit. Le mot-repère (« Titre », « Texte ») reste à l'écran ; à l'export, `avecLieuxParDefaut`
        l'a vidé, et le cadre vide ne part pas (ni story, ni TextFrame). Les photos, elles, partent toujours (un cadre photo vide reste un cadre). */
-    const elements = tous.filter((e) => e.cadre.role === "photo" || (e.disposition.textes[e.indexTexte]?.contenu ?? "").trim() !== "");
+    /* détourage : tant que l'IDML ne porte pas le détourage (D28), le sujet d'un « texte derrière le sujet » (un doublon détouré) ne part pas :
+       la photo entière le couvrirait, texte compris */
+    const elements = tous.filter((e) => (e.cadre.role === "photo"
+      ? porteDetourage || !(e.disposition.photos[e.indexPhoto]?.doublon && e.disposition.photos[e.indexPhoto]?.detourage)
+      : (e.disposition.textes[e.indexTexte]?.contenu ?? "").trim() !== ""));
     const total: Partial<Record<RoleCadre, number>> = {};
     for (const e of elements) total[e.cadre.role] = (total[e.cadre.role] ?? 0) + 1;
     const vus: Partial<Record<RoleCadre, number>> = {};
@@ -538,7 +569,7 @@ function paquet(spreads: Spread[], stories: { sid: string; corps: string }[], do
  * `magazine.derniere`) = une page GAUCHE seule, en face de la couverture
  * intérieure arrière (un spread d'une page, binding à sa droite).
  */
-export function construireIdml(magazine: Magazine, photos: Map<string, PhotoExport>, options: { liens: OptionsLiens }): FichierIdml[] {
+export function construireIdml(magazine: Magazine, photos: Map<string, PhotoExport>, options: { liens: OptionsLiens; detourage?: boolean }): FichierIdml[] {
   /* Lot C : avec un style, polices et nuances nommées, styles de paragraphe ; sans, exactement l'export d'avant. */
   const sty = styleActif(magazine.style);
   const { stories, aplatXml, elementsXml, papierXml, fondXml, libres } = fabrique(photos, options, conv, sty, true);
@@ -655,6 +686,26 @@ export function floutesIdml(magazine: Magazine, photos: ReadonlyMap<string, Phot
   };
   magazine.planches.forEach((p, i) => elementsDe(p, coteSeul(magazine, i)).forEach(lire));
   if (magazine.couverture && typeof dosMm === "number") elementsCouverture(magazine.couverture, dosMm).forEach(lire);
+  return [...out.values()];
+}
+
+/**
+ * Détourage (01/12 nuit) : les PNG à transparence que l'export doit fabriquer avant `construireIdml` quand le détourage entre dans l'IDML
+ * (`DETOURAGE_IDML` ou `porte`) : un par photo, masque et flou (px de l'image droite décrite par `photos`). Intérieur seulement (la
+ * couverture ne porte pas de détourage). Vide sans détourage, ou tant que l'IDML ne le porte pas.
+ */
+export function detoureesIdml(magazine: Magazine, photos: ReadonlyMap<string, PhotoExport>, porte = DETOURAGE_IDML): { cle: string; photoId: string; detourage: Detourage; sigmaPx: number }[] {
+  if (!porte) return [];
+  const out = new Map<string, { cle: string; photoId: string; detourage: Detourage; sigmaPx: number }>();
+  magazine.planches.forEach((p, i) => elementsDe(p, coteSeul(magazine, i)).forEach((e) => {
+    if (e.cadre.role !== "photo") return;
+    const a = e.disposition.photos[e.indexPhoto];
+    const ph = a?.photoId ? photos.get(a.photoId) : undefined;
+    if (!a || !a.photoId || !ph || !a.detourage) return;
+    const sigmaPx = flouDe(a.recadrage) ? Math.round(sigmaFlouPx(ph, e, a.recadrage) * 10) / 10 : 0;
+    const cle = cleDetouree(a.photoId, a.detourage, sigmaPx);
+    if (!out.has(cle)) out.set(cle, { cle, photoId: a.photoId, detourage: a.detourage, sigmaPx });
+  }));
   return [...out.values()];
 }
 

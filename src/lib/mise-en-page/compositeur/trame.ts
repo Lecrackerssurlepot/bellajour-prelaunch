@@ -79,6 +79,18 @@ export function teinteDe(x: { palette: readonly string[] }): string | null {
   return null;
 }
 
+/** CG-20 (goût, banc du 03/12) : la même couleur dominante en PROFOND (L `L_PROFOND`, chroma × `CHROMA_PROFOND`), pour une page peu imprimée :
+ *  au banc, le juge lit une teinte pâle (L 92) comme du blanc, une teinte profonde comme un fond voulu. Réglages de départ. */
+export const REGLAGES_TEINTE_PROFONDE = Object.freeze({ L_PROFOND: 24, CHROMA_PROFOND: 0.5 });
+export function teinteProfondeDe(x: { palette: readonly string[] }): string | null {
+  for (const h of x.palette) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(h)) continue;
+    const [L, a, b] = hexLab(h);
+    if (L >= 30 && L <= 85 && Math.hypot(a, b) >= 12) return labHex(REGLAGES_TEINTE_PROFONDE.L_PROFOND, a * REGLAGES_TEINTE_PROFONDE.CHROMA_PROFOND, b * REGLAGES_TEINTE_PROFONDE.CHROMA_PROFOND);
+  }
+  return null;
+}
+
 /* ─────────────────────────── les recettes de double ─────────────────────────── */
 
 type Cote = { photos: PhotoPlanche[] };
@@ -1336,7 +1348,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   for (const x of tous_) {
     photosT[x.id] = {
       fichier: x.nom, l: x.l, h: x.h, visages: x.visages.length ? x.visages : null, zone: (x.v2?.zone21?.coeur ?? x.zone) as Boite4 | null, corps: x.corps.length ? x.corps : null,
-      personnes: x.nbPers, teinte: teinteDe(x), ...(x.date ? { date: x.date } : {}),
+      personnes: x.nbPers, teinte: teinteDe(x), ...(V2?.reglages.niveauGraphique && V2.reglages.gout?.includes("CG-20") ? { teinteProfonde: teinteProfondeDe(x) } : {}), ...(x.date ? { date: x.date } : {}),
       ...(x.v2?.proteges ? { proteges: { gauche: x.v2.proteges.gauche, droite: x.v2.proteges.droite, haut: x.v2.proteges.haut, bas: x.v2.proteges.bas } } : {}),
       /* 01/12 (CG-07) : la carte de chaleur, pour qu'une photo posée par-dessus ne cache jamais un sujet */
       ...(x.v2?.chaleur ? { chaleur: x.v2.chaleur } : {}),
@@ -1356,7 +1368,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     },
     faits: [...faits].sort(), sommet: sommet?.id ?? null, chapitres: chapitresT, m10: traceM10,
     ...(V2 && (V2.reglages.vignetteDure || V2.reglages.bandesVraies) ? { revue: { ...(V2.reglages.vignetteDure ? { vignetteDure: true } : {}), ...(V2.reglages.bandesVraies ? { bandesVraies: true } : {}) } } : {}),
-    ...(V2?.reglages.niveauGraphique ? { choix: { niveau: V2.reglages.niveauGraphique, notes: Object.fromEntries(tous_.map((x) => [x.id, x.s])) } } : {}),
+    ...(V2?.reglages.niveauGraphique ? { choix: { niveau: V2.reglages.niveauGraphique, notes: Object.fromEntries(tous_.map((x) => [x.id, x.s])), ...(V2.reglages.gout?.length ? { gout: [...V2.reglages.gout] } : {}) } } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),
   };
   const chapitres: ChapitreCompo[] = chaps.map((c) => ({ numero: c, titre: titreDe.get(c)!, statut: statutDe.get(c)!, repli: ctx.chapNom.get(c) ?? `Chapitre ${c}` }));

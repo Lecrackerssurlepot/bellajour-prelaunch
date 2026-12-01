@@ -7,6 +7,7 @@
 
 import type { Cible, ContourTexte, Disposition, Magazine, PhotoRef, RefCadre } from "../magazine";
 import type { ActionImage, ModeDoublon, PorteeHabillage, ReglageBord } from "./habillage";
+import type { BordDetourage, Detourage } from "../detourage";
 import type { Recadrage } from "../recadrage";
 import type { Cote } from "../geometrie";
 import type { Orientation, Template } from "../types";
@@ -314,7 +315,13 @@ export type GesteModifiant =
   /** Habillage : la même photo deux fois, voulue : en fond flouté derrière, ou en `n` fenêtres sur une seule image (doublons.ts). */
   | { type: "doublerPhoto"; ref: RefCadre; mode: ModeDoublon; n?: number; confirme?: boolean }
   /** Habillage : le contour d'un texte (`ref.index` compte les textes), `null` le retire. */
-  | { type: "contourTexte"; ref: RefCadre; contour: ContourTexte | null; confirme?: boolean };
+  | { type: "contourTexte"; ref: RefCadre; contour: ContourTexte | null; confirme?: boolean }
+  /** Détourage (01/12 nuit) : poser le masque de la photo du cadre (calculé dans le navigateur), ou la RESTAURER entière (`null`). */
+  | { type: "detourer"; ref: RefCadre; detourage: Detourage | null; confirme?: boolean }
+  /** Détourage : le bord du masque déjà posé, net ou doux. */
+  | { type: "bordDetourage"; ref: RefCadre; bord: BordDetourage; confirme?: boolean }
+  /** Détourage : le texte (`ref.index` compte les textes) passe DERRIÈRE le sujet détouré qu'il recoupe, ou revient devant. */
+  | { type: "texteDerriere"; ref: RefCadre; confirme?: boolean };
 
 /** Les gestes composés : le réducteur les traduit en gestes primitifs (`primitif`). */
 export type GesteCompose =
@@ -416,7 +423,9 @@ export type OpPlan =
   /* T-212 : un texte ajouté proprement */
   | "ajouterTexte"
   /* habillage (01/12 soir) */
-  | "habillerPhotos" | "reglerImage" | "doublerPhoto" | "contourTexte";
+  | "habillerPhotos" | "reglerImage" | "doublerPhoto" | "contourTexte"
+  /* détourage (01/12 nuit) */
+  | "detourer" | "bordDetourage" | "texteDerriere";
 
 /** Les arguments d'un plan, juste ce que les invariants relisent. */
 export type ArgsPlan = { ids?: readonly string[]; plancheId?: string; cible?: Cible; ref?: RefCadre; refs?: readonly RefCadre[]; photoId?: string; position?: number };

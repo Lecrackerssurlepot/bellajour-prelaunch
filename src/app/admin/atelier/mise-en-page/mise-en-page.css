@@ -938,6 +938,8 @@
 .mep-editeur .ed-cote-vide { position: absolute; inset: 0; display: grid; place-items: center; color: var(--m-couleur-papier-texte-doux); font-size: 1.35cqw; text-align: center; pointer-events: none; }
 .mep-editeur .ed-cadre { position: absolute; z-index: 2; overflow: hidden; background: var(--m-couleur-papier-survol); cursor: grab; touch-action: none; }
 .mep-editeur .ed-cadre img { position: absolute; display: block; max-width: none; pointer-events: none; }
+/* détourage (01/12 nuit) : sous le sujet détouré, la page (ou le texte, ou la photo entière) doit se voir : pas de fond de cadre */
+.mep-editeur .ed-cadre.ed-cadre--detoure { background: transparent; }
 /* Aplats et bords des gabarits d'épingles (D28) : mêmes valeurs que les nuances de l'IDML (idml.ts : « Aplat » = la
    terracotta de la marque, le noir CMJN 0/0/0/100, le papier). Le rouge de l'aplat change dans Affinity, pas ici. */
 .mep-editeur { --mep-aplat: #bc977d; --mep-noir: #231f20; --mep-papier: #fff; }
@@ -2528,3 +2530,21 @@
 /* le sélecteur de couleur de la barre du texte tient sur une ligne ; dans le volet de la photo il passe à la ligne plutôt que de dépasser */
 .mep-editeur .ed-hab-nuances { max-width: 100%; }
 .mep-editeur .ed-hab .ed-nuances--compact { flex-wrap: wrap; max-width: 100%; border-radius: var(--m-rayon-champ); }
+
+/* ─── détourage (01/12 nuit) : la photo en grand, on clique le sujet ; le voile assombrit ce qui part ─── */
+.mep-editeur .ed-hab-sujet:empty { display: none; }
+.mep-editeur .ed-detour { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--m-espace-3); padding: var(--m-espace-6); background: color-mix(in srgb, var(--m-couleur-papier-texte) 86%, transparent); animation: ed-fondu 160ms; }
+.mep-editeur .ed-detour-scene { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 0; flex: 1 1 auto; }
+.mep-editeur .ed-detour-photo { position: relative; width: min(92vw, calc((100vh - 170px) * var(--format, 1.333))); aspect-ratio: var(--format, 1.333); cursor: crosshair; user-select: none; }
+.mep-editeur .ed-detour-photo--retirer { cursor: cell; }
+.mep-editeur .ed-detour-photo--calcul { cursor: progress; }
+.mep-editeur .ed-detour-photo img, .mep-editeur .ed-detour-photo canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.mep-editeur .ed-detour-photo { touch-action: none; }
+.mep-editeur .ed-detour-photo svg.ed-detour-trait { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mep-editeur .ed-detour-trait polyline { fill: none; stroke: var(--m-couleur-accent); stroke-opacity: 0.5; stroke-linecap: round; stroke-linejoin: round; }
+.mep-editeur .ed-detour-trait--retirer polyline { stroke: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-detour-point { position: absolute; display: grid; place-items: center; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); box-shadow: 0 0 0 2px var(--m-couleur-accent); font: 600 12px/1 var(--m-police-texte-famille); pointer-events: none; }
+.mep-editeur .ed-detour-point--retirer { box-shadow: 0 0 0 2px var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-detour-barre { flex: 0 0 auto; padding: var(--m-espace-2) var(--m-espace-3); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-detour-dit { min-width: 150px; padding: 0 var(--m-espace-2); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-detour-barre .ed-detour-ok { background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); }

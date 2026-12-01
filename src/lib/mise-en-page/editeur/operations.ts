@@ -17,6 +17,7 @@ import { genereesDoublesPour } from "../genereDouble";
 import { rangerParTypes, typeContenant } from "../typesGabarits";
 import { ZOOM_MIN, avecHabillage, cadrer, fractionVersVue, recadrageParContenu, type Recadrage } from "../recadrage";
 import { apresRetrait, reborneGroupes, unionsDesGroupes } from "../doublons";
+import type { Detourage } from "../detourage";
 import { PAGE_L, type Rect } from "../geometrie";
 import type { Template } from "../types";
 import { REGLAGES } from "./reglages";
@@ -173,7 +174,11 @@ export function reporterTextes(anciens: readonly TexteCadre[], tA: Template | nu
 
 /* ─────────────────────────── 8. Le cœur : composer ─────────────────────────── */
 
-type SourcePhoto = { r: Recadrage | null; cadre: Dims | null; hes?: Hesitation };
+type SourcePhoto = { r: Recadrage | null; cadre: Dims | null; hes?: Hesitation; det?: Detourage };
+
+/** Le détourage (01/12 nuit) suit sa photo : le masque est posé sur la photo, pas sur le cadre (detourage.ts). Écrit seulement s'il existe. */
+export const avecDetourage = <A extends Disposition["photos"][number]>(aff: A, det: Detourage | undefined): A =>
+  det && aff.photoId ? { ...aff, detourage: det } : aff;
 
 /** L'hésitation suit sa photo (lot 3) ; changée de cadre, la photo de derrière repart d'un recadrage neutre. */
 export const avecHesitation = <A extends Disposition["photos"][number]>(aff: A, h: Hesitation | undefined): A =>
@@ -186,7 +191,7 @@ function sourcesDe(p: Planche): Map<string, SourcePhoto> {
     if (!x.photoId) continue;
     const d = dispositionDe(p, x.ref.cible);
     if (!d) continue;
-    s.set(x.photoId, { r: d.photos[x.ref.index].recadrage, cadre: dimsCadre(d, x.ref.index), hes: d.photos[x.ref.index].hesitation });
+    s.set(x.photoId, { r: d.photos[x.ref.index].recadrage, cadre: dimsCadre(d, x.ref.index), hes: d.photos[x.ref.index].hesitation, det: d.photos[x.ref.index].detourage });
   }
   return s;
 }
@@ -215,7 +220,7 @@ export function composerDisposition(
   const cs = cadresPhoto(t);
   const photos = ids.map((id, i) => {
     const src = sources.get(id);
-    return avecHesitation({ photoId: id, recadrage: src ? reporterRecadrage(src.r, refs[i], src.cadre, { l: cs[i].l, h: cs[i].h }) : recadrageParContenu(refs[i], cs[i], refs[i].zone) }, src?.hes);
+    return avecDetourage(avecHesitation({ photoId: id, recadrage: src ? reporterRecadrage(src.r, refs[i], src.cadre, { l: cs[i].l, h: cs[i].h }) : recadrageParContenu(refs[i], cs[i], refs[i].zone) }, src?.hes), src?.det);
   });
   const { textes, perdus } = reporterTextes(anciens, tA, t);
   /* un gabarit enregistré par l'atelier (lot 4) : la disposition garde ses cadres, elle se relit sans lui */
@@ -384,8 +389,8 @@ export function echangerIssue(m: Magazine, a: RefCadre, b: RefCadre, cat: Catalo
   }
   const ca = dimsDeRef(m, a);
   const cb = dimsDeRef(m, b);
-  const nA = avecHesitation({ photoId: fb.photoId, recadrage: reporterRecadrage(fb.recadrage, refPour(cat, fb.photoId), cb, ca) }, fb.hesitation);
-  const nB = avecHesitation({ photoId: fa.photoId, recadrage: reporterRecadrage(fa.recadrage, refPour(cat, fa.photoId), ca, cb) }, fa.hesitation);
+  const nA = avecDetourage(avecHesitation({ photoId: fb.photoId, recadrage: reporterRecadrage(fb.recadrage, refPour(cat, fb.photoId), cb, ca) }, fb.hesitation), fb.detourage);
+  const nB = avecDetourage(avecHesitation({ photoId: fa.photoId, recadrage: reporterRecadrage(fa.recadrage, refPour(cat, fa.photoId), ca, cb) }, fa.hesitation), fa.detourage);
   return issue(poserAffectation(poserAffectation(m, a, nA), b, nB), null);
 }
 export const echanger = (m: Magazine, a: RefCadre, b: RefCadre, cat: CatalogueRef): Magazine => echangerIssue(m, a, b, cat).magazine;
@@ -422,7 +427,7 @@ export function reordonner(m: Magazine, plancheId: string, cible: Cible, de: num
   const photos = ordre.map(({ a, k }, j) => {
     const r = a.photoId ? reporterRecadrage(a.recadrage, refPour(cat, a.photoId), cs[k], cs[j]) : neutre();
     /* une photo restée à sa place garde son hésitation telle quelle */
-    return k === j && a.hesitation ? { photoId: a.photoId, recadrage: r, hesitation: a.hesitation } : avecHesitation({ photoId: a.photoId, recadrage: r }, a.hesitation);
+    return avecDetourage(k === j && a.hesitation ? { photoId: a.photoId, recadrage: r, hesitation: a.hesitation } : avecHesitation({ photoId: a.photoId, recadrage: r }, a.hesitation), a.detourage);
   });
   return remplacerPlanche(m, i, avecDispo(p, cible, { ...d, photos }));
 }
@@ -452,7 +457,7 @@ export function deplacerPhoto(
   }
   const photoId = a.photoId;
   const pd = plancheDe(m, de.plancheId);
-  const src = new Map<string, SourcePhoto>([[photoId, { r: a.recadrage, cadre: pd ? dimsCadre(dispositionDe(pd, de.cible), de.index) : null, hes: a.hesitation }]]);
+  const src = new Map<string, SourcePhoto>([[photoId, { r: a.recadrage, cadre: pd ? dimsCadre(dispositionDe(pd, de.cible), de.index) : null, hes: a.hesitation, det: a.detourage }]]);
   const r1 = retirer(m, de, cat);
   const r2 = ajouter(r1.magazine, vers.plancheId, c, [photoId], cat, vers.position, { sources: src, autorises: new Set([photoId]) });
   if (r2.refus || r2.posees.length === 0) return issue(m, r2.refus ?? "pleine");

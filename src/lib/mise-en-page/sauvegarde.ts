@@ -16,6 +16,7 @@
 import { VISEES_MAX, templateParId, type Affectation, type Disposition, type Magazine, type Planche, type TexteCadre } from "./magazine";
 import { FLOU_MAX_MM, FLOU_MIN_MM, ZOOM_MAX, ZOOM_MIN } from "./recadrage";
 import { controleDoublons } from "./doublons";
+import { detourageValide } from "./detourage";
 import type { Cadre } from "./types";
 import { ROLES_COULEUR } from "./nuancier";
 import { styleValide } from "./style";
@@ -117,10 +118,13 @@ function affectationValide(v: unknown): v is Affectation {
   const hes = Object.prototype.hasOwnProperty.call(v, "hesitation");
   /* habillage (01/12 soir) : `doublon`, seulement `true`, jamais sur un cadre vide ni avec une hésitation (D2, doublons.ts) */
   const dbl = Object.prototype.hasOwnProperty.call(v, "doublon");
-  if (!clesExactes(v, ["photoId", "recadrage", ...(hes ? ["hesitation"] : []), ...(dbl ? ["doublon"] : [])])) return false;
+  /* détourage (01/12 nuit) : le masque d'une photo posée (detourage.ts), jamais sur un cadre vide ; il doit se relire (PNG gris dans les bornes) */
+  const det = Object.prototype.hasOwnProperty.call(v, "detourage");
+  if (!clesExactes(v, ["photoId", "recadrage", ...(hes ? ["hesitation"] : []), ...(dbl ? ["doublon"] : []), ...(det ? ["detourage"] : [])])) return false;
   if (v.photoId !== null && !estId(v.photoId)) return false;
   if (hes && (v.photoId === null || !hesitationValide(v.hesitation, v.photoId))) return false;
   if (dbl && (v.doublon !== true || v.photoId === null || hes)) return false;
+  if (det && (v.photoId === null || !detourageValide(v.detourage))) return false;
   return recadrageValide(v.recadrage);
 }
 
@@ -276,7 +280,8 @@ function couvertureValide(v: unknown): boolean {
   if (v.photos.length !== n.photos || v.textes.length !== n.textes) return false;
   if (aPages && !(Number.isInteger(v.pages) && (v.pages as number) >= 2 && (v.pages as number) <= PAGES_MAX_SAISIE)) return false;
   /* habillage (01/12 soir) : aucun doublon voulu sur la couverture (D1 : la règle « pas de photo de couverture répétée » ne bouge pas) */
-  return v.photos.every((a) => affectationValide(a) && a.doublon === undefined) && v.textes.every(texteValide);
+  /* détourage (01/12 nuit) : pas encore sur la couverture (ni son écran ni ses exports ne le dessinent) : refusé plutôt que perdu */
+  return v.photos.every((a) => affectationValide(a) && a.doublon === undefined && a.detourage === undefined) && v.textes.every(texteValide);
 }
 
 /* ─────────────────────────── C22 : les couvertures proposées ─────────────────────────── */

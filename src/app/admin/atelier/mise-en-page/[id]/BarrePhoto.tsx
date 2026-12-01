@@ -2,10 +2,14 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { COULEUR_BORD_DEFAUT, REGLAGES_HABILLAGE, idsPlanche, type CadrePhoto, type ReglageBord } from "@/lib/mise-en-page/editeur";
+import { COULEUR_BORD_DEFAUT, REGLAGES_HABILLAGE, cibleDetourage, idsPlanche, type CadrePhoto, type ReglageBord } from "@/lib/mise-en-page/editeur";
+import { dispositionDe } from "@/lib/mise-en-page/magazine";
 import { flouDe } from "@/lib/mise-en-page/recadrage";
 import { cls, useEd } from "./contexte";
 import { Nuances } from "./Nuances";
+import { Detoureur } from "./Detoureur";
+import { useHd } from "./hd";
+import { grandeDe } from "./images";
 
 /**
  * L'habillage d'une photo (01/12 soir), réglé SUR PLACE, sous la barre du cadre sélectionné (comme `BarreTexte` pour un texte) : le bord
@@ -60,8 +64,16 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
   const ancre = useRef<HTMLSpanElement>(null);
   const volet = useRef<HTMLSpanElement>(null);
   const pos = usePose(ancre, volet);
-  const { etat, envoyer, lectureSeule: ro } = useEd();
+  const { etat, envoyer, adresses, lectureSeule: ro } = useEd();
   const ref = f.ref;
+  /* détourage (01/12 nuit) : le geste vise le SUJET d'un couple quand on a choisi sa photo entière (habillage.ts, `cibleDetourage`) */
+  const [detourer, setDetourer] = useState(false);
+  const hd = useHd(f.photoId);
+  const cibleD = cibleDetourage(etat.magazine, ref);
+  const plD = etat.magazine.planches.find((p) => p.id === cibleD.plancheId);
+  const det = (plD ? dispositionDe(plD, cibleD.cible) : null)?.photos[cibleD.index]?.detourage ?? null;
+  const photo = f.photoId ? etat.catalogue.get(f.photoId) : undefined;
+  const srcDetour = hd ?? grandeDe(f.photoId ? adresses.get(f.photoId) : undefined);
   const habiller = (reglage: ReglageBord, portee: "cadre" | "planche" | "magazine" = "cadre") => envoyer({ type: "habillerPhotos", ref, portee, reglage });
   /* le bord de CE cadre, tel quel, pour l'étendre d'un geste */
   const actuel: ReglageBord = { bord: f.bord || null, couleurBord: f.couleurBord, rayon: f.rayon || null, ombre: f.ombre };
@@ -106,6 +118,17 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
           <button key={mm} type="button" aria-pressed={egalA(flou, mm)} disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "flou", flou: mm })}>{MOT_FLOU[i] ?? `${mm} mm`}</button>
         ))}
       </span>
+      <span className="ed-hab-ligne" role="group" aria-label="Détourer">
+        <em>Fond</em>
+        <button type="button" disabled={ro || !photo || !srcDetour} onClick={() => setDetourer(true)}>{det ? "Retoucher le détourage" : "Détourer"}</button>
+        {det ? (
+          <>
+            <button type="button" disabled={ro} onClick={() => envoyer({ type: "detourer", ref: cibleD, detourage: null })}>Restaurer</button>
+            <button type="button" aria-pressed={det.bord !== "doux"} disabled={ro} onClick={() => envoyer({ type: "bordDetourage", ref: cibleD, bord: "net" })}>Net</button>
+            <button type="button" aria-pressed={det.bord === "doux"} disabled={ro} onClick={() => envoyer({ type: "bordDetourage", ref: cibleD, bord: "doux" })}>Doux</button>
+          </>
+        ) : null}
+      </span>
       {f.groupe || f.doublon ? null : (
         <span className={cls("ed-hab-ligne")} role="group" aria-label="Doubler">
           <em>Doubler</em>
@@ -120,6 +143,7 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
     <>
       <span ref={ancre} hidden />
       {racine ? createPortal(corps, racine) : null}
+      {detourer && photo && srcDetour ? <Detoureur cible={cibleD} photo={{ l: photo.l, h: photo.h }} src={srcDetour} initial={det} onFermer={() => setDetourer(false)} /> : null}
     </>
   );
 }

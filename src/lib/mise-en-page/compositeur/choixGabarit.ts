@@ -252,6 +252,116 @@ export function texteSurZoneCalme(texte: R, cadre: R, image: R, chaleur: string 
   return { rect: null, glisse: 0, raison: `${(premiere ?? "la place est prise").replace("une photo posée", "le texte posé")} ; aucune place calme à moins de ${max} mm dans la photo` };
 }
 
+/* ─────────────────────────── CG-16 : le blanc mort (banc A/B, 03/12) ─────────────────────────── */
+
+/** CG-16 (03/12/2026, grille de goût du DA, critère 3 « blanc » à 0) : réglages de départ, calés sur les 20 doubles de son étalon. */
+export const REGLAGES_BLANC = Object.freeze({
+  /** une page imprimée (photos et encre des textes écrits) sous cette part de sa surface est « occupée à moins de la moitié » */
+  OCCUPATION_MAX: 0.5,
+  /** le plus grand vide d'un seul tenant, en part de la page, au-delà duquel le blanc est mort */
+  VIDE_MIN: 1 / 3,
+  /** sur une page SANS aucun texte écrit, le vide d'un seul tenant n'a même pas l'excuse d'un mot : un quart de page suffit (a-20 de
+   *  l'étalon : un blanc en L d'un quart, refusé) ; calé sur UN seul exemple, à surveiller */
+  VIDE_MIN_SANS_TEXTE: 1 / 4,
+  /** le pas de la grille de mesure (mm) */
+  PAS_MM: 3,
+  /** un texte dont le corps fait au moins cette part de la hauteur de page (le « titre qui se lit à trois mètres » du DA, 4 %) donne un
+   *  rôle au blanc de sa page : elle n'est jamais morte (la page de titre d'ouverture) */
+  TITRE_PART: 0.04,
+});
+
+/**
+ * CG-16 : le BLANC MORT d'une page (le refus du DA que le trou blanc DA-5 ne voit pas : le vide AUTOUR du bloc, pas dedans, et le blanc
+ * en L). Une page est morte quand elle est imprimée à moins de `OCCUPATION_MAX` ET que son plus grand vide d'un seul tenant dépasse
+ * `VIDE_MIN` de la page (`VIDE_MIN_SANS_TEXTE` sur une page sans aucun texte écrit). Le vide d'un seul tenant est le plus grand des deux : le plus grand rectangle vide de la page, et la plus grande
+ * région vide CONNEXE de la zone utile (les marges ne relient pas deux vides ; un blanc en L compte entier). Jamais morte : une page
+ * COLORÉE (le DA la note 2, jamais 0), une page qui porte un titre de corps ≥ `TITRE_PART` de la page. `photos`, `textes` (l'ENCRE des
+ * textes écrits) en mm, repère planche ; `x0` = 0 pour la gauche, 210 pour la droite. Pur, déterministe.
+ */
+export function blancMort(photos: readonly R[], textes: readonly R[], x0: number, coloree: boolean, corpsTitreMm = 0): { occupee: number; vide: number; mort: boolean } {
+  const B = REGLAGES_BLANC, P = B.PAS_MM, W = Math.round(PAGE_L / P), H = Math.round(PAGE_H / P);
+  const rs = [...photos, ...textes].map((r) => {
+    const a = Math.max(r.x, x0), b = Math.max(r.y, 0), c = Math.min(r.x + r.l, x0 + PAGE_L), d = Math.min(r.y + r.h, PAGE_H);
+    return c > a && d > b ? { x: a - x0, y: b, l: c - a, h: d - b } : null;
+  }).filter((r): r is R => !!r);
+  const plein: boolean[] = new Array(W * H).fill(false);
+  let n = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const cx = (i + 0.5) * P, cy = (j + 0.5) * P;
+    if (rs.some((r) => cx >= r.x && cx <= r.x + r.l && cy >= r.y && cy <= r.y + r.h)) { plein[j * W + i] = true; n++; }
+  }
+  /* le plus grand rectangle vide (histogrammes) */
+  const haut = new Array(W).fill(0);
+  let best = 0;
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) haut[i] = plein[j * W + i] ? 0 : haut[i] + 1;
+    const pile: number[] = [];
+    for (let i = 0; i <= W; i++) {
+      const h = i === W ? 0 : haut[i];
+      while (pile.length && haut[pile[pile.length - 1]] >= h) {
+        const hh = haut[pile.pop()!];
+        const ll = pile.length ? i - pile[pile.length - 1] - 1 : i;
+        best = Math.max(best, hh * ll);
+      }
+      pile.push(i);
+    }
+  }
+  /* la plus grande région vide connexe de la zone utile (marges du magazine retirées ; le pli est à l'intérieur) */
+  const mg = x0 === 0 ? MARGES.exterieure : MARGES.interieure, md = x0 === 0 ? MARGES.interieure : MARGES.exterieure;
+  const utile = (i: number, j: number) => { const cx = (i + 0.5) * P, cy = (j + 0.5) * P; return cx >= mg && cx <= PAGE_L - md && cy >= MARGES.haut && cy <= PAGE_H - MARGES.bas; };
+  const vu = new Uint8Array(W * H);
+  let lie = 0;
+  for (let k0 = 0; k0 < W * H; k0++) {
+    if (vu[k0] || plein[k0] || !utile(k0 % W, Math.floor(k0 / W))) continue;
+    let taille = 0;
+    const pile = [k0];
+    vu[k0] = 1;
+    while (pile.length) {
+      const k = pile.pop()!; taille++;
+      const i = k % W, j = Math.floor(k / W);
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + di, b = j + dj, q = b * W + a;
+        if (a < 0 || b < 0 || a >= W || b >= H || vu[q] || plein[q] || !utile(a, b)) continue;
+        vu[q] = 1; pile.push(q);
+      }
+    }
+    lie = Math.max(lie, taille);
+  }
+  const occupee = n / (W * H), vide = Math.max(best, lie) / (W * H);
+  const titre = corpsTitreMm >= B.TITRE_PART * PAGE_H;
+  const sansTexte = !textes.some((r) => r.x < x0 + PAGE_L && r.x + r.l > x0);
+  return { occupee, vide, mort: !coloree && !titre && occupee < B.OCCUPATION_MAX && vide > (sansTexte ? B.VIDE_MIN_SANS_TEXTE : B.VIDE_MIN) };
+}
+
+/** LES RÈGLES DE GOÛT (banc A/B du 03/12) : chacune ÉTEINTE par défaut, allumée par son id dans `ReglagesV2.gout` (sous `niveauGraphique`).
+ *  Absentes, le magazine est le même à l'octet (le harnais le tient). Les seuils ci-dessous sont des réglages de DÉPART du banc. */
+export const REGLAGES_GOUT = Object.freeze({
+  /** CG-18 (R01 du DA) : la photo forte (note ≥ `NOTE_PHOTO_FORTE`) a au moins ce rapport de surface avec la suivante. */
+  RAPPORT_HIERARCHIE: 2,
+  /** CG-18 : ce que coûte au premier tour une forme qui pose la photo forte à égalité (l'ordre de grandeur de `PEN_REPETITION_FORCEE`). */
+  PEN_HIERARCHIE: 1,
+  /** CG-16 : ce que pèse une page en blanc mort dans le compte des fautes dures de la pose (un quart : elle départage, elle ne l'emporte
+   *  jamais sur une coupe ; 1 au premier essai du banc a fait monter les fautes du contrôle de 10 à 13 sur un voyage). */
+  POIDS_BLANC_MORT: 0.25,
+  /** CG-21 : ce que coûte une page imprimée à moins de `OCCUPATION_MAX` qui ne porte pas le texte de la double. */
+  PEN_PAGE_VIDE_SANS_TEXTE: 1,
+});
+
+/** LES RÈGLES DE GOÛT, en données (la source ; le registre les recopie, `regles/choixGabarit0112.ts`). ÉTEINTES par défaut : chacune ne
+ *  joue que si son id est dans `ReglagesV2.gout`. Nées du banc A/B du 03/12 (grille du DA, juge IA étalonné) ; le verdict du banc est
+ *  dans `docs/moteur/couches/C23-choix-du-gabarit.md`, jamais ici. */
+export const REGLES_GOUT: readonly RegleChoix[] = [
+  { id: "CG-16", quand: "pose", force: "jamais", regle: "Pas de BLANC MORT (R02 du DA) : une page occupée à moins de `OCCUPATION_MAX` qui garde un vide d'un seul tenant de plus de `VIDE_MIN` de sa zone utile (`VIDE_MIN_SANS_TEXTE` sans texte), sans fond ni titre, pèse `POIDS_BLANC_MORT` faute dure dans la pose : il départage deux formes également fautives, sans jamais faire choisir une forme qui coupe davantage. Hors respiration voulue et page de titre ; sous CG-17, la page est colorée au lieu d'être cherchée.", raison: "Un blanc sans rôle se lit comme un oubli.", reprend: ["DA-5", "M-07"] },
+  { id: "CG-17", quand: "pose", force: "preference", regle: "Une page en blanc mort reçoit un FOND (R03 du DA) : la teinte de sa photo par M-07, l'aplat clair du nuancier si elle porte un texte ; le texte reste lisible.", raison: "La couleur rend le blanc voulu et lie les deux pages.", reprend: ["M-07"] },
+  { id: "CG-18", quand: "affectation", force: "preference", regle: "Une photo FORTE (note ≥ `NOTE_PHOTO_FORTE`) commande (R01 du DA) : une forme où elle n'a pas `RAPPORT_HIERARCHIE` fois la surface de la suivante coûte `PEN_HIERARCHIE` au premier tour. Hors série et ouverture voulue.", raison: "Une image qui commande se lit en une seconde.", reprend: ["CG-08", "DA-13"] },
+  { id: "CG-19", quand: "gabarit", force: "preference", regle: "La forme d'ouverture voulue par la trame s'impose une ouverture sur deux ; l'autre concourt avec la bibliothèque (M3 du DA : trois ouvertures pareilles, bonnes seules, mauvaises ensemble).", raison: "La répétition se juge sur le magazine, pas sur la double.", reprend: ["DA-1", "CG-10"] },
+  { id: "CG-20", quand: "pose", force: "preference", regle: "Le fond que M-07 pose sur une page peu imprimée est la teinte PROFONDE de sa photo (`teinteProfondeDe`, trame.ts : L `L_PROFOND`, chroma × `CHROMA_PROFOND`), jamais la teinte pâle.", raison: "Au banc, une teinte pâle sous une vignette se lit comme du blanc mort ; une teinte profonde, comme un fond voulu.", reprend: ["M-07", "C-047"] },
+  { id: "CG-21", quand: "note", force: "preference", regle: "Quand la double porte un texte, la page imprimée à moins de `OCCUPATION_MAX` le porte : une forme qui le pose ailleurs coûte `PEN_PAGE_VIDE_SANS_TEXTE` au premier tour. Hors respiration voulue.", raison: "Au banc, le même aplat se lit comme un oubli sans texte et comme voulu avec la date.", reprend: ["CG-16", "M-07"] },
+];
+
+/** Une règle de goût est-elle allumée (réglage `gout` de `ReglagesV2`, recopié dans la trame) ? Absente : jamais. */
+export const goutAllume = (trame: { choix?: { gout?: readonly string[] } }, id: string): boolean => !!trame.choix?.gout?.includes(id);
+
 /* ─────────────────────────── en mots simples (la trace) ─────────────────────────── */
 
 /** Une raison technique de la pose, dite en mots simples pour la trace et le volet « Pourquoi » (la règle de la liste en tête). */

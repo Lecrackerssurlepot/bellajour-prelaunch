@@ -14,7 +14,7 @@ import { styleValide, type StyleMagazine } from "../style";
 import { FORMAT_PREMIER_JET, VERSION_PREMIER_JET, lirePremierJet, type PremierJet } from "../editeur/premierJet";
 import { controler } from "./controle";
 import { PAIRE_DU_PROFIL, chapitrer, devinerFiche, ficheEffective, lieuDuVoyage, profilDe, sobreDe, tailleACompose } from "./fiche";
-import { Poseur } from "./pose";
+import { Poseur, type Trame } from "./pose";
 import { enMotsSimples } from "./choixGabarit";
 import { charger, entonnoir } from "./selection";
 import { entonnoirV2 } from "./selectionV2";
@@ -143,6 +143,12 @@ export function composerSur(e: EntreeCompo): IssueCompo {
 }
 
 export function composer(e0: EntreeCompo): ResultatCompo {
+  return composerAvecTrame(e0).resultat;
+}
+
+/** BANC A/B (03/12/2026) : la composition ET sa trame (ce que la pose a reçu), pour rejouer une planche sur d'autres formes
+ *  (`Poseur.variantesDePlanche`). Le résultat est celui de `composer`, à l'identique. */
+export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; trame: Trame } {
   const e = e0.v2 ? appliquerCorrections(e0) : e0;
   const journal: Decision[] = [];
   const devinee = devinerFiche(e.photos, e.voyage);
@@ -279,7 +285,7 @@ export function composer(e0: EntreeCompo): ResultatCompo {
     const raison = [tp?.raison ?? "", c.ajustee ?? ""].filter(Boolean).join(" ; ");
     return { type: c.type, gabarit: c.gabarit, raison, place, ...(place === "proposee" && k >= 0 ? { index: k } : {}), premiere: c.couverture ? surFace("premiere") : tp?.premiere ?? [], quatrieme: c.couverture ? surFace("quatrieme") : tp?.quatrieme ?? [] };
   });
-  return {
+  const resultat: ResultatCompo = {
     jet, pages: pagesCompo, taille: tt.taille, origineTaille: tt.origine,
     ajustement: t.ajustement ? { ...t.ajustement, phrase: phraseAjustement(t.ajustement.demandee, t.ajustement.obtenue, t.ajustement.photos) } : null,
     profil, sobre, chapitres: t.chapitres,
@@ -290,6 +296,7 @@ export function composer(e0: EntreeCompo): ResultatCompo {
     propositionsCouverture,
     gabarits: gabaritsRetenus(pose.planches),
   };
+  return { resultat, trame: t.trame };
 }
 
 /** C23 : pour chaque partie posée, le gabarit retenu, pourquoi, et les deux suivants avec la règle qui les a écartés, en mots simples.

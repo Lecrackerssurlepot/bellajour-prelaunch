@@ -22,7 +22,7 @@ import { appliquerPremierJet } from "./premierJet";
 import { colorerFond, colorerTexte, colorerTextes, libelleFond, libelleTexte } from "./couleurs";
 import { propositionRafale, rafaleDe } from "./lectureIA";
 import { ajouterTexte, type LecturePourTexte } from "./texteAjoute";
-import { cadreLie, contourTexte, doublerPhoto, estFenetre, habillerPhotos, reglerImage } from "./habillage";
+import { bordDuDetourage, cadreLie, cibleDetourage, contourTexte, detourer, doublerPhoto, estFenetre, habillerPhotos, reglerImage, texteDerriereSujet, texteEtSujet } from "./habillage";
 import { TRAMES, TRAME_DEFAUT } from "./grilleMiseEnPage";
 import { ID_COUVERTURE } from "../couverture";
 import type { ArgsPlan, CibleDepot, EtatEditeur, GesteModifiant, OpPlan, Plan, RefCadre, Refus, SourceGlisser } from "./types";
@@ -397,6 +397,18 @@ function planifierBrut(e: EtatEditeur, g: GesteModifiant): Plan | null {
     case "doublerPhoto": {
       if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
       return { op: "doublerPhoto", libelle: g.mode === "fond" ? "Doubler en fond" : "Découper en fenêtres", plancheId: g.ref.plancheId, issue: doublerPhoto(m, g.ref, g.mode, cat, g.n), args: { ref: g.ref } };
+    }
+    /* détourage (01/12 nuit) : une entrée d'historique chacun, jamais sur la couverture */
+    case "detourer":
+      if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
+      return { op: "detourer", libelle: g.detourage ? (affectation(m, cibleDetourage(m, g.ref))?.detourage ? "Retoucher le détourage" : "Détourer la photo") : "Restaurer la photo", plancheId: g.ref.plancheId, issue: detourer(m, g.ref, g.detourage, cat), args: { ref: g.ref } };
+    case "bordDetourage":
+      if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
+      return { op: "bordDetourage", libelle: g.bord === "doux" ? "Bord doux" : "Bord net", plancheId: g.ref.plancheId, issue: bordDuDetourage(m, g.ref, g.bord, cat), args: { ref: g.ref } };
+    case "texteDerriere": {
+      if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
+      const sens = texteEtSujet(m, g.ref);
+      return { op: "texteDerriere", libelle: sens === "devant" ? "Texte devant le sujet" : "Texte derrière le sujet", plancheId: g.ref.plancheId, issue: texteDerriereSujet(m, g.ref, cat), args: { ref: g.ref } };
     }
     case "contourTexte":
       if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);

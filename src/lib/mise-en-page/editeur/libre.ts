@@ -87,6 +87,8 @@ export function miroir(m: Magazine, plancheId: string): Issue {
 
 /* ─────────────────────────── les cadres retouchés ─────────────────────────── */
 
+const memeRect = (a: Rect, b: Rect): boolean => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6 && Math.abs(a.l - b.l) < 1e-6 && Math.abs(a.h - b.h) < 1e-6;
+
 /** Déplace ou redimensionne un cadre photo. `rect` en repère PLANCHE ; le recadrage est reborné au nouveau cadre. */
 export function placerCadre(m: Magazine, ref: RefCadre, rect: Rect, cat: CatalogueRef): Issue {
   const d = dispoDe(m, ref);
@@ -102,6 +104,15 @@ export function placerCadre(m: Magazine, ref: RefCadre, rect: Rect, cat: Catalog
   if (Math.abs(r.x - c0.x) < eps && Math.abs(r.y - c0.y) < eps && Math.abs(r.l - c0.l) < eps && Math.abs(r.h - c0.h) < eps) return issue(m, "rien");
   cadres[k] = { ...c0, ...r };
   delete cadres[k].orientation;
+  /* détourage (01/12 nuit) : les cadres d'un groupe SUPERPOSÉS (la photo entière et son sujet détouré, « texte derrière le sujet »,
+     habillage.ts) bougent ensemble : le sujet ne quitte jamais sa photo */
+  if (c0.groupe) {
+    cadres.forEach((c, j) => {
+      if (j === k || c.role !== "photo" || c.groupe !== c0.groupe || !memeRect(c, c0)) return;
+      cadres[j] = { ...c, ...r };
+      delete cadres[j].orientation;
+    });
+  }
   const photos = d.photos.slice();
   /* habillage : une fenêtre d'un groupe (doublons.ts) se reborne sur le rectangle du groupe, et toutes les fenêtres gardent le même recadrage */
   const photosCadres = cadres.filter((c) => c.role === "photo");
@@ -261,7 +272,7 @@ export function deplacerCadres(m: Magazine, refs: readonly RefCadre[], vers: { p
   const liste = refsValides(m, refs).filter((r) => !(r.plancheId === vers.plancheId && (r.cible === c || c === "double")));
   if (!liste.length) return issue(m, "rien");
   const ids = liste.map((r) => affectation(m, r)!.photoId!);
-  const sources = new Map(liste.map((r) => { const a = affectation(m, r)!; return [a.photoId!, { r: a.recadrage, cadre: null, hes: a.hesitation }] as const; }));
+  const sources = new Map(liste.map((r) => { const a = affectation(m, r)!; return [a.photoId!, { r: a.recadrage, cadre: null, hes: a.hesitation, det: a.detourage }] as const; }));
   const r1 = retirerCadres(m, liste, cat);
   if (r1.refus) return issue(m, r1.refus);
   const r2 = ajouter(r1.magazine, vers.plancheId, c, ids, cat, undefined, { sources, autorises: new Set(ids) });

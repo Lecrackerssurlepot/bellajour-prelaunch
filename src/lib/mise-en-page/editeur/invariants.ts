@@ -9,6 +9,7 @@ import { TEMPLATE_LIBRE, aDerniere, cadresPropres, coteSeul, dispositionDe, temp
 import { cadrer, flouDe } from "../recadrage";
 import { cadrageDuCadre, controleDoublons, estDoublon, unionsDesGroupes } from "../doublons";
 import { contenuValide, couverturesProposeesDe } from "../sauvegarde";
+import { lireMasque, masqueAccorde } from "../detourage";
 import { styleValide } from "../style";
 import { baseDeId } from "../reglagesGabarit";
 import { MODIFIANTS, estModifiant, lectureSeule, numeroDe, preparer } from "./etat";
@@ -99,6 +100,11 @@ function invariantsStatiques(e: EtatEditeur, err: string[]): void {
           /* le flou garde sa marge d'image autour du cadre : son bord ne se voit jamais */
           const mg = 3 * flouDe(r) - 1e-6;
           if (mg > 0 && !(g.x <= -mg && g.y <= -mg && g.x + g.l >= c.l + mg && g.y + g.h >= c.h + mg)) err.push(`H2 marge du flou entamée ${p.id}/${cible}/${k}`);
+          /* détourage (01/12 nuit) : le masque se relit et va à SA photo (même format) ; un masque d'une autre photo ne se pose jamais */
+          if (a.detourage && e.catalogue.has(a.photoId)) {
+            const mq = lireMasque(a.detourage.masque);
+            if (!mq || !masqueAccorde(mq, refPour(e.catalogue, a.photoId))) err.push(`DT1 masque illisible ou d'un autre format ${p.id}/${cible}/${k}`);
+          }
         }
       });
     }
@@ -291,7 +297,7 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
       if (plus.length || !memes(moins, avant)) err.push(`I12 retirerCadres bilan faux (+${plus} −${moins})`);
       break;
     }
-    case "habillerPhotos": case "reglerImage": case "doublerPhoto": case "contourTexte": {
+    case "habillerPhotos": case "reglerImage": case "doublerPhoto": case "contourTexte": case "detourer": case "bordDetourage": case "texteDerriere": {
       /* habillage (01/12 soir) : H1, aucun usage de photo ne change (un doublon n'en est pas un), les autres planches restent (sauf « tout le
          magazine » pour le bord), le mode et l'ordre des photos d'origine aussi ; ce qui est écrit se relit */
       if (plus.length || moins.length) err.push(`H1 ${op} a changé les photos posées (+${plus} −${moins})`);

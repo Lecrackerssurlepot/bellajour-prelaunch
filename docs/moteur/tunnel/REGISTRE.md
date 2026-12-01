@@ -3,11 +3,11 @@
 > **Fichier généré, ne pas éditer.** Source : `src/lib/mise-en-page/regles/` ; régénérer par
 > `npx tsx --tsconfig tsconfig.json scripts/regles-doc.ts`. Le harnais refuse ce fichier s'il n'est pas à jour.
 
-Version du registre : `gfc73b8f3` · 427 règles.
+Version du registre : `gcaefd11c` · 433 règles.
 
-Par statut : hypothese 325 · confirmee_mathias 68 · codee 34 · en_ombre 0 · retiree 0.
+Par statut : hypothese 325 · confirmee_mathias 68 · codee 34 · en_ombre 6 · retiree 0.
 
-Par domaine : Analyse 29 · Sélection 71 · Structure 97 · Pose 83 · Couleur 66 · Filtres 18 · Typographie 24 · Couverture 21 · Textes 18.
+Par domaine : Analyse 29 · Sélection 71 · Structure 97 · Pose 89 · Couleur 66 · Filtres 18 · Typographie 24 · Couverture 21 · Textes 18.
 
 Un INTERDIT bloque, une PRÉFÉRENCE pèse (poids relatif, 1 = ordinaire). « à préciser » : la condition ou l'action n'est pas encore
 écrite en données mesurables (règle reprise d'un cahier). Les réglages sont ceux de `editeur/reglages.ts`, avec leur valeur actuelle.
@@ -224,7 +224,7 @@ Un INTERDIT bloque, une PRÉFÉRENCE pèse (poids relatif, 1 = ordinaire). « à
 | S-157 | interdit | hypothese | P2 : une double sur trois peut passer au noir et blanc, par double entière, jamais une seule photo. | fete_entre_jeunes, couple |  | REGLES-STRUCTURE-SELECTION.md, 2026-11-17 |
 | S-158 | interdit | hypothese | P2 : le fond noir est un noir TEINTÉ, jamais du noir pur (330 % d'encre en conversion sans recette) ; les photos de nuit y sont posées sans bord blanc. | fete_entre_jeunes, evenement |  | REGLES-STRUCTURE-SELECTION.md, 2026-11-17 |
 
-## Pose (83)
+## Pose (89)
 
 | Id | Famille | Statut | Règle | Profils | Réglages | Source |
 |---|---|---|---|---|---|---|
@@ -260,6 +260,12 @@ Un INTERDIT bloque, une PRÉFÉRENCE pèse (poids relatif, 1 = ordinaire). « à
 | CG-12 | préférence (1) | hypothese · contrôle compositeur/pose.ts#premierTour( | Entre les gabarits admissibles, la meilleure note de la pose.<br>**Quand** toujours<br>**Alors** coupe des photos, poids et rôles, page vide, textes sans cadre et origine départagent ; les dessinés passent devant | tous |  | choix du gabarit du 01/12 (C23), 2026-12-01 |
 | CG-15 | préférence (1) | hypothese · contrôle compositeur/pose.ts#PEN_MIROIR | Avant de changer de gabarit, son miroir est essayé (gauche et droite échangées, textes compris, lecture respectée) ; le fond n'est jamais décidé par la machine.<br>**Quand** le réglage `niveauGraphique` est présent<br>**Alors** le miroir concourt sur la même note au prix de `PEN_MIROIR`, et il est posé en entier juste après le gabarit quand celui-ci laisse une faute dure | tous |  | choix du gabarit du 01/12 (C23), 2026-12-01 |
 | CG-13 | préférence (1) | hypothese · contrôle compositeur/pose.ts#violationsRelachables | En dernier recours, les règles relâchables cèdent, chacune au prix d'un point, et la forme qui laisse le moins de fautes dures gagne.<br>**Quand** aucun gabarit n'est admissible, ou toutes les formes ouvertes laissent une faute dure du contrôle<br>**Alors** la répétition cède d'abord, puis CG-08, CG-04, CG-03 et CG-02 ensemble ; CG-01, CG-05, CG-06 et CG-07 ne cèdent jamais ; la trace le dit | tous |  | choix du gabarit du 01/12 (C23), 2026-12-01 |
+| CG-16 | interdit | en_ombre · contrôle compositeur/choixGabarit.ts#blancMort | Pas de blanc mort : une page occupée à moins de la moitié, avec un vide d'un seul tenant de plus d'un tiers de sa zone utile (un quart sans texte), sans fond ni titre, est une faute dure de la pose.<br>**Quand** le réglage `gout` porte CG-16, hors respiration voulue et page de titre<br>**Alors** la forme suivante est essayée ; sous CG-17, la page est colorée au lieu d'être cherchée | tous |  | banc A/B du 03/12 (grille du DA, juge IA étalonné), éteinte par défaut, 2026-12-03 |
+| CG-17 | préférence (1) | en_ombre · contrôle compositeur/pose.ts#mortCg17 | Une page en blanc mort reçoit un fond : la teinte de sa photo, ou l'aplat clair du nuancier si elle porte un texte.<br>**Quand** le réglage `gout` porte CG-17<br>**Alors** la page morte prend un fond, le texte reste lisible | tous |  | banc A/B du 03/12 (grille du DA, juge IA étalonné), éteinte par défaut, 2026-12-03 |
+| CG-18 | préférence (1) | en_ombre · contrôle compositeur/pose.ts#RAPPORT_HIERARCHIE | Une photo forte commande : une forme où elle n'a pas deux fois la surface de la suivante coûte au premier tour.<br>**Quand** le réglage `gout` porte CG-18, deux photos ou plus, hors série et ouverture voulue<br>**Alors** la forme coûte `PEN_HIERARCHIE` | tous |  | banc A/B du 03/12 (grille du DA, juge IA étalonné), éteinte par défaut, 2026-12-03 |
+| CG-19 | préférence (1) | en_ombre · contrôle compositeur/pose.ts#ouvertureForcee | La forme d'ouverture voulue par la trame s'impose une ouverture sur deux ; l'autre concourt avec la bibliothèque.<br>**Quand** le réglage `gout` porte CG-19 et la trame nomme une forme d'ouverture<br>**Alors** une ouverture sur deux est posée comme une double ordinaire | tous |  | banc A/B du 03/12 (grille du DA, juge IA étalonné), éteinte par défaut, 2026-12-03 |
+| CG-20 | préférence (1) | en_ombre · contrôle compositeur/trame.ts#teinteProfondeDe | Le fond posé sur une page peu imprimée est la teinte profonde de sa photo, jamais la teinte pâle.<br>**Quand** le réglage `gout` porte CG-20 et M-07 colore une page<br>**Alors** la page prend la couleur dominante de sa plus grande photo en profond | tous |  | banc A/B du 03/12 (grille du DA, juge IA étalonné), éteinte par défaut, 2026-12-03 |
+| CG-21 | préférence (1) | en_ombre · contrôle compositeur/pose.ts#PEN_PAGE_VIDE_SANS_TEXTE | Quand la double porte un texte, la page peu imprimée le porte.<br>**Quand** le réglage `gout` porte CG-21 et une page est imprimée à moins de la moitié<br>**Alors** une forme qui pose le texte sur l'autre page coûte `PEN_PAGE_VIDE_SANS_TEXTE` | tous |  | banc A/B du 03/12 (grille du DA, juge IA étalonné), éteinte par défaut, 2026-12-03 |
 | I-01 | interdit | codee · contrôle recadrage.ts#recadrageParContenu | Un visage n'est jamais coupé par le bord d'un cadre.<br>**Quand** une photo à visages détectés est recadrée dans un cadre<br>**Alors** le recadrage garde la zone importante (visages, air au-dessus de la tête, masse saillante) entière dans le cadre | tous | air_tete = 0.15, masse_saillance = 0.85 | R83, banc, 2026-11-09 |
 | I-02 | interdit | codee · contrôle editeur/selecteurs.ts#visagesAuPli | Aucune personne sur le pli d'une double.<br>**Quand** la zone importante d'une photo posée à cheval sur le pli tombe à plus de 30 % dans la bande du pli<br>**Alors** l'export avertit (visage au pli) ; la pose pénalise le gabarit qui la met là | tous | pli_mm = 5 | R-25, B3, DA-3, 2026-11-09 |
 | I-03 | interdit | codee · contrôle editeur/invariants.ts#deux fois sur | Une photo ne se pose jamais deux fois sur une même planche, ni deux fois sur la couverture.<br>**Quand** une planche ou la couverture porte deux fois le même identifiant de photo<br>**Alors** l'état est refusé par les invariants (I9, C3) | tous |  | invariants I9 et C3, 2026-11-02 |
