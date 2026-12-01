@@ -10,7 +10,8 @@ import { coteSeul, dispositionDe, type Magazine, type Planche } from "@/lib/mise
 import { choixDeLieux } from "@/lib/mise-en-page/lieux";
 import { cadrer, flouDe } from "@/lib/mise-en-page/recadrage";
 import { classeRole, texteTypo } from "@/lib/mise-en-page/style";
-import { cssDeCouleur } from "@/lib/mise-en-page/couleursLibres";
+import { cssDeCouleur, hexDeCouleur } from "@/lib/mise-en-page/couleursLibres";
+import { luminance } from "@/lib/mise-en-page/nuancier";
 import { OMBRE_DOUCE } from "@/lib/mise-en-page/signatures";
 import { PAGE_H, PLANCHE_L, type Rect } from "@/lib/mise-en-page/geometrie";
 import { cls, fermerTexteDom, memeRef, pc, useEd, type Ui } from "./contexte";
@@ -424,16 +425,23 @@ function BarreCadre({ f }: { f: CadrePhoto }) {
 /** Habillage (01/12 soir) : le contour du texte qu'on écrit (épaisseur, réserve), sa couleur celle du texte ou l'encre. Un geste chacun. */
 const MOT_CONTOUR = ["Sans contour", "Fin", "Moyen", "Épais"];
 function ContourTexteBarre({ f }: { f: CadreTexte }) {
-  const { envoyer, lectureSeule: ro } = useEd();
+  const { etat, envoyer, lectureSeule: ro } = useEd();
   const c = f.contour;
-  const couleur = c?.couleur ?? f.teinte ?? (f.blanc ? "papier" : "encre");
+  /* la couleur du contour : celle du texte quand les lettres sont vides (en réserve), sinon la couleur qui CONTRASTE avec lui (vu à l'écran :
+     un contour de la couleur du texte ne se voyait pas, il ne faisait que grossir les lettres) */
+  const texte = f.teinte ?? (f.blanc ? "papier" : "encre");
+  const contrastee = luminance(hexDeCouleur(texte, etat.magazine.style)) > 0.4 ? "encre" : "papier";
   /* comme la barre du texte : ce qui est tapé s'inscrit d'abord, sinon le geste le perdrait */
   const poser = (mm: number, reserve: boolean) => {
+    const couleur = c?.couleur ?? (reserve ? texte : contrastee);
     if (document.querySelector(".ed-txt--edit")) fermerTexteDom(envoyer);
     envoyer({ type: "contourTexte", ref: f.ref, contour: mm > 0 ? { mm, couleur, ...(reserve ? { reserve: true as const } : {}) } : null });
   };
   return (
-    <span className="ed-hab-ligne ed-hab-contour" role="group" aria-label="Contour du texte" onPointerDown={(e) => e.preventDefault()}>
+    <span className="ed-hab-ligne ed-hab-contour" role="group" aria-label="Contour du texte"
+      /* comme le sélecteur de couleur (`Nuances`) : l'appui ne doit ni retirer la main au texte ni remonter à la planche, sinon la saisie se
+         ferme sous le doigt, la barre disparaît et le clic n'arrive jamais (vu à l'écran : « Épais » ne faisait rien) */
+      onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); }} onClick={(e) => e.stopPropagation()}>
       {REGLAGES_HABILLAGE.CRANS_CONTOUR_MM.map((mm, i) => (
         <button key={mm} type="button" disabled={ro} aria-pressed={(c?.mm ?? 0) === mm} onClick={() => poser(mm, !!c?.reserve)}>{MOT_CONTOUR[i] ?? `${mm} mm`}</button>
       ))}

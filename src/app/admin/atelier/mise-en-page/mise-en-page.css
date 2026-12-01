@@ -2515,8 +2515,8 @@
 
 /* habillage (01/12 soir) : le volet du bord, de l'image et des doublons sous la barre du cadre ; le contour sous le texte qu'on écrit */
 .mep-editeur .ed-hab {
-  position: absolute; top: calc(100% + 6px); left: 50%; z-index: 12; display: flex; flex-direction: column; gap: 2px; min-width: 240px; padding: var(--m-espace-1);
-  border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne); transform: translateX(-50%);
+  position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 2px; min-width: 240px; max-width: min(340px, calc(100vw - 16px)); padding: var(--m-espace-1);
+  border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne), 0 6px 24px rgb(0 0 0 / 0.12);
 }
 .mep-editeur .ed-hab-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .mep-editeur .ed-hab-ligne em { min-width: 52px; padding: 0 var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); font-style: normal; }
@@ -2525,3 +2525,6 @@
 .mep-editeur .ed-hab-ligne button[aria-pressed="true"] { background: var(--m-couleur-papier-survol); box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
 .mep-editeur .ed-hab-ligne button:disabled { opacity: 0.35; cursor: default; }
 .mep-editeur .ed-hab-contour { margin-top: var(--m-espace-1); }
+/* le sélecteur de couleur de la barre du texte tient sur une ligne ; dans le volet de la photo il passe à la ligne plutôt que de dépasser */
+.mep-editeur .ed-hab-nuances { max-width: 100%; }
+.mep-editeur .ed-hab .ed-nuances--compact { flex-wrap: wrap; max-width: 100%; border-radius: var(--m-rayon-champ); }
