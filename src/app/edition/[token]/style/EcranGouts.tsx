@@ -278,22 +278,22 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
 
   /* ───── le récapitulatif (huit faites, ou lecture seule) ───── */
   const vide = !modifiable && rienDit(gouts);
-  return (
-    <section className="ec-ecran ec-gt">
-      <EnTeteEcran titre="Style" />
-      <div className="ec-ecran-corps">
-        <div className="ec-defile ec-gt-defile">
-          <div className="ec-gt-q" key="recap">
-            {propositionPubliee}
+  /* Une proposition est publiée (tranche 4) : elle prend la place, « Vos goûts » se replie dessous. */
+  const replie = Boolean(propositionPubliee);
+  const attenteDansRecap = replie ? null : propositionAttente;
+  const recap = (
+    <>
             <div className="ec-gt-tete">
-              <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
-                {TEXTES_GOUTS.titre}
-              </h2>
+              {replie ? null : (
+                <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
+                  {TEXTES_GOUTS.titre}
+                </h2>
+              )}
               {modifiable ? <p className="ec-gt-chapo">{TEXTES_GOUTS.recapModifiable}</p> : fige ? <p className="ec-gt-chapo">{TEXTES_GOUTS.recapFige}</p> : null}
             </div>
 
             {vide ? (
-              (propositionAttente ?? <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p>)
+              (attenteDansRecap ?? <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p>)
             ) : (
               <>
                 <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.vosReglages}</p>
@@ -343,7 +343,7 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
 
                 <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.votreMur}</p>
                 <MurDePages gouts={gouts} photos={photos} onAimer={modifiable ? aimer : undefined} />
-                {propositionAttente}
+                {attenteDansRecap}
               </>
             )}
 
@@ -379,6 +379,24 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
                 )}
               </div>
             ) : null}
+    </>
+  );
+  return (
+    <section className="ec-ecran ec-gt">
+      <EnTeteEcran titre="Style" />
+      <div className="ec-ecran-corps">
+        <div className="ec-defile ec-gt-defile">
+          <div className="ec-gt-q" key="recap">
+            {propositionPubliee}
+            {replie ? propositionAttente : null}
+            {replie ? (
+              <details className="ec-gt-repli">
+                <summary>{TEXTES_GOUTS.titre}</summary>
+                <div className="ec-gt-repli-corps">{recap}</div>
+              </details>
+            ) : (
+              recap
+            )}
           </div>
         </div>
       </div>

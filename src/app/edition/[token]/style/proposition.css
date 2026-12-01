@@ -1,5 +1,6 @@
-/* La proposition de style côté client (lot 2, tranche 3, 01/12) : l'encart « L'atelier prépare votre
-   proposition » et la lecture sobre de ce qui est publié (VueProposition.tsx). Aucun geste.
+/* La proposition de style côté client (lot 2, tranches 3 et 4, 01/12) : l'encart « L'atelier prépare votre
+   proposition » et l'écran vivant de ce qui est publié (VueProposition.tsx) : couverture, titre, ambiance,
+   déroulé en chapitres, feuille de note, « Valider ».
    Tout sous `.ec-espace .ec-pr*` ; jetons de l'espace seulement (jour et nuit), aucune couleur écrite
    ici : les quatre couleurs d'une palette viennent des DONNÉES et se posent en style en ligne.
    Chargée APRÈS `gouts.css` (importée par le composant, lui-même importé par l'écran) : les classes
@@ -60,24 +61,118 @@
   overflow-wrap: anywhere;
 }
 
-/* L'ambiance montrée en premier, et les couvertures candidates. */
-.ec-espace .ec-pr-haut {
+/* ── La scène : la couverture retenue en grand, et tout ce qui la touche à côté ── */
+.ec-espace .ec-pr-module {
+  margin-top: calc(var(--m-espace-2) * -1);
+}
+.ec-espace .ec-pr-scene {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--m-espace-5);
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: var(--m-espace-6) var(--m-espace-6);
   align-items: start;
 }
+.ec-espace .ec-pr-couv-grande {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--m-rayon-image);
+  background: var(--ec-creux);
+  box-shadow: var(--ec-ombre-couv);
+}
+.ec-espace .ec-pr-couv-grande img,
+.ec-espace .ec-pr-aplat {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ec-espace .ec-pr-aplat {
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-cote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--m-espace-4);
+  min-width: 0;
+}
+
+/* Le titre : un champ posé comme un titre, il se tape en place (aucun bouton « modifier »). */
+.ec-espace .ec-pr-titre-champ {
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+}
+.ec-espace .ec-pr-titre-saisie {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--m-cible-mini);
+  margin: 0;
+  padding: var(--m-espace-1) 52px var(--m-espace-1) var(--m-espace-3);
+  border: 1px solid transparent;
+  border-bottom-color: var(--ec-line-fort);
+  border-radius: var(--m-rayon-champ);
+  background: transparent;
+  color: var(--ec-titre);
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+}
+.ec-espace .ec-pr-titre-saisie:hover {
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-titre-saisie:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+  background: var(--ec-surface);
+}
+.ec-espace .ec-pr-compteur {
+  position: absolute;
+  right: var(--m-espace-3);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: var(--m-taille-etiquette);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ec-muted);
+}
+.ec-espace .ec-pr-titre {
+  overflow-wrap: anywhere;
+}
+
+/* L'ambiance en cours. */
 .ec-espace .ec-pr-ambiance {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--m-espace-2);
+  gap: var(--m-espace-3);
+  align-self: stretch;
   min-width: 0;
+}
+.ec-espace .ec-pr-ambiance-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2) var(--m-espace-4);
+  align-self: stretch;
 }
 .ec-espace .ec-pr-ambiance-nom {
   font-size: var(--m-taille-base);
   font-weight: 600;
   color: var(--ec-text);
+}
+.ec-espace .ec-pr-rang {
+  margin-left: var(--m-espace-2);
+  font-size: var(--m-taille-etiquette);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ec-muted);
 }
 .ec-espace .ec-pr-palette {
   display: flex;
@@ -90,6 +185,7 @@
 }
 .ec-espace .ec-pr-palette > span {
   flex: 1;
+  transition: background 0.3s var(--ease);
 }
 .ec-espace .ec-pr-echantillon {
   display: block;
@@ -120,34 +216,106 @@
   font-size: var(--m-taille-etiquette);
   color: var(--ec-muted);
 }
+
+/* Les couvertures candidates : toucher = choisir. */
 .ec-espace .ec-pr-couvs {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 88px));
   gap: var(--m-espace-3);
 }
 .ec-espace .ec-pr-couvs li {
   min-width: 0;
 }
 .ec-espace .ec-pr-couv {
+  position: relative;
   display: block;
+  box-sizing: border-box;
   width: 100%;
   aspect-ratio: 3 / 4;
-  object-fit: cover;
+  min-height: var(--m-cible-mini);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
   border-radius: var(--m-rayon-image);
   background: var(--ec-creux);
   box-shadow: var(--ec-ombre-couv);
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.ec-espace .ec-pr-couv--lue {
+  cursor: default;
+}
+.ec-espace .ec-pr-couv[aria-pressed="true"],
+.ec-espace .ec-pr-couv[data-choisie="oui"] {
+  opacity: 1;
+  border-color: var(--ec-accent);
+}
+.ec-espace .ec-pr-couv:hover {
+  opacity: 1;
+}
+.ec-espace .ec-pr-couv:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-espace .ec-pr-couv img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ec-espace .ec-pr-couv-vide {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-/* Le déroulé : une liste, un temps par ligne. */
+.ec-espace .ec-pr-erreur {
+  align-self: stretch;
+}
+
+/* « Le déroulé ↓ » : le repère qui dit qu'on peut descendre. */
+.ec-espace .ec-pr-suite {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--m-espace-2);
+  min-height: var(--m-cible-mini);
+  margin-top: auto;
+  padding: 0 var(--m-espace-3);
+  border: 0;
+  border-radius: var(--m-rayon-pilule);
+  background: transparent;
+  color: var(--ec-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.ec-espace .ec-pr-suite:hover {
+  color: var(--ec-text);
+}
+.ec-espace .ec-pr-suite:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-espace .ec-pr-suite svg {
+  animation: ec-pr-descend 2.4s var(--ease) infinite;
+}
+@keyframes ec-pr-descend {
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+/* ── Le déroulé, en chapitres : un temps après l'autre ── */
 .ec-espace .ec-pr-deroule {
   display: flex;
   flex-direction: column;
-  gap: var(--m-espace-3);
+  gap: var(--m-espace-4);
+  scroll-margin-top: calc(var(--ec-barre-h) + var(--ec-barre-marge) + var(--m-espace-4));
 }
-.ec-espace .ec-pr-deroule .ec-gt-eti {
+.ec-espace .ec-pr-deroule > .ec-gt-eti {
   margin: 0;
 }
 .ec-espace .ec-pr-temps {
@@ -155,56 +323,230 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--m-espace-3);
+  gap: var(--m-espace-6);
 }
 .ec-espace .ec-pr-un {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--m-espace-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--m-espace-5);
+  align-items: center;
   min-width: 0;
-  padding-top: var(--m-espace-3);
+  padding-top: var(--m-espace-5);
   border-top: 1px solid var(--ec-line);
 }
-.ec-espace .ec-pr-points {
-  flex: none;
-  display: flex;
-  margin-top: 4px;
+.ec-espace .ec-pr-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--m-espace-2);
+  min-width: 0;
 }
-.ec-espace .ec-pr-points > span {
-  width: 14px;
-  height: 14px;
-  margin-left: -4px;
-  border-radius: var(--m-rayon-rond);
-  box-shadow: 0 0 0 2px var(--ec-carte-pleine);
+.ec-espace .ec-pr-photos[data-n="1"] {
+  grid-template-columns: minmax(0, 1fr);
 }
-.ec-espace .ec-pr-points > span:first-child {
-  margin-left: 0;
+.ec-espace .ec-pr-photos[data-n="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ec-espace .ec-pr-photos img,
+.ec-espace .ec-pr-photo-vide {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: var(--m-rayon-image);
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-photos[data-n="1"] img,
+.ec-espace .ec-pr-photos[data-n="1"] .ec-pr-photo-vide {
+  aspect-ratio: 4 / 3;
+}
+/* Aucune photo : un aplat neutre aux couleurs de l'ambiance (les couleurs du temps, en style en ligne). */
+.ec-espace .ec-pr-photos--aplat {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ec-espace .ec-pr-photos--aplat > span {
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--m-rayon-image);
+  background: var(--ec-creux);
+  transition: background 0.3s var(--ease);
 }
 .ec-espace .ec-pr-un-texte {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: var(--m-espace-2);
   min-width: 0;
 }
-.ec-espace .ec-pr-un-texte strong {
+/* (0,2,0) contre `.bj-atelier h3`. */
+.ec-espace .ec-pr-un-nom {
+  margin: 0;
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(22px, 2.4vw, 28px);
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--ec-titre);
+  overflow-wrap: anywhere;
+}
+.ec-espace .ec-pr-phrase {
+  margin: 0;
+  font-size: var(--m-taille-petit);
+  line-height: 1.5;
+  color: var(--ec-text);
+}
+.ec-espace .ec-pr-un-pied {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--m-espace-3);
+  margin-top: var(--m-espace-2);
+}
+.ec-espace .ec-pr-points {
+  flex: none;
+  display: flex;
+}
+.ec-espace .ec-pr-points > span {
+  width: 18px;
+  height: 18px;
+  margin-left: -5px;
+  border-radius: var(--m-rayon-rond);
+  box-shadow: 0 0 0 2px var(--ec-carte-pleine);
+  transition: background 0.3s var(--ease);
+}
+.ec-espace .ec-pr-points > span:first-child {
+  margin-left: 0;
+}
+.ec-espace .ec-pr-accuse {
+  color: var(--ec-ok);
+}
+.ec-espace .ec-pr-bas {
+  height: 1px;
+}
+
+/* ── « Valider », puis sa confirmation ── */
+.ec-espace .ec-pr-valider {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+  padding-top: var(--m-espace-4);
+  border-top: 1px solid var(--ec-line);
+}
+.ec-espace .ec-pr-confirme {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+}
+.ec-espace .ec-pr-confirme-corps {
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-4);
+  min-width: 0;
+}
+.ec-espace .ec-pr-confirme-corps img {
+  flex: none;
+  display: block;
+  width: 72px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--m-rayon-image);
+  box-shadow: var(--ec-ombre-couv);
+}
+.ec-espace .ec-pr-confirme-corps dl {
+  display: grid;
+  gap: var(--m-espace-3);
+  min-width: 0;
+  margin: 0;
+}
+.ec-espace .ec-pr-confirme-corps dt {
+  margin: 0;
+}
+.ec-espace .ec-pr-confirme-corps dd {
+  margin: 0;
+  overflow-wrap: anywhere;
   font-weight: 600;
   color: var(--ec-text);
 }
-.ec-espace .ec-pr-phrase {
-  font-size: var(--m-taille-petit);
-  line-height: 1.45;
-  color: var(--ec-text);
+.ec-espace .ec-pr-confirme-gestes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-confirme-gestes .ec-bouton {
+  min-height: var(--m-cible-mini);
+}
+
+/* ── La feuille de note (Fenetre : au téléphone, une feuille du bas) ── */
+.ec-espace .ec-pr-feuille {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+  padding: var(--m-espace-4) var(--m-espace-5) var(--m-espace-5);
+}
+.ec-espace .ec-pr-zone {
+  display: block;
+  width: 100%;
+  min-height: 112px;
+  padding: var(--m-espace-3) var(--m-espace-4);
+  resize: none;
+  line-height: 1.5;
+}
+.ec-espace .ec-pr-feuille-pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-feuille-pied .ec-note {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ec-espace .ec-pr-feuille-pied .ec-bouton {
+  min-height: var(--m-cible-mini);
+}
+
+@media (max-width: 860px) {
+  .ec-espace .ec-pr-un {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--m-espace-4);
+  }
 }
 
 @media (max-width: 700px) {
   .ec-espace .ec-pr {
     padding: var(--m-espace-4);
   }
-  .ec-espace .ec-pr-haut {
+  /* Une colonne : la couverture pleine largeur, puis le titre, l'ambiance, les candidates. */
+  .ec-espace .ec-pr-scene {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--m-espace-4);
+    gap: var(--m-espace-5);
+  }
+  .ec-espace .ec-pr-suite {
+    margin-top: 0;
   }
   .ec-espace .ec-pr-couvs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
     gap: var(--m-espace-2);
+  }
+  .ec-espace .ec-pr-feuille {
+    padding: var(--m-espace-3) 0 0;
+  }
+  .ec-espace .ec-pr-valider .ec-bouton--plein {
+    min-height: var(--m-cible-mini);
+  }
+  .ec-espace .ec-pr-confirme-gestes .ec-bouton {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-espace .ec-pr-suite svg {
+    animation: none;
+  }
+  .ec-espace .ec-pr-palette > span,
+  .ec-espace .ec-pr-points > span,
+  .ec-espace .ec-pr-photos--aplat > span,
+  .ec-espace .ec-pr-couv {
+    transition: none;
   }
 }

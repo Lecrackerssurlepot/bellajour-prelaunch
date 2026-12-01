@@ -9663,7 +9663,7 @@ async function verifPremierAppareil28() {
   const R = "src/app/api/collectif/";
 
   /* Chaque route publique est CLASSÉE : une route nouvelle fait échouer ce contrôle tant qu'on n'a pas dit ce qu'elle est. */
-  const ECRIT = ["bat", "brief", "gouts", "collecte/terminer", "contenus", "depot/complete", "depot/presign", "dossiers", "messages/envoyer", "modification", "personnes", "photos/corbeille", "photos/marquer", "plafond", "proposition", "provenances", "rendez-vous"].map((r) => `${R}${r}/route.ts`);
+  const ECRIT = ["bat", "brief", "gouts", "collecte/terminer", "contenus", "depot/complete", "depot/presign", "dossiers", "messages/envoyer", "modification", "personnes", "photos/corbeille", "photos/marquer", "plafond", "proposition", "proposition-style", "provenances", "rendez-vous"].map((r) => `${R}${r}/route.ts`);
   const LIT = ["photos", "photos/etat", "messages", "messages/lus", "rendez-vous/creneaux", "depot/album"].map((r) => `${R}${r}/route.ts`);
   const PARTICIPANT = ["depot/participant", "depot/supprimer"].map((r) => `${R}${r}/route.ts`);
   const HORS = ["appareil", "retrouver"].map((r) => `${R}${r}/route.ts`);
@@ -10453,8 +10453,8 @@ async function verifPropositionStyle0112() {
   const vc = P.vueClient(ligne(PUB));
   ok("`vueClient` : RIEN tant que non publiée (brouillon, aucune ligne) ; publiée : l'ambiance montrée en premier d'abord, le total des pages",
     P.vueClient(ligne(null)) === null && P.vueClient(null) === null && vc !== null && vc.ambiances.map((a) => a.cle).join() === "b,a" && vc.pages === 20 && vc.etat === "publiee" && P.vueClient(ligne(PUB, PUB))?.etat === "validee");
-  ok("`vueClient` : ni le nom de l'atelier, ni la version, ni le brouillon ; le choix relu (une couverture hors proposition ne vaut rien)",
-    vc !== null && !/mathias|Mathias|"version"|cree_par|maj_par|publiee_par/.test(JSON.stringify(vc)) && vc.choix.ambiance === "a" && vc.choix.autres_styles === 2 && vc.choix.couverture === null);
+  ok("`vueClient` : ni le nom de l'atelier, ni le brouillon ; la VERSION (le verrou des gestes, tranche 4) ; le choix relu (une couverture hors proposition ne vaut rien)",
+    vc !== null && !/mathias|Mathias|cree_par|maj_par|publiee_par|validee_par/.test(JSON.stringify(vc)) && vc.version === 3 && vc.choix.ambiance === "a" && vc.choix.autres_styles === 2 && vc.choix.couverture === null);
   ok("`lireChoix` : ambiance inconnue = null, « autre style » borné, titre coupé à 22",
     P.lireChoix({ ambiance: "z", autres_styles: -1, titre: "x".repeat(40) }, complet).ambiance === null && P.lireChoix({ autres_styles: 1.5 }, complet).autres_styles === 0
       && P.lireChoix({ titre: "x".repeat(40) }, complet).titre?.length === 22 && JSON.stringify(P.lireChoix(null, complet)) === JSON.stringify(P.CHOIX_VIDE));
@@ -10630,6 +10630,146 @@ async function verifPropositionStyle0112() {
     /if \(cle === "rouvrir_collecte"\) \{\s*const props = await lirePropositions\(supabase, id\);/.test(rge) && rge.indexOf("refusRouvrirCollecte(") < rge.indexOf("corps.verifier === true")
       && rge.indexOf("refusRouvrirCollecte(") < rge.indexOf(".update(patch)") && /champ: "proposition", message: raison/.test(rge)
       && !/proposition/i.test(lire("src/lib/collectif/gestes.ts")) && !/proposition/i.test(lire("src/lib/collectif/etats.ts")));
+
+  /* ── Tranche 4 (01/12) : le CLIENT lit, choisit, note, demande un autre style, valide. ── */
+  titre("— 01/12 : la proposition de style, côté client (tranche 4) —");
+  ok("tranche 4 : les mots de la maquette (`saisirNote`, la barre, la ligne de Documents), la note à 200 caractères (`maxlength`)",
+    T.noteTitre === "Une note" && T.noteSur("Brisbane") === "Sur « Brisbane »" && T.notePlaceholder === "Ce que vous voulez changer" && T.noteAria === "Votre note" && T.envoyer === "Envoyer"
+      && T.note === "Note" && T.autreStyle === "Autre style" && T.valider === "Valider" && T.rangAmbiance(0, 3) === "1/3" && T.repriseTitre === "L'atelier reprend la main"
+      && P.repriseQuestionPour(3) === "Vous avez vu les trois ambiances. Qu'est-ce qui vous gêne ?" && P.repriseQuestionPour(1) === "Qu'est-ce qui vous gêne ?"
+      && T.documentValideeAvec("Océan") === "Validée · Océan" && P.BORNES_PROPOSITION.note === 200);
+  const visibles4 = [T.noteSur("x"), T.documentValideeAvec("x"), T.valideeParLe("Claire", "1 décembre"), P.repriseQuestionPour(2), P.repriseQuestionPour(1), T.noteEnvoyee, T.noteRecue, T.refusConflit, T.refusNonPubliee, T.refusDejaValidee, T.refusAtelier];
+  ok("tranche 4 : aucun « ! », aucun cadratin, aucune validation tacite ni délai ; refus et accusés en 2 à 6 mots",
+    visibles4.every((t) => !t.includes("!") && !t.includes("—") && !/Sans réponse|tacite|jours/i.test(t))
+      && [T.noteEnvoyee, T.noteRecue, T.refusConflit, T.refusNonPubliee, T.refusDejaValidee, T.refusAtelier].every((t) => { const n = t.split(/\s+/).length; return n >= 2 && n <= 6; }));
+
+  /* Le geste lu. */
+  const g = (x: unknown) => P.lireGesteClient(x);
+  ok("`lireGesteClient` : les sept gestes ; un type inconnu, un non-objet, `__proto__` refusés",
+    ["ambiance_suivante", "valider"].every((t) => g({ type: t }).ok) && g({ type: "choisir_ambiance", cle: "a" }).ok && g({ type: "couverture", photo: u(1).toUpperCase() }).ok
+      && g({ type: "titre", titre: "Mon titre" }).ok && g({ type: "note", temps: "t1", texte: "Trop sombre" }).ok && g({ type: "autre_style", texte: "Trop chargé" }).ok
+      && !g({ type: "effacer" }).ok && !g(null).ok && !g("valider").ok && !g([]).ok && !g(JSON.parse('{"__proto__":{"type":"valider"}}')).ok);
+  const gc = g({ type: "couverture", photo: u(1).toUpperCase() });
+  ok("`lireGesteClient` : uuid de couverture en minuscules ; une couverture, un temps, une ambiance mal formés refusés",
+    gc.ok && gc.geste.type === "couverture" && gc.geste.photo === u(1) && !g({ type: "couverture", photo: "x" }).ok && !g({ type: "note", temps: "T 1", texte: "a" }).ok && !g({ type: "choisir_ambiance", cle: "" }).ok);
+  const gt = g({ type: "titre", titre: "   Mon   titre  " });
+  ok("`lireGesteClient` : rien ne se coupe en silence ; titre 23 caractères ou note 201 refusés ; note vide refusée ; titre vide permis (celui de l'atelier)",
+    gt.ok && gt.geste.type === "titre" && gt.geste.titre === "Mon titre" && !g({ type: "titre", titre: "x".repeat(23) }).ok && g({ type: "titre", titre: "x".repeat(22) }).ok
+      && !g({ type: "note", temps: "t1", texte: "x".repeat(201) }).ok && g({ type: "note", temps: "t1", texte: "x".repeat(200) }).ok
+      && !g({ type: "note", temps: "t1", texte: "   " }).ok && !g({ type: "autre_style", texte: "" }).ok && g({ type: "titre", titre: "" }).ok && !g({ type: "titre" }).ok);
+
+  /* « Autre style » : un tour = autant de demandes que d'ambiances ; une note par tour. */
+  const avecN = (n: number) => ({ ...complet, ambiances: complet.ambiances.concat([{ cle: "c", nom: "Sable", palette: { style_id: ST1, cle: "mer" }, typo: { style_id: ST2 } }]).slice(0, n) });
+  const ch = (n: number) => ({ ...P.CHOIX_VIDE, autres_styles: n });
+  ok("`prochainAutreStyle` : trois ambiances = tourner, tourner, note, puis un nouveau tour ; deux = tourner, note ; une seule = toujours la note",
+    [0, 1, 2, 3, 4, 5].map((n) => P.prochainAutreStyle(avecN(3), ch(n))).join() === "tourner,tourner,note,tourner,tourner,note"
+      && [0, 1, 2].map((n) => P.prochainAutreStyle(avecN(2), ch(n))).join() === "tourner,note,tourner" && [0, 1, 7].every((n) => P.prochainAutreStyle(avecN(1), ch(n)) === "note"));
+  const a1 = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "ambiance_suivante" });
+  const a2 = a1.ok ? P.appliquerChoix(complet, a1.choix, { type: "ambiance_suivante" }) : a1;
+  const a3 = a1.ok ? P.appliquerChoix(complet, a1.choix, { type: "autre_style", texte: "Trop chargé" }) : a1;
+  const a4 = a3.ok ? P.appliquerChoix(complet, a3.choix, { type: "autre_style", texte: "Encore" }) : a3;
+  const a5 = a3.ok ? P.appliquerChoix(complet, a3.choix, { type: "ambiance_suivante" }) : a3;
+  ok("`appliquerChoix` « Autre style » : tourne depuis l'ambiance montrée en premier (b → a), compte ; tour fini = 409 `tour_complet` qui pose la question",
+    a1.ok && a1.choix.ambiance === "a" && a1.choix.autres_styles === 1 && a1.change && a1.message === null
+      && !a2.ok && a2.statut === 409 && a2.code === "tour_complet" && a2.message === P.repriseQuestionPour(2));
+  ok("`appliquerChoix` : la note du tour part UNE fois (compte une demande, ambiance gardée) ; une seconde = 409 `tour_incomplet` ; la demande suivante retourne",
+    a3.ok && a3.choix.autres_styles === 2 && a3.choix.ambiance === "a" && a3.message?.temps === null && a3.message?.texte === "Trop chargé"
+      && !a4.ok && a4.code === "tour_incomplet" && a5.ok && a5.choix.ambiance === "b" && a5.choix.autres_styles === 3);
+  const seule = P.appliquerChoix(avecN(1), P.CHOIX_VIDE, { type: "autre_style", texte: "Pas mon style" });
+  ok("une seule ambiance proposée : « Autre style » envoie directement le message ; tourner est refusé",
+    seule.ok && seule.message?.texte === "Pas mon style" && seule.choix.autres_styles === 1 && !P.appliquerChoix(avecN(1), P.CHOIX_VIDE, { type: "ambiance_suivante" }).ok);
+  const ca = P.appliquerChoix(complet, ch(1), { type: "choisir_ambiance", cle: "a" });
+  ok("`choisir_ambiance` : une ambiance de la proposition, sans compter de demande ; inconnue = 422",
+    ca.ok && ca.choix.ambiance === "a" && ca.choix.autres_styles === 1 && (() => { const x = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "choisir_ambiance", cle: "z" }); return !x.ok && x.statut === 422 && x.code === "ambiance_inconnue"; })());
+
+  /* Couverture, titre, note. */
+  const montr = new Set([u(2)]);
+  const cv = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "couverture", photo: u(2) }, montr);
+  const cvNon = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "couverture", photo: u(1) }, montr);
+  const cvAilleurs = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "couverture", photo: u(7) });
+  ok("`couverture` : une candidate encore montrable ; « à ne pas publier » ou hors des candidates = 422 `couverture_inconnue`",
+    cv.ok && cv.choix.couverture === u(2) && !cvNon.ok && cvNon.code === "couverture_inconnue" && !cvAilleurs.ok && cvAilleurs.statut === 422);
+  const ti = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "titre", titre: "Cap Nord" });
+  const tiMeme = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "titre", titre: "Queensland" });
+  ok("`titre` : le sien est gardé ; vide ou celui de l'atelier = rien de propre (aucune écriture) ; l'effectif dit d'où il vient",
+    ti.ok && ti.choix.titre === "Cap Nord" && P.choixEffectif(complet, ti.choix).titre === "Cap Nord" && P.choixEffectif(complet, ti.choix).titreDuClient
+      && tiMeme.ok && tiMeme.choix.titre === null && !tiMeme.change && !P.choixEffectif(complet, P.CHOIX_VIDE).titreDuClient && P.choixEffectif(complet, P.CHOIX_VIDE).titre === "Queensland");
+  const tempsCle = complet.deroule[0].cle;
+  const no = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "note", temps: tempsCle, texte: "Plus de photos du port" });
+  ok("`note` : un temps du déroulé ; le choix ne bouge pas (aucune écriture de la ligne), un message part ; temps inconnu = 422",
+    no.ok && !no.change && no.message?.temps?.nom === "Brisbane" && (() => { const x = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "note", temps: "zz", texte: "a" }); return !x.ok && x.code === "temps_inconnu"; })());
+  ok("le message nomme le temps (« Proposition de style · Brisbane : … »), le magazine s'il y en a plusieurs, « Autre style » pour la reprise",
+    P.messageDeLaProposition({ temps: complet.deroule[0], texte: "Trop sombre" }, null) === "Proposition de style · Brisbane : Trop sombre"
+      && P.messageDeLaProposition({ temps: complet.deroule[0], texte: "Trop sombre" }, "Le séminaire") === "Proposition de style · Le séminaire · Brisbane : Trop sombre"
+      && P.messageDeLaProposition({ temps: null, texte: "Trop chargé" }, null) === "Proposition de style · Autre style : Trop chargé");
+
+  /* Valider. */
+  const va = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "valider" }, new Set([u(1), u(2)]));
+  const vaDefaut = P.appliquerChoix(complet, ch(4), { type: "valider" }, montr);
+  const vaRien = P.appliquerChoix(complet, P.CHOIX_VIDE, { type: "valider" }, new Set());
+  ok("`valider` : FIGE les trois valeurs effectives (l'ambiance montrée en premier, la PREMIÈRE couverture, le titre de l'atelier) et garde le compteur",
+    va.ok && va.valide && va.change && va.choix.ambiance === "b" && va.choix.couverture === u(1) && va.choix.titre === "Queensland" && va.choix.autres_styles === 0
+      && vaDefaut.ok && vaDefaut.choix.couverture === u(2) && vaDefaut.choix.autres_styles === 4);
+  ok("`valider` sans couverture montrable = 409 `incomplete` (`manquesPourValider`) ; « tous les temps vus » n'est PAS une règle du serveur",
+    !vaRien.ok && vaRien.statut === 409 && vaRien.code === "incomplete" && P.manquesPourValider(complet, P.CHOIX_VIDE, new Set()).join() === "une couverture"
+      && P.manquesPourValider(complet, P.CHOIX_VIDE).length === 0 && !/tousVus|temps_?vus|tempsVus/i.test(codeSeul("src/lib/collectif/propositionStyle.ts") + codeSeul("src/app/api/collectif/proposition-style/route.ts")));
+
+  /* Dépublier puis republier : le choix relu contre le nouveau contenu. */
+  const ancien = { ambiance: "z", couverture: u(9), titre: "Cap Nord", autres_styles: 4 };
+  const relu = P.lireChoix(ancien, complet);
+  const eff = P.choixEffectif(complet, relu);
+  ok("republier : l'ambiance disparue retombe sur la première, la couverture disparue sur la première candidate, le titre et le compteur restent",
+    relu.ambiance === null && relu.couverture === null && relu.titre === "Cap Nord" && relu.autres_styles === 4
+      && eff.ambiance === "b" && eff.rangAmbiance === 0 && eff.nbAmbiances === 2 && eff.couverture === u(1) && eff.titre === "Cap Nord" && eff.autresStyles === 4);
+  ok("`choixVersBase` : rien choisi = `null` ; `memesChoix` compare les quatre champs",
+    P.choixVersBase(P.CHOIX_VIDE) === null && P.choixVersBase(ch(1))?.autres_styles === 1 && P.memesChoix(P.CHOIX_VIDE, { ...P.CHOIX_VIDE }) && !P.memesChoix(P.CHOIX_VIDE, ch(1)));
+
+  /* Ce que lisent le client et l'atelier. */
+  const vcv = P.vueClient({ ...ligne(PUB, PUB), choix: { ambiance: "a", couverture: u(2), titre: "Cap Nord", autres_styles: 1 } });
+  ok("`vueClient` validée : la date, l'effectif FIGÉ (ambiance, couverture, titre retenus) ; publiée : `validee_le` vide",
+    vcv !== null && vcv.validee_le === PUB && vcv.effectif.ambiance === "a" && vcv.effectif.couverture === u(2) && vcv.effectif.titre === "Cap Nord" && vc?.validee_le === null && vc?.effectif.ambiance === "a");
+  ok("la ligne de Documents est DÉRIVÉE : « À valider », puis « Validée · <ambiance> » ; rien avant publication",
+    P.ligneDocumentProposition("publiee", null)?.sous === "À valider" && P.ligneDocumentProposition("validee", "Océan")?.sous === "Validée · Océan"
+      && P.ligneDocumentProposition("validee", "Océan")?.titre === "Proposition de style" && P.ligneDocumentProposition("brouillon", null) === null && P.ligneDocumentProposition("a_preparer", null) === null);
+  const ret = P.retenuPourAtelier({ contenu: complet, choix: { ambiance: "a", couverture: u(2), titre: "Cap Nord", autres_styles: 2 }, validee_le: PUB, validee_par: "Claire" });
+  const retNon = P.retenuPourAtelier({ contenu: complet, choix: null, validee_le: null, validee_par: null });
+  ok("`retenuPourAtelier` : l'ambiance par son NOM, la couverture, le titre, le compteur, validée par qui et quand ; non validée = `null`",
+    ret.ambiance?.nom === "Océan" && ret.couverture === u(2) && ret.titre === "Cap Nord" && ret.titreDuClient && ret.autresStyles === 2 && ret.validee?.par === "Claire" && ret.validee.le === PUB
+      && retNon.validee === null && retNon.ambiance?.cle === "b" && retNon.couverture === u(1) && !retNon.titreDuClient
+      && T.valideeParLe("Claire", "1 décembre 2026 à 10:00") === "Validée par Claire le 1 décembre 2026 à 10:00.");
+  ok("le récit des trois lignes du client : validée (qui, l'ambiance), note (le temps), autre style ; en français, sans nom brut",
+    R.phraseEvenement("proposition_style_validee", { par: "Claire", nom: "Magazine 1", ambiance: "Océan" }) === "Proposition de style validée (« Magazine 1 ») par Claire : Océan."
+      && R.phraseEvenement("proposition_style_note", { temps: "Brisbane", nom: "Magazine 1" }).includes("« Brisbane »")
+      && ["proposition_style_validee", "proposition_style_note", "proposition_style_autre_style"].every((t) => { const p = R.phraseEvenement(t, {}); return p !== t && !p.includes("_"); }));
+
+  /* La route du client. */
+  const rcl = codeSeul("src/app/api/collectif/proposition-style/route.ts");
+  ok("POST /api/collectif/proposition-style : interrupteur, frein, porte par le token du CORPS, geste lu AVANT la prise de place, puis accesPourEcrire et peut(valider_proposition_style)",
+    rcl.indexOf("collectifOuvert()") < rcl.indexOf("tropVite(request)") && rcl.indexOf("tropVite(request)") < rcl.indexOf("chargerAcces(") && /chargerAcces\(String\(corps\.token \?\? ""\), "espace"\)/.test(rcl)
+      && rcl.indexOf("lireGesteClient(") < rcl.indexOf("accesPourEcrire(")
+      && /const acces = await accesPourEcrire\(porte, "valider_proposition_style"\);\s*if \(!peut\(acces\.role, "valider_proposition_style"\)\) return refusDroit\(\);/.test(rcl));
+  ok("la route : l'atelier connecté est REFUSÉ (403 `atelier_pas_client`) avant toute prise de place ; l'équipe et l'appareil inconnu reçoivent `lecture_seule` (refusDroit)",
+    /if \(await quiEstConnecteRequete\(request\)\) return non\(403, "atelier_pas_client"/.test(rcl) && rcl.indexOf("quiEstConnecteRequete(request)") < rcl.indexOf("accesPourEcrire(")
+      && !D.peut("equipe", "valider_proposition_style") && !D.peut("atelier", "valider_proposition_style"));
+  ok("la route : le magazine de CETTE édition ; 409 nommés `non_publiee`, `deja_validee`, `conflit` (la version lue) ; table absente = 503 nommé, jamais de repli",
+    /\.eq\("edition_id", edition\.id\)/.test(rcl) && /non\(409, "non_publiee"/.test(rcl) && /non\(409, "deja_validee"/.test(rcl) && /if \(version !== ligne\.version\) return non\(409, "conflit"/.test(rcl)
+      && /if \(lue\.absente\) return migrationAbsente\(\)/.test(rcl) && /if \(propositionStyleAbsente\(error\)\) return migrationAbsente\(\)/.test(rcl)
+      && /ERREUR_PROPOSITION_STYLE_ABSENTE, MESSAGE_PROPOSITION_STYLE_ABSENTE/.test(rcl));
+  ok("la route : l'écriture est conditionnée dans le MÊME update par la version, « publiée » et « non validée » ; 0 ligne = 409 ; valider pose `validee_le` et `validee_par`",
+    /\.eq\("version", ligne\.version\)\s*\.not\("publiee_le", "is", null\)\s*\.is\("validee_le", null\)/.test(rcl) && /validee_le: maintenant, validee_par: qui/.test(rcl)
+      && /if \(\(data \?\? \[\]\)\.length !== 1\) return non\(409, "conflit"/.test(rcl) && /version: nouvelle/.test(rcl));
+  ok("la route : la note et la reprise partent en MESSAGE (`ecrireMessage`, le canal des demandes) ; aucun mail ; aucune ligne dans `collectif_documents`",
+    (rcl.match(/ecrireMessage\(supabase, edition\.id, "client", qui, messageDeLaProposition\(/g) ?? []).length === 2 && !/brevo|sendBrevoEmail|envoyerMail|mails?\//i.test(rcl) && !/collectif_documents/.test(rcl));
+  ok("le journal SOBRE : la validation, chaque message ; pas une ligne par clic (trois `journaliser`, trois types)",
+    (rcl.match(/journaliser\(/g) ?? []).length === 3 && /"proposition_style_validee"/.test(rcl) && /"proposition_style_note"/.test(rcl) && /"proposition_style_autre_style"/.test(rcl));
+  ok("la route : un message raté rend le compteur (« autre style » ne tourne pas sans que l'atelier ait rien reçu)",
+    /if \(!ecrit\.ok\) \{[\s\S]*?choix: choixVersBase\(avant\)[\s\S]*?\.eq\("version", nouvelle\)/.test(rcl));
+  const dc4 = codeSeul("src/app/edition/[token]/donneesProposition.ts");
+  ok("la lecture du client : `version`, l'effectif contre les couvertures SIGNÉES, le retenu figé à la validation, la ligne de Documents dérivée ; toujours aucun nom de l'atelier",
+    /version: v\.version/.test(dc4) && /choixEffectif\(lireProposition\(l\.contenu\), v\.choix, new Set\(v\.couvertures\.filter\(\(id\) => signees\.has\(id\)\)\)\)/.test(dc4)
+      && /v\.etat === "validee"\s*\?\s*v\.effectif/.test(dc4) && /ligneDocumentProposition\(v\.etat/.test(dc4) && !/publiee_par|cree_par|maj_par|validee_par/.test(dc4));
+  ok("la fiche de l'atelier lit ce que le client a retenu (`retenuPourAtelier`) dans la même réponse GET",
+    /retenu: retenuPourAtelier\(l\)/.test(codeSeul(route)) && /retenu: RetenuAtelier;/.test(lire("src/app/admin/collectif/[id]/propositionEdition.ts")));
   void MAG2;
 }
 

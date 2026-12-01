@@ -30,7 +30,8 @@
  * magazine. `contenu` (jsonb, écrit par l'atelier) ne se croit jamais : tout
  * passe par `lireProposition` (tolérant, pour relire la base) ou
  * `lireSaisieProposition` (strict, pour la saisie de l'atelier). `choix` (jsonb)
- * est réservé au client (tranche 4) : `lireChoix`.
+ * est réservé au client (tranche 4) : `lireChoix`, `appliquerChoix`,
+ * `choixEffectif` ; la route `POST /api/collectif/proposition-style` l'écrit.
  *
  * L'ÉTAT est DÉRIVÉ des dates (`etatProposition`), jamais stocké, et ne touche
  * pas l'état de l'édition (etats.ts) : à préparer (aucune ligne), brouillon,
@@ -63,6 +64,8 @@ export const BORNES_PROPOSITION = {
   photosParTemps: 6,
   pagesMin: 1,
   pagesMax: 400,
+  /** La note du client sur un temps, et ce qui le gêne après « Autre style » (`maxlength="200"` de la maquette, `saisirNote`). */
+  note: 200,
 } as const;
 
 /** La densité d'un temps : les trois mots de la maquette (`DENS`), dans son ordre. */
@@ -105,14 +108,32 @@ export const TEXTES_PROPOSITION = {
   /** « Aérée · 6 pages » ; sans pages, la densité seule. */
   ligneTemps: (densite: Densite, pages: number | null) => (pages === null ? libelleDensite(densite) : `${libelleDensite(densite)} · ${pages} pages`),
   choisirCouverture: "Choisir cette couverture",
-  /* ── Côté client : la barre (tranche 4, NON codée ici ; recopiée pour l'écran) ── */
+  /* ── Côté client : la barre (tranche 4 : la règle est `appliquerChoix`, la route `POST /api/collectif/proposition-style`) ── */
   note: "Note",
   autreStyle: "Autre style",
   /** « 1/3 » à côté d'« Autre style ». */
   rangAmbiance: (i: number, n: number) => `${i + 1}/${n}`,
   valider: "Valider",
   repriseTitre: "L'atelier reprend la main",
+  /** La phrase de la maquette (trois ambiances) ; `repriseQuestionPour` l'accorde au nombre proposé. */
   repriseQuestion: "Vous avez vu les trois ambiances. Qu'est-ce qui vous gêne ?",
+  /* La feuille de note (`saisirNote` de la maquette). */
+  noteTitre: "Une note",
+  /** « Sur « Brisbane » » : le temps que le client regarde. */
+  noteSur: (temps: string) => `Sur « ${temps} »`,
+  notePlaceholder: "Ce que vous voulez changer",
+  noteAria: "Votre note",
+  envoyer: "Envoyer",
+  /** Hors maquette (son `avis` dit « L'atelier les reçoit » après un envoi) : l'accusé d'une note ou d'une reprise. */
+  noteEnvoyee: "Envoyé à l'atelier",
+  noteRecue: "L'atelier la reçoit",
+  /** La ligne de Documents une fois validée (`D.push(['Proposition de style','Validée · '+NU[E.amb].n])`). */
+  documentValideeAvec: (ambiance: string) => (ambiance ? `Validée · ${ambiance}` : "Validée"),
+  /* Hors maquette : les refus que l'écran peut avoir à dire (2 à 6 mots). */
+  refusConflit: "La proposition a changé. Rechargez.",
+  refusNonPubliee: "L'atelier la reprend. Rechargez.",
+  refusDejaValidee: "Déjà validée.",
+  refusAtelier: "Réservé au client.",
   /* ── Côté atelier : la carte « Proposition de style » de la fiche ── */
   carteTitre: "Proposition de style",
   ambiancePremiere: "L'ambiance montrée en premier",
@@ -127,6 +148,13 @@ export const TEXTES_PROPOSITION = {
   publierAuClient: "Publier au client",
   piedAttend: "Attend la réponse du client.",
   piedValidee: "Validée par le client.",
+  /** Hors maquette : qui a validé, et quand (la date déjà mise en mots, `formaterInstantParis`). */
+  valideeParLe: (par: string, quand: string) => `Validée par ${par} le ${quand}.`,
+  /** Hors maquette : ce que le client a retenu (la carte de la fiche). */
+  retenuTitre: "Retenu par le client",
+  retenuAmbiance: "Ambiance",
+  retenuCouverture: "Couverture",
+  retenuTitreLigne: "Titre",
   miseEnPage: "Mise en page",
   /* Le geste (menu Gestes de la fiche, `GESTES`) : libellé et ce qu'il fait. */
   gestePublier: "Publier la proposition de style",
@@ -396,17 +424,28 @@ export function couleursDuTemps(couleurs: readonly string[], rang: number): stri
   return [0, 1, 2].map((k) => couleurs[(debut + k) % n]);
 }
 
-/* ─────────────────────────── le choix du client (tranche 4, lu seulement) ─────────────────────────── */
+/* ─────────────────────────── le choix du client (tranche 4) ─────────────────────────── */
 
 /**
- * Ce que le CLIENT écrit (tranche 4, pas encore de route) : l'ambiance retenue,
- * la couverture, le titre retouché, et combien de fois il a demandé « Autre
- * style ». Lu ici pour que la fiche puisse déjà dire « autre style demandé n
- * fois » ; rien ne l'écrit encore.
+ * Ce que le CLIENT écrit (tranche 4, `POST /api/collectif/proposition-style`) :
+ * l'ambiance qu'il regarde, la couverture qu'il a choisie, le titre qu'il
+ * propose, et combien de fois il a demandé « Autre style ». `null` = rien
+ * choisi : l'écran montre alors ce que l'atelier a mis en premier
+ * (`choixEffectif`). À la validation, le choix est FIGÉ (les trois valeurs
+ * effectives écrites en toutes lettres).
+ *
+ * Le jsonb est relu CONTRE le contenu publié : une ambiance ou une couverture
+ * qui n'y est plus ne vaut rien. C'est ce qui règle « dépublier puis
+ * republier » sans réécrire `choix` : la couverture et le titre restent s'ils
+ * tiennent encore, l'ambiance disparue retombe sur la première, le compteur
+ * reste (il compte des demandes faites, pas des ambiances).
  */
 export type ChoixClient = { ambiance: string | null; couverture: string | null; titre: string | null; autres_styles: number };
 
 export const CHOIX_VIDE: ChoixClient = Object.freeze({ ambiance: null, couverture: null, titre: null, autres_styles: 0 }) as ChoixClient;
+
+/** Un plafond technique du compteur (un client ne demande pas mille ambiances). */
+const AUTRES_STYLES_MAX = 999;
 
 /** Le jsonb `choix` → une valeur sûre. Une ambiance ou une couverture qui n'est plus dans la proposition ne vaut rien. */
 export function lireChoix(brut: unknown, contenu: ContenuProposition): ChoixClient {
@@ -419,8 +458,251 @@ export function lireChoix(brut: unknown, contenu: ContenuProposition): ChoixClie
     ambiance: contenu.ambiances.some((x) => x.cle === a) ? (a as string) : null,
     couverture: typeof c === "string" && contenu.couvertures.includes(c.toLowerCase()) ? c.toLowerCase() : null,
     titre: titre || null,
-    autres_styles: typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 999 ? n : 0,
+    autres_styles: typeof n === "number" && Number.isInteger(n) && n > 0 && n <= AUTRES_STYLES_MAX ? n : 0,
   };
+}
+
+/** Ce qu'on écrit dans `choix` : `null` quand le client n'a rien choisi (« rien dit », comme `versBase` des goûts). */
+export function choixVersBase(c: ChoixClient): ChoixClient | null {
+  return c.ambiance === null && c.couverture === null && c.titre === null && c.autres_styles === 0 ? null : { ...c };
+}
+
+/** Deux choix identiques (aucune écriture à faire). */
+export function memesChoix(a: ChoixClient, b: ChoixClient): boolean {
+  return a.ambiance === b.ambiance && a.couverture === b.couverture && a.titre === b.titre && a.autres_styles === b.autres_styles;
+}
+
+/**
+ * « Autre style » : la prochaine demande fait-elle TOURNER l'ambiance, ou
+ * ouvre-t-elle la note « L'atelier reprend la main » ?
+ *
+ * Un TOUR = autant de demandes que d'ambiances proposées : les `n - 1`
+ * premières font tourner (le client voit chaque ambiance), la `n`-ième
+ * demande, une fois toutes vues, ouvre la note (une seule par tour, jamais à
+ * chaque clic). La note envoyée compte comme une demande : la suivante
+ * recommence un tour. Une seule ambiance proposée : chaque demande est une note.
+ *
+ * Écart voulu avec la maquette (`if(E.ambN>=3)`, sans retour) : la maquette
+ * ne fait plus que des notes après trois demandes ; la décision du 01/12 est
+ * « une note par tour complet ».
+ */
+export function prochainAutreStyle(contenu: ContenuProposition, choix: ChoixClient): "tourner" | "note" {
+  const n = contenu.ambiances.length;
+  if (n <= 1) return "note";
+  return choix.autres_styles % n === n - 1 ? "note" : "tourner";
+}
+
+/** La question de la note (maquette : « Vous avez vu les trois ambiances. ») accordée au nombre proposé. */
+export function repriseQuestionPour(nbAmbiances: number): string {
+  if (nbAmbiances === 3) return TEXTES_PROPOSITION.repriseQuestion;
+  /* Hors maquette : deux ambiances, ou une seule (aucune à faire tourner). */
+  if (nbAmbiances === 2) return "Vous avez vu les deux ambiances. Qu'est-ce qui vous gêne ?";
+  return "Qu'est-ce qui vous gêne ?";
+}
+
+/**
+ * Ce que l'écran MONTRE (et ce que « Valider » fige) :
+ * - l'ambiance : celle que le client regarde, sinon celle montrée en premier ;
+ * - la couverture : celle qu'il a choisie si elle est encore montrable, sinon
+ *   la PREMIÈRE candidate montrable (l'atelier les range : la première est
+ *   celle qu'il propose, et celle que la carte du tableau de bord montre) ;
+ * - le titre : le sien, sinon celui de l'atelier.
+ * `montrables` (facultatif) : les photos encore montrables au client (de
+ * l'édition, hors corbeille, pas « à ne pas publier ») ; absent = toutes.
+ */
+export type ChoixEffectif = {
+  ambiance: string | null;
+  /** La place de l'ambiance dans l'ordre montré (`ambiancesDansLOrdre`), pour « 1/3 ». */
+  rangAmbiance: number;
+  nbAmbiances: number;
+  couverture: string | null;
+  titre: string;
+  /** Le titre vient du client (pas celui de l'atelier). */
+  titreDuClient: boolean;
+  autresStyles: number;
+  prochainAutreStyle: "tourner" | "note";
+};
+
+export function choixEffectif(contenu: ContenuProposition, choix: ChoixClient, montrables?: ReadonlySet<string>): ChoixEffectif {
+  const ordre = ambiancesDansLOrdre(contenu);
+  const ambiance = choix.ambiance && ordre.some((a) => a.cle === choix.ambiance) ? choix.ambiance : (ordre[0]?.cle ?? null);
+  const montrable = (id: string) => !montrables || montrables.has(id);
+  const couverture = choix.couverture && contenu.couvertures.includes(choix.couverture) && montrable(choix.couverture) ? choix.couverture : (contenu.couvertures.find(montrable) ?? null);
+  const titreDuClient = Boolean(choix.titre) && choix.titre !== contenu.titre;
+  return {
+    ambiance,
+    rangAmbiance: Math.max(0, ordre.findIndex((a) => a.cle === ambiance)),
+    nbAmbiances: ordre.length,
+    couverture,
+    titre: choix.titre || contenu.titre,
+    titreDuClient,
+    autresStyles: choix.autres_styles,
+    prochainAutreStyle: prochainAutreStyle(contenu, choix),
+  };
+}
+
+/** Ce qui manque pour VALIDER (vide = validable). Le « tous les temps vus » de la maquette est une règle d'ÉCRAN, jamais vérifiée ici. */
+export function manquesPourValider(contenu: ContenuProposition, choix: ChoixClient, montrables?: ReadonlySet<string>): string[] {
+  const e = choixEffectif(contenu, choix, montrables);
+  const m: string[] = [];
+  if (!e.ambiance) m.push("une ambiance");
+  if (!e.couverture) m.push("une couverture");
+  if (!e.titre) m.push("un titre");
+  return m;
+}
+
+/* ─────────────────────────── les gestes du client ─────────────────────────── */
+
+/**
+ * Un geste du client sur la proposition publiée :
+ * - `ambiance_suivante` : « Autre style », tant que le tour n'est pas fini ;
+ * - `choisir_ambiance` `{ cle }` : revenir à une ambiance déjà vue (ne compte pas une demande) ;
+ * - `couverture` `{ photo }` : une des couvertures candidates ;
+ * - `titre` `{ titre }` : son titre (22 caractères) ; vide = celui de l'atelier ;
+ * - `note` `{ temps, texte }` : un MESSAGE à l'atelier sur un temps du déroulé ;
+ * - `autre_style` `{ texte }` : le tour fini, ce qui le gêne, en MESSAGE à l'atelier ;
+ * - `valider` : définitif.
+ */
+export type GesteProposition =
+  | { type: "ambiance_suivante" }
+  | { type: "choisir_ambiance"; cle: string }
+  | { type: "couverture"; photo: string }
+  | { type: "titre"; titre: string }
+  | { type: "note"; temps: string; texte: string }
+  | { type: "autre_style"; texte: string }
+  | { type: "valider" };
+
+export type GesteLu = { ok: true; geste: GesteProposition } | { ok: false; erreur: string };
+
+/** Un texte libre du client : une ligne, resserré ; vide ou trop long = refusé (rien ne se coupe en silence). */
+function texteClient(v: unknown, max: number): { ok: true; texte: string } | { ok: false; erreur: string } {
+  if (typeof v !== "string") return { ok: false, erreur: "Le texte manque." };
+  const t = v.replace(/\s+/g, " ").trim();
+  if (t.length > max) return { ok: false, erreur: `${max} caractères au plus.` };
+  return { ok: true, texte: t };
+}
+
+/** Le corps `geste` → un geste sûr, ou l'erreur à dire. Lu par `Object.hasOwn` ; un type inconnu est refusé. */
+export function lireGesteClient(brut: unknown): GesteLu {
+  if (!estObjet(brut)) return { ok: false, erreur: "Geste illisible." };
+  const type = champ(brut, "type");
+  switch (type) {
+    case "ambiance_suivante":
+    case "valider":
+      return { ok: true, geste: { type } };
+    case "choisir_ambiance": {
+      const c = champ(brut, "cle");
+      return typeof c === "string" && c.length <= CLE_MAX && CLE.test(c) ? { ok: true, geste: { type, cle: c } } : { ok: false, erreur: "Ambiance inconnue." };
+    }
+    case "couverture": {
+      const p = champ(brut, "photo");
+      return estUuidLu(p) ? { ok: true, geste: { type, photo: p.toLowerCase() } } : { ok: false, erreur: "Couverture inconnue." };
+    }
+    case "titre": {
+      const t = texteClient(champ(brut, "titre"), BORNES_PROPOSITION.titre);
+      return t.ok ? { ok: true, geste: { type, titre: t.texte } } : { ok: false, erreur: t.erreur };
+    }
+    case "note": {
+      const c = champ(brut, "temps");
+      if (typeof c !== "string" || c.length > CLE_MAX || !CLE.test(c)) return { ok: false, erreur: "Temps inconnu." };
+      const t = texteClient(champ(brut, "texte"), BORNES_PROPOSITION.note);
+      if (!t.ok) return { ok: false, erreur: t.erreur };
+      return t.texte ? { ok: true, geste: { type, temps: c, texte: t.texte } } : { ok: false, erreur: "La note est vide." };
+    }
+    case "autre_style": {
+      const t = texteClient(champ(brut, "texte"), BORNES_PROPOSITION.note);
+      if (!t.ok) return { ok: false, erreur: t.erreur };
+      return t.texte ? { ok: true, geste: { type, texte: t.texte } } : { ok: false, erreur: "La note est vide." };
+    }
+    default:
+      return { ok: false, erreur: "Geste inconnu." };
+  }
+}
+
+/**
+ * Un refus de `appliquerChoix` : `statut` 422 (la saisie nomme une chose qui
+ * n'est pas dans la proposition) ou 409 (le geste ne va pas à ce moment-là).
+ */
+export type RefusGeste = { ok: false; statut: 409 | 422; code: string; message: string };
+
+export type GesteApplique =
+  | {
+      ok: true;
+      /** Le choix après le geste (figé pour `valider`). */
+      choix: ChoixClient;
+      /** Faut-il écrire ? (`false` : le même choix, ou une note qui ne touche pas au choix). */
+      change: boolean;
+      /** Un message part à l'atelier (note, ou ce qui gêne après un tour complet). */
+      message: { temps: Temps | null; texte: string } | null;
+      valide: boolean;
+    }
+  | RefusGeste;
+
+function refus(statut: 409 | 422, code: string, message: string): RefusGeste {
+  return { ok: false, statut, code, message };
+}
+
+/**
+ * LA règle des gestes du client, sur une proposition PUBLIÉE et non validée
+ * (l'état, la version et le droit sont vérifiés par la route avant). Ne lève
+ * jamais. `montrables` : les couvertures encore montrables (lues par le
+ * serveur pour `couverture` et `valider`).
+ */
+export function appliquerChoix(contenu: ContenuProposition, choix: ChoixClient, geste: GesteProposition, montrables?: ReadonlySet<string>): GesteApplique {
+  const fait = (apres: ChoixClient, extra: { message?: { temps: Temps | null; texte: string } | null; valide?: boolean } = {}): GesteApplique => ({
+    ok: true,
+    choix: apres,
+    change: !memesChoix(choix, apres) || Boolean(extra.valide),
+    message: extra.message ?? null,
+    valide: Boolean(extra.valide),
+  });
+  const plusUn = Math.min(choix.autres_styles + 1, AUTRES_STYLES_MAX);
+  switch (geste.type) {
+    case "ambiance_suivante": {
+      if (prochainAutreStyle(contenu, choix) === "note") return refus(409, "tour_complet", repriseQuestionPour(contenu.ambiances.length));
+      const ordre = ambiancesDansLOrdre(contenu);
+      const i = choixEffectif(contenu, choix).rangAmbiance;
+      return fait({ ...choix, ambiance: ordre[(i + 1) % ordre.length].cle, autres_styles: plusUn });
+    }
+    case "choisir_ambiance":
+      if (!contenu.ambiances.some((a) => a.cle === geste.cle)) return refus(422, "ambiance_inconnue", "Ambiance inconnue.");
+      return fait({ ...choix, ambiance: geste.cle });
+    case "couverture":
+      if (!contenu.couvertures.includes(geste.photo) || (montrables && !montrables.has(geste.photo))) return refus(422, "couverture_inconnue", "Couverture indisponible.");
+      return fait({ ...choix, couverture: geste.photo });
+    case "titre":
+      /* Vide, ou celui de l'atelier : rien de propre au client. */
+      return fait({ ...choix, titre: geste.titre && geste.titre !== contenu.titre ? geste.titre : null });
+    case "note": {
+      const t = contenu.deroule.find((x) => x.cle === geste.temps);
+      if (!t) return refus(422, "temps_inconnu", "Temps inconnu.");
+      return fait(choix, { message: { temps: t, texte: geste.texte } });
+    }
+    case "autre_style":
+      if (prochainAutreStyle(contenu, choix) !== "note") return refus(409, "tour_incomplet", "Une autre ambiance d'abord.");
+      return fait({ ...choix, autres_styles: plusUn }, { message: { temps: null, texte: geste.texte } });
+    case "valider": {
+      const manques = manquesPourValider(contenu, choix, montrables);
+      if (manques.length) return refus(409, "incomplete", `Il manque ${manques.join(", ")}.`);
+      const e = choixEffectif(contenu, choix, montrables);
+      /* FIGÉ : les trois valeurs effectives en toutes lettres (même celles que le client n'a pas touchées). */
+      return fait({ ambiance: e.ambiance, couverture: e.couverture, titre: e.titre, autres_styles: choix.autres_styles }, { valide: true });
+    }
+  }
+}
+
+/** Le préfixe des messages de la proposition : la messagerie de la fiche les lit comme tels. */
+export const PREFIXE_MESSAGE_PROPOSITION = "Proposition de style";
+
+/**
+ * Le message qui part dans « Parler à l'atelier » (le canal des demandes de
+ * modification) : « Proposition de style · Brisbane : <texte> », ou
+ * « Proposition de style · Autre style : <texte> ». Le magazine est nommé
+ * seulement quand l'édition en a plusieurs.
+ */
+export function messageDeLaProposition(m: { temps: Temps | null; texte: string }, magazine: string | null): string {
+  const ou = m.temps ? m.temps.nom || "Un temps" : TEXTES_PROPOSITION.autreStyle;
+  return `${PREFIXE_MESSAGE_PROPOSITION}${magazine ? ` · ${magazine}` : ""} · ${ou} : ${m.texte}`;
 }
 
 /* ─────────────────────────── l'état, dérivé ─────────────────────────── */
@@ -581,8 +863,9 @@ export function refusRouvrirCollecte(etats: readonly EtatProposition[]): string 
 
 /**
  * Publier et dépublier : l'atelier (`publier_proposition_style`), par la route
- * admin (son cookie). Valider (`valider_proposition_style`) : le responsable,
- * tranche 4, aucune route ne le demande encore.
+ * admin (son cookie). Valider et tous les gestes du client sur la proposition
+ * (`valider_proposition_style`) : le responsable, par `POST
+ * /api/collectif/proposition-style` (tranche 4).
  */
 export function peutPublier(role: Role): boolean {
   return peut(role, "publier_proposition_style");
@@ -619,17 +902,25 @@ export type VueClientBrute = {
   deroule: Temps[];
   pages: number | null;
   choix: ChoixClient;
+  /** Le verrou (tranche 4) : l'écran le renvoie avec chaque geste ; un écart = 409 `conflit`, on recharge. */
+  version: number;
+  /** `null` tant que non validée ; la date de la validation sinon (jamais qui : c'est lui). */
+  validee_le: string | null;
+  /** Ce que l'écran montre (toutes les photos tenues pour montrables : le serveur affine avec les photos signées). */
+  effectif: ChoixEffectif;
 };
 
 /**
  * RIEN tant que la proposition n'est pas publiée (`null`), ni brouillon ni
- * nom de l'atelier, ni version. Publiée : le contenu relu, l'ambiance montrée
- * en premier d'abord, et le choix du client.
+ * nom de l'atelier. Publiée : le contenu relu, l'ambiance montrée en premier
+ * d'abord, le choix du client, le choix effectif, et la VERSION (le verrou
+ * des gestes du client, tranche 4 : un entier, il ne dit rien de l'atelier).
  */
 export function vueClient(l: LigneProposition | null): VueClientBrute | null {
   const e = etatProposition(l);
   if (!l || (e !== "publiee" && e !== "validee")) return null;
   const contenu = lireProposition(l.contenu);
+  const choix = lireChoix(l.choix, contenu);
   return {
     magazine_id: l.magazine_id,
     etat: e,
@@ -639,7 +930,51 @@ export function vueClient(l: LigneProposition | null): VueClientBrute | null {
     couvertures: contenu.couvertures,
     deroule: contenu.deroule,
     pages: pagesDuDeroule(contenu),
-    choix: lireChoix(l.choix, contenu),
+    choix,
+    version: l.version,
+    validee_le: e === "validee" ? l.validee_le : null,
+    effectif: choixEffectif(contenu, choix),
+  };
+}
+
+/**
+ * La ligne « Proposition de style » de Documents, DÉRIVÉE de l'état (la
+ * maquette `ligneD` : « À valider », puis « Validée · <ambiance> »). Aucune
+ * ligne n'est écrite dans `collectif_documents` : une ligne sans fichier s'y
+ * lirait « indisponible » chez le client (ListeDocuments).
+ */
+export function ligneDocumentProposition(etat: EtatProposition, nomAmbiance: string | null): { titre: string; sous: string } | null {
+  if (etat === "validee") return { titre: TEXTES_PROPOSITION.documentNom, sous: TEXTES_PROPOSITION.documentValideeAvec(nomAmbiance ?? "") };
+  if (etat === "publiee") return { titre: TEXTES_PROPOSITION.documentNom, sous: TEXTES_PROPOSITION.documentAValider };
+  return null;
+}
+
+/**
+ * Ce que la fiche de l'atelier montre du client : l'ambiance (clé et nom), la
+ * couverture et le titre effectifs, le compteur, et qui a validé quand.
+ */
+export type RetenuAtelier = {
+  ambiance: { cle: string; nom: string } | null;
+  couverture: string | null;
+  titre: string;
+  titreDuClient: boolean;
+  autresStyles: number;
+  validee: { le: string; par: string } | null;
+};
+
+export function retenuPourAtelier(l: Pick<LigneProposition, "contenu" | "choix" | "validee_le" | "validee_par">): RetenuAtelier {
+  const contenu = lireProposition(l.contenu);
+  const choix = lireChoix(l.choix, contenu);
+  const e = choixEffectif(contenu, choix);
+  const a = contenu.ambiances.find((x) => x.cle === e.ambiance) ?? null;
+  const le = lireInstant(l.validee_le) !== null ? (l.validee_le as string) : null;
+  return {
+    ambiance: a ? { cle: a.cle, nom: a.nom } : null,
+    couverture: e.couverture,
+    titre: e.titre,
+    titreDuClient: e.titreDuClient,
+    autresStyles: choix.autres_styles,
+    validee: le ? { le, par: (l.validee_par ?? "").trim() || "le client" } : null,
   };
 }
 

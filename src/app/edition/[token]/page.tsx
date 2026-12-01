@@ -172,10 +172,15 @@ function etatClient(etats: readonly EtatProposition[]): 'attente' | 'publiee' | 
   return 'attente'
 }
 
-/* La première couverture candidate d'une proposition publiée, pour l'aperçu de la carte (rien si aucune). */
+/* La couverture que montre la carte (tranche 4) : validée, celle qui a été RETENUE ; publiée, la couverture EFFECTIVE (choisie par
+   le client, sinon la première montrable), pas forcément la première candidate. Une proposition à lire d'abord, puis une validée. */
 function premiereCouverture(propositions: PropositionsEdition | null): string | null {
-  for (const m of propositions?.magazines ?? []) {
-    if (estPubliee(m.etat) && m.proposition?.couvertures[0]?.vignette) return m.proposition.couvertures[0].vignette
+  const mags = (propositions?.magazines ?? []).filter((m) => estPubliee(m.etat) && m.proposition)
+  for (const m of [...mags.filter((x) => x.etat === 'publiee'), ...mags.filter((x) => x.etat === 'validee')]) {
+    const p = m.proposition
+    if (!p) continue
+    const photo = m.etat === 'validee' ? p.retenu?.couverture : p.couvertures.find((c) => c.id.toLowerCase() === p.effectif.couverture)
+    if (photo?.vignette) return photo.vignette
   }
   return null
 }

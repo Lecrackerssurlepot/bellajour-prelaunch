@@ -13,6 +13,7 @@ import {
   type ChoixClient,
   type ContenuProposition,
   type EtatProposition,
+  type RetenuAtelier,
   type Temps,
 } from "@/lib/collectif/propositionStyle";
 
@@ -31,6 +32,8 @@ export type PropositionLue = {
   version: number;
   contenu: ContenuProposition;
   choix: ChoixClient;
+  /** Tranche 4 : ce que le client a retenu (ambiance nommée, couverture, titre), le compteur, « validée par … le … » (`retenuPourAtelier`). */
+  retenu: RetenuAtelier;
   publiee_le: string | null;
   publiee_par: string | null;
   validee_le: string | null;

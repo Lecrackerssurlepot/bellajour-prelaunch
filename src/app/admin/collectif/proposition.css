@@ -341,3 +341,44 @@
     width: 96px;
   }
 }
+
+/* Ce que le client a retenu (tranche 4) : trois lignes, la couverture en petite vignette. */
+.eca-root .eca-prop-retenu {
+  display: grid;
+  gap: var(--m-espace-2);
+  padding: var(--m-espace-3) var(--m-espace-4);
+  border: 1px solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-champ);
+  background: var(--m-couleur-papier-survol);
+}
+.eca-root .eca-prop-retenu-liste {
+  display: grid;
+  gap: var(--m-espace-2);
+  margin: 0;
+}
+.eca-root .eca-prop-retenu-liste > div {
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-3);
+  min-width: 0;
+}
+.eca-root .eca-prop-retenu-liste dt {
+  flex: none;
+  width: 96px;
+  font-size: var(--m-taille-etiquette);
+  color: var(--m-couleur-papier-texte-doux);
+}
+.eca-root .eca-prop-retenu-liste dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.eca-root .eca-prop-retenu-couv {
+  display: block;
+  width: 56px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--m-rayon-champ);
+  background: var(--m-couleur-papier-survol);
+}

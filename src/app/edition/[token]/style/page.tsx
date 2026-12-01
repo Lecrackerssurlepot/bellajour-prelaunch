@@ -43,6 +43,8 @@ export default async function PageStyle({
   } catch (e) {
     if (ouvert) throw e
   }
+  /* Le client seul agit sur la proposition (droit `valider_proposition_style`) ; le lien d'équipe et l'appareil inconnu la lisent. */
+  const peutValider = peut(role, 'valider_proposition_style') && !acces.appareilInconnu
   const publiees = (propositions?.magazines ?? []).filter((m) => estPubliee(m.etat) && m.proposition)
   if (ouvert || publiees.length > 0) {
     const photos = await chargerVignettesGouts(edition.id)
@@ -57,7 +59,13 @@ export default async function PageStyle({
         photos={photos}
         fige={propositions?.publieeDansEdition ?? false}
         propositionPubliee={
-          publiees.length ? publiees.map((m) => <VueProposition key={m.magazine_id} magazine={m} avecNom={plusieurs} />) : null
+          publiees.length
+            ? publiees.map((m) => (
+                /* La clé suit la version et l'état : après `router.refresh()` (l'atelier a repris la main, la proposition a bougé),
+                   l'écran repart de ce que le serveur dit. */
+                <VueProposition key={`${m.magazine_id}:${m.proposition?.version}:${m.etat}`} token={token} magazine={m} avecNom={plusieurs} modifiable={peutValider} />
+              ))
+            : null
         }
         propositionAttente={
           ouvert && enAttente.length ? enAttente.map((m) => <EncartAttente key={m.magazine_id} nom={plusieurs ? m.nom : undefined} />) : null

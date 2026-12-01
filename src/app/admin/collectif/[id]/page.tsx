@@ -522,7 +522,10 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
             </section>
               {/* Lot 2 (01/12), tranche 3 : la proposition de style, une carte par magazine, que l'atelier prépare et publie. */}
               <PropositionsStyle id={e.id} paginationPrevue={e.pagination_prevue ?? null} />
-              {magazines.map((m) => {
+              {/* Tranche 4 : quand le Style est ouvert ou qu'une proposition existe, le client ne passe plus par le mur : la carte du brief
+                  (pastille « Brief à faire », « Lui écrire », « Bon à tirer → ») ne sert plus à ce parcours. « Messages » et la page du bon à
+                  tirer (son sélecteur de magazine) restent dans les onglets. */}
+              {avecProposition ? null : magazines.map((m) => {
                 const p = pastilleMag(m);
                 const couverture = m.brief.aimees.find((a) => a.url)?.url ?? null;
                 const vide = m.brief.styles.length === 0 && m.brief.aimees.length === 0;

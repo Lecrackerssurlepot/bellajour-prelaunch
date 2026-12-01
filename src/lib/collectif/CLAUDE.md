@@ -1411,8 +1411,8 @@ Migration `20261201_collectif_style_gouts.sql` (appliquée le 01/12, vérifiée 
 ## La proposition de style (lot 2, tranche 3, 01/12)
 
 Source : la maquette du 24/11 (`#v-proposition`, `NU`, `TY`, `PARTS`, `DENS`, la carte « Proposition de style » de la fiche).
-Migration `20261202_collectif_propositions_style.sql` (état dans ETAT-PRODUCTION.md). Le SOCLE seulement : la lecture et la
-validation par le client (note, « Autre style », valider, livre 3D) sont la tranche 4-5.
+Migration `20261202_collectif_propositions_style.sql` (état dans ETAT-PRODUCTION.md). Les gestes du client (note, « Autre
+style », valider) : la section suivante (tranche 4) ; le livre 3D, la tranche 5.
 - **`propositionStyle.ts`** (pur, importable navigateur) — LA règle et LES mots (`TEXTES_PROPOSITION`, recopiés de la maquette ;
   ceux qui n'y sont pas sont marqués « hors maquette »). Une proposition PAR MAGAZINE : jusqu'à trois ambiances (une montrée en
   premier, `premiere`), un titre (22 caractères, `maxlength` de la maquette), jusqu'à trois couvertures (des PHOTOS de l'édition,
@@ -1435,7 +1435,7 @@ validation par le client (note, « Autre style », valider, livre 3D) sont la tr
   édition non archivée. Une proposition publiée ne se modifie pas (« Remettre en brouillon » d'abord) ; une validée ne se retire
   pas. **Aucun mail** : publier est un geste de l'atelier, en deux temps à l'écran (`verifier: true` puis le geste).
 - **Droits** : `publier_proposition_style` (l'atelier, par la route admin et son cookie) ; `valider_proposition_style` (le
-  responsable, tranche 4, aucune route ne le demande encore).
+  responsable, tous ses gestes sur la proposition, tranche 4).
 - **`GET | POST /api/admin/collectif/editions/[id]/proposition-style`** : actions `enregistrer` (création si `version: null`),
   `publier` (`verifier: true` = ce qui manque, rien d'écrit), `depublier`. Chaque écriture conditionnée par `version` (verrou
   optimiste ; un entier plutôt que `maj_le`, dont l'égalité se joue mal en filtre). Journal : `proposition_style_commencee` (la
@@ -1461,3 +1461,49 @@ validation par le client (note, « Autre style », valider, livre 3D) sont la tr
 - **La route des goûts relit la publication à CHAQUE essai** de sa boucle, juste avant l'écriture.
 - **« Rouvrir la collecte » est refusé** sous une proposition publiée (« la remettre en brouillon d'abord ») ou validée
   (`refusRouvrirCollecte`, pur), par la route du geste dès le premier clic ; `gestes.ts` et la machine à états ne bougent pas.
+
+## La proposition de style, côté client (lot 2, tranche 4, 01/12)
+
+Source : la maquette du 24/11 (`#v-proposition`, la barre `p-note` / `p-style` / `p-ok`, `saisirNote`, `styleN`, `pts`, la
+ligne de Documents, « Le client a demandé un autre style n fois »). AUCUNE migration : `choix`, `validee_le`, `validee_par`
+(20261202) et `collectif_messages`. Le socle ; les écrans viennent après.
+- **La règle** (`propositionStyle.ts`, pur) : `lireGesteClient` (strict : un texte trop long est REFUSÉ, jamais coupé ;
+  note et reprise à 200 caractères, `maxlength` de `saisirNote` ; titre à 22 ; titre vide = celui de l'atelier),
+  `appliquerChoix(contenu, choix, geste, montrables?)` (le choix après le geste, s'il faut écrire, le message qui part, ou un
+  refus 409 / 422 nommé), `choixEffectif` (ce que l'écran montre), `manquesPourValider`, `prochainAutreStyle`,
+  `messageDeLaProposition`, `retenuPourAtelier` (la fiche), `ligneDocumentProposition` (Documents).
+- **Le choix effectif** : l'ambiance regardée, sinon celle montrée en premier ; la couverture choisie si elle est encore
+  montrable, sinon la PREMIÈRE candidate montrable (l'atelier les range, la première est celle qu'il propose et celle de la
+  carte du tableau de bord : le client valide ce qu'il voit) ; son titre, sinon celui de l'atelier.
+- **« Autre style »** : un TOUR = autant de demandes que d'ambiances. Les `n - 1` premières font tourner (`ambiance_suivante`,
+  compte dans `autres_styles`) ; la `n`-ième, toutes vues, ouvre « L'atelier reprend la main » et part en MESSAGE
+  (`autre_style`, compte aussi) ; la suivante recommence un tour. Une note par tour, jamais une par clic (409 `tour_complet`
+  / `tour_incomplet` sinon). Une seule ambiance : chaque demande est la note. `choisir_ambiance` revient à une ambiance sans
+  compter. Écart voulu avec la maquette (qui ne fait plus que des notes après trois).
+- **Valider** : publiée, non validée, une couverture montrable ; FIGE `choix` (les trois valeurs effectives en toutes lettres)
+  et pose `validee_le` / `validee_par` (le nom du responsable). Définitif : aucun geste client ne l'annule, `depubliable`
+  refuse ensuite. « Tous les temps vus » est une règle d'ÉCRAN, jamais vérifiée par le serveur. Aucune date, aucune
+  validation tacite.
+- **Republier** (après « Remettre en brouillon ») : `choix` n'est PAS réécrit ; `lireChoix` le relit contre le nouveau contenu :
+  couverture et titre gardés s'ils tiennent, ambiance disparue = la première, compteur gardé (des demandes faites).
+- **`POST /api/collectif/proposition-style`** `{ token, magazine, version, geste }` : interrupteur, frein (90, et 20 pour les
+  messages), porte, geste lu AVANT la prise de place, **l'atelier connecté refusé** (403 `atelier_pas_client` : la porte le
+  laisse passer en responsable pour l'aperçu, il ne choisit ni ne valide à la place du client), `accesPourEcrire` puis
+  `peut(valider_proposition_style)` (équipe, appareil inconnu : 403 `lecture_seule`), magazine de CETTE édition. 409
+  `non_publiee` / `deja_validee` / `conflit` ; table absente 503 `migration_proposition_style_absente`. L'UPDATE est
+  conditionné par `version`, « publiée » ET « non validée » : une remise en brouillon pendant le geste = 0 ligne = 409. Une
+  note n'écrit pas la ligne (version vérifiée à la lecture).
+- **Les notes et la reprise partent en MESSAGE** dans « Parler à l'atelier » (`ecrireMessage`, comme une demande de
+  modification) : « Proposition de style · <temps> : <texte> », « Proposition de style · Autre style : <texte> », le magazine
+  nommé s'il y en a plusieurs. `collectif_notes` n'est PAS le bon canal : ses notes pendent à un TOUR de BAT (`tour_id` non
+  nul). Un message raté après le compteur rend le compteur (UPDATE conditionné par la version écrite).
+- **Journal sobre** : `proposition_style_validee`, `proposition_style_note`, `proposition_style_autre_style`. Pas une ligne par
+  clic d'ambiance, de couverture ou de titre (le dernier état est dans `choix`).
+- **Documents** : AUCUNE ligne dans `collectif_documents`. Une ligne sans fichier s'y lit « indisponible » chez le client
+  (`ListeDocuments`) ; la ligne « Proposition de style » (« À valider », « Validée · <ambiance> ») est DÉRIVÉE de l'état
+  (`ligneDocumentProposition`, rendue par `chargerPropositionsStyle` en `document`). Le type `proposition` reste la
+  proposition complémentaire.
+- **Les lectures** : le client (`donneesProposition.ts`) reçoit `version`, `effectif` (contre les couvertures signées),
+  `validee_le`, `retenu` (validée : figé, une couverture devenue « à ne pas publier » = `null`, jamais une autre) et
+  `document`. La fiche (GET admin) reçoit `retenu` (`retenuPourAtelier` : ambiance nommée, couverture, titre, compteur,
+  `validee: { le, par }`).

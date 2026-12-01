@@ -2,7 +2,9 @@
  * La proposition de style vue par le CLIENT (lot 2, tranche 3, 01/12). Serveur
  * uniquement (service key), voisin de `donnees.ts` : le navigateur ne reçoit
  * que des textes, des couleurs et des URL SIGNÉES, jamais une clé du coffre,
- * ni un brouillon, ni le nom de l'atelier, ni la version.
+ * ni un brouillon, ni le nom de l'atelier. La VERSION (un entier) est rendue
+ * depuis la tranche 4 : c'est le verrou des gestes du client, que l'écran
+ * renvoie à `POST /api/collectif/proposition-style`.
  *
  * RIEN tant que la proposition n'est pas publiée (`vueClient` rend `null`) : le
  * magazine dit seulement son état (`a_preparer` ou `brouillon`, que l'écran
@@ -20,10 +22,14 @@
 import { makeSupabase } from "@/lib/supabase";
 import { signerGet, signerLectureMoyenne, signerLectureVignette } from "@/lib/atelier/r2";
 import {
+  choixEffectif,
   estPubliee,
   etatProposition,
+  ligneDocumentProposition,
+  lireProposition,
   vueClient,
   type ChoixClient,
+  type ChoixEffectif,
   type Densite,
   type EtatProposition,
   type LigneProposition,
@@ -70,7 +76,18 @@ export type PropositionClient = {
   deroule: TempsClient[];
   /** Le total du déroulé, `null` si un temps n'a pas ses pages. */
   pages: number | null;
+  /** Le choix BRUT du client (relu contre le contenu publié). */
   choix: ChoixClient;
+  /** Le verrou : à renvoyer avec chaque geste (`version`), relu après chaque réponse. */
+  version: number;
+  /** Ce que l'écran MONTRE : l'ambiance regardée, la couverture (choisie, sinon la première montrable), le titre. Validée : ce qui a été retenu. */
+  effectif: ChoixEffectif;
+  /** Validée : la date ; sinon `null`. */
+  validee_le: string | null;
+  /** Ce qui a été retenu, résolu pour l'écran (l'ambiance par son nom, la couverture en photo signée). Validée seulement. */
+  retenu: { ambiance: AmbianceClient | null; couverture: PhotoClient | null; titre: string } | null;
+  /** La ligne de Documents, DÉRIVÉE (« À valider », « Validée · Océan ») : aucune ligne n'est écrite dans `collectif_documents`. */
+  document: { titre: string; sous: string } | null;
 };
 
 export type MagazineProposition = {
@@ -150,7 +167,26 @@ export async function chargerPropositionsStyle(edition: Pick<EditionLigne, "id">
     const l = parMagazine.get(m.id) ?? null;
     const etat = etatProposition(l);
     const v = vues.get(m.id) ?? null;
-    if (!v || !estPubliee(etat)) return { magazine_id: m.id, rang: m.rang, nom: m.nom, etat, proposition: null };
+    if (!v || !l || !estPubliee(etat)) return { magazine_id: m.id, rang: m.rang, nom: m.nom, etat, proposition: null };
+    const ambiances: AmbianceClient[] = v.ambiances.map((a) => {
+      const sp = a.palette ? styles.get(a.palette.style_id) : undefined;
+      const pal = a.palette ? sp?.palettes.find((p) => p.cle === a.palette?.cle) : undefined;
+      const st = a.typo ? styles.get(a.typo.style_id) : undefined;
+      const ech = st ? echantillons.get(st.id.toLowerCase()) : undefined;
+      return {
+        cle: a.cle,
+        nom: a.nom,
+        palette: pal ? { nom: pal.nom, couleurs: pal.couleurs } : null,
+        typo: st && st.typos.titres ? { titres: st.typos.titres, texte: st.typos.texte, echantillon: ech?.url ?? null, echantillonSrcSet: ech?.srcSet ?? null } : null,
+      };
+    });
+    /* Le choix effectif contre les couvertures VRAIMENT montrées (signées : ni corbeille, ni « à ne pas
+       publier ») : la couverture par défaut est la première qui se voit, comme le serveur la figera. */
+    const effectif =
+      v.etat === "validee"
+        ? v.effectif /* FIGÉ à la validation : on ne remplace pas la couverture validée par une autre. */
+        : choixEffectif(lireProposition(l.contenu), v.choix, new Set(v.couvertures.filter((id) => signees.has(id))));
+    const ambianceRetenue = ambiances.find((a) => a.cle === effectif.ambiance) ?? null;
     return {
       magazine_id: m.id,
       rang: m.rang,
@@ -161,22 +197,20 @@ export async function chargerPropositionsStyle(edition: Pick<EditionLigne, "id">
         etat: v.etat,
         publiee_le: v.publiee_le,
         titre: v.titre,
-        ambiances: v.ambiances.map((a) => {
-          const sp = a.palette ? styles.get(a.palette.style_id) : undefined;
-          const pal = a.palette ? sp?.palettes.find((p) => p.cle === a.palette?.cle) : undefined;
-          const st = a.typo ? styles.get(a.typo.style_id) : undefined;
-          const ech = st ? echantillons.get(st.id.toLowerCase()) : undefined;
-          return {
-            cle: a.cle,
-            nom: a.nom,
-            palette: pal ? { nom: pal.nom, couleurs: pal.couleurs } : null,
-            typo: st && st.typos.titres ? { titres: st.typos.titres, texte: st.typos.texte, echantillon: ech?.url ?? null, echantillonSrcSet: ech?.srcSet ?? null } : null,
-          };
-        }),
+        ambiances,
         couvertures: photosDe(v.couvertures),
         deroule: v.deroule.map((t) => ({ cle: t.cle, nom: t.nom, repere: t.repere, pages: t.pages, densite: t.densite, phrase: t.phrase, photos: photosDe(t.photos) })),
         pages: v.pages,
         choix: v.choix,
+        version: v.version,
+        effectif,
+        validee_le: v.validee_le,
+        retenu:
+          v.etat === "validee"
+            ? /* Une couverture validée devenue « à ne pas publier » depuis ne se montre plus : `null`, jamais une autre. */
+              { ambiance: ambianceRetenue, couverture: effectif.couverture ? (signees.get(effectif.couverture) ?? null) : null, titre: effectif.titre }
+            : null,
+        document: ligneDocumentProposition(v.etat, ambianceRetenue?.nom ?? null),
       },
     };
   });

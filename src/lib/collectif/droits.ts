@@ -73,7 +73,9 @@ export const DROITS = {
   /**
    * Lot 2, tranche 3 (01/12) : la proposition de style d'un magazine (propositionStyle.ts).
    * PUBLIER (et remettre en brouillon) : l'atelier seul, par la route admin (son cookie), jamais
-   * par un token. VALIDER : le responsable, tranche 4 ; aucune route ne le demande encore.
+   * par un token. VALIDER, et tous les gestes du client sur la proposition (ambiance, couverture,
+   * titre, note, « Autre style ») : le responsable SEUL, par `POST /api/collectif/proposition-style`
+   * (tranche 4) ; jamais le lien d'équipe, jamais un appareil inconnu, jamais l'atelier connecté.
    */
   publier_proposition_style: ["atelier"],
   valider_proposition_style: ["responsable"],

@@ -28,6 +28,7 @@ import {
   photosDeLaProposition,
   referencesInvalides,
   remarquesProposition,
+  retenuPourAtelier,
   stylesDeLaProposition,
   type ContenuProposition,
   type LigneProposition,
@@ -50,7 +51,7 @@ import { lireCorps } from "@/lib/collectif/reponses";
  *
  * - `GET` : chaque magazine de l'édition avec sa proposition (ou `null`), son
  *   état DÉRIVÉ, ce qui manque pour publier, les remarques, les références qui
- *   ne tiennent plus ; `?catalogue=1` y ajoute les styles (palettes, typos) pour
+ *   ne tiennent plus, et ce que le client a retenu (`retenu`, tranche 4) ; `?catalogue=1` y ajoute les styles (palettes, typos) pour
  *   les sélecteurs. Table absente : `absente: true`, aucune proposition.
  * - `POST { action: "enregistrer", magazine, contenu, version }` : le BROUILLON
  *   (créé si `version` est `null`, sinon remplacé si `version` est celle de la
@@ -143,6 +144,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         version: l.version,
         contenu,
         choix: lireChoix(l.choix, contenu),
+        /* Tranche 4 : ce que le client a retenu (ambiance nommée, couverture, titre effectifs), le
+           compteur « autre style », et « validée par … le … ». */
+        retenu: retenuPourAtelier(l),
         publiee_le: l.publiee_le,
         publiee_par: l.publiee_par ?? null,
         validee_le: l.validee_le,

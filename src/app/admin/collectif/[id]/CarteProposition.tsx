@@ -31,6 +31,7 @@ import {
   type Densite,
 } from "@/lib/collectif/propositionStyle";
 import type { EtatEdition } from "@/lib/collectif/etats";
+import { formaterInstantParis } from "@/lib/collectif/dates";
 import ChoixCatalogue, { Echantillon, Pastilles, type OptionCatalogue } from "./ChoixCatalogue";
 import SelecteurPhotos, { type PhotosEtat } from "./SelecteurPhotos";
 import {
@@ -112,6 +113,11 @@ export default function CarteProposition({
   const remarques = ecriture ? remarquesProposition(brouillon, paginationPrevue) : mag.remarques;
   const autresStyles = proposition?.choix.autres_styles ?? 0;
   const photoPar = new Map(photos.genre === "ok" ? photos.photos.map((p) => [p.id, p]) : []);
+  /* Ce que le client a retenu (tranche 4) : seulement une fois la proposition entre ses mains (publiée ou validée). */
+  const retenu = !ecriture ? (proposition?.retenu ?? null) : null;
+  const retenuRangIdx = retenu?.couverture ? (proposition?.contenu.couvertures.indexOf(retenu.couverture) ?? -1) : -1;
+  const retenuRang = retenuRangIdx >= 0 ? retenuRangIdx + 1 : null;
+  const retenuVignette = retenu?.couverture ? (photoPar.get(retenu.couverture)?.vignette ?? null) : null;
   const aSelectionner = [...brouillon.couvertures, ...brouillon.deroule.flatMap((t) => t.photos)];
 
   const palettes: OptionCatalogue[] = catalogue.flatMap((s) =>
@@ -563,6 +569,28 @@ export default function CarteProposition({
       ) : (
         /* ───── publiée ou validée : on lit ce que le client voit ───── */
         <div className="eca-prop-lecture">
+          {retenu ? (
+            <div className="eca-prop-retenu">
+              <strong className="eca-champ-label">{TEXTES_PROPOSITION.retenuTitre}</strong>
+              <dl className="eca-prop-retenu-liste">
+                <div>
+                  <dt>{TEXTES_PROPOSITION.retenuAmbiance}</dt>
+                  <dd>{retenu.ambiance?.nom || "Ambiance"}</dd>
+                </div>
+                <div>
+                  <dt>{TEXTES_PROPOSITION.retenuCouverture}</dt>
+                  <dd>
+                    {retenuVignette ? <img className="eca-prop-retenu-couv" src={retenuVignette} alt={`Couverture ${retenuRang}`} loading="lazy" decoding="async" /> : retenuRang ? `Couverture ${retenuRang}` : "Aucune"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{TEXTES_PROPOSITION.retenuTitreLigne}</dt>
+                  <dd>{retenu.titre}</dd>
+                </div>
+              </dl>
+              {retenu.validee ? <span className="eca-sous">{TEXTES_PROPOSITION.valideeParLe(retenu.validee.par, formaterInstantParis(retenu.validee.le))}</span> : null}
+            </div>
+          ) : null}
           <ul className="eca-prop-liste">{ambiancesDansLOrdre(brouillon).map(lectureAmbiance)}</ul>
           <div className="eca-champ">
             <span className="eca-champ-label">{TEXTES_PROPOSITION.titreAria}</span>
