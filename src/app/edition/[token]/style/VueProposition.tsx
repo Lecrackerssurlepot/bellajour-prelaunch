@@ -42,6 +42,7 @@ import {
   type GesteProposition,
 } from "@/lib/collectif/propositionStyle";
 import Fenetre from "../../_composants/Fenetre";
+import LivreProposition from "./LivreProposition";
 import { BASE_PAS_A_JOUR } from "@/lib/collectif/textesBase";
 import type { AmbianceClient, MagazineProposition, PhotoClient, PropositionClient, TempsClient } from "../donneesProposition";
 import "./proposition.css";
@@ -418,13 +419,13 @@ function Proposition({ token, magazine, p, avecNom, modifiable }: { token: strin
         ) : null}
 
         <div className="ec-pr-scene">
-          <div className="ec-pr-couv-grande">
-            {sourceCouv ? (
-              <img src={sourceCouv} alt={TEXTES_PROPOSITION.retenuCouverture} decoding="async" />
-            ) : (
-              <span className="ec-pr-aplat" style={couleurs.length ? { background: `linear-gradient(140deg, ${couleurs.join(", ")})` } : undefined} aria-hidden="true" />
-            )}
-          </div>
+          <LivreProposition
+            src={sourceCouv}
+            alt={TEXTES_PROPOSITION.retenuCouverture}
+            pages={p.pages}
+            actif={regarde && vueCourante === "proposition"}
+            repli={<span className="ec-pr-aplat" style={couleurs.length ? { background: `linear-gradient(140deg, ${couleurs.join(", ")})` } : undefined} aria-hidden="true" />}
+          />
 
           <div className="ec-pr-cote">
             {ecriture ? (
