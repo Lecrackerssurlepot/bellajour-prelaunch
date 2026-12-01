@@ -1,0 +1,696 @@
+/* La proposition de style côté client (lot 2, tranches 3 et 4, 01/12) : l'encart « L'atelier prépare votre
+   proposition » et l'écran vivant de ce qui est publié (VueProposition.tsx) : couverture, titre, ambiance,
+   déroulé en chapitres, feuille de note, « Valider ». Depuis le 02/12 : trois vues (la pastille segmentée, la
+   rangée de magazines) et la barre du bas collée.
+   Tout sous `.ec-espace .ec-pr*` ; jetons de l'espace seulement (jour et nuit), aucune couleur écrite
+   ici : les quatre couleurs d'une palette viennent des DONNÉES et se posent en style en ligne.
+   Chargée APRÈS `gouts.css` (importée par le composant, lui-même importé par l'écran) : les classes
+   `ec-gt-*` réutilisées (étiquette, titre, chapo) gardent leurs règles. */
+
+.ec-espace .ec-pr {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+  min-width: 0;
+  padding: var(--m-espace-5);
+  border: 1px solid var(--ec-carte-bord);
+  border-radius: var(--ec-r-carte);
+  background: var(--ec-carte);
+  box-shadow: var(--ec-ombre-carte);
+}
+.ec-espace .ec-pr--attente {
+  gap: var(--m-espace-2);
+}
+/* (0,2,0) contre `.bj-atelier h2`. */
+.ec-espace .ec-pr-attente-titre {
+  margin: 0;
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(22px, 2.4vw, 28px);
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--ec-titre);
+}
+.ec-espace .ec-pr-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2) var(--m-espace-3);
+}
+.ec-espace .ec-pr-tete .ec-gt-eti {
+  min-width: 0;
+}
+.ec-espace .ec-pr-etat {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 var(--m-espace-3);
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-creux);
+  color: var(--ec-muted);
+  font-size: var(--m-taille-etiquette);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ec-espace .ec-pr-etat--ok {
+  background: var(--ec-ok-soft);
+  color: var(--ec-ok);
+}
+.ec-espace .ec-pr-titre {
+  overflow-wrap: anywhere;
+}
+
+/* ── La scène : la couverture retenue en grand, et tout ce qui la touche à côté ── */
+.ec-espace .ec-pr-module {
+  margin-top: calc(var(--m-espace-2) * -1);
+}
+.ec-espace .ec-pr-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: var(--m-espace-6) var(--m-espace-6);
+  align-items: start;
+}
+.ec-espace .ec-pr-couv-grande {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--m-rayon-image);
+  background: var(--ec-creux);
+  box-shadow: var(--ec-ombre-couv);
+}
+.ec-espace .ec-pr-couv-grande img,
+.ec-espace .ec-pr-aplat {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ec-espace .ec-pr-aplat {
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-cote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--m-espace-4);
+  min-width: 0;
+}
+
+/* Le titre : un champ posé comme un titre, il se tape en place (aucun bouton « modifier »). */
+.ec-espace .ec-pr-titre-champ {
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+}
+.ec-espace .ec-pr-titre-saisie {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--m-cible-mini);
+  margin: 0;
+  padding: var(--m-espace-1) 52px var(--m-espace-1) var(--m-espace-3);
+  border: 1px solid transparent;
+  border-bottom-color: var(--ec-line-fort);
+  border-radius: var(--m-rayon-champ);
+  background: transparent;
+  color: var(--ec-titre);
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+}
+.ec-espace .ec-pr-titre-saisie:hover {
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-titre-saisie:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+  background: var(--ec-surface);
+}
+.ec-espace .ec-pr-compteur {
+  position: absolute;
+  right: var(--m-espace-3);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: var(--m-taille-etiquette);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ec-muted);
+}
+.ec-espace .ec-pr-titre {
+  overflow-wrap: anywhere;
+}
+
+/* L'ambiance en cours. */
+.ec-espace .ec-pr-ambiance {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--m-espace-3);
+  align-self: stretch;
+  min-width: 0;
+}
+.ec-espace .ec-pr-ambiance-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2) var(--m-espace-4);
+  align-self: stretch;
+}
+.ec-espace .ec-pr-ambiance-nom {
+  font-size: var(--m-taille-base);
+  font-weight: 600;
+  color: var(--ec-text);
+}
+.ec-espace .ec-pr-rang {
+  margin-left: var(--m-espace-2);
+  font-size: var(--m-taille-etiquette);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ec-muted);
+}
+.ec-espace .ec-pr-palette {
+  display: flex;
+  width: 100%;
+  max-width: 280px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: var(--m-rayon-champ);
+  box-shadow: inset 0 0 0 1px var(--ec-line);
+}
+.ec-espace .ec-pr-palette > span {
+  flex: 1;
+  transition: background 0.3s var(--ease);
+}
+.ec-espace .ec-pr-echantillon {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  /* La place est réservée avant le chargement (les dimensions réelles ne sont pas connues du serveur) :
+     `auto` rend la main au rapport naturel de l'image dès qu'elle est là. */
+  aspect-ratio: auto 3 / 1;
+  padding: var(--m-espace-2);
+  box-sizing: border-box;
+  border-radius: var(--m-rayon-champ);
+  background: var(--ec-page);
+}
+.ec-espace .ec-pr-aa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-1);
+  padding: var(--m-espace-3);
+  border-radius: var(--m-rayon-champ);
+  background: var(--ec-page);
+  color: var(--ec-encre);
+}
+.ec-espace .ec-pr-aa b {
+  font-family: var(--m-police-titre-famille);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 0.9;
+}
+.ec-espace .ec-pr-aa span {
+  font-size: var(--m-taille-etiquette);
+  color: var(--ec-muted);
+}
+
+/* Les couvertures candidates : toucher = choisir. */
+.ec-espace .ec-pr-couvs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 88px));
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-couvs li {
+  min-width: 0;
+}
+.ec-espace .ec-pr-couv {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  min-height: var(--m-cible-mini);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: var(--m-rayon-image);
+  background: var(--ec-creux);
+  box-shadow: var(--ec-ombre-couv);
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.ec-espace .ec-pr-couv--lue {
+  cursor: default;
+}
+.ec-espace .ec-pr-couv[aria-pressed="true"],
+.ec-espace .ec-pr-couv[data-choisie="oui"] {
+  opacity: 1;
+  border-color: var(--ec-accent);
+}
+.ec-espace .ec-pr-couv:hover {
+  opacity: 1;
+}
+.ec-espace .ec-pr-couv:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-espace .ec-pr-couv img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ec-espace .ec-pr-couv-vide {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ec-espace .ec-pr-erreur {
+  align-self: stretch;
+}
+
+/* ── Le déroulé, en chapitres : un temps après l'autre ── */
+.ec-espace .ec-pr-deroule > .ec-gt-eti {
+  margin: 0;
+}
+.ec-espace .ec-pr-temps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--m-espace-6);
+}
+.ec-espace .ec-pr-un {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--m-espace-5);
+  align-items: center;
+  min-width: 0;
+  padding-top: var(--m-espace-5);
+  border-top: 1px solid var(--ec-line);
+}
+.ec-espace .ec-pr-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--m-espace-2);
+  min-width: 0;
+}
+.ec-espace .ec-pr-photos[data-n="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ec-espace .ec-pr-photos[data-n="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ec-espace .ec-pr-photos img,
+.ec-espace .ec-pr-photo-vide {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: var(--m-rayon-image);
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-photos[data-n="1"] img,
+.ec-espace .ec-pr-photos[data-n="1"] .ec-pr-photo-vide {
+  aspect-ratio: 4 / 3;
+}
+/* Aucune photo : un aplat neutre aux couleurs de l'ambiance (les couleurs du temps, en style en ligne). */
+.ec-espace .ec-pr-photos--aplat {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ec-espace .ec-pr-photos--aplat > span {
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--m-rayon-image);
+  background: var(--ec-creux);
+  transition: background 0.3s var(--ease);
+}
+.ec-espace .ec-pr-un-texte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--m-espace-2);
+  min-width: 0;
+}
+/* (0,2,0) contre `.bj-atelier h3`. */
+.ec-espace .ec-pr-un-nom {
+  margin: 0;
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(22px, 2.4vw, 28px);
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--ec-titre);
+  overflow-wrap: anywhere;
+}
+.ec-espace .ec-pr-phrase {
+  margin: 0;
+  font-size: var(--m-taille-petit);
+  line-height: 1.5;
+  color: var(--ec-text);
+}
+.ec-espace .ec-pr-un-pied {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--m-espace-3);
+  margin-top: var(--m-espace-2);
+}
+.ec-espace .ec-pr-points {
+  flex: none;
+  display: flex;
+}
+.ec-espace .ec-pr-points > span {
+  width: 18px;
+  height: 18px;
+  margin-left: -5px;
+  border-radius: var(--m-rayon-rond);
+  box-shadow: 0 0 0 2px var(--ec-carte-pleine);
+  transition: background 0.3s var(--ease);
+}
+.ec-espace .ec-pr-points > span:first-child {
+  margin-left: 0;
+}
+.ec-espace .ec-pr-accuse {
+  color: var(--ec-ok);
+}
+
+/* ── La barre du bas : ce qui est retenu, « Valider », puis sa confirmation ── */
+.ec-espace .ec-pr-confirme {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+}
+.ec-espace .ec-pr-confirme-corps {
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-4);
+  min-width: 0;
+}
+.ec-espace .ec-pr-confirme-corps img {
+  flex: none;
+  display: block;
+  width: 72px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--m-rayon-image);
+  box-shadow: var(--ec-ombre-couv);
+}
+.ec-espace .ec-pr-confirme-corps dl {
+  display: grid;
+  gap: var(--m-espace-3);
+  min-width: 0;
+  margin: 0;
+}
+.ec-espace .ec-pr-confirme-corps dt {
+  margin: 0;
+}
+.ec-espace .ec-pr-confirme-corps dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--ec-text);
+}
+.ec-espace .ec-pr-confirme-gestes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-confirme-gestes .ec-bouton {
+  min-height: var(--m-cible-mini);
+}
+
+/* ── La feuille de note (Fenetre : au téléphone, une feuille du bas) ── */
+.ec-espace .ec-pr-feuille {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+  padding: var(--m-espace-4) var(--m-espace-5) var(--m-espace-5);
+}
+.ec-espace .ec-pr-zone {
+  display: block;
+  width: 100%;
+  min-height: 112px;
+  padding: var(--m-espace-3) var(--m-espace-4);
+  resize: none;
+  line-height: 1.5;
+}
+.ec-espace .ec-pr-feuille-pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-feuille-pied .ec-note {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ec-espace .ec-pr-feuille-pied .ec-bouton {
+  min-height: var(--m-cible-mini);
+}
+
+@media (max-width: 860px) {
+  .ec-espace .ec-pr-un {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--m-espace-4);
+  }
+}
+
+@media (max-width: 700px) {
+  .ec-espace .ec-pr {
+    padding: var(--m-espace-4);
+  }
+  /* Une colonne : la couverture pleine largeur, puis le titre, l'ambiance, les candidates. */
+  .ec-espace .ec-pr-scene {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--m-espace-5);
+  }
+  .ec-espace .ec-pr-couvs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: var(--m-espace-2);
+  }
+  .ec-espace .ec-pr-feuille {
+    padding: var(--m-espace-3) 0 0;
+  }
+  .ec-espace .ec-pr-confirme-gestes .ec-bouton {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-espace .ec-pr-palette > span,
+  .ec-espace .ec-pr-points > span,
+  .ec-espace .ec-pr-photos--aplat > span,
+  .ec-espace .ec-pr-couv,
+  .ec-espace .ec-pr-seg > button,
+  .ec-espace .ec-pr-mag {
+    transition: none;
+  }
+  .ec-espace .ec-pr-panneau:not([hidden]) {
+    animation: none;
+  }
+}
+
+/* ── Les trois vues : la pastille segmentée de Photos (`ec-ph-seg`), collée en haut du conteneur qui défile ── */
+.ec-espace .ec-pr-haut {
+  position: sticky;
+  top: 0;
+  z-index: var(--ec-z-collant);
+  padding: var(--m-espace-1) 0;
+  background: var(--ec-bg);
+}
+.ec-espace .ec-pr-seg {
+  display: flex;
+  gap: var(--m-espace-1);
+  max-width: 520px;
+  padding: var(--m-espace-1);
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-seg > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--m-cible-mini);
+  padding: 0 var(--m-espace-3);
+  border: 0;
+  border-radius: var(--m-rayon-pilule);
+  background: transparent;
+  color: var(--ec-text);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+/* Le choix actif : le papier sur le creux, un filet, le texte en gras (le creux et l'actif de Photos ont la même teinte : ici on veut le voir). */
+.ec-espace .ec-pr-seg > button[aria-selected="true"] {
+  background: var(--ec-bg);
+  box-shadow: inset 0 0 0 1px var(--ec-line-fort);
+  font-weight: 600;
+}
+.ec-espace .ec-pr-seg > button:focus-visible {
+  outline: 3px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-espace .ec-pr-seg-court {
+  display: none;
+}
+
+/* Plusieurs magazines : une pastille par magazine, au-dessus de la barre des vues. */
+.ec-espace .ec-pr-mags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-pr-mag {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--m-cible-mini);
+  max-width: 100%;
+  padding: 0 var(--m-espace-4);
+  border: 1px solid var(--ec-line-fort);
+  border-radius: var(--m-rayon-pilule);
+  background: transparent;
+  color: var(--ec-muted);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.ec-espace .ec-pr-mag--on {
+  border-color: transparent;
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  font-weight: 600;
+}
+.ec-espace .ec-pr-mag:focus-visible {
+  outline: 3px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+
+/* Un panneau de vue : masqué par `hidden` (un `display` d'auteur ne le contredit pas), fondu court à l'apparition. */
+.ec-espace .ec-pr-panneau[hidden],
+.ec-espace .ec-pr[hidden],
+.ec-espace .ec-pr-attentes[hidden] {
+  display: none;
+}
+.ec-espace .ec-pr-panneau:not([hidden]) {
+  animation: ec-pr-fondu 0.18s var(--ease);
+}
+@keyframes ec-pr-fondu {
+  from {
+    opacity: 0;
+  }
+}
+.ec-espace .ec-pr-attentes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+}
+
+/* « Vos goûts » en lecture : un rappel, une ligne de résumé en tête. */
+.ec-espace .ec-pr-resume {
+  margin: 0;
+  font-size: var(--m-taille-base);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ec-text);
+}
+
+/* La barre du bas : collée au bas du conteneur qui défile (ordinateur) ou de l'écran (téléphone), dernière à l'écran quelle que soit sa place
+   dans le DOM (`order`). Dans le flux : en bout de page elle prend sa place et ne cache rien ; la zone sûre de l'iPhone est dans son décalage. */
+.ec-espace .ec-pr-bar {
+  order: 99;
+  position: sticky;
+  bottom: calc(var(--m-espace-2) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--ec-z-collant);
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+  box-sizing: border-box;
+  padding: var(--m-espace-3) var(--m-espace-4);
+  border: 1px solid var(--ec-line-fort);
+  border-radius: var(--m-rayon-bloc);
+  background: var(--ec-carte-pleine);
+}
+.ec-espace .ec-pr-bar-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-3);
+  min-width: 0;
+}
+.ec-espace .ec-pr-bar-retenu {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-bar-retenu img,
+.ec-espace .ec-pr-bar-vide {
+  flex: none;
+  display: block;
+  width: 30px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 3px;
+  background: var(--ec-creux);
+}
+.ec-espace .ec-pr-bar-texte {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--m-taille-petit);
+  color: var(--ec-muted);
+}
+.ec-espace .ec-pr-bar-texte strong {
+  font-weight: 600;
+  color: var(--ec-text);
+}
+.ec-espace .ec-pr-bar-ligne .ec-bouton {
+  flex: none;
+  min-height: var(--m-cible-mini);
+}
+.ec-espace .ec-pr-bar .ec-pr-erreur {
+  margin: 0;
+}
+
+/* Téléphone : la barre des vues passe sous la barre du haut (qui colle aussi) ; libellés courts quand la ligne serait trop pleine. */
+@media (max-width: 860px) {
+  .ec-espace .ec-pr-haut {
+    top: calc(var(--ec-barre-h) + var(--ec-barre-marge) + env(safe-area-inset-top, 0px) + var(--m-espace-1));
+  }
+  .ec-espace .ec-pr-seg {
+    max-width: none;
+  }
+}
+@media (max-width: 420px) {
+  .ec-espace .ec-pr-seg > button {
+    padding: 0 var(--m-espace-2);
+  }
+  .ec-espace .ec-pr-seg-long {
+    display: none;
+  }
+  .ec-espace .ec-pr-seg-court {
+    display: inline;
+  }
+}

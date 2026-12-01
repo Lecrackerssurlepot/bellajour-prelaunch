@@ -8,6 +8,8 @@ import { GESTES, GESTES_DE_LA_FICHE, preparerGeste, type GesteCle, type Magazine
 import { collectifOuvert } from "@/lib/collectif/interrupteur";
 import { journaliser } from "@/lib/collectif/journal";
 import { ERREUR_MIGRATION_ABSENTE, tableAbsente } from "@/lib/collectif/migration";
+import { etatProposition, refusRouvrirCollecte } from "@/lib/collectif/propositionStyle";
+import { lirePropositions } from "@/lib/collectif/propositionStyleServeur";
 import type { EditionLigne, Livraison } from "@/lib/collectif/types";
 
 /**
@@ -18,6 +20,9 @@ import type { EditionLigne, Livraison } from "@/lib/collectif/types";
  * `{ cle, saisie, verifier: true }` ne fait que PRÉPARER : la fiche affiche
  * ce qui va se passer, et le second clic envoie `verifier: false`. Jamais un
  * geste d'un seul clic.
+ *
+ * « Rouvrir la collecte » est refusé tant qu'une proposition de style est publiée
+ * ou validée (tranche 3, `refusRouvrirCollecte`).
  *
  * L'écriture est conditionnée à l'état lu (`.eq("etat", …)`) : si quelqu'un
  * d'autre a fait avancer l'édition entre les deux clics, la route répond 409
@@ -87,6 +92,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     saisie: (corps.saisie ?? {}) as Record<string, unknown>,
   });
   if (!prep.ok) return NextResponse.json({ error: "refuse", erreurs: prep.erreurs }, { status: 422 });
+
+  /* Lot 2, tranche 3 : pas de collecte rouverte sous une proposition de style publiée ou validée
+     (`refusRouvrirCollecte`, propositionStyle.ts). Dès le premier clic (`verifier`). Table absente
+     (migration 20261202) : aucune proposition, la règle d'avant. */
+  if (cle === "rouvrir_collecte") {
+    const props = await lirePropositions(supabase, id);
+    if (props.statut === "erreur") return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
+    const raison = refusRouvrirCollecte(props.valeur.map((l) => etatProposition(l)));
+    if (raison) return NextResponse.json({ error: "refuse", erreurs: [{ champ: "proposition", message: raison }] }, { status: 422 });
+  }
 
   if (corps.verifier === true) {
     return NextResponse.json({
