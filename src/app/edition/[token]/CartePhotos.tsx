@@ -12,12 +12,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ligneOubli, pastilleCollecteTerminee } from "@/lib/collectif/finCollecte";
 import { corpsSondagePhotos, lireEtatSondage, SONDAGE_TABLEAU_MS } from "@/lib/collectif/arrivees";
 import { useSondage } from "../_composants/useSondage";
 import FenetreLien, { CarteLien } from "../_composants/LienContribution";
 import { useFenetreEnvoi } from "../_composants/depot/DepotContexte";
 import ZoneDepot from "../_composants/depot/ZoneDepot";
-import { FenetreTerminerCollecte, ID_LIGNE_FIN, LigneFinCollecte } from "../_composants/FinCollecte";
+import { FenetreTerminerCollecte } from "../_composants/FinCollecte";
 import type { DossierPhotos, LienContribution } from "./donnees";
 /* Le grand QR du téléphone (`FeuilleQr`, ouvert par la pilule « QR code » de `BoutonsPartage`) est une feuille `ec-s-*` : sa feuille de style n'était chargée que par Photos. */
 import "./photos/simple.css";
@@ -49,6 +50,11 @@ type Props = {
   /** T-159 : « Les photos de cette édition ont été supprimées le … » (30 jours après la livraison) ; sinon `null`. */
   effacees: string | null;
 };
+
+/* Les pastilles de dossiers : au-delà, une pastille « +N » mène à la page Photos. */
+const PASTILLES_MAX = 5;
+/* La mosaïque : une grande photo et quatre petites. */
+const MOSAIQUE_MAX = 5;
 
 export default function CartePhotos(p: Props) {
   const [fenetre, setFenetre] = useState(false);
@@ -91,16 +97,32 @@ export default function CartePhotos(p: Props) {
   const [termineLocal, setTermineLocal] = useState<string | null>(null);
   const ouverte = p.ouverte && fin !== "fait";
   const termineLe = termineLocal ?? p.termineLe;
+  /* Collecte terminée : l'en-tête de page dit déjà « l'atelier compose ». La carte garde la date
+     (à droite, courte) et, en dessous, une ligne discrète : liens fermés, et l'oubli pour le responsable. */
+  const etatCourt = !ouverte ? pastilleCollecteTerminee(termineLe) : p.statut;
+  const ligneFin = !ouverte ? (
+    <p className="ec-note ec-ph-fin">
+      Liens fermés.
+      {(p.oubli || fin === "fait") && p.terminer ? ` ${ligneOubli(p.tu)}` : ""}
+    </p>
+  ) : null;
 
   return (
     <section className="ec-carte ec-tdb-carte" aria-labelledby="ec-carte-photos">
       <div className="ec-tdb-carte-tete">
-        <span className="ec-tdb-etiquette"><span className="ec-tdb-rang">2 · </span>Les photos</span>
-        <span className="ec-note">{fin === "fait" ? "Collecte terminée" : p.statut}</span>
+        {etat === "photos" ? (
+          <span className="ec-ph-total" id="ec-carte-photos">
+            <span className="ec-tdb-rang">2 · </span>
+            <strong>
+              {photos.toLocaleString("fr-FR")} photo{photos > 1 ? "s" : ""}
+            </strong>
+            {participants ? ` · ${participants} participant${participants > 1 ? "s" : ""}` : ""}
+          </span>
+        ) : (
+          <span className="ec-tdb-etiquette" id="ec-carte-photos"><span className="ec-tdb-rang">2 · </span>Les photos</span>
+        )}
+        <span className="ec-note">{etatCourt}</span>
       </div>
-
-      {/* La collecte est terminée : l'encart le DIT, quel que soit son état (21/10, retour de Mathias). */}
-      {!ouverte ? <LigneFinCollecte id={ID_LIGNE_FIN} le={termineLe} tu={p.tu} oubli={(p.oubli || fin === "fait") && p.terminer} /> : null}
 
       {etat === "photos" ? (
         <>
@@ -118,49 +140,40 @@ export default function CartePhotos(p: Props) {
               </Link>
             </div>
           ) : null}
-          <div className="ec-tdb-total">
-            <strong>{photos.toLocaleString("fr-FR")}</strong>
-            <span className="ec-texte">
-              photo{photos > 1 ? "s" : ""}
-              {participants ? `, de ${participants} participant${participants > 1 ? "s" : ""}` : ""}
-            </span>
-          </div>
           {p.effacees ? (
-            /* T-159 : l'édition effacée le DIT ; ni dossiers vides, ni mosaïque sans image. */
+            /* T-159 : l'édition effacée le DIT ; ni pastilles, ni mosaïque sans image. */
             <p className="ec-texte ec-tdb-effacees">{p.effacees}.</p>
           ) : (
-          <ul className="ec-tdb-dossiers ec-defile" aria-label="Les dossiers de photos">
-            {p.dossiers.map((d) => {
-              const plus = Math.max(1, ...p.dossiers.map((x) => x.n));
-              return (
-                <li key={d.cle}>
-                  <Link className="ec-tdb-dossier-lien" href={`${p.lienPhotos}?dossier=${encodeURIComponent(d.cle)}`} prefetch={false}>
-                    {d.couverture ? (
-                      <img className="ec-tdb-dossier-couv" src={d.couverture} alt="" loading="lazy" decoding="async" />
-                    ) : (
-                      <span className={d.lien ? "ec-tdb-dossier-couv ec-tdb-dossier-couv--lien" : "ec-tdb-dossier-couv"} aria-hidden="true" />
-                    )}
-                    <span className="ec-tdb-dossier">
-                      <span>{d.libelle}</span>
-                      <span className="ec-note">{d.detail}</span>
-                    </span>
-                    <span className="ec-tdb-dossier-barre" aria-hidden="true">
-                      <span style={{ width: `${Math.round((d.n / plus) * 100)}%` }} />
-                    </span>
-                    <span className="ec-tdb-n">{d.n.toLocaleString("fr-FR")}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+            <>
+              {p.mosaique.length ? (
+                <div className="ec-ph-mosaique" data-n={Math.min(p.mosaique.length, MOSAIQUE_MAX)} aria-hidden="true">
+                  {p.mosaique.slice(0, MOSAIQUE_MAX).map((u, i) => (
+                    <img key={i} src={u} alt="" loading="lazy" decoding="async" />
+                  ))}
+                </div>
+              ) : null}
+              {p.dossiers.length ? (
+                <ul className="ec-ph-pastilles" aria-label="Les dossiers de photos">
+                  {p.dossiers.slice(0, PASTILLES_MAX).map((d) => (
+                    <li key={d.cle}>
+                      <Link className="ec-ph-pastille" href={`${p.lienPhotos}?dossier=${encodeURIComponent(d.cle)}`} prefetch={false} title={`${d.libelle} · ${d.detail}`}>
+                        <span className="ec-ph-pastille-nom">{d.libelle}</span>
+                        <span className="ec-ph-pastille-n">{d.n.toLocaleString("fr-FR")}</span>
+                      </Link>
+                    </li>
+                  ))}
+                  {p.dossiers.length > PASTILLES_MAX ? (
+                    <li>
+                      <Link className="ec-ph-pastille ec-ph-pastille--plus" href={p.lienPhotos} prefetch={false} title={`${p.dossiers.length - PASTILLES_MAX} autres dossiers`}>
+                        +{p.dossiers.length - PASTILLES_MAX}
+                      </Link>
+                    </li>
+                  ) : null}
+                </ul>
+              ) : null}
+            </>
           )}
-          {p.mosaique.length && !p.effacees ? (
-            <div className="ec-tdb-mosaique" aria-hidden="true">
-              {p.mosaique.map((u, i) => (
-                <img key={i} src={u} alt="" loading="lazy" decoding="async" />
-              ))}
-            </div>
-          ) : null}
+          {ligneFin}
           {p.terminer && ouverte ? (
             <div className="ec-tdb-fin">
               <span className="ec-tdb-fin-texte">
@@ -195,6 +208,7 @@ export default function CartePhotos(p: Props) {
       ) : !p.ecrire || !ouverte ? (
         <div className="ec-tdb-vide">
           <p className="ec-texte">{ouverte ? "Aucune photo pour l'instant." : "Aucune photo n'a été reçue."}</p>
+          {ligneFin}
         </div>
       ) : etat === "lien" && dernier ? (
         <>

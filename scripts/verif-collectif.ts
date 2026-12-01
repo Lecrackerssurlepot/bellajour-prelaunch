@@ -2630,8 +2630,8 @@ titre("— T-152 : l'atelier, un seul logiciel (barre commune, boite de receptio
       && tdb.indexOf("<LigneContenus") > tdb.indexOf('className="ec-tdb-grille"') && tdb.indexOf('className="ec-tdb-message"') < tdb.indexOf("</div>\n      </div>\n    </section>"));
     ok("tableau de bord : l'encart Style dit « Fait » quand tout est valide, l'eventail Lisbonne / Aussie / Côte d'Azur (couvertures de Bellajour, jamais celles d'essai), une tuile par magazine et « Modifier »",
       /className="ec-tdb-fait"/.test(tdb) && /\{ nom: 'lisbonne', place: 'gauche' \},\s*\{ nom: 'aussie', place: 'droite' \},\s*\{ nom: 'cote-azur', place: 'centre' \},/.test(tdb) && /\/images\/v2\/accueil\/couverture-\$\{c\.nom\}-360\.webp/.test(tdb) && !/styleCouverture|tableau\.eventail/.test(tdb) && /className=\{reste \? 'ec-tdb-tuile ec-tdb-tuile--a-faire' : 'ec-tdb-tuile'\}/.test(tdb) && /\{ecrire \? 'Modifier' : 'Voir'\}/.test(tdb));
-    ok("tableau de bord : une vignette par dossier et son nombre, plus de point ni de fleche",
-      /className="ec-tdb-dossier-couv"/.test(carte) && !/ec-tdb-chevron|ec-tdb-point/.test(carte) && /couvertureDe\(groupes, d\.cle, edition\.responsable_nom\)/.test(lire("src/app/edition/[token]/donnees.ts"))
+    ok("tableau de bord (01/12) : une pastille par dossier et son nombre, plus de point ni de fleche",
+      /className="ec-ph-pastille"/.test(carte) && /className="ec-ph-pastille-n"/.test(carte) && !/ec-tdb-chevron|ec-tdb-point/.test(carte) && /couvertureDe\(groupes, d\.cle, edition\.responsable_nom\)/.test(lire("src/app/edition/[token]/donnees.ts"))
         && /dansLeDossier\(g, cle, responsable\)/.test(lire("src/lib/collectif/resumePhotos.ts")));
     const fen = lire("src/app/edition/_composants/Fenetre.tsx");
     ok("fenetres : toujours ouvertes dans la colonne de contenu (portail), jamais prisonnieres d'un panneau de verre",
@@ -6968,7 +6968,7 @@ async function verifPhotosW2() {
     /body: JSON\.stringify\(\{ token: p\.token, photoIds: lot, preselection \}\)/.test(collecte) && !/unaUne|photoId: id\b/.test(collecte) && /const lots = enLots\(ids\);/.test(collecte) && FiltresPhotos.LOT_ECRITURE === 500 && /"\/api\/collectif\/photos\/corbeille", \{ method: "POST", headers: \{ "content-type": "application\/json" \}, body: JSON\.stringify\(\{ token: p\.token, action, photoIds: lot \}\) \}\)/.test(collecte)
       && /annuler: \(\) => void annulerSuppression\(faites, retrait, v0\)/.test(collecte) && /issue = await ecrireCorbeille\("restaurer", ids\);/.test(collecte) && /issue = await ecrireCorbeille\("supprimer", ids\);/.test(collecte));
   ok("le lien d'équipe ne voit ni Supprimer, ni la corbeille, ni un geste sur une personne : `p.ecrire` partout, la route lui répond 403",
-    /onSupprimer=\{p\.ecrire \? \(\) => void mettreALaCorbeille\(\[photoAgrandie\.id\]\) : undefined\}/.test(collecte) && /voirCorbeille=\{p\.ecrire\}/.test(collecte) && /\{l\.voirCorbeille \? \(/.test(listesTsx)
+    /onSupprimer=\{p\.ecrire \? \(\) => void mettreALaCorbeille\(\[photoAgrandie\.id\]\) : undefined\}/.test(collecte) && /voirCorbeille=\{p\.ecrire\}/.test(collecte) && /\{l\.voirCorbeille && f\.corbeille \? \(/.test(listesTsx)
       && /return d\.corbeille && !p\.ecrire \? FILTRES_VIDES : d;/.test(collecte) && /const nf = nf0\.corbeille && !p\.ecrire \? \{ \.\.\.nf0, corbeille: false \} : nf0;/.test(collecte) && /if \(occupe \|\| !ids\.length \|\| !p\.ecrire\) return;/.test(collecte)
       && /\{f\.ecrire && p \? \(\s*<div className="ec-pe-gestes">/.test(personneTsx) && /const propositions = f\.ecrire && !ignorees/.test(personneTsx) && peut("equipe", "gerer_corbeille") === false && peut("equipe", "gerer_personnes") === false);
   ok("sans la migration 20261023 (503 `migration_personnes_absente`) : l'écran dit « Mise à jour en attente », jamais le message brut de la route (il nomme le fichier SQL)",
@@ -7413,7 +7413,7 @@ async function verifRetention30() {
     ok("le bon a tirer de l'espace : la phrase AVANT de signer la moindre page", /const batEfface = phraseBatEfface\(edition\.photos_supprimees_le\)\s*if \(batEfface\) return <Verrou titre="Bon à tirer" raison=\{batEfface\} \/>/.test(bat) && bat.indexOf("phraseBatEfface(") < bat.indexOf("chargerBat("));
     const carte = code("src/app/edition/[token]/CartePhotos.tsx");
     ok("le tableau de bord : la phrase a la place des dossiers et de la mosaique",
-      /effacees=\{phrasePhotosEffacees\(edition\.photos_supprimees_le\)\}/.test(code("src/app/edition/[token]/page.tsx")) && /\{p\.effacees \? \(\s*<p className="ec-texte ec-tdb-effacees">\{p\.effacees\}\.<\/p>\s*\) : \(/.test(carte) && /p\.mosaique\.length && !p\.effacees/.test(carte));
+      /effacees=\{phrasePhotosEffacees\(edition\.photos_supprimees_le\)\}/.test(code("src/app/edition/[token]/page.tsx")) && /\{p\.effacees \? \(\s*<p className="ec-texte ec-tdb-effacees">\{p\.effacees\}\.<\/p>\s*\) : \(\s*<>\s*\{p\.mosaique\.length \? \(/.test(carte));
     for (const [f, avant] of [["src/app/api/collectif/photos/route.ts", "makeSupabase()"], ["src/app/api/collectif/depot/album/route.ts", "makeSupabase()"], ["src/app/api/admin/collectif/editions/[id]/lot/route.ts", "lireHorsCorbeille("]] as const) {
       const c = code(f);
       ok(`${f.replace("src/app/api/", "")} : 410 \`photos_effacees\` avec la phrase, avant de lire ou signer une photo`,
@@ -7905,8 +7905,8 @@ async function verifFinCollecte() {
     ok("terminée : « Déposer des photos » reste ÉTEINT à l'ordinateur (disabled, avec la raison : title et aria-describedby sur la ligne d'état) ; au téléphone le « + » disparaît (planche 9, vue 11D : « rien ne s'ajoute plus ») ; le tableau de bord les MASQUE (28/10 : rien d'éteint, le serveur refuse tout dépôt après la clôture)",
       (fin.match(/disabled title=\{RAISON_COLLECTE_TERMINEE\} aria-describedby=\{ID_LIGNE_FIN\}/g) ?? []).length === 1 && /Déposer des photos/.test(fin) && !/ec-ph-plus/.test(fin) && !/ec-ph-fab/.test(fin) && !/Créer un lien/.test(fin) && !/<ActionsFinCollecte[^>]*variante="tel"/.test(collecte)
         && !/disabled title=\{RAISON_COLLECTE_TERMINEE\}/.test(carte) && (carte.match(/Inviter quelqu&apos;un/g) ?? []).length === 1);
-    ok("la ligne d'état s'affiche quand la collecte est terminée : complète sur le tableau de bord ET à l'ordinateur, avec la date de la clôture ; au téléphone une pastille calme « Collecte terminée le 15 novembre » (planche 9, vue 11D) ; l'oubli seulement pour le responsable, tant que l'atelier peut rouvrir",
-      /\{!ouverte \? <LigneFinCollecte id=\{ID_LIGNE_FIN\} le=\{termineLe\} tu=\{p\.tu\} oubli=\{\(p\.oubli \|\| fin === "fait"\) && p\.terminer\} \/> : null\}/.test(carte)
+    ok("la ligne d'état s'affiche quand la collecte est terminée : courte sur le tableau de bord (01/12 : la date à droite, l'oubli en note), complète à l'ordinateur, avec la date de la clôture ; au téléphone une pastille calme « Collecte terminée le 15 novembre » (planche 9, vue 11D) ; l'oubli seulement pour le responsable, tant que l'atelier peut rouvrir",
+      !/LigneFinCollecte/.test(carte) && /const etatCourt = !ouverte \? pastilleCollecteTerminee\(termineLe\) : p\.statut;/.test(carte) && /\{\(p\.oubli \|\| fin === "fait"\) && p\.terminer \? ` \$\{ligneOubli\(p\.tu\)\}` : ""\}/.test(carte)
         && /\{!p\.ouverte \? <LigneFinCollecte id=\{ID_LIGNE_FIN\} le=\{p\.fin\.le\} tu=\{p\.tu\} oubli=\{p\.fin\.terminer && p\.fin\.oubli\} className="ec-ph-ordi" \/> : null\}/.test(collecte)
         && /<p className="ec-s-banniere ec-ph-tel" role="status">[\s\S]{0,160}\{pastilleCollecteTerminee\(p\.fin\.le\)\}/.test(collecte)
         && /termineLe=\{ouverte \? null : edition\.cloture_le\}/.test(tableau) && /oubli=\{etat === 'composition'\}/.test(tableau) && /le: ouverte \? null : edition\.cloture_le/.test(pagePhotos));
@@ -8116,7 +8116,7 @@ async function verifTempsReel() {
   const carte = sansComm(lire("src/app/edition/[token]/CartePhotos.tsx"));
   ok("tableau de bord : le NOMBRE et les participants viennent du sondage (la page du serveur ne repeint pas toujours) ; l'encart passe de « Lien envoyé » aux photos sans attendre la relecture",
     /const enRetard = enDirect !== null && enDirect\.photos !== p\.photos;/.test(carte) && /const etat = photos > 0 \? "photos" :/.test(carte) && /corpsSondagePhotos\(p\.token, null, photos\)/.test(carte)
-    && /<strong>\{photos\.toLocaleString\("fr-FR"\)\}<\/strong>/.test(carte) && !/enDirect \?\? p\.photos/.test(carte) && /router\.refresh\(\)/.test(carte));
+    && /<strong>\s*\{photos\.toLocaleString\("fr-FR"\)\} photo\{photos > 1 \? "s" : ""\}\s*<\/strong>/.test(carte) && !/enDirect \?\? p\.photos/.test(carte) && /router\.refresh\(\)/.test(carte));
 
   titre("— 21/10 : le tiroir du menu se ferme à chaque navigation —");
   const coq = sansComm(lire("src/app/edition/[token]/Coquille.tsx"));

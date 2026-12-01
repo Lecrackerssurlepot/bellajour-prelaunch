@@ -1211,6 +1211,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       basculerDuLien={basculerPastille}
       toutLeMondeDuLien={() => setChoixPastilles({ lien: f.lien, cles: new Set() })}
       dossiers={glisser}
+      fin={!vide && !albums && !f.corbeille ? boutonTaille("ec-bouton ec-bouton--clair ec-ph-zoom") : null}
+      dessous={actifsOrdi}
     />
   );
   /** Cocher, ou décocher, la pastille d'une personne d'un lien (la grille se filtre dans le navigateur). */
@@ -1519,6 +1521,34 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       </span>
     </p>
   ) : null;
+  /* Les filtres actifs, avec leur croix (ordinateur), sous la barre : le lien, Favoris, le dossier, les personnes (de « Toutes » ou d'un lien ouvert). Chaque pastille se retire d'un toucher. */
+  const croix = (nom: string, retirer: () => void) => (
+    <span key={nom} className="ec-ph-puce">
+      {nom}
+      <button type="button" aria-label={`Retirer le filtre « ${nom} »`} onClick={retirer}>
+        <Trace d={TRACE.fermer} taille={12} epais={2.4} />
+      </button>
+    </span>
+  );
+  const lienActif = f.mode === "tout" && f.lien && ouvertNoeud ? nomOuvert : null;
+  const chipsPersonnesDuLien = personnesDuLien.filter((x) => nomsChoisis.has(x.cle));
+  const actifsOrdi =
+    !vide && ((f.mode === "tout" && filtree) || chipsPersonnesDuLien.length) ? (
+      <div className="ec-ph-actifs ec-ph-ordi">
+        {lienActif ? croix(lienActif, () => appliquer({ ...f, lien: null, dossier: null })) : null}
+        {f.mode === "tout" && f.favoris && !f.personnes.length ? croix("Favoris", () => appliquer({ ...f, favoris: false })) : null}
+        {f.mode === "tout" && f.dossier && dossierNoeud ? croix(dossierNoeud.nom, () => appliquer({ ...f, dossier: null })) : null}
+        {f.mode === "tout"
+          ? f.personnes.map((cle) => {
+              const n = arbre ? noeudDe(arbre, cle) : undefined;
+              const nom = n ? nomPersonne(n) : cle.slice(4);
+              return croix(nom, () => appliquer({ ...f, personnes: f.personnes.filter((c) => c !== cle) }));
+            })
+          : null}
+        {chipsPersonnesDuLien.map((x) => croix(x.nom, () => basculerPastille(x.cle)))}
+      </div>
+    ) : null;
+
   const puces =
     f.personnes.length && grilleVisible ? (
       <div className="ec-s-puces" role="group" aria-label="Personnes choisies">
@@ -1586,9 +1616,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
         {!cocherActif && !prefereesActif && !f.corbeille && entreesHaut.length ? boutonPlus : null}
       </EnTeteEcran>
 
-      {/* La collecte est terminée : la page le DIT, sous le titre, pour tous les rôles (21/10). */}
-      {!p.ouverte ? <LigneFinCollecte id={ID_LIGNE_FIN} le={p.fin.le} tu={p.tu} oubli={p.fin.terminer && p.fin.oubli} className="ec-ph-ordi" /> : null}
-
       {erreur && !supprimer && !modifier ? (
         <p className="ec-note ec-note--erreur ec-ph-erreur" role="alert">
           {erreur}
@@ -1620,21 +1647,25 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       ) : null}
       {puces && !prefereesActif ? <div className="ec-ph-tel">{puces}</div> : null}
 
-      {stats && !f.corbeille ? (
-        <div className="ec-ph-chiffres ec-ph-ordi">
-          <span className="ec-ph-chiffre">
-            <strong>{nombre(stats.photos)}</strong> photo{stats.photos > 1 ? "s" : ""} · <strong>{nombre(stats.personnes)}</strong> personne{stats.personnes > 1 ? "s" : ""}
-          </span>
-          {stats.enCours ? <span className="ec-ph-chiffre ec-ph-chiffre--cours">{nombre(stats.enCours)} en cours</span> : null}
+      {/* UNE ligne discrète (1er/12) : les chiffres et l'état de la collecte. Terminée, la page le DIT toujours, pour tous les rôles (21/10) : la date, « Un oubli ? », rien ne se perd. */}
+      {(stats && !f.corbeille) || !p.ouverte ? (
+        <div className="ec-ph-chiffres ec-ph-ligne ec-ph-ordi">
+          {stats && !f.corbeille ? (
+            <span className="ec-ph-chiffre">
+              <strong>{nombre(stats.photos)}</strong> photo{stats.photos > 1 ? "s" : ""} · <strong>{nombre(stats.personnes)}</strong> personne{stats.personnes > 1 ? "s" : ""}
+            </span>
+          ) : null}
+          {stats?.enCours && !f.corbeille ? <span className="ec-ph-chiffre ec-ph-chiffre--cours">{nombre(stats.enCours)} en cours</span> : null}
+          {!p.ouverte ? <LigneFinCollecte id={ID_LIGNE_FIN} le={p.fin.le} tu={p.tu} oubli={p.fin.terminer && p.fin.oubli} className="ec-ph-ordi" /> : null}
           {/* Ordinateur : « Nouveau lien », LE bouton, à côté des chiffres (la tuile et la ligne de la colonne n'existent plus ici). */}
-          {p.ecrire && p.ouverte ? (
+          {stats && !f.corbeille && p.ecrire && p.ouverte ? (
             <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit ec-ph-nouveau" onClick={() => setCreerLien("")}>
               <Trace d={TRACE.plus} taille={16} epais={2.2} />
               Nouveau lien
             </button>
           ) : null}
           <span className="ec-ph-chiffres-fin">
-            {p.cloture && p.ouverte ? <span className="ec-note">Clôture le {p.cloture}</span> : null}
+            {stats && !f.corbeille && p.cloture && p.ouverte ? <span className="ec-note">Clôture le {p.cloture}</span> : null}
           </span>
         </div>
       ) : null}
@@ -1710,7 +1741,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                         </button>
                       </>
                     ) : null}
-                    {boutonTaille("ec-bouton ec-bouton--clair ec-ph-zoom")}
                     {prefereesActif ? (
                       <>
                         <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" disabled={occupe} onClick={() => setPreferees(null)}>
@@ -1722,40 +1752,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                       </>
                     ) : null}
                   </div>
-                </div>
-              ) : null}
-
-              {/* Les personnes et le lien choisis, avec leur croix (ordinateur) : pas de « Tout effacer », chaque puce se retire d'un toucher. */}
-              {f.mode === "tout" && filtree && !vide ? (
-                <div className="ec-ph-actifs ec-ph-ordi">
-                  {f.favoris && !f.personnes.length ? (
-                    <span className="ec-ph-puce">
-                      Favoris
-                      <button type="button" aria-label="Retirer le filtre « Favoris »" onClick={() => appliquer({ ...f, favoris: false })}>
-                        <Trace d={TRACE.fermer} taille={12} epais={2.4} />
-                      </button>
-                    </span>
-                  ) : null}
-                  {f.dossier && dossierNoeud ? (
-                    <span className="ec-ph-puce">
-                      {dossierNoeud.nom}
-                      <button type="button" aria-label={`Retirer le filtre « ${dossierNoeud.nom} »`} onClick={() => appliquer({ ...f, dossier: null })}>
-                        <Trace d={TRACE.fermer} taille={12} epais={2.4} />
-                      </button>
-                    </span>
-                  ) : null}
-                  {f.personnes.map((cle) => {
-                    const n = arbre ? noeudDe(arbre, cle) : undefined;
-                    const nom = n ? nomPersonne(n) : cle.slice(4);
-                    return (
-                      <span key={cle} className="ec-ph-puce">
-                        {nom}
-                        <button type="button" aria-label={`Retirer le filtre « ${nom} »`} onClick={() => appliquer({ ...f, personnes: f.personnes.filter((c) => c !== cle) })}>
-                          <Trace d={TRACE.fermer} taille={12} epais={2.4} />
-                        </button>
-                      </span>
-                    );
-                  })}
                 </div>
               ) : null}
 

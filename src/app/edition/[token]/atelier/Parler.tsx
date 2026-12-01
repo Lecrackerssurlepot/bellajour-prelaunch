@@ -7,8 +7,8 @@
    `lireMessageDemande`) et les propositions complémentaires de l'atelier
    (des documents, avec Accepter / En reparler). La zone d'écriture reste en
    bas ; son « + » joint un fichier ou CITE un document de l'édition, qui
-   s'affiche en étiquette au-dessus du message. À droite : le rendez-vous et
-   « Vos demandes ».
+   s'affiche en étiquette au-dessus du message. Une bande fine au-dessus du fil porte le
+   rendez-vous et « Vos demandes » (rendue seulement s'il y a quelque chose).
 
    Le rendez-vous (D23, T-148) : quand l'agenda de l'interlocuteur est relié,
    les créneaux libres s'affichent DANS l'espace (Reservation.tsx), le
@@ -188,49 +188,8 @@ export default function Parler(p: Props) {
       {vision.rendu}
 
       <div className="ec-parler-corps">
-        <div className="ec-parler-colonne">
-          <div className="ec-parler-fil ec-defile" ref={fil} aria-live="polite">
-            {elements.length === 0 ? (
-              <p className="ec-note ec-parler-vide">
-                {p.ecrire ? v("Aucun message pour l'instant. Une question ? Écrivez-nous ci-dessous.", "Aucun message pour l'instant. Une question ? Écris-nous ci-dessous.") : "Aucun message pour l'instant."}
-              </p>
-            ) : (
-              elements.map((el) =>
-                el.genre === "jour" ? (
-                  <span key={el.cle} className="ec-parler-jour">
-                    {el.jour}
-                  </span>
-                ) : el.genre === "proposition" ? (
-                  <CarteProposition key={el.cle} token={p.token} d={el.proposition} ecrire={p.ecrire} tu={p.tu} onMessage={(m) => ajouter([m])} />
-                ) : el.genre === "rendezvous" ? (
-                  <CarteRendezVous key={el.cle} r={el.rendezVous} />
-                ) : (
-                  <Bulle key={el.cle} tu={p.tu} m={el.message} ouvrir={vision.ouvrir} repondre={p.ecrire ? () => setReponse(el.message) : undefined} />
-                )
-              )
-            )}
-          </div>
-          {p.ecrire ? (
-            <Ecrire
-              documents={p.documents}
-              envois={p.envois}
-              envoi={envoi}
-              erreur={erreur}
-              tu={p.tu}
-              onEnvoyer={envoyer}
-              reponse={reponse}
-              sansReponse={() => setReponse(null)}
-              citeInitial={p.citeInitial ?? null}
-              onDemande={p.demandePossible ? () => setDemande(true) : null}
-              onRdv={peutReserver ? () => setChoisir({ deplace: null }) : null}
-              rdvUrl={!agenda ? p.rdvUrl : null}
-            />
-          ) : (
-            <p className="ec-note ec-parler-lecture">Ce lien permet de tout lire, sans écrire.</p>
-          )}
-        </div>
-
-        <aside className="ec-parler-cote ec-defile" aria-label="Rendez-vous et demandes">
+        {aVenir.length > 0 || agenda || p.rdvUrl || etatRdv || demandes.length > 0 || p.propositions.length > 0 ? (
+        <aside className="ec-parler-bande" aria-label={v("Vos rendez-vous et vos demandes", "Tes rendez-vous et tes demandes")}>
           {/* Sans rendez-vous, sans agenda ni lien : rien d'utile, le volet n'existe pas. */}
           {aVenir.length > 0 || agenda || p.rdvUrl ? (
           <section className="ec-parler-bloc">
@@ -303,6 +262,9 @@ export default function Parler(p: Props) {
           {demandes.length > 0 || p.propositions.length > 0 ? (
           <section className="ec-parler-bloc ec-parler-bloc--filet">
             <span className="ec-parler-etiquette">{v("Vos demandes", "Tes demandes")}</span>
+            {demandes.length + p.propositions.length > 2 ? (
+              <details className="ec-parler-plie">
+                <summary>{demandes.length + p.propositions.length} {v("demandes", "demandes")}</summary>
               <ul className="ec-parler-demandes">
                 {demandes.map((d) => (
                   <li key={d.quand}>
@@ -317,10 +279,70 @@ export default function Parler(p: Props) {
                   </li>
                 ))}
               </ul>
+              </details>
+            ) : (
+              <ul className="ec-parler-demandes">
+                {demandes.map((d) => (
+                  <li key={d.quand}>
+                    <span>{d.motif}</span>
+                    <span className="ec-note">envoyée le {formaterJourParis(d.quand)}</span>
+                  </li>
+                ))}
+                {p.propositions.map((d) => (
+                  <li key={d.id}>
+                    <span>{d.libelle}</span>
+                    {d.statut ? <span className="ec-note">{d.statut}</span> : <span className="ec-parler-accent">Proposition à lire</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
           ) : null}
-          <p className="ec-note ec-parler-pied">{v("L'atelier vous répond ici.", "L'atelier te répond ici.")}</p>
         </aside>
+        ) : null}
+        <div className="ec-parler-colonne">
+          <div className="ec-parler-fil ec-defile" ref={fil} aria-live="polite">
+            {elements.length === 0 ? (
+              <p className="ec-note ec-parler-vide">
+                {p.ecrire ? v("Aucun message pour l'instant. Une question ? Écrivez-nous ci-dessous.", "Aucun message pour l'instant. Une question ? Écris-nous ci-dessous.") : "Aucun message pour l'instant."}
+              </p>
+            ) : (
+              elements.map((el) =>
+                el.genre === "jour" ? (
+                  <span key={el.cle} className="ec-parler-jour">
+                    {el.jour}
+                  </span>
+                ) : el.genre === "proposition" ? (
+                  <CarteProposition key={el.cle} token={p.token} d={el.proposition} ecrire={p.ecrire} tu={p.tu} onMessage={(m) => ajouter([m])} />
+                ) : el.genre === "rendezvous" ? (
+                  <CarteRendezVous key={el.cle} r={el.rendezVous} />
+                ) : (
+                  <Bulle key={el.cle} tu={p.tu} m={el.message} ouvrir={vision.ouvrir} repondre={p.ecrire ? () => setReponse(el.message) : undefined} />
+                )
+              )
+            )}
+          </div>
+          <p className="ec-note ec-parler-pied">{v("L'atelier vous répond ici.", "L'atelier te répond ici.")}</p>
+          {p.ecrire ? (
+            <Ecrire
+              documents={p.documents}
+              envois={p.envois}
+              envoi={envoi}
+              erreur={erreur}
+              tu={p.tu}
+              onEnvoyer={envoyer}
+              reponse={reponse}
+              sansReponse={() => setReponse(null)}
+              citeInitial={p.citeInitial ?? null}
+              onDemande={p.demandePossible ? () => setDemande(true) : null}
+              onRdv={peutReserver ? () => setChoisir({ deplace: null }) : null}
+              rdvUrl={!agenda ? p.rdvUrl : null}
+            />
+          ) : (
+            <p className="ec-note ec-parler-lecture">Ce lien permet de tout lire, sans écrire.</p>
+          )}
+        </div>
+
       </div>
 
       {choisir ? (
