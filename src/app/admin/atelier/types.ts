@@ -479,6 +479,13 @@ export type Fiche = {
    * `suppression` est le verdict calculé côté serveur (archive.ts).
    */
   archive: { le: string | null; absent: boolean; suppression: VerdictSuppression };
+  /**
+   * T-203 (01/12) : la date où les photos d'un dossier LIVRÉ ont été effacées
+   * (90 jours après la livraison, `retentionLivres.ts`). Posée, la fiche
+   * montre une ligne au lieu de vignettes cassées. `null` aussi tant que la
+   * migration 20261024 n'est pas passée (lue par `select("*")`).
+   */
+  photosSupprimeesLe: string | null;
   client: ClientVue;
   actions: ActionVue[];
 };

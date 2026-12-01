@@ -1300,6 +1300,11 @@ export async function chargerFiche(token: string): Promise<Fiche | null> {
         commandeImpression: Boolean(n.cloudprinter_order_id),
       }),
     },
+    /* T-203 — `select("*")` : sans la migration 20261024 la clé n'existe pas
+       (aucune 42703 possible), et la fiche montre les vignettes comme avant.
+       ⚠️ Une fois la migration passée, vérifier sur un dossier effacé que la
+       ligne s'affiche : le repli, ici, est le silence. */
+    photosSupprimeesLe: typeof n.photos_supprimees_le === "string" ? n.photos_supprimees_le : null,
     client: await chargerClient(rangee, rattachement),
     /* Les mêmes que sur la ligne : une seule source, pas deux listes à
        garder d'accord. */
