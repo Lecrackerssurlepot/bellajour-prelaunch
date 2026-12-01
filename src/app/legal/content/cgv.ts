@@ -124,14 +124,14 @@ export const CGV: LocalizedDoc = {
         heading: `Préambule — Qui nous sommes`,
         blocks: [
           { kind: 'p', value: `Bellajour est une marque exploitée par MISTÉRIO HERMÉTICO, LDA, société par quotas de droit portugais, au capital de 1 000 € entièrement libéré, immatriculée à la Conservatória do Registo Comercial d'Odivelas sous le NIPC 519443284, dont le siège est situé Beco de Santa Helena, 21A, 2.º, 1100-117 Lisbonne (freguesia de Santa Maria Maior), numéro d'identification TVA PT519443284 (ci-après « Bellajour », « nous »). Contact : contact@bellajour.com.` },
-          { kind: 'p', value: `Bellajour se définit comme une maison d'édition du souvenir : nous n'imprimons pas un livre photo, nous éditons votre histoire. Devise : « Vivez, nous composons. » Chaque album est un livre relié unique, doté d'une couverture illustrée créée spécifiquement pour vous et d'une mise en page composée pour vos seuls souvenirs. Ce caractère sur-mesure est au cœur des présentes conditions et fonde l'exception au droit de libre résolution (voir article 8).` },
+          { kind: 'p', value: `Bellajour se définit comme une maison d'édition du souvenir : nous n'imprimons pas un livre photo, nous éditons votre histoire. Devise : « Vivez, nous composons. » Chaque album est un livre relié unique, doté d'une couverture composée spécifiquement pour vous à partir de vos photos et d'une mise en page composée pour vos seuls souvenirs. Ce caractère sur-mesure est au cœur des présentes conditions et fonde l'exception au droit de libre résolution (voir article 8).` },
         ],
       },
       {
         heading: `Article 1 — Objet et champ d'application`,
         blocks: [
           { kind: 'p', value: `1.1 Les présentes Conditions Générales de Vente (« Conditions ») régissent toute commande passée par un consommateur sur le site bellajour.fr et l'application future de Bellajour.` },
-          { kind: 'p', value: `1.2 Elles s'appliquent à la vente d'albums photo fortement personnalisés et de leurs composantes : l'album physique relié, la couverture illustrée générée sur mesure, la mise en page composée par notre moteur algorithmique sous contrôle humain et le fichier numérique haute définition (« version digitale HD »), inclus pour toutes les commandes.` },
+          { kind: 'p', value: `1.2 Elles s'appliquent à la vente d'albums photo fortement personnalisés et de leurs composantes : l'album physique relié, la couverture composée sur mesure par l'atelier à partir d'une photo du client, avec le titre du numéro, la mise en page composée par notre moteur algorithmique sous contrôle humain et le fichier numérique haute définition (« version digitale HD »), inclus pour toutes les commandes.` },
           { kind: 'p', value: `1.3 Le système de points internes « Instants » est régi par les présentes Conditions et, le cas échéant, par des conditions spécifiques affichées sur le site.` },
           { kind: 'p', value: `1.4 Toute commande implique l'acceptation intégrale des Conditions dans leur version en vigueur à la date de la commande (voir article 13).` },
           { kind: 'p', value: `Renvoi : pour le traitement de vos données personnelles et de vos photos, voir notre Politique de confidentialité (RGPD, art. 13 et 14), partie intégrante de la relation contractuelle.` },
@@ -150,12 +150,12 @@ export const CGV: LocalizedDoc = {
           {
             kind: 'p',
             value: [
-              `3.1 Description. L'album Bellajour est un livre photo relié à couverture souple, imprimé en haute définition au format portrait A4, comprenant une couverture illustrée unique (générée par IA), une mise en page composée par algorithme sous contrôle humain, et une version digitale HD incluse. Les caractéristiques techniques détaillées (format, pagination, papier, finitions) et la grille tarifaire hors taxes par nombre de pages figurent dans la `,
+              `3.1 Description. L'album Bellajour est un livre photo relié à couverture souple, imprimé en haute définition au format portrait A4, comprenant une couverture unique composée par l'atelier à partir d'une photo du client, avec le titre du numéro, une mise en page composée par algorithme sous contrôle humain, et une version digitale HD incluse. Les caractéristiques techniques détaillées (format, pagination, papier, finitions) et la grille tarifaire hors taxes par nombre de pages figurent dans la `,
               { text: `Fiche produit`, href: `#fiche-produit` },
               `, document annexé aux présentes et reproduit en annexe ci-dessous. Ce document fait partie intégrante du contrat dans sa version en vigueur à la date de la commande (art. 13).`,
             ],
           },
-          { kind: 'p', value: `3.2 Traitement automatisé des photos. Pour composer votre album, vos photos font l'objet d'une analyse automatisée : tri, sélection, scoring de qualité et mise en page. Ces étapes ne reposent pas sur une identification des personnes. Une étape distincte — le regroupement des photos par personne, au moyen d'une reconnaissance des visages, qui permet l'étape de « Casting » (hiérarchisation et mise en avant des personnes clés) — constitue un traitement de données biométriques (article 9 du RGPD) soumis à votre consentement explicite et distinct, recueilli avant l'analyse. Ce consentement est facultatif : en son absence, le regroupement par personne et le Casting ne sont pas réalisés, et votre album est composé à partir des seules autres étapes. Les modalités de ce consentement, la possibilité de le refuser, la logique générale, la finalité et vos droits sont décrits dans la Politique de confidentialité. Cette composition ne constitue pas une décision exclusivement automatisée produisant des effets juridiques au sens de l'article 22 du RGPD, le client gardant le contrôle puisqu'il valide la maquette finale. Le moteur de Bellajour n'est pas, à la date des présentes, classé comme système d'IA à haut risque au sens du Règlement (UE) 2024/1689 (Règlement IA) ; il met en œuvre une catégorisation biométrique soumise à une obligation de transparence, satisfaite par la présente information et par la Politique de confidentialité.` },
+          { kind: 'p', value: `3.2 Traitement automatisé des photos. Pour composer votre album, vos photos font l'objet d'une analyse automatisée : tri, sélection, scoring de qualité et mise en page. Ces étapes ne reposent sur aucune identification des personnes : aucune reconnaissance des visages n'est effectuée et aucune donnée biométrique n'est traitée. La logique générale, la finalité et vos droits sont décrits dans la Politique de confidentialité. Cette composition ne constitue pas une décision exclusivement automatisée produisant des effets juridiques au sens de l'article 22 du RGPD : elle est réalisée sous contrôle humain, et le client garde le contrôle puisqu'il valide la maquette finale. Le moteur de Bellajour n'est pas, à la date des présentes, classé comme système d'IA à haut risque au sens du Règlement (UE) 2024/1689 (Règlement IA).` },
           { kind: 'p', value: `3.3 Droits sur le contenu. Le client garantit détenir l'ensemble des droits sur les photos transmises (droit à l'image des personnes représentées, y compris l'autorité parentale pour les mineurs photographiés ; droits de propriété intellectuelle). En cas de réclamation d'un tiers relative au contenu fourni, le client garantit et indemnise Bellajour de toute conséquence.` },
         ],
       },
@@ -188,7 +188,7 @@ export const CGV: LocalizedDoc = {
           { kind: 'h3', text: `Ce que comprend une commande Atelier` },
           { kind: 'list', items: [
             `L'album physique relié, composé à partir des photographies déposées`,
-            `La couverture illustrée sur mesure`,
+            `La couverture sur mesure, composée par l'atelier à partir d'une photo du client`,
             `La mise en page composée par algorithme sous contrôle humain`,
             `La version digitale HD (article 1.2)`,
             `L'impression. La livraison, effectuée dans la zone définie au 4bis.6, est facturée en sus (article 4bis.11)`,
@@ -288,7 +288,7 @@ export const CGV: LocalizedDoc = {
         blocks: [
           { kind: 'p', value: `11.1 Bellajour est responsable des dommages directs et prévisibles résultant d'un manquement avéré à ses obligations.` },
           { kind: 'p', value: `11.2 Dans les limites permises par la loi, Bellajour exclut sa responsabilité pour les dommages indirects (perte de revenus ou de données, manque à gagner). Cette limitation ne s'applique pas aux dommages corporels, ni en cas de dol ou de faute lourde.` },
-          { kind: 'p', value: `11.3 Sécurité et stockage des contenus. Les photos transmises et le fichier HD sont stockés sur une infrastructure située dans l'Union européenne ; aucun transfert hors UE n'a lieu au titre du stockage. La reconnaissance des visages est également effectuée au sein de l'UE. En revanche, certaines opérations de traitement (analyse et génération de la couverture illustrée) font appel à des prestataires établis aux États-Unis ; ces transferts sont encadrés par les clauses contractuelles types de la Commission européenne (et, le cas échéant, le Data Privacy Framework lorsque le prestataire est certifié). Les mesures de sécurité et la liste à jour des prestataires figurent dans la Politique de confidentialité, à laquelle il est expressément renvoyé.` },
+          { kind: 'p', value: `11.3 Sécurité et stockage des contenus. Les photos transmises et le fichier HD sont stockés sur une infrastructure située dans l'Union européenne ; aucun transfert hors UE n'a lieu au titre du stockage. En revanche, certaines opérations de traitement (analyse automatisée des photos) font appel à des prestataires établis aux États-Unis ; ces transferts sont encadrés par les clauses contractuelles types de la Commission européenne (et, le cas échéant, le Data Privacy Framework lorsque le prestataire est certifié). Les mesures de sécurité et la liste à jour des prestataires figurent dans la Politique de confidentialité, à laquelle il est expressément renvoyé.` },
         ],
       },
       {
@@ -324,13 +324,13 @@ export const CGV: LocalizedDoc = {
             [`Finition de couverture`, `Pelliculage au choix du client, brillant ou mat, sans supplément de prix. À défaut de choix exprimé avant le paiement : brillant.`],
             [`Pagination — Offre Atelier`, `${PAGES_MIN} pages min. — ${PAGES_MAX_PUBLIC} pages max. (nombre de pages pair obligatoire)`],
             [`Pagination — Prévente (13/06–15/08/2026)`, `30 pages min. — 200 pages max. (nombre de pages pair obligatoire)`],
-            [`Couverture`, `Illustrée, unique, générée par IA dans un style propre à la marque`],
+            [`Couverture`, `Unique, composée par l'atelier à partir d'une photo du client, avec le titre du numéro`],
             [`Impression`, `Quadrichromie, 300 DPI, profil colorimétrique FOGRA 39`],
           ] },
           { kind: 'h3', text: `Ce que comprend l'offre de base` },
           { kind: 'list', items: [
             `L'album physique relié (livre, composé à partir de vos photos)`,
-            `La couverture illustrée sur mesure`,
+            `La couverture sur mesure, composée par l'atelier à partir d'une photo du client`,
             `La mise en page composée par algorithme nourri des retours clients, avec intervention humaine`,
             `La version digitale HD (fichier numérique haute définition de votre album, inclus)`,
           ] },
@@ -372,14 +372,14 @@ export const CGV: LocalizedDoc = {
         heading: `Preâmbulo — Quem somos`,
         blocks: [
           { kind: 'p', value: `A Bellajour é uma marca explorada pela MISTÉRIO HERMÉTICO, LDA, sociedade por quotas de direito português, com o capital social de 1 000 €, integralmente realizado, matriculada na Conservatória do Registo Comercial de Odivelas sob o NIPC 519443284, com sede no Beco de Santa Helena, 21A, 2.º, 1100-117 Lisboa (freguesia de Santa Maria Maior), número de identificação para efeitos de IVA PT519443284 (doravante «Bellajour», «nós»). Contacto: contact@bellajour.com.` },
-          { kind: 'p', value: `A Bellajour define-se como uma casa de edição da memória: não imprimimos um livro de fotografias, editamos a sua história. Lema: «Viva, nós compomos.» Cada álbum é um livro encadernado único, com uma capa ilustrada criada especificamente para si e uma paginação composta apenas para as suas memórias. Este carácter à medida está no cerne das presentes condições e fundamenta a exceção ao direito de livre resolução (ver artigo 8.º).` },
+          { kind: 'p', value: `A Bellajour define-se como uma casa de edição da memória: não imprimimos um livro de fotografias, editamos a sua história. Lema: «Viva, nós compomos.» Cada álbum é um livro encadernado único, com uma capa composta especificamente para si a partir das suas fotografias e uma paginação composta apenas para as suas memórias. Este carácter à medida está no cerne das presentes condições e fundamenta a exceção ao direito de livre resolução (ver artigo 8.º).` },
         ],
       },
       {
         heading: `Artigo 1.º — Objeto e âmbito`,
         blocks: [
           { kind: 'p', value: `1.1 As presentes Condições Gerais de Venda («Condições») regem qualquer encomenda efetuada por um consumidor no sítio bellajour.fr e na futura aplicação da Bellajour.` },
-          { kind: 'p', value: `1.2 Aplicam-se à venda de álbuns de fotografias altamente personalizados e respetivos componentes: o álbum físico encadernado, a capa ilustrada gerada à medida, a paginação composta pelo nosso motor algorítmico sob controlo humano e o ficheiro digital de alta definição («versão digital HD»), incluído em todas as encomendas.` },
+          { kind: 'p', value: `1.2 Aplicam-se à venda de álbuns de fotografias altamente personalizados e respetivos componentes: o álbum físico encadernado, a capa composta à medida pelo atelier a partir de uma fotografia do cliente, com o título do número, a paginação composta pelo nosso motor algorítmico sob controlo humano e o ficheiro digital de alta definição («versão digital HD»), incluído em todas as encomendas.` },
           { kind: 'p', value: `1.3 O sistema de pontos internos «Instants» rege-se pelas presentes Condições e, quando aplicável, por condições específicas exibidas no sítio.` },
           { kind: 'p', value: `1.4 Qualquer encomenda implica a aceitação integral das Condições na versão em vigor à data da encomenda (ver artigo 13.º).` },
           { kind: 'p', value: `Remissão: para o tratamento dos seus dados pessoais e das suas fotografias, ver a nossa Política de Privacidade (RGPD, art. 13.º e 14.º), parte integrante da relação contratual.` },
@@ -398,12 +398,12 @@ export const CGV: LocalizedDoc = {
           {
             kind: 'p',
             value: [
-              `3.1 Descrição. O álbum Bellajour é um livro de fotografias encadernado de capa mole, impresso em alta definição no formato retrato A4, composto por uma capa ilustrada única (gerada por IA), uma paginação composta por algoritmo sob controlo humano e uma versão digital HD incluída. As características técnicas detalhadas (formato, paginação, papel, acabamentos) e a tabela de preços sem IVA por número de páginas constam da `,
+              `3.1 Descrição. O álbum Bellajour é um livro de fotografias encadernado de capa mole, impresso em alta definição no formato retrato A4, composto por uma capa única, criada pelo atelier a partir de uma fotografia do cliente, com o título do número, uma paginação composta por algoritmo sob controlo humano e uma versão digital HD incluída. As características técnicas detalhadas (formato, paginação, papel, acabamentos) e a tabela de preços sem IVA por número de páginas constam da `,
               { text: `Ficha de Produto`, href: `#fiche-produit` },
               `, documento anexo às presentes e reproduzido em anexo abaixo. Este documento faz parte integrante do contrato na versão em vigor à data da encomenda (art. 13.º).`,
             ],
           },
-          { kind: 'p', value: `3.2 Tratamento automatizado das fotografias. Para compor o seu álbum, as suas fotografias são objeto de uma análise automatizada: triagem, seleção, classificação de qualidade e paginação. Estas etapas não assentam numa identificação das pessoas. Uma etapa distinta — o agrupamento das fotografias por pessoa, mediante reconhecimento dos rostos, que permite a etapa de «Casting» (hierarquização e destaque das pessoas-chave) — constitui um tratamento de dados biométricos (artigo 9.º do RGPD) sujeito ao seu consentimento explícito e distinto, recolhido antes da análise. Este consentimento é facultativo: na sua ausência, o agrupamento por pessoa e o Casting não são realizados, sendo o seu álbum composto apenas a partir das restantes etapas. As modalidades deste consentimento, a possibilidade de o recusar, a lógica geral, a finalidade e os seus direitos constam da Política de Privacidade. Esta composição não constitui uma decisão exclusivamente automatizada com efeitos jurídicos na aceção do artigo 22.º do RGPD, mantendo o cliente o controlo, uma vez que valida a maquete final. O motor da Bellajour não se encontra, à data das presentes, classificado como sistema de IA de risco elevado na aceção do Regulamento (UE) 2024/1689 (Regulamento da IA); aplica todavia uma categorização biométrica sujeita a uma obrigação de transparência, satisfeita pela presente informação e pela Política de Privacidade.` },
+          { kind: 'p', value: `3.2 Tratamento automatizado das fotografias. Para compor o seu álbum, as suas fotografias são objeto de uma análise automatizada: triagem, seleção, classificação de qualidade e paginação. Estas etapas não assentam em qualquer identificação das pessoas: não é efetuado qualquer reconhecimento dos rostos nem é tratado qualquer dado biométrico. A lógica geral, a finalidade e os seus direitos constam da Política de Privacidade. Esta composição não constitui uma decisão exclusivamente automatizada com efeitos jurídicos na aceção do artigo 22.º do RGPD: é realizada sob controlo humano, mantendo o cliente o controlo, uma vez que valida a maquete final. O motor da Bellajour não se encontra, à data das presentes, classificado como sistema de IA de risco elevado na aceção do Regulamento (UE) 2024/1689 (Regulamento da IA).` },
           { kind: 'p', value: `3.3 Direitos sobre o conteúdo. O cliente garante deter todos os direitos sobre as fotografias transmitidas (direito à imagem das pessoas retratadas, incluindo a autoridade parental quanto a menores fotografados; direitos de propriedade intelectual). Em caso de reclamação de terceiro relativa ao conteúdo fornecido, o cliente garante e indemniza a Bellajour por qualquer consequência.` },
         ],
       },
@@ -436,7 +436,7 @@ export const CGV: LocalizedDoc = {
           { kind: 'h3', text: `O que inclui uma encomenda Atelier` },
           { kind: 'list', items: [
             `O álbum físico encadernado, composto a partir das fotografias carregadas`,
-            `A capa ilustrada à medida`,
+            `A capa à medida, composta pelo atelier a partir de uma fotografia do cliente`,
             `A paginação composta por algoritmo sob controlo humano`,
             `A versão digital HD (artigo 1.2)`,
             `A impressão. A entrega, efetuada na zona definida em 4.º-A.6, é faturada adicionalmente (artigo 4.º-A.11)`,
@@ -536,7 +536,7 @@ export const CGV: LocalizedDoc = {
         blocks: [
           { kind: 'p', value: `11.1 A Bellajour responde pelos danos diretos e previsíveis decorrentes de incumprimento comprovado das suas obrigações.` },
           { kind: 'p', value: `11.2 Nos limites permitidos por lei, exclui-se a responsabilidade por danos indiretos (perda de rendimentos ou de dados, lucros cessantes). Esta limitação não se aplica a danos pessoais, nem em caso de dolo ou culpa grave.` },
-          { kind: 'p', value: `11.3 Segurança e armazenamento dos conteúdos. As fotografias transmitidas e o ficheiro HD são armazenados numa infraestrutura situada na União Europeia; não há qualquer transferência fora da UE a título do armazenamento. O reconhecimento dos rostos é igualmente efetuado na UE. Em contrapartida, certas operações de tratamento (análise e geração da capa ilustrada) recorrem a prestadores estabelecidos nos Estados Unidos; estas transferências são enquadradas pelas cláusulas contratuais-tipo da Comissão Europeia (e, se for caso disso, pelo Data Privacy Framework quando o prestador esteja certificado). As medidas de segurança e a lista atualizada dos prestadores constam da Política de Privacidade, para a qual se remete expressamente.` },
+          { kind: 'p', value: `11.3 Segurança e armazenamento dos conteúdos. As fotografias transmitidas e o ficheiro HD são armazenados numa infraestrutura situada na União Europeia; não há qualquer transferência fora da UE a título do armazenamento. Em contrapartida, certas operações de tratamento (análise automatizada das fotografias) recorrem a prestadores estabelecidos nos Estados Unidos; estas transferências são enquadradas pelas cláusulas contratuais-tipo da Comissão Europeia (e, se for caso disso, pelo Data Privacy Framework quando o prestador esteja certificado). As medidas de segurança e a lista atualizada dos prestadores constam da Política de Privacidade, para a qual se remete expressamente.` },
         ],
       },
       {
@@ -572,13 +572,13 @@ export const CGV: LocalizedDoc = {
             [`Acabamento da capa`, `Plastificação à escolha do cliente, brilhante ou mate, sem custo adicional. Na ausência de escolha expressa antes do pagamento: brilhante.`],
             [`Paginação — Oferta Atelier`, `mín. ${PAGES_MIN} páginas — máx. ${PAGES_MAX_PUBLIC} páginas (número de páginas obrigatoriamente par)`],
             [`Paginação — Pré-venda (13/06–15/08/2026)`, `mín. 30 páginas — máx. 200 páginas (número de páginas obrigatoriamente par)`],
-            [`Capa`, `Ilustrada, única, gerada por IA num estilo próprio da marca`],
+            [`Capa`, `Única, composta pelo atelier a partir de uma fotografia do cliente, com o título do número`],
             [`Impressão`, `Quadricromia, 300 DPI, perfil colorimétrico FOGRA 39`],
           ] },
           { kind: 'h3', text: `O que inclui a oferta de base` },
           { kind: 'list', items: [
             `O álbum físico encadernado (livro, composto a partir das suas fotografias)`,
-            `A capa ilustrada à medida`,
+            `A capa à medida, composta pelo atelier a partir de uma fotografia do cliente`,
             `A paginação composta por algoritmo enriquecido com os retornos dos clientes, com intervenção humana`,
             `A versão digital HD (ficheiro digital de alta definição do seu álbum, incluído)`,
           ] },
@@ -620,14 +620,14 @@ export const CGV: LocalizedDoc = {
         heading: `Preamble — Who we are`,
         blocks: [
           { kind: 'p', value: `Bellajour is a brand operated by MISTÉRIO HERMÉTICO, LDA, a private limited company (sociedade por quotas) under Portuguese law, with a fully paid-up share capital of €1,000, registered with the Commercial Registry of Odivelas under tax number (NIPC) 519443284, with registered office at Beco de Santa Helena, 21A, 2.º, 1100-117 Lisbon (Santa Maria Maior parish), VAT identification number PT519443284 (hereinafter "Bellajour", "we"). Contact: contact@bellajour.com.` },
-          { kind: 'p', value: `Bellajour describes itself as a publishing house of memories: we do not print a photo book, we edit your story. Motto: "Live, we compose." Each album is a unique bound book, with an illustrated cover created specifically for you and a layout composed solely for your memories. This bespoke nature is central to these terms and underpins the exception to the right of withdrawal (see Article 8).` },
+          { kind: 'p', value: `Bellajour describes itself as a publishing house of memories: we do not print a photo book, we edit your story. Motto: "Live, we compose." Each album is a unique bound book, with a cover composed specifically for you from your photos and a layout composed solely for your memories. This bespoke nature is central to these terms and underpins the exception to the right of withdrawal (see Article 8).` },
         ],
       },
       {
         heading: `Article 1 — Subject matter and scope`,
         blocks: [
           { kind: 'p', value: `1.1 These Terms and Conditions of Sale ("Terms") govern any order placed by a consumer on the website bellajour.fr and Bellajour's future application.` },
-          { kind: 'p', value: `1.2 They apply to the sale of highly personalised photo albums and their components: the bound physical album, the bespoke illustrated cover, the layout composed by our algorithmic engine under human control, and the high-definition digital file ("HD digital version"), included with every order.` },
+          { kind: 'p', value: `1.2 They apply to the sale of highly personalised photo albums and their components: the bound physical album, the bespoke cover composed by the atelier from one of the customer's photos, with the issue title, the layout composed by our algorithmic engine under human control, and the high-definition digital file ("HD digital version"), included with every order.` },
           { kind: 'p', value: `1.3 The internal points system "Instants" is governed by these Terms and, where applicable, by specific conditions displayed on the website.` },
           { kind: 'p', value: `1.4 Any order implies full acceptance of the Terms in the version in force on the date of the order (see Article 13).` },
           { kind: 'p', value: `Cross-reference: for the processing of your personal data and photographs, see our Privacy Policy (GDPR, Arts. 13–14), an integral part of the contractual relationship.` },
@@ -646,12 +646,12 @@ export const CGV: LocalizedDoc = {
           {
             kind: 'p',
             value: [
-              `3.1 Description. The Bellajour album is a softcover bound photo book, printed in high definition in A4 portrait format, comprising a unique illustrated cover (AI-generated), a layout composed by algorithm under human control, and an included HD digital version. The detailed technical specifications (format, pagination, paper, finishes) and the price list excluding VAT per page count are set out in the `,
+              `3.1 Description. The Bellajour album is a softcover bound photo book, printed in high definition in A4 portrait format, comprising a unique cover composed by the atelier from one of the customer's photos, with the issue title, a layout composed by algorithm under human control, and an included HD digital version. The detailed technical specifications (format, pagination, paper, finishes) and the price list excluding VAT per page count are set out in the `,
               { text: `Product Sheet`, href: `#fiche-produit` },
               `, a document annexed to these Terms and reproduced in the annex below. This document forms an integral part of the contract in the version in force on the date of the order (Art. 13).`,
             ],
           },
-          { kind: 'p', value: `3.2 Automated processing of photos. To compose your album, your photos undergo automated analysis: sorting, selection, quality scoring and layout. These steps do not rely on identifying individuals. A separate step — grouping photos by person, by means of facial recognition, which enables the "Casting" step (ranking and highlighting of key people) — constitutes processing of biometric data (Article 9 GDPR) subject to your explicit and separate consent, collected before the analysis. This consent is optional: in its absence, grouping by person and Casting are not carried out, and your album is composed from the other steps only. The terms of this consent, the option to refuse it, the general logic, the purpose and your rights are described in the Privacy Policy. This composition does not constitute a solely automated decision producing legal effects within the meaning of Article 22 GDPR, as the customer retains control by validating the final proof. Bellajour's engine is not, as at the date hereof, classified as a high-risk AI system within the meaning of Regulation (EU) 2024/1689 (AI Act); it does, however, carry out biometric categorisation subject to a transparency obligation, met by this information and by the Privacy Policy.` },
+          { kind: 'p', value: `3.2 Automated processing of photos. To compose your album, your photos undergo automated analysis: sorting, selection, quality scoring and layout. These steps do not rely on any identification of individuals: no facial recognition is carried out and no biometric data is processed. The general logic, the purpose and your rights are described in the Privacy Policy. This composition does not constitute a solely automated decision producing legal effects within the meaning of Article 22 GDPR: it is carried out under human control, and the customer retains control by validating the final proof. Bellajour's engine is not, as at the date hereof, classified as a high-risk AI system within the meaning of Regulation (EU) 2024/1689 (AI Act).` },
           { kind: 'p', value: `3.3 Rights to the content. The customer warrants that they hold all rights to the photos submitted (image rights of the persons depicted, including parental authority for photographed minors; intellectual property rights). In the event of a third-party claim relating to the content provided, the customer indemnifies and holds Bellajour harmless from any consequence.` },
         ],
       },
@@ -684,7 +684,7 @@ export const CGV: LocalizedDoc = {
           { kind: 'h3', text: `What an Atelier order includes` },
           { kind: 'list', items: [
             `The physical bound album, composed from the uploaded photographs`,
-            `The bespoke illustrated cover`,
+            `The bespoke cover, composed by the atelier from one of the customer's photos`,
             `The layout composed by algorithm under human control`,
             `The HD digital version (Article 1.2)`,
             `Printing. Delivery, within the zone defined in 4a.6, is invoiced in addition (Article 4a.11)`,
@@ -784,7 +784,7 @@ export const CGV: LocalizedDoc = {
         blocks: [
           { kind: 'p', value: `11.1 Bellajour is liable for direct and foreseeable damage resulting from a proven breach of its obligations.` },
           { kind: 'p', value: `11.2 To the extent permitted by law, Bellajour excludes liability for indirect damage (loss of income or data, loss of profit). This limitation does not apply to personal injury, nor in the event of wilful misconduct or gross negligence.` },
-          { kind: 'p', value: `11.3 Security and storage of content. The photos submitted and the HD file are stored on infrastructure located in the European Union; no transfer outside the EU takes place in respect of storage. Facial recognition is also performed within the EU. By contrast, certain processing operations (analysis and generation of the illustrated cover) use providers established in the United States; these transfers are framed by the European Commission's Standard Contractual Clauses (and, where applicable, the Data Privacy Framework where the provider is certified). The security measures and the up-to-date list of providers are described in the Privacy Policy, to which express reference is made.` },
+          { kind: 'p', value: `11.3 Security and storage of content. The photos submitted and the HD file are stored on infrastructure located in the European Union; no transfer outside the EU takes place in respect of storage. By contrast, certain processing operations (automated analysis of photos) use providers established in the United States; these transfers are framed by the European Commission's Standard Contractual Clauses (and, where applicable, the Data Privacy Framework where the provider is certified). The security measures and the up-to-date list of providers are described in the Privacy Policy, to which express reference is made.` },
         ],
       },
       {
@@ -820,13 +820,13 @@ export const CGV: LocalizedDoc = {
             [`Cover finish`, `Lamination chosen by the customer, gloss or matte, at no extra cost. If no choice is made before payment: gloss.`],
             [`Pagination — Atelier offer`, `min. ${PAGES_MIN} pages — max. ${PAGES_MAX_PUBLIC} pages (page count must be even)`],
             [`Pagination — Pre-sale (13/06–15/08/2026)`, `min. 30 pages — max. 200 pages (page count must be even)`],
-            [`Cover`, `Illustrated, unique, AI-generated in a style specific to the brand`],
+            [`Cover`, `Unique, composed by the atelier from one of the customer's photos, with the issue title`],
             [`Printing`, `Four-colour (CMYK), 300 DPI, FOGRA 39 colour profile`],
           ] },
           { kind: 'h3', text: `What the base offer includes` },
           { kind: 'list', items: [
             `The bound physical album (book, composed from your photos)`,
-            `The bespoke illustrated cover`,
+            `The bespoke cover, composed by the atelier from one of the customer's photos`,
             `The layout composed by an algorithm enriched with customer feedback, with human intervention`,
             `The HD digital version (high-definition digital file of your album, included)`,
           ] },
