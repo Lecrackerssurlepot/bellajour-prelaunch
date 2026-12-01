@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   actionsPlanche, aimanter, aplatsPlanche, lignesDeGrille, pagesPosees, apercuDepot, cadresPlanche, COTE_MIN, DEPLACEMENT, faitsDePage, fondsPlanche, lieuSur, lignesAimant, idsPlanche, LIBELLE, pageEntiere, REGLAGES_TEXTE_ECRAN, REPERE_GEANT, photosDe, rangCalque, reperesBibliotheque, resumeIssue,
   SEUIL_DPI, SEUIL_DPI_CONFORT, selectionOrdonnee, type CadrePhoto, type CadrePlanche, type CadreTexte, type CibleDepot, type EtatEditeur, type Geste,
@@ -20,6 +20,10 @@ import { demanderHd, useHd } from "./hd";
 import { useLieux } from "./lieuxClient";
 import { Chaleur } from "./Chaleur";
 import { Pastilles } from "./Gabarits";
+import { FondBord } from "./FondBord";
+import { BarreTexte } from "./BarreTexte";
+import { zoneDuTexte } from "./modeleBibliotheque";
+import { alertesSujet, type AlerteSujet } from "./modeleAlertes";
 import { GrilleEcran } from "./GrilleArtiste";
 import { Nuances } from "./Nuances";
 
@@ -70,6 +74,7 @@ export default function Scene() {
   });
   /* lot 4 : toute une page glissée → la bande « Inverser » au bord extérieur de l'autre page */
   const pe = d && d.source.type === "cadres" ? pageEntiere(m, d.source.refs) : null;
+  const alertes = alertesSujet(frames, etat.lecture.mesures);
   const framesA = montrerApercu ? cadresPlanche({ ...etat, magazine: ap!.magazine }, pl.id) : null;
   const nouveaux = framesA ? framesA.filter((f) => f.role === "photo" && f.photoId && !frames.some((g) => g.role === "photo" && memeRef(g.ref, f.ref) && g.photoId === f.photoId)).map((f) => f.ref) : [];
 
@@ -141,7 +146,7 @@ export default function Scene() {
             style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...(montrerApercu ? { opacity: 0 } : {}) }} />
         ))}
         {frames.map((f) => (
-          <CadreVue key={`${f.ref.cible}${f.ref.index}${f.role}`} f={f} pl={pl} rep={rep} sous={montrerApercu} cibleCour={cibleCour} refus={refus} />
+          <CadreVue key={`${f.ref.cible}${f.ref.index}${f.role}`} f={f} pl={pl} rep={rep} sous={montrerApercu} cibleCour={cibleCour} refus={refus} alerte={alertes.get(`${f.ref.cible}|${f.ref.index}`)} />
         ))}
         {ui.grille ? <GrilleEcran largeur={PLANCHE_L} pages={pagesPosees(seule)} choix={ui.trame} /> : null}
         {framesA ? (
@@ -167,6 +172,11 @@ export default function Scene() {
         )) : null}
         {!montrerApercu ? <Selections frames={frames} /> : null}
         {!d && !ro && !(ss && ss.apercu) && act ? <Pastilles pl={pl} act={act} /> : null}
+        {/* le fond de chaque page se règle sur son bord extérieur (aucun / couleur / inversé) */}
+        {!d && !ro && !montrerApercu && !etat.recadrage && !conf
+          ? (pl.mode === "double" ? (["gauche", "droite"] as const) : seule ? ([seule] as const) : (["gauche", "droite"] as const)).map((c) => (
+            <FondBord key={`fb${c}`} pl={pl} cible={pl.mode === "double" ? "double" : c} cote={c} />
+          )) : null}
         {bullePose ? <div className="ed-bulle">{bullePose}</div> : null}
         {bulleSel ? <div className="ed-bulle">{bulleSel}</div> : null}
         {sel.length && !d && !ro && !conf ? cotes.map((c) => (
@@ -195,8 +205,8 @@ const mmEnCqw = (mm: number): string => `${(mm / PLANCHE_L) * 100}cqw`;
 /* ─── un cadre de la planche ─── */
 type Rep = ReturnType<typeof reperesBibliotheque>;
 
-function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus }: {
-  f: CadrePlanche; pl: Planche; rep: Rep; sous?: boolean; fantome?: boolean; nouv?: boolean; cibleCour: CibleDepot | null; refus: boolean;
+function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus, alerte }: {
+  f: CadrePlanche; pl: Planche; rep: Rep; sous?: boolean; fantome?: boolean; nouv?: boolean; cibleCour: CibleDepot | null; refus: boolean; alerte?: AlerteSujet;
 }) {
   const { etat, envoyer, envoyerAvec, adresses, ui, majUi, lectureSeule: ro, commencerAppui, clicSupprime } = useEd();
   const hd = useHd(f.role === "photo" ? f.photoId : null);
@@ -258,6 +268,8 @@ function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus }: {
   if (f.signalee) reps.push(<span key="s" className="ed-rep ed-rep--drapeau" title="À ne pas publier">!</span>);
   if (f.basseDef && f.dpi !== null) reps.push(<span key="b" className="ed-rep ed-rep--basse" title={`${Math.round(f.dpi)} dpi : trop faible pour l'impression`}>Basse déf.</span>);
   else if (f.dpi !== null && f.dpi < SEUIL_DPI_CONFORT) reps.push(<span key="b" className="ed-rep ed-rep--juste" title={`Sous ${SEUIL_DPI_CONFORT} dpi : imprimable, un peu moins fine`}>{Math.round(f.dpi)} dpi</span>);
+  /* l'alerte « sujet » : une remarque, rien n'est bloqué (le contrôle du moteur, CG-07) */
+  if (alerte && !fantome) reps.push(<span key="a" className="ed-rep ed-rep--sujet" title={alerte.pourquoi}>{alerte.mot}</span>);
   if (n > 1) reps.push(<span key="n" className="ed-rep">×{n}</span>);
   if (am.length) reps.push(<span key="m" className="ed-rep ed-rep--mag">Mag. {am[0]}</span>);
   if (recad) {
@@ -504,9 +516,12 @@ function OutilsRecadrage() {
 }
 
 /* ─── un cadre de texte ─── */
-function TexteVue({ f, st, fantome }: { f: CadreTexte; st: React.CSSProperties; fantome: boolean }) {
-  const { etat, envoyer, lectureSeule: ro } = useEd();
+function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProperties; fantome: boolean }) {
+  const { etat, envoyer, lectureSeule: ro, ui, majUi } = useEd();
   const refT = f.ref;
+  /* la barre du texte : pendant qu'on le tire, le texte suit (mm à l'écran) ; le réglage s'écrit au lâcher */
+  const [tire, setTire] = useState<{ x: number; y: number } | null>(null);
+  const st: React.CSSProperties = tire ? { ...stBase, left: `calc(${String(stBase.left)} + ${pc(tire.x, PLANCHE_L)})`, top: `calc(${String(stBase.top)} + ${pc(tire.y, PAGE_H)})` } : stBase;
   const libelle = f.vide || !f.contenu;
   /* lot C : sous un style, la police, la graisse, le corps (à l'échelle du gabarit), l'interlignage, les capitales, l'approche et la
      couleur viennent du style du magazine (variables CSS posées sur la racine) ; sans style, le rendu d'avant, mot pour mot. */
@@ -542,6 +557,14 @@ function TexteVue({ f, st, fantome }: { f: CadreTexte; st: React.CSSProperties; 
   const choix = [...surs, ...choixDeLieux(lieux).slice(0, 5), ...(dispo ? faitsDePage(dispo.photos.map((a) => a.photoId), etat.catalogue) : [])]
     .filter((c) => { const k = c.valeur.toLocaleLowerCase("fr"); if (vus.has(k)) return false; vus.add(k); return true; }).slice(0, 9)
     .concat(aVerifier.filter((c) => { const k = c.valeur.toLocaleLowerCase("fr"); if (vus.has(k)) return false; vus.add(k); return true; }).slice(0, 2));
+  /* la barre du texte sélectionné : près de lui, en saisie ou non (un réglage ferme la saisie, la sélection reste) */
+  const choisi = !fantome && !ro && !!ui.texteSel && memeRef(ui.texteSel, refT);
+  const plSel = choisi ? etat.magazine.planches.find((x) => x.id === refT.plancheId) : undefined;
+  const infoReg = plSel ? zoneDuTexte(dispositionDe(plSel, refT.cible), refT.index, refT.cible) : null;
+  const barre = infoReg ? (
+    <BarreTexte plancheId={refT.plancheId} cible={refT.cible} info={infoReg} onDeplace={setTire}
+      style={{ left: st.left, top: `max(-20px, calc(${String(st.top)} - 34px))` }} />
+  ) : null;
   if (enEdition) {
     const choisir = (v: string) => (e: React.PointerEvent) => {
       e.preventDefault();
@@ -554,6 +577,7 @@ function TexteVue({ f, st, fantome }: { f: CadreTexte; st: React.CSSProperties; 
     const plT = etat.magazine.planches.find((x) => x.id === refT.plancheId);
     return (
       <>
+      {barre}
       <div className="ed-txt-outils" style={{ left: st.left, top: `calc(${String(st.top)} + ${String(st.height)})`, minWidth: st.width }}>
         <Nuances compact valeur={f.teinte} photos={plT ? idsPlanche(plT) : []} retirer="Couleur du gabarit"
           onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
@@ -581,22 +605,28 @@ function TexteVue({ f, st, fantome }: { f: CadreTexte; st: React.CSSProperties; 
       </>
     );
   }
-  const ouvrir = fantome || ro ? undefined : (e: React.MouseEvent) => { e.stopPropagation(); envoyer({ type: "ouvrirTexte", ref: refT }); };
-  const clavier = fantome || ro ? undefined : (e: React.KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); envoyer({ type: "ouvrirTexte", ref: refT }); } };
+  const ouvrir = fantome || ro ? undefined : (e: React.MouseEvent) => { e.stopPropagation(); majUi({ texteSel: refT }); envoyer({ type: "ouvrirTexte", ref: refT }); };
+  const clavier = fantome || ro ? undefined : (e: React.KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); majUi({ texteSel: refT }); envoyer({ type: "ouvrirTexte", ref: refT }); } };
   if (repereGeant) {
     return (
+      <>
+      {barre}
       <div className="ed-txt ed-txt--geant-vide" style={st} data-texte={fantome ? undefined : `${refT.plancheId}|${refT.cible}|${refT.index}`} role={fantome ? undefined : "button"} tabIndex={fantome || ro ? -1 : 0}
         aria-label={fantome ? undefined : `Modifier : ${REPERE_GEANT}`} onClick={ouvrir} onKeyDown={clavier}>
         <span>{REPERE_GEANT}</span>
       </div>
+      </>
     );
   }
   return (
+    <>
+    {barre}
     <div className={cls("ed-txt", libelle && !f.parDefaut && "ed-txt--libelle", libelle && f.parDefaut && "ed-txt--auto", !f.tient && "ed-txt--trop")} style={style} data-texte={fantome ? undefined : `${refT.plancheId}|${refT.cible}|${refT.index}`} role={fantome ? undefined : "button"} tabIndex={fantome || ro ? -1 : 0}
       aria-label={fantome ? undefined : `Modifier : ${libelle ? f.parDefaut ?? LIBELLE[f.role] : f.contenu}`} title={f.tient ? undefined : "Trop long pour son cadre"}
       onClick={ouvrir} onKeyDown={clavier}>
       {ts ? texteTypo(libelle ? f.parDefaut ?? (f.contenu || LIBELLE[f.role]) : f.contenu) : libelle ? f.parDefaut ?? (f.contenu || LIBELLE[f.role]) : f.contenu}
     </div>
+    </>
   );
 }
 

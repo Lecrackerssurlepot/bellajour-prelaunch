@@ -392,6 +392,8 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
           const t = e.target as HTMLElement;
           if (etat.recadrage && !t.closest(".ed-cadre--recadrage, .ed-recadre")) envoyer({ type: "fermerRecadrage" });
           if (etat.texte && !t.closest(".ed-txt--edit")) fermerTexteDom(envoyer);
+          /* le texte sélectionné (sa barre de réglages) reste tant qu'on ne clique pas ailleurs */
+          if (ui.texteSel && !t.closest(".ed-txt, .ed-txt-reg, .ed-txt-outils, .ed-nuances")) majUi({ texteSel: null });
         }}>
         <Barre projet={projet} sv={sv} reessayer={sauve.reessayer} lien={retour} selecteur={selecteur} onExporter={() => { if (etat.recadrage) envoyer({ type: "fermerRecadrage" }); majUi({ exportOuvert: true }); }} />
         {ui.style ? <StylePanneau /> : null}

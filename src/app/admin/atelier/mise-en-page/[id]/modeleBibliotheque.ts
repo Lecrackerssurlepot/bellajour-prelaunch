@@ -11,7 +11,13 @@ import {
   type FamilleBib, type LigneBibliotheque,
 } from "@/lib/mise-en-page/bibliotheque";
 import type { NiveauGraphique } from "@/lib/mise-en-page/etiquettes";
-import { reglagesPropres, type FondCote, type ReglageTexte, type ReglagesGabarit } from "@/lib/mise-en-page/reglagesGabarit";
+import { fondReleve, ficheBibliotheque } from "@/lib/mise-en-page/bibliotheque";
+import type { Cible } from "@/lib/mise-en-page/editeur";
+import { dispositionDe, templateParId, type Disposition, type Planche } from "@/lib/mise-en-page/magazine";
+import {
+  REGLAGES_GABARIT, baseDeId, reglagesDeId, reglagesPropres, reglerGabaritAvecBilan, zonesTexte,
+  type FondCote, type ReglageTexte, type ReglagesGabarit, type ZoneTexte,
+} from "@/lib/mise-en-page/reglagesGabarit";
 
 /* ─────────────────────────── les mots ─────────────────────────── */
 
@@ -144,4 +150,53 @@ export function nonTenusEnMots(phrases: readonly string[]): Map<number, { mot: s
     out.set(cle, [...(out.get(cle) ?? []), { mot, phrase }]);
   }
   return out;
+}
+
+/* ─────────────────────────── les réglages, lus par la scène (le fond au bord de la page, la barre du texte) ─────────────────────────── */
+
+/**
+ * Le fond d'une page vu de la scène : sa valeur LUE SUR LA PLANCHE (`Planche.fond`, ce qui est peint : le rôle `nuit` est « inversé », une autre
+ * couleur « couleur », rien « aucun »), si le gabarit se règle (`reglerGabarit` refuse une page vide ou retouchée : le fond passe alors par
+ * `colorerFond`, sans « inversé »), et la recette à écrire pour changer CE côté. Les réglages de l'id parlent le repère du gabarit ; le miroir (M)
+ * retourne la planche sans les réécrire : on ne garde donc d'un côté déjà réglé que ce qui dit encore ce que la planche montre.
+ */
+export function fondDeCote(pl: Planche, cible: Cible, cote: "gauche" | "droite"): { valeur: FondCote; reglable: boolean; recette: (v: FondCote) => ReglagesGabarit } {
+  const d = dispositionDe(pl, cible);
+  const t = d && !d.cadres ? templateParId(baseDeId(d.templateId)) : null;
+  const reglable = !!d && !!t && d.photos.length > 0;
+  const r = (d && !d.cadres ? reglagesDeId(d.templateId) : null) ?? {};
+  const lire = (c: "gauche" | "droite"): FondCote => { const x = pl.fond?.[c]; return !x ? "aucun" : x === REGLAGES_GABARIT.ROLE_INVERSE ? "inverse" : "couleur"; };
+  const autre = (c: "gauche" | "droite") => (c === "gauche" ? "droite" : "gauche");
+  const recette = (v: FondCote): ReglagesGabarit => {
+    const { fond: _f, ...reste } = r;
+    void _f;
+    /* une page n'a qu'un repère (`droite`) */
+    if (!t || t.portee === "page") return avecFond(reste, "droite", v);
+    const fond: { gauche?: FondCote; droite?: FondCote } = {};
+    for (const s of ["gauche", "droite"] as const) {
+      const k = d?.miroir ? autre(s) : s;
+      if (s === cote) fond[k] = v;
+      else if (r.fond?.[k] && r.fond[k] === lire(s)) fond[k] = r.fond[k];
+    }
+    return reglagesPropres({ ...reste, fond });
+  };
+  return { valeur: lire(cote), reglable, recette };
+}
+
+/** La zone de réglage du n-ième cadre de texte POSÉ d'une disposition (une zone masquée n'a plus de cadre : elle ne compte pas). */
+export type ZoneDuTexte = { zone: ZoneTexte; reglages: ReglagesGabarit; reglage: ReglageTexte; forme: string | null; nonTenus: { mot: string; phrase: string }[]; miroir: boolean };
+export function zoneDuTexte(d: Disposition | null, index: number, cible: Cible): ZoneDuTexte | null {
+  if (!d || d.cadres) return null;
+  const base = baseDeId(d.templateId);
+  const t = templateParId(base);
+  if (!t) return null;
+  const reglages = reglagesDeId(d.templateId) ?? {};
+  const posees = zonesTexte(t).filter((z) => reglages.textes?.[z.zone]?.present !== false);
+  const zone = posees[index];
+  if (!zone) return null;
+  const bilan = reglerGabaritAvecBilan(t, reglages, { fondCouleur: fondReleve(base) }).nonTenus;
+  const nonTenus = nonTenusEnMots(bilan).get(zone.zone) ?? [];
+  const forme = ficheBibliotheque(base)?.textes[zone.zone]?.forme ?? null;
+  /* le décalage s'écrit dans le repère du gabarit : une page gauche, ou une double retournée, le lit en miroir */
+  return { zone, reglages, reglage: reglages.textes?.[zone.zone] ?? {}, forme, nonTenus, miroir: cible === "gauche" || (cible === "double" && !!d.miroir) };
 }
