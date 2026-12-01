@@ -1,0 +1,68 @@
+/* Gabarits hors site (fiche N) : le socle commun.
+ * Toutes les valeurs viennent de brand/build/tokens.css (--m-*). Aucune couleur ni police en dur.
+ * Les polices : Fraunces, Inter Tight, Instrument Serif par Google Fonts (lien dans chaque gabarit),
+ * Interlope depuis le dépôt (OFL). */
+@import url("../build/tokens.css");
+
+@font-face {
+  font-family: "Interlope";
+  src: url("../../src/app/polices/Interlope-Regular.woff2") format("woff2");
+  font-display: block;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--m-couleur-papier-survol); }
+body { display: flex; flex-direction: column; align-items: center; gap: 48px; padding: 48px 0; }
+
+/* Une planche = une image exportée, à sa taille exacte en px. */
+.planche {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  background: var(--m-couleur-papier-fond);
+  color: var(--m-couleur-papier-texte);
+  font-family: var(--m-police-texte-famille);
+}
+.planche--post { width: 1080px; height: 1350px; }
+.planche--carre { width: 1080px; height: 1080px; }
+.planche--story { width: 1080px; height: 1920px; }
+
+/* Photo pleine et voile de lecture (règle de N : la typo se lit, quoi qu'il y ait derrière). */
+.photo-pleine { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.voile {
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, var(--m-couleur-voile-photo-haut) 0%, var(--m-couleur-voile-photo-bas) 70%, transparent 85%);
+}
+.sur-photo { color: var(--m-couleur-nuit-texte); }
+
+/* Les rôles typographiques (fiche D). */
+.titre {
+  font-family: var(--m-police-titre-famille);
+  font-weight: var(--m-police-titre-graisse);
+  font-variation-settings: var(--m-police-titre-axes);
+  letter-spacing: var(--m-police-titre-approche);
+  line-height: var(--m-police-titre-interligne);
+  text-wrap: balance;
+}
+.titre--gras { font-weight: var(--m-police-titre-graisse-gras); }
+.signature {
+  font-family: var(--m-police-signature-famille);
+  font-weight: var(--m-police-signature-graisse);
+  line-height: var(--m-police-signature-interligne);
+}
+.etiquette {
+  font-family: var(--m-police-etiquette-famille);
+  font-weight: var(--m-police-etiquette-graisse);
+  letter-spacing: var(--m-police-etiquette-approche);
+  line-height: var(--m-police-etiquette-interligne);
+  text-transform: var(--m-police-etiquette-casse);
+}
+.doux { color: var(--m-couleur-papier-texte-doux); }
+.sur-photo .doux { color: var(--m-couleur-nuit-texte-doux); }
+
+/* Le logo, toujours petit (fiche B) : le pack noir et blanc. */
+.logo { display: block; height: auto; }
+
+/* Les zones de sécurité, visibles seulement avec ?guides dans l'adresse. */
+.guide { display: none; position: absolute; pointer-events: none; outline: 2px dashed rgba(255, 0, 80, .7); outline-offset: -2px; }
+body.guides .guide { display: block; }

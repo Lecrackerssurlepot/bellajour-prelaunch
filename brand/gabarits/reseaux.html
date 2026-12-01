@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Gabarits réseaux · Bellajour</title>
+<!-- Gabarits réseaux sociaux (fiche N). Chaque .planche devient un PNG à sa taille exacte :
+     node brand/scripts/gabarits.mjs   →   brand/gabarits/exports/<data-nom>.png
+     Pour changer : la photo (src), les textes. Rien d'autre. ?guides dans l'adresse montre les zones de sécurité. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=Inter+Tight:wght@400;500&family=Instrument+Serif&display=block">
+<link rel="stylesheet" href="commun.css">
+<style>
+  /* 1. Post portrait, photo pleine. Marge 60 px (zone de sécurité de N). */
+  .p-photo .bloc { position: absolute; left: 60px; right: 60px; bottom: 72px; display: flex; flex-direction: column; gap: 20px; }
+  .p-photo .titre { font-size: 116px; }
+  .p-photo .pied { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; }
+  .p-photo .etiquette { font-size: 22px; }
+  .p-photo .logo { width: 210px; }
+
+  /* 2. Post portrait, une phrase seule en Interlope sur papier. */
+  .p-phrase { display: flex; flex-direction: column; justify-content: space-between; padding: 96px 60px 72px; }
+  .p-phrase .signature { font-size: 132px; max-width: 900px; }
+  .p-phrase .bas { display: flex; justify-content: space-between; align-items: flex-end; }
+  .p-phrase .etiquette { font-size: 22px; }
+  .p-phrase .logo { width: 210px; }
+
+  /* 3. Post carré, le magazine 3D (toujours le modèle de brand/assets/3d, fiche J). */
+  .p-mockup { display: grid; grid-template-rows: auto 1fr auto; padding: 60px; }
+  .p-mockup .haut { display: flex; justify-content: space-between; align-items: baseline; }
+  .p-mockup .etiquette { font-size: 22px; }
+  .p-mockup .objet { position: relative; }
+  .p-mockup .objet img { position: absolute; inset: -40px -60px -20px; width: calc(100% + 120px); height: calc(100% + 60px); object-fit: contain; }
+  .p-mockup .titre { font-size: 84px; }
+  .p-mockup .logo { width: 180px; }
+
+  /* 4. Story 9:16. Rien d'important dans les 250 px du haut ni les 340 px du bas (interface). */
+  .p-story .bloc { position: absolute; left: 60px; right: 60px; bottom: 340px; display: flex; flex-direction: column; gap: 24px; }
+  .p-story .titre { font-size: 112px; }
+  .p-story .etiquette { font-size: 24px; }
+  .p-story .logo { position: absolute; top: 250px; left: 60px; width: 220px; }
+  .p-story .objet { position: absolute; top: 360px; left: 0; right: 0; height: 900px; }
+  .p-story .objet img { width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Post portrait 1080 × 1350, photo pleine -->
+<section class="planche planche--post p-photo sur-photo" data-nom="post-photo-1080x1350">
+  <img class="photo-pleine" src="../assets/visuels/objet-magazines-sur-la-table.jpg" alt="" style="object-position: 50% 50%">
+  <div class="voile"></div>
+  <div class="bloc">
+    <p class="etiquette doux">Le magazine de vos souvenirs</p>
+    <h1 class="titre">Vivez. Nous composons.</h1>
+    <div class="pied">
+      <p class="etiquette">bellajour.fr</p>
+      <img class="logo" src="../assets/logo/pack/bellajour-blanc.svg" alt="Bellajour">
+    </div>
+  </div>
+  <div class="guide" style="inset: 60px"></div>
+</section>
+
+<!-- 2 · Post portrait 1080 × 1350, une phrase -->
+<section class="planche planche--post p-phrase" data-nom="post-phrase-1080x1350">
+  <p class="signature">Vos photos méritent mieux qu'un téléphone.</p>
+  <div class="bas">
+    <p class="etiquette doux">Maison d'édition du souvenir</p>
+    <img class="logo" src="../assets/logo/pack/bellajour-noir.svg" alt="Bellajour">
+  </div>
+  <div class="guide" style="inset: 60px"></div>
+</section>
+
+<!-- 3 · Post carré 1080 × 1080, le magazine en 3D -->
+<section class="planche planche--carre p-mockup" data-nom="post-magazine-1080x1080">
+  <div class="haut">
+    <p class="etiquette doux">Un numéro, une histoire</p>
+    <img class="logo" src="../assets/logo/pack/bellajour-noir.svg" alt="Bellajour">
+  </div>
+  <div class="objet"><img src="../assets/3d/magazine/exports/demo/trois-quarts-droite.png" alt=""></div>
+  <h1 class="titre">Votre été, en magazine.</h1>
+  <div class="guide" style="inset: 60px"></div>
+</section>
+
+<!-- 4 · Story 1080 × 1920, sur papier, le magazine en 3D -->
+<section class="planche planche--story p-story" data-nom="story-1080x1920">
+  <img class="logo" src="../assets/logo/pack/bellajour-noir.svg" alt="Bellajour">
+  <div class="objet"><img src="../assets/3d/magazine/exports/demo/face.png" alt=""></div>
+  <div class="bloc">
+    <p class="etiquette doux">Vous vivez, nous composons</p>
+    <h1 class="titre">Déposez vos photos. On s'occupe du reste.</h1>
+    <p class="etiquette">bellajour.fr</p>
+  </div>
+  <div class="guide" style="top: 0; left: 0; right: 0; height: 250px"></div>
+  <div class="guide" style="bottom: 0; left: 0; right: 0; height: 340px"></div>
+  <div class="guide" style="top: 250px; bottom: 340px; left: 60px; right: 60px"></div>
+</section>
+
+<script>if (location.search.includes("guides")) document.body.classList.add("guides");</script>
+</body>
+</html>
