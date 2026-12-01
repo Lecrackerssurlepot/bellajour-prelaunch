@@ -3211,3 +3211,40 @@
     grid-column: 3;
   }
 }
+
+/* « Ouvrir le Style » dans le menu des gestes, et « Les goûts du client » (lot 2, 01/12). */
+.eca-root .eca-geste-style {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-2);
+  padding-top: var(--m-espace-3);
+  border-top: 1px solid var(--m-couleur-papier-ligne);
+}
+.eca-root .eca-geste-style-etat {
+  margin: 0;
+}
+.eca-root .eca-gouts-carte {
+  grid-column: 1 / -1;
+}
+.eca-root .eca-gouts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--m-espace-2);
+}
+.eca-root .eca-gouts-ligne {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--m-espace-2) var(--m-espace-3);
+  border-radius: var(--m-rayon-champ);
+  background: var(--m-couleur-papier-survol);
+  font-size: var(--m-taille-petit);
+}
+.eca-root .eca-gouts-ligne--sans strong {
+  font-weight: 400;
+  color: var(--m-couleur-papier-texte-doux);
+}

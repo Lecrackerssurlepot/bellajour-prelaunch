@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { GESTES, GESTES_DE_LA_FICHE, type GesteCle } from "@/lib/collectif/gestes";
 import type { EtatEdition } from "@/lib/collectif/etats";
 import { instantDeParis } from "@/lib/collectif/dates";
+import GesteStyle from "./GesteStyle";
 
 type Verification = { libelle: string; explication: string; de: string; vers: string };
 
@@ -29,6 +30,7 @@ export default function PanneauGestes({
   menu,
   seulement,
   bloc,
+  style,
 }: {
   id: string;
   etat: EtatEdition;
@@ -38,6 +40,8 @@ export default function PanneauGestes({
   seulement?: GesteCle;
   /** Rendu dans le bloc d'état : ni menu, ni carte, ni titre ; le bouton et sa confirmation prennent la place que le bloc leur laisse. */
   bloc?: boolean;
+  /** Lot 2 (01/12) : dans le menu, le geste « Ouvrir / Fermer le Style » de l'édition. `ouvertLe` : `style_ouvert_le` tel que la fiche le lit (`undefined` avant la migration). */
+  style?: { ouvertLe: string | null | undefined };
 }) {
   const router = useRouter();
   const tiroir = useRef<HTMLDetailsElement>(null);
@@ -222,6 +226,7 @@ export default function PanneauGestes({
         <div className="eca-gestes-pop">
           <span className="eca-gestes-pop-titre">Faire avancer l&apos;édition</span>
           {corps}
+          {style && !archivee ? <GesteStyle id={id} ouvertLe={style.ouvertLe} /> : null}
         </div>
       </details>
     );

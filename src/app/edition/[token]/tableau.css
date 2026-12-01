@@ -1006,3 +1006,33 @@
     min-height: var(--m-cible-mini);
   }
 }
+
+/* ── « Vos goûts » à la place de l'encart Style (lot 2, 01/12) : l'état, deux pages d'aperçu, la jauge, UN bouton ── */
+.ec-espace .ec-tdb-gouts {
+  justify-content: flex-start;
+}
+.ec-espace .ec-tdb-gouts-apercu {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--m-espace-3);
+  align-content: center;
+}
+.ec-espace .ec-tdb-gouts .ec-gt-prog {
+  margin-top: auto;
+}
+@media (max-width: 1100px) {
+  /* Une colonne : rien à y faire de plus que le bouton, la carte se réduit comme celle de « Bientôt ». */
+  .ec-espace .ec-tdb-grille > .ec-tdb-gouts {
+    order: 3;
+    gap: var(--m-espace-3);
+    padding: var(--m-espace-4) var(--m-espace-5);
+  }
+  .ec-espace .ec-tdb-gouts .ec-bouton--plein {
+    min-height: var(--m-cible-mini);
+  }
+  .ec-espace .ec-tdb-gouts-apercu {
+    display: none;
+  }
+}

@@ -10,6 +10,19 @@ Un fait sans date ne vaut rien — chaque ligne porte la sienne.
 
 ---
 
+## 01/12/2026 — Édition collective, lot 2 tranche 1 (le Style par édition, « Vos goûts ») : le SOCLE sur branche, migration APPLIQUÉE le 01/12 (vérifiée en SQL)
+
+- Branche `feat/espace-responsable-lot-2` (worktree `bellajour-espace-lot1`), rien de committé ni poussé à cette date. Le socle
+  seulement : migration, module pur `src/lib/collectif/gouts.ts`, droit `dire_gouts` (responsable seul), route
+  `POST /api/collectif/gouts`, `{ style: "ouvrir" | "fermer" }` sur `PATCH /api/admin/collectif/editions/[id]`, phrases du
+  journal, harnais (section « 01/12 : les goûts », 33 épreuves). **Aucun écran** : ni la page « Vos goûts », ni le bouton de la fiche.
+- **`supabase/migrations/20261201_collectif_style_gouts.sql` : APPLIQUÉE le 01/12 avec l'accord de Mathias, vérifiée en SQL (trois colonnes nullables sans défaut, 0 édition sur 3 modifiée).** Trois colonnes nullables sans
+  défaut sur `collectif_editions` (`style_ouvert_le`, `gouts`, `gouts_maj_le`) : aucune ligne ne change. Sans elle : le Style est
+  fermé partout, les deux routes d'écriture répondent 503 `migration_style_absente` (aucun repli). Après l'avoir appliquée, la
+  requête de vérification est en tête du fichier, puis une ouverture et une réponse sur une édition d'ESSAI doivent arriver en base.
+- Ni `COLLECTIF_STYLES`, ni le mur, ni l'état des éditions ne bougent. Les visuels du mur de douze pages de la maquette sont des
+  pages d'exemple : de vraies pages restent à fournir avant l'écran.
+
 ## 19/11/2026 — Le socle du moteur inscrit en données : sur branche, PAS en production, RIEN DE CÂBLÉ
 
 - Branche `feat/socle-enregistre` (T-219, poussée, pas de PR) : le socle du 19/11 (sept moteurs, P0 à P7) en données dans

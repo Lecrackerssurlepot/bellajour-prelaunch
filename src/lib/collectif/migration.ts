@@ -226,3 +226,30 @@ export const COLONNE_MOYENNE = "moyenne_key";
 export function moyenneAbsente(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
   return Boolean(e && colonneAbsente(e.code) && (e.message ?? "").includes(COLONNE_MOYENNE));
 }
+
+/* ─────────────────── le Style par édition et « Vos goûts » (lot 2, tranche 1, 01/12) ─────────────────── */
+
+/**
+ * Trois colonnes de `collectif_editions` : `style_ouvert_le`, `gouts`,
+ * `gouts_maj_le`. ÉCRITE le 01/12, PAS appliquée. Les LECTURES n'ont rien à
+ * replier (`select("*")` : les clés manquent, le Style est fermé, rien n'est
+ * dit). Les ÉCRITURES n'ont PAS de repli : 503 `migration_style_absente` qui
+ * nomme le fichier. Un repli d'écriture effacerait les goûts en silence.
+ */
+export const MIGRATION_STYLE_GOUTS = "supabase/migrations/20261201_collectif_style_gouts.sql";
+export const ERREUR_STYLE_ABSENTE = "migration_style_absente";
+export const MESSAGE_STYLE_ABSENTE =
+  "La mise à jour de la base pour le Style et les goûts n'est pas encore appliquée (20261201_collectif_style_gouts.sql) : rien n'a été enregistré.";
+export const COLONNES_STYLE_GOUTS = ["style_ouvert_le", "gouts", "gouts_maj_le"] as const;
+
+/**
+ * Cette erreur dit-elle que la migration 20261201 manque ? Une colonne inconnue
+ * (42703 en lecture, PGRST204 en écriture) qui NOMME l'une des trois. ⚠️ `gouts`
+ * est contenu dans `gouts_maj_le` : la recherche porte sur le nom entre
+ * séparateurs, pas sur une sous-chaîne d'un autre mot.
+ */
+export function styleGoutsAbsent(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!e || !colonneAbsente(e.code)) return false;
+  const m = e.message ?? "";
+  return COLONNES_STYLE_GOUTS.some((c) => new RegExp(`(^|[^a-z_])${c}([^a-z_]|$)`).test(m));
+}

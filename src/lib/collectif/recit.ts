@@ -104,6 +104,19 @@ export function phraseEvenement(type: string, payload: Record<string, unknown>):
       return "Un signalement de photo retiré.";
     case "provenance_creee":
       return `Lien de dépôt créé${payload.via === "atelier" ? ` par l'atelier${payload.par ? ` (${String(payload.par)})` : ""}` : ""} : ${String(payload.libelle ?? "")}${payload.sansPlafond ? " (sans plafond)" : ""}.`;
+    /* Lot 2 (01/12) : le Style d'une édition, et « Vos goûts » (journal sobre, gouts.ts). */
+    case "style_ouvert":
+      return `Style ouvert par ${par}.`;
+    case "style_ferme":
+      return `Style fermé par ${par}.`;
+    case "gouts_commences":
+      return "Goûts commencés par le client.";
+    case "gouts_donnes":
+      return "Goûts donnés par le client.";
+    case "gouts_modifies":
+      return "Goûts modifiés par le client.";
+    case "gouts_recommences":
+      return "Goûts recommencés par le client.";
     case "brief_style_choisi":
       return `Magazine ${String(payload.magazine)} : style ${String(payload.style ?? "")} choisi par le client.`;
     case "brief_valide":

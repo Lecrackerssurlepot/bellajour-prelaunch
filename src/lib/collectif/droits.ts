@@ -64,6 +64,12 @@ export const DROITS = {
   se_presenter: ["participant"],
   voir_album: ["participant"],
   supprimer_ses_photos: ["participant"],
+  /**
+   * Lot 2 (01/12) : « Vos goûts », les huit questions (gouts.ts). Le responsable SEUL : jamais le
+   * lien d'équipe, jamais le participant. L'atelier ne répond pas à la place du client ; il OUVRE
+   * le Style d'une édition par la route admin de l'édition (auth admin, pas un droit de token).
+   */
+  dire_gouts: ["responsable"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Action = keyof typeof DROITS;

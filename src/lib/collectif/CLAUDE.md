@@ -1373,3 +1373,37 @@ ajoutée ici s'y ajoute aussi. `scripts/verif-atelier.ts` doit rester vert à ch
   deux fois et la seconde perdait (403, premier envoi refusé, vu en recette). L'original rend sa voie dès qu'il est au
   coffre (« annexes » : vignette et moyenne en même temps, la photo confirmée seulement après) ; la barre avance avec les
   octets (`enRoute`). Toujours au plus 8 photos réduites en mémoire (`FENETRE`).
+
+## Le Style par édition et « Vos goûts » (lot 2, tranche 1, 01/12)
+
+Source : la maquette du 24/11 validée par Mathias (`parcours-edition.html`, `DUELS`, `MUR`, `gouts()`, `goutsH()`).
+Migration `20261201_collectif_style_gouts.sql` (appliquée le 01/12, vérifiée en SQL ; état dans ETAT-PRODUCTION.md).
+- **`gouts.ts`** (pur, importable navigateur) — LA règle et LES mots : six duels (`DUELS`, clés `dense` `texte`
+  `couleur` `typo` `rythme` `recit`, réponse 0, 1 ou `"passe"`), le mur de douze pages (`MUR`, clés de la maquette),
+  la place du texte (`CHOIX_TEXTE`, aux clés de `PARTS_TEXTE`), tous les textes de l'écran et de la fiche
+  (`TEXTES_GOUTS`, en VOUS seulement : la maquette n'a pas de tutoiement, aucun n'est inventé). L'écran lit ces données,
+  il n'en réécrit aucune.
+- **« Passer » COMPTE comme répondu** (la maquette avance et la barre le compte) : il s'écrit `"passe"`, distinct d'une
+  question jamais vue (clé absente), et se lit « Sans avis » chez l'atelier. Le mur est fait à « Continuer »
+  (`mur_fini`), avec ou sans page aimée ; un cœur n'avance pas. `questionEnCours` = la première non faite, `null` = le
+  récapitulatif.
+- **Le jsonb ne se croit jamais** : tout passe par `lireGouts` (clés inconnues, valeurs invalides et `__proto__`
+  ignorés, mur borné aux douze clés, dédoublonné, dans l'ordre du mur) ; on écrit `versBase` (vide = `null`, « rien dit »).
+- **Le Style d'UNE édition** : `style_ouvert_le`, posé et vidé par l'atelier (`{ style: "ouvrir" | "fermer" }` sur
+  `PATCH /api/admin/collectif/editions/[id]`, journal `style_ouvert` / `style_ferme`). `styleOuvertPour` : un instant ISO
+  avec fuseau ; `null`, illisible ou colonne absente = fermé. Il ne touche ni l'état (`etats.ts`), ni `COLLECTIF_STYLES`,
+  ni le mur des styles ; fermer garde les goûts en base, figés.
+- **`dire_gouts`** : le responsable SEUL (jamais l'équipe, le participant, ni l'atelier par un token). `goutsModifiables`
+  = Style ouvert ET ce droit ET pas de proposition publiée (`propositionPubliee`, que personne ne pose encore).
+- **`POST /api/collectif/gouts`** `{ token, geste }` : frein, porte, geste lu AVANT `accesPourEcrire` (un geste illisible
+  ne prend pas la place), `peut(acces.role, "dire_gouts")`, 409 `style_ferme`, puis UNE écriture conditionnée par
+  `gouts_maj_le` (trois cœurs touchés d'affilée ne s'écrasent pas : conflit = relire et rejouer, trois essais). ⚠️ Sans la
+  migration : 503 `migration_style_absente`, JAMAIS de repli (il effacerait les goûts en silence) ; `chargerAcces` lisant
+  `select("*")`, la clé absente suffit à le savoir.
+- **Journal sobre** (`evenementGouts`) : `gouts_commences`, `gouts_donnes` (la 8e), `gouts_recommences`, et une fois
+  complets `gouts_modifies` une fois par session de 30 minutes. Pas une ligne par toucher ; la dernière écriture est
+  toujours dans `gouts_maj_le`.
+- Les lectures n'ont rien à replier : `chargerAcces` (espace) et `chargerEdition` (fiche) lisent `select("*")`.
+  `listerEditions` et `chargerBatAtelier` nomment leurs colonnes : n'y ajouter les trois qu'avec un second select de repli.
+- Recouvrement assumé : le duel `texte` (« Avec ou sans texte ? ») et la question 8 (« Quelle place pour le texte ? »)
+  disent presque la même chose ; la maquette pose les deux, on garde les deux.

@@ -20,6 +20,7 @@ import { etapesEdition, prochaineEtape } from "@/lib/collectif/prochaine";
 import { plafondLienMax } from "@/lib/collectif/plafonds";
 import { quandRdv } from "@/lib/collectif/boite";
 import { PARTS_TEXTE } from "@/lib/collectif/brief";
+import { TEXTES_GOUTS, avancementGouts, etiquetteAtelier, lignesGoutsAtelier, lireGouts, rienDit, styleOuvertPour } from "@/lib/collectif/gouts";
 import { premierNouveau } from "@/lib/collectif/nouveaux";
 import { depotOuvert, quandOuvre } from "@/lib/collectif/ouverture";
 import { etiquetteMagazine, ETAPES_EDITION, rangEtape, type CleEtape } from "@/lib/collectif/saisie";
@@ -128,6 +129,9 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
   const { edition: e, etat, magazines, journal, documents, messages, collecte, contenus } = lu.fiche;
   /* T-159 : une édition dont les photos sont effacées (30 jours après la livraison) le DIT, ici et dans l'onglet Photos. */
   const effacees = phrasePhotosEffacees(e.photos_supprimees_le);
+  /* Les goûts du client (lot 2) : le jsonb ne se croit jamais, toujours relu par `lireGouts` ; absents avant la migration. */
+  const goutsClient = lireGouts(e.gouts);
+  const goutsAtelier = { complet: avancementGouts(goutsClient).complet, commence: avancementGouts(goutsClient).faits > 0 };
   /* T-194 : les photos arrivées au coffre sans confirmation, retrouvées après la réponse (sans ralentir la fiche).
      Le module (sharp, libheif, le coffre) ne se charge qu'à ce moment-là : jamais sur le chemin de la page. */
   after(() => import("@/lib/collectif/rattrapageServeur").then((m) => m.rattraperEdition(makeSupabase(), e.id, { declencheur: "fiche" })));
@@ -417,7 +421,7 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
           <strong>{prochaine.texte}</strong>
         </div>
         <span className="eca-fiche-actions">
-          <PanneauGestes id={e.id} etat={etat} archivee={Boolean(e.archive_le)} menu />
+          <PanneauGestes id={e.id} etat={etat} archivee={Boolean(e.archive_le)} style={{ ouvertLe: e.style_ouvert_le }} menu />
           <Link href={`/admin/collectif/messages?e=${e.id}`} className={nonLusEdition ? "eca-pilule eca-pilule--action" : "eca-pilule eca-pilule--claire"}>
             {nonLusEdition ? (
               <>
@@ -471,6 +475,32 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
              (palette, typographies, doubles pages, couvertures aimées) au lieu d'une liste de mots. */
           magazines: (
             <div className="eca-cartes eca-cartes--deux">
+            {/* Lot 2 (01/12), tranche 2 : ce que le client a dit de ses goûts, en lecture. */}
+            <section className="eca-carte eca-gouts-carte">
+              <span className="eca-carte-tete">
+                <h2 className="eca-carte-titre">{TEXTES_GOUTS.atelierTitre}</h2>
+                <span className={`eca-puce eca-puce--${goutsAtelier.complet ? "vert" : goutsAtelier.commence ? "ambre" : "gris"}`}>{etiquetteAtelier(goutsClient)}</span>
+              </span>
+              {rienDit(goutsClient) ? (
+                <p className="eca-vide">{TEXTES_GOUTS.atelierRien}</p>
+              ) : (
+                <>
+                  <ul className="eca-gouts">
+                    {lignesGoutsAtelier(goutsClient).map((l) => (
+                      <li key={l.nom} className={l.sansAvis ? "eca-gouts-ligne eca-gouts-ligne--sans" : "eca-gouts-ligne"}>
+                        <strong>{l.choix}</strong>
+                        <span className="eca-sous">{l.nom}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {goutsClient.mur.length ? <span className="eca-sous">{pluriel(goutsClient.mur.length, "page")} {goutsClient.mur.length > 1 ? "aimées" : "aimée"}</span> : null}
+                </>
+              )}
+              <span className="eca-carte-pied">
+                {styleOuvertPour(e) ? `Style ouvert le ${formaterJourParis(e.style_ouvert_le)}` : "Style fermé"}
+                {e.gouts_maj_le ? ` · dernier geste le ${formaterInstantParis(e.gouts_maj_le)}` : ""}
+              </span>
+            </section>
               {magazines.map((m) => {
                 const p = pastilleMag(m);
                 const couverture = m.brief.aimees.find((a) => a.url)?.url ?? null;

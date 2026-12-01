@@ -1,0 +1,500 @@
+/* « Vos goûts » (lot 2, 01/12/2026) : l'écran de la page Style quand l'atelier a ouvert
+   le Style de l'édition (EcranGouts.tsx), et ses pages dessinées en CSS (GoutsPages.tsx).
+   Porté de la maquette validée du 24/11 (`.sp`, `.duel`, `.choix-d`, `.aimes`, `.troisc`,
+   `.regl`, `.puces`). Tout sous `.ec-espace .ec-gt*` ; jetons de l'espace seulement, aucune
+   couleur en dur.
+
+   Les PAGES de magazine gardent leurs vraies couleurs (`--ec-page`, `--ec-page-gris`,
+   `--ec-encre`, espace.css) : papier, papier sourd, nuit. L'aplat « coloré » du duel n'a pas de
+   jeton de marque (la charte V2 est neutre) : `--gt-aplat` le dérive du vert d'état, assombri
+   d'encre. À trancher avec le fondateur si la couleur doit changer.
+   Les chiffres en `cqw` sont ceux de la maquette : un dessin se règle sur la largeur de SA page. */
+
+.ec-espace .ec-gt {
+  --gt-aplat: color-mix(in srgb, var(--m-couleur-etat-succes) 72%, var(--ec-encre));
+}
+
+.ec-espace .ec-gt-defile {
+  flex: 1;
+  padding-bottom: var(--m-espace-2);
+}
+.ec-espace .ec-gt-q {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+  animation: ec-gt-entre 0.4s var(--ease);
+}
+@keyframes ec-gt-entre {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ── l'en-tête d'une question : l'étiquette, les huit segments, le titre ── */
+.ec-espace .ec-gt-tete {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-gt-eti {
+  margin: 0;
+  font-size: var(--m-taille-etiquette);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ec-muted);
+}
+.ec-espace .ec-gt-rub {
+  margin-top: var(--m-espace-3);
+}
+.ec-espace .ec-gt-prog {
+  display: flex;
+  gap: 5px;
+}
+.ec-espace .ec-gt-prog i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ec-line);
+}
+.ec-espace .ec-gt-prog i.ec-gt-prog-on {
+  background: var(--ec-text);
+}
+/* (0,2,0) contre `.bj-atelier h2`. */
+.ec-espace .ec-gt-titre {
+  margin: 0;
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.08;
+  letter-spacing: 0;
+  color: var(--ec-titre);
+  scroll-margin-top: calc(var(--ec-barre-h) + var(--ec-barre-marge) + var(--m-espace-4));
+}
+.ec-espace .ec-gt-titre:focus {
+  outline: none;
+}
+.ec-espace .ec-gt-chapo {
+  margin: 0;
+  font-size: var(--m-taille-chapo);
+  line-height: 1.5;
+  color: var(--ec-muted);
+  max-width: 44ch;
+}
+
+/* ── les pages dessinées ── */
+.ec-espace .ec-gt-sp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  aspect-ratio: 420 / 297;
+  border-radius: var(--m-rayon-image);
+  overflow: hidden;
+  background: var(--ec-page);
+  box-shadow: var(--ec-ombre-couv);
+  container-type: inline-size;
+  pointer-events: none;
+}
+.ec-espace .ec-gt-sp--seule {
+  grid-template-columns: 1fr;
+  aspect-ratio: 210 / 297;
+}
+.ec-espace .ec-gt-pg {
+  position: relative;
+  display: grid;
+  gap: 2.2cqw;
+  padding: 3.5cqw;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ec-page);
+  color: var(--ec-encre);
+}
+.ec-espace .ec-gt-pg + .ec-gt-pg {
+  box-shadow: inset 1px 0 0 var(--ec-line);
+}
+.ec-espace .ec-gt-sp--seule .ec-gt-pg {
+  padding: 5cqw;
+  gap: 3cqw;
+}
+.ec-espace .ec-gt-pg--nu,
+.ec-espace .ec-gt-sp--seule .ec-gt-pg--nu {
+  padding: 0;
+  gap: 0;
+}
+.ec-espace .ec-gt-pg--large {
+  padding: 9cqw;
+}
+.ec-espace .ec-gt-pg--deux {
+  grid-template-columns: 1fr 1fr;
+}
+.ec-espace .ec-gt-pg--haut {
+  grid-template-rows: 2fr 1fr;
+}
+.ec-espace .ec-gt-pg--bas {
+  align-content: end;
+}
+.ec-espace .ec-gt-pg--centre {
+  align-content: center;
+}
+.ec-espace .ec-gt-pg--image-titre {
+  grid-template-rows: 1fr auto;
+}
+.ec-espace .ec-gt-pg--legende {
+  grid-template-rows: 1fr auto;
+}
+.ec-espace .ec-gt-pg--em-legende {
+  grid-template-rows: auto 1fr auto;
+}
+.ec-espace .ec-gt-pg--haut-titre {
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+}
+.ec-espace .ec-gt-pg--sourd {
+  background: var(--ec-page-gris);
+}
+.ec-espace .ec-gt-pg--aplat {
+  background: var(--gt-aplat);
+  color: var(--ec-page);
+}
+.ec-espace .ec-gt-pg--nuit {
+  background: var(--ec-encre);
+  color: var(--ec-page);
+}
+/* Une image sur toute la double : la première page la porte à 200 %, la seconde la laisse voir. */
+.ec-espace .ec-gt-pg--pont {
+  z-index: 1;
+}
+.ec-espace .ec-gt-pg--pont > .ec-gt-ph {
+  width: 200%;
+  max-width: none;
+}
+.ec-espace .ec-gt-pg--pont + .ec-gt-pg {
+  z-index: 2;
+  background: transparent;
+  box-shadow: none;
+}
+.ec-espace .ec-gt-pg--sur {
+  align-content: center;
+  padding: 0 8cqw;
+  color: var(--ec-page);
+}
+.ec-espace .ec-gt-pg--couv {
+  position: relative;
+}
+.ec-espace .ec-gt-voile {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 2cqw;
+  padding: 8cqw 6cqw 6cqw;
+  background: linear-gradient(to top, var(--m-couleur-voile-photo-haut), transparent);
+  color: var(--ec-page);
+}
+.ec-espace .ec-gt-vig {
+  display: grid;
+  width: 55%;
+  aspect-ratio: 1;
+}
+
+.ec-espace .ec-gt-ph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: 1px;
+  background: var(--ec-creux);
+}
+/* Sans photo : six aplats neutres, de plus en plus soutenus, pour qu'une page ne soit pas un bloc uni. */
+.ec-espace .ec-gt-ph--0 {
+  background: color-mix(in srgb, var(--ec-encre) 12%, var(--ec-page));
+}
+.ec-espace .ec-gt-ph--1 {
+  background: color-mix(in srgb, var(--ec-encre) 20%, var(--ec-page));
+}
+.ec-espace .ec-gt-ph--2 {
+  background: color-mix(in srgb, var(--ec-encre) 28%, var(--ec-page));
+}
+.ec-espace .ec-gt-ph--3 {
+  background: color-mix(in srgb, var(--ec-encre) 16%, var(--ec-page));
+}
+.ec-espace .ec-gt-ph--4 {
+  background: color-mix(in srgb, var(--ec-encre) 34%, var(--ec-page));
+}
+.ec-espace .ec-gt-ph--5 {
+  background: color-mix(in srgb, var(--ec-encre) 24%, var(--ec-page));
+}
+
+.ec-espace .ec-gt-t {
+  align-self: end;
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-size: 6.4cqw;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.ec-espace .ec-gt-t--mod {
+  font-family: var(--m-police-texte-famille);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.ec-espace .ec-gt-em {
+  font-size: 2.6cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.ec-espace .ec-gt-li {
+  display: block;
+  height: 1.1cqw;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.32;
+}
+.ec-espace .ec-gt-barre {
+  display: block;
+  height: 3cqw;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.8;
+}
+
+/* ── un duel : deux pages côte à côte, on touche celle qu'on préfère ── */
+.ec-espace .ec-gt-duel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--m-espace-4);
+}
+.ec-espace .ec-gt-choix {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 6px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ec-surface);
+  box-shadow: inset 0 0 0 1px var(--ec-line-fort);
+  color: var(--ec-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.ec-espace .ec-gt-choix:active {
+  transform: scale(0.985);
+}
+@media (hover: hover) {
+  .ec-espace button.ec-gt-choix:hover {
+    box-shadow: inset 0 0 0 2px var(--ec-text);
+  }
+}
+.ec-espace .ec-gt-choix:focus-visible,
+.ec-espace .ec-gt-aime:focus-visible,
+.ec-espace .ec-gt-trois button:focus-visible,
+.ec-espace .ec-gt-puce:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-espace .ec-gt-choix--lu {
+  cursor: default;
+}
+.ec-espace .ec-gt-choix--sans .ec-gt-sp {
+  opacity: 0.35;
+}
+.ec-espace .ec-gt-etiq {
+  display: block;
+  margin-top: var(--m-espace-2);
+  padding: 0 var(--m-espace-1) var(--m-espace-2);
+  font-size: var(--m-taille-etiquette);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ec-muted);
+}
+
+/* ── le pied : la consigne et le geste. Il reste en bas de l'écran tant qu'on défile. ── */
+.ec-espace .ec-gt-pied {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--ec-z-collant);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-3);
+  padding: var(--m-espace-3) 0 calc(var(--m-espace-3) + env(safe-area-inset-bottom, 0px));
+  background: var(--ec-bg);
+}
+.ec-espace .ec-gt-pied .ec-bouton {
+  flex: none;
+}
+.ec-espace .ec-gt-pied--fin {
+  position: static;
+  justify-content: flex-end;
+  padding-bottom: var(--m-espace-2);
+}
+.ec-espace .ec-gt-confirme {
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-gt-erreur {
+  margin: 0;
+}
+
+/* ── le mur de douze pages : en colonnes, comme la maquette, chaque page à sa hauteur ── */
+.ec-espace .ec-gt-mur {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  columns: 4 200px;
+  column-gap: 10px;
+}
+.ec-espace .ec-gt-mur-li {
+  break-inside: avoid;
+  margin: 0 0 10px;
+}
+.ec-espace .ec-gt-aime {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: none;
+  color: var(--ec-text);
+  cursor: pointer;
+  transition: box-shadow var(--dur) var(--ease);
+}
+.ec-espace .ec-gt-aime--lu {
+  cursor: default;
+}
+.ec-espace .ec-gt-aime .ec-gt-sp {
+  box-shadow: none;
+  border-radius: 0;
+}
+.ec-espace .ec-gt-aime[aria-pressed="true"],
+.ec-espace .ec-gt-aime[data-aime="oui"] {
+  box-shadow: 0 0 0 3px var(--ec-text);
+}
+/* Le cœur se voit toujours (au doigt, il n'y a pas de survol) ; plein et sombre quand la page est aimée. */
+.ec-espace .ec-gt-coeur {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--m-rayon-rond);
+  background: var(--ec-page);
+  color: var(--ec-muted);
+  opacity: 0.9;
+}
+.ec-espace .ec-gt-aime[aria-pressed="true"] .ec-gt-coeur,
+.ec-espace .ec-gt-aime[data-aime="oui"] .ec-gt-coeur {
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  opacity: 1;
+}
+.ec-espace .ec-gt-aime--lu[data-aime="non"] .ec-gt-coeur {
+  display: none;
+}
+
+/* ── la place du texte : trois choix ── */
+.ec-espace .ec-gt-trois {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ec-espace .ec-gt-trois button {
+  min-height: 60px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--m-rayon-champ);
+  background: var(--ec-surface);
+  box-shadow: inset 0 0 0 1px var(--ec-line-fort);
+  color: var(--ec-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.ec-espace .ec-gt-trois button[aria-pressed="true"] {
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  box-shadow: none;
+}
+
+/* ── le récapitulatif : six réglages, le texte, le mur ── */
+.ec-espace .ec-gt-regl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ec-espace .ec-gt-puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-gt-puce {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--m-cible-mini);
+  padding: 0 var(--m-espace-4);
+  border: 0;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-surface);
+  box-shadow: inset 0 0 0 1px var(--ec-line-fort);
+  color: var(--ec-text);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  font-weight: 500;
+  cursor: pointer;
+}
+/* Hors lien : la puce du récapitulatif en lecture n'est pas un bouton. */
+.ec-espace span.ec-gt-puce {
+  cursor: default;
+}
+.ec-espace .ec-gt-puce[aria-pressed="true"],
+.ec-espace .ec-gt-puce[data-on="oui"] {
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  box-shadow: none;
+}
+
+/* ── un écran de téléphone ── */
+@media (max-width: 700px) {
+  .ec-espace .ec-gt-duel {
+    grid-template-columns: 1fr;
+    gap: var(--m-espace-2);
+  }
+  .ec-espace .ec-gt-regl {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--m-espace-2);
+  }
+  .ec-espace .ec-gt-mur {
+    columns: 2 130px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ec-espace .ec-gt-q {
+    animation: none;
+  }
+  .ec-espace .ec-gt-choix,
+  .ec-espace .ec-gt-aime,
+  .ec-espace .ec-gt-trois button {
+    transition: none;
+  }
+  .ec-espace .ec-gt-choix:active {
+    transform: none;
+  }
+}

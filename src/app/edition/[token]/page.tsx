@@ -26,6 +26,7 @@ import { vuesDemandes } from '@/lib/collectif/demandes'
 import { peut } from '@/lib/collectif/droits'
 import { joursAvant, parler, phraseJours } from '@/lib/collectif/espace'
 import { LIBELLE_ETAT_EDITION, collecteOuverte, etatEffectif } from '@/lib/collectif/etats'
+import { TEXTES_GOUTS, TOTAL_QUESTIONS, avancementGouts, boutonGouts, goutsModifiables, lireGouts, phraseAvancement, styleOuvertPour } from '@/lib/collectif/gouts'
 import { stylesOuverts } from '@/lib/collectif/interrupteur'
 import { origineDepuis } from '@/lib/collectif/liens'
 import { plafondLienMax } from '@/lib/collectif/plafonds'
@@ -35,6 +36,8 @@ import { EnTeteEcran } from '../_composants/Ecran'
 import CartePhotos from './CartePhotos'
 import LigneContenus from './LigneContenus'
 import { chargerEspace, chargerTableau, type Tableau } from './donnees'
+import { PagesDuel } from './style/GoutsPages'
+import './style/gouts.css'
 import './tableau.css'
 
 export const runtime = 'nodejs'
@@ -110,7 +113,11 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
             effacees={phrasePhotosEffacees(edition.photos_supprimees_le)}
           />
 
-          <CarteStyle token={token} tableau={tableau} p={p} ecrire={peut(role, 'choisir_style')} ouverts={stylesOuverts()} />
+          {styleOuvertPour(edition) ? (
+            <CarteGouts token={token} gouts={edition.gouts} ecrire={goutsModifiables({ role, styleOuvert: true }) && !acces.appareilInconnu} photos={tableau.mosaique} />
+          ) : (
+            <CarteStyle token={token} tableau={tableau} p={p} ecrire={peut(role, 'choisir_style')} ouverts={stylesOuverts()} />
+          )}
           <LigneContenus token={token} demandes={vuesDemandes(edition.contenus_demandes, edition.registre)} envois={tableau.envois} ecrire={peut(role, 'envoyer_contenu')} tu={tu} ouvrir={typeof envoyer === 'string' ? envoyer : null} />
 
           <Link href={cheminSection(token, 'atelier')} prefetch={false} className="ec-tdb-message">
@@ -167,6 +174,37 @@ async function Eventail() {
         </span>
       ))}
     </div>
+  )
+}
+
+/* L'encart « Vos goûts » (lot 2, 01/12), à la place de l'encart Style quand l'atelier a ouvert le
+   Style de CETTE édition : l'état sur huit, la consigne de la maquette, une jauge et UN bouton qui
+   mène à la page Style (« Commencer », « Continuer », « Revoir » ; « Voir » en lecture seule). */
+function CarteGouts({ token, gouts, ecrire, photos }: { token: string; gouts: unknown; ecrire: boolean; photos: string[] }) {
+  const g = lireGouts(gouts)
+  const { faits } = avancementGouts(g)
+  return (
+    <section className="ec-carte ec-tdb-carte ec-tdb-style ec-tdb-gouts" aria-labelledby="ec-tdb-gouts">
+      <div className="ec-tdb-carte-tete">
+        <span className="ec-tdb-etiquette">{TEXTES_GOUTS.titre}</span>
+      </div>
+      <h2 className="ec-tdb-titre" id="ec-tdb-gouts">
+        {phraseAvancement(g)}
+      </h2>
+      {ecrire ? <p className="ec-texte">{TEXTES_GOUTS.carteChapo}</p> : null}
+      <div className="ec-tdb-gouts-apercu" aria-hidden="true">
+        <PagesDuel cle="dense" option={0} photos={photos} />
+        <PagesDuel cle="dense" option={1} photos={photos} />
+      </div>
+      <div className="ec-gt-prog" role="progressbar" aria-label={TEXTES_GOUTS.titre} aria-valuemin={0} aria-valuemax={TOTAL_QUESTIONS} aria-valuenow={faits} aria-valuetext={`${faits} sur ${TOTAL_QUESTIONS}`}>
+        {Array.from({ length: TOTAL_QUESTIONS }, (_, i) => (
+          <i key={i} className={i < faits ? 'ec-gt-prog-on' : undefined} />
+        ))}
+      </div>
+      <Link href={cheminSection(token, 'style')} prefetch={false} className="ec-bouton ec-bouton--plein">
+        {ecrire ? boutonGouts(g) : 'Voir'}
+      </Link>
+    </section>
   )
 }
 
