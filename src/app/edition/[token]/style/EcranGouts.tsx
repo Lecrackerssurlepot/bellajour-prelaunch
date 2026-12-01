@@ -45,7 +45,18 @@ const ERREUR_MIGRATION = "migration_style_absente";
 /** Deux touchers de duel à moins de 350 ms ne font qu'un : la question suivante apparaît sous le doigt. */
 const ANTI_DOUBLON_MS = 350;
 
-type Props = { token: string; gouts: Gouts; modifiable: boolean; photos: Photos };
+type Props = {
+  token: string;
+  gouts: Gouts;
+  modifiable: boolean;
+  photos: Photos;
+  /** Une proposition de style est publiée : les goûts sont figés, « L'atelier s'en est servi. » (lot 2, tranche 3). */
+  fige?: boolean;
+  /** Ce que l'atelier a publié (lecture sobre), posé AU-DESSUS du récapitulatif : c'est ce que le client vient voir. */
+  propositionPubliee?: React.ReactNode;
+  /** « L'atelier prépare votre proposition », SOUS le récapitulatif (ou à la place de « Rien n'est encore dit »). */
+  propositionAttente?: React.ReactNode;
+};
 
 const nomPage = (cle: ClePageMur): string => {
   const p = MUR.find((x) => x.cle === cle);
@@ -105,7 +116,7 @@ function MurDePages({ gouts, photos, onAimer }: { gouts: Gouts; photos: Photos; 
   );
 }
 
-export default function EcranGouts({ token, gouts: initiaux, modifiable, photos }: Props) {
+export default function EcranGouts({ token, gouts: initiaux, modifiable, photos, fige = false, propositionPubliee = null, propositionAttente = null }: Props) {
   const router = useRouter();
   const [gouts, setGouts] = useState<Gouts>(() => lireGouts(initiaux));
   const [erreur, setErreur] = useState<string | null>(null);
@@ -273,15 +284,16 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos 
       <div className="ec-ecran-corps">
         <div className="ec-defile ec-gt-defile">
           <div className="ec-gt-q" key="recap">
+            {propositionPubliee}
             <div className="ec-gt-tete">
               <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
                 {TEXTES_GOUTS.titre}
               </h2>
-              {modifiable ? <p className="ec-gt-chapo">{TEXTES_GOUTS.recapModifiable}</p> : null}
+              {modifiable ? <p className="ec-gt-chapo">{TEXTES_GOUTS.recapModifiable}</p> : fige ? <p className="ec-gt-chapo">{TEXTES_GOUTS.recapFige}</p> : null}
             </div>
 
             {vide ? (
-              <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p>
+              (propositionAttente ?? <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p>)
             ) : (
               <>
                 <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.vosReglages}</p>
@@ -331,6 +343,7 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos 
 
                 <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.votreMur}</p>
                 <MurDePages gouts={gouts} photos={photos} onAimer={modifiable ? aimer : undefined} />
+                {propositionAttente}
               </>
             )}
 

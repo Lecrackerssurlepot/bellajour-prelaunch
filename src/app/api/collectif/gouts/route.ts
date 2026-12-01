@@ -19,6 +19,7 @@ import {
 import { collectifOuvert } from "@/lib/collectif/interrupteur";
 import { journaliser } from "@/lib/collectif/journal";
 import { ERREUR_STYLE_ABSENTE, MESSAGE_STYLE_ABSENTE, styleGoutsAbsent } from "@/lib/collectif/migration";
+import { propositionPublieeDansEdition } from "@/lib/collectif/propositionStyleServeur";
 import { lireCorps, refusAcces, refusDroit } from "@/lib/collectif/reponses";
 
 /**
@@ -33,7 +34,9 @@ import { lireCorps, refusAcces, refusDroit } from "@/lib/collectif/reponses";
  *
  * Le responsable SEUL (`dire_gouts`) : l'équipe et l'appareil inconnu reçoivent
  * 403 `lecture_seule`. 409 `style_ferme` tant que l'atelier n'a pas ouvert le
- * Style de CETTE édition (`style_ouvert_le`). Ni l'état de l'édition ni
+ * Style de CETTE édition (`style_ouvert_le`). 409 `gouts_figes` dès qu'une
+ * proposition de style de l'édition est PUBLIÉE (tranche 3, `propositionPubliee`
+ * de `goutsModifiables` ; table absente = rien de publié). Ni l'état de l'édition ni
  * `COLLECTIF_STYLES` n'entrent ici.
  *
  * Sans la migration 20261201 : 503 `migration_style_absente` qui nomme le
@@ -63,6 +66,11 @@ function styleFerme(): NextResponse {
   return NextResponse.json({ error: "style_ferme", message: "Le Style n'est pas ouvert." }, { status: 409 });
 }
 
+/** Une proposition de style est publiée : les goûts sont figés (la phrase de la maquette). */
+function goutsFiges(): NextResponse {
+  return NextResponse.json({ error: "gouts_figes", message: "L'atelier s'en est servi." }, { status: 409 });
+}
+
 export async function POST(request: Request) {
   if (!collectifOuvert()) return new NextResponse(null, { status: 404 });
   if (tropVite(request)) return NextResponse.json({ error: "trop_vite" }, { status: 429 });
@@ -87,6 +95,14 @@ export async function POST(request: Request) {
   const supabase = makeSupabase();
   let ligne: LigneGouts = edition;
   for (let essai = 0; essai < ESSAIS; essai++) {
+    /* Lot 2, tranche 3 : une proposition de style PUBLIÉE dans l'édition fige les goûts
+       (« L'atelier s'en est servi. »). Relu à CHAQUE essai, juste avant l'écriture : une
+       publication arrivée pendant un conflit est vue. Table absente (migration 20261202) :
+       rien n'est publié. Une lecture ratée : 500, jamais « modifiable » par défaut. */
+    const publiee = await propositionPublieeDansEdition(supabase, edition.id);
+    if (publiee.statut === "erreur") return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
+    if (!goutsModifiables({ role: acces.role, styleOuvert: styleOuvertPour(ligne), propositionPubliee: publiee.valeur })) return goutsFiges();
+
     const avant: Gouts = lireGouts(ligne.gouts);
     const apres = appliquerGout(avant, geste);
     if (memesGouts(avant, apres)) return repondre(apres, true, true);

@@ -1,6 +1,8 @@
 /* /edition/[token]/style — le mur des styles (PRD §4.2, maquette Styles).
    `?m=<rang>` ouvre directement le brief d'un magazine (retour depuis la page
-   d'un style). Style ouvert pour l'édition : « Vos goûts » prend la place (01/12). */
+   d'un style). Style ouvert pour l'édition : « Vos goûts » prend la place (01/12).
+   Une proposition de style PUBLIÉE se montre même si le Style est refermé (tranche 3, 01/12) :
+   le client ne doit pas perdre ce que l'atelier lui a remis. */
 
 import { notFound } from 'next/navigation'
 import { briefModifiable } from '@/lib/collectif/brief'
@@ -8,10 +10,13 @@ import { peut } from '@/lib/collectif/droits'
 import { etatEffectif } from '@/lib/collectif/etats'
 import { goutsModifiables, lireGouts, styleOuvertPour } from '@/lib/collectif/gouts'
 import { stylesOuverts } from '@/lib/collectif/interrupteur'
+import { estPubliee } from '@/lib/collectif/propositionStyle'
 import { chargerEspace, chargerMur, chargerVignettesGouts } from '../donnees'
+import { chargerPropositionsStyle, type PropositionsEdition } from '../donneesProposition'
 import EcranGouts from './EcranGouts'
 import Mur from './Mur'
 import Vitrine from './Vitrine'
+import { EncartAttente, VueProposition } from './VueProposition'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -28,15 +33,35 @@ export default async function PageStyle({
   if (acces.statut !== 'ok') notFound()
   const { edition, role } = acces
   /* Le Style est OUVERT pour cette édition (l'atelier l'a ouvert, lot 2) : « Vos goûts ». Avant la
-     migration la clé manque, `styleOuvertPour` dit non, et tout reste comme avant (la vitrine). */
-  if (styleOuvertPour(edition)) {
+     migration la clé manque, `styleOuvertPour` dit non, et tout reste comme avant (la vitrine).
+     La proposition de style (tranche 3) se lit ICI : une lecture ratée LÈVE quand le Style est ouvert (on ne dit pas
+     « l'atelier prépare » sur une lecture ratée) ; Style fermé, elle ne doit pas faire tomber la vitrine d'avant. */
+  const ouvert = styleOuvertPour(edition)
+  let propositions: PropositionsEdition | null = null
+  try {
+    propositions = await chargerPropositionsStyle(edition)
+  } catch (e) {
+    if (ouvert) throw e
+  }
+  const publiees = (propositions?.magazines ?? []).filter((m) => estPubliee(m.etat) && m.proposition)
+  if (ouvert || publiees.length > 0) {
     const photos = await chargerVignettesGouts(edition.id)
+    const magazines = propositions?.magazines ?? []
+    const plusieurs = magazines.length > 1
+    const enAttente = magazines.filter((m) => !estPubliee(m.etat))
     return (
       <EcranGouts
         token={token}
         gouts={lireGouts(edition.gouts)}
-        modifiable={goutsModifiables({ role, styleOuvert: true }) && !acces.appareilInconnu}
+        modifiable={goutsModifiables({ role, styleOuvert: ouvert, propositionPubliee: propositions?.publieeDansEdition ?? false }) && !acces.appareilInconnu}
         photos={photos}
+        fige={propositions?.publieeDansEdition ?? false}
+        propositionPubliee={
+          publiees.length ? publiees.map((m) => <VueProposition key={m.magazine_id} magazine={m} avecNom={plusieurs} />) : null
+        }
+        propositionAttente={
+          ouvert && enAttente.length ? enAttente.map((m) => <EncartAttente key={m.magazine_id} nom={plusieurs ? m.nom : undefined} />) : null
+        }
       />
     )
   }

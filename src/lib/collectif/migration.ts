@@ -253,3 +253,27 @@ export function styleGoutsAbsent(e: { code?: string | null; message?: string | n
   const m = e.message ?? "";
   return COLONNES_STYLE_GOUTS.some((c) => new RegExp(`(^|[^a-z_])${c}([^a-z_]|$)`).test(m));
 }
+
+/* ─────────────────── la proposition de style (lot 2, tranche 3, 01/12) ─────────────────── */
+
+/**
+ * Une table NEUVE, `collectif_propositions_style`. ÉCRITE le 01/12, PAS appliquée.
+ * Sans elle : toute LECTURE rend « pas de proposition » (à préparer, rien de
+ * publié, les goûts restent modifiables) ; toute ÉCRITURE (enregistrer,
+ * publier, remettre en brouillon) répond 503 `migration_proposition_style_absente`
+ * qui nomme le fichier. Aucun repli d'écriture : il n'y a nulle part où l'écrire.
+ */
+export const MIGRATION_PROPOSITION_STYLE = "supabase/migrations/20261202_collectif_propositions_style.sql";
+export const TABLE_PROPOSITION_STYLE = "collectif_propositions_style";
+export const ERREUR_PROPOSITION_STYLE_ABSENTE = "migration_proposition_style_absente";
+export const MESSAGE_PROPOSITION_STYLE_ABSENTE =
+  "La mise à jour de la base pour la proposition de style n'est pas encore appliquée (20261202_collectif_propositions_style.sql) : rien n'a été enregistré.";
+
+/**
+ * Cette erreur dit-elle que la table manque ? PGRST205 (PostgREST) ou 42P01
+ * (PostgreSQL) qui NOMME la table. Une autre table absente ne compte pas : sa
+ * migration a sa propre phrase.
+ */
+export function propositionStyleAbsente(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  return Boolean(e && tableAbsente(e.code) && (e.message ?? "").includes(TABLE_PROPOSITION_STYLE));
+}

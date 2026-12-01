@@ -70,6 +70,13 @@ export const DROITS = {
    * le Style d'une édition par la route admin de l'édition (auth admin, pas un droit de token).
    */
   dire_gouts: ["responsable"],
+  /**
+   * Lot 2, tranche 3 (01/12) : la proposition de style d'un magazine (propositionStyle.ts).
+   * PUBLIER (et remettre en brouillon) : l'atelier seul, par la route admin (son cookie), jamais
+   * par un token. VALIDER : le responsable, tranche 4 ; aucune route ne le demande encore.
+   */
+  publier_proposition_style: ["atelier"],
+  valider_proposition_style: ["responsable"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Action = keyof typeof DROITS;

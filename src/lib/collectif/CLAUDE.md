@@ -1394,7 +1394,7 @@ Migration `20261201_collectif_style_gouts.sql` (appliquée le 01/12, vérifiée 
   avec fuseau ; `null`, illisible ou colonne absente = fermé. Il ne touche ni l'état (`etats.ts`), ni `COLLECTIF_STYLES`,
   ni le mur des styles ; fermer garde les goûts en base, figés.
 - **`dire_gouts`** : le responsable SEUL (jamais l'équipe, le participant, ni l'atelier par un token). `goutsModifiables`
-  = Style ouvert ET ce droit ET pas de proposition publiée (`propositionPubliee`, que personne ne pose encore).
+  = Style ouvert ET ce droit ET pas de proposition publiée (`propositionPubliee`, posé par la route des goûts depuis la tranche 3).
 - **`POST /api/collectif/gouts`** `{ token, geste }` : frein, porte, geste lu AVANT `accesPourEcrire` (un geste illisible
   ne prend pas la place), `peut(acces.role, "dire_gouts")`, 409 `style_ferme`, puis UNE écriture conditionnée par
   `gouts_maj_le` (trois cœurs touchés d'affilée ne s'écrasent pas : conflit = relire et rejouer, trois essais). ⚠️ Sans la
@@ -1407,3 +1407,57 @@ Migration `20261201_collectif_style_gouts.sql` (appliquée le 01/12, vérifiée 
   `listerEditions` et `chargerBatAtelier` nomment leurs colonnes : n'y ajouter les trois qu'avec un second select de repli.
 - Recouvrement assumé : le duel `texte` (« Avec ou sans texte ? ») et la question 8 (« Quelle place pour le texte ? »)
   disent presque la même chose ; la maquette pose les deux, on garde les deux.
+
+## La proposition de style (lot 2, tranche 3, 01/12)
+
+Source : la maquette du 24/11 (`#v-proposition`, `NU`, `TY`, `PARTS`, `DENS`, la carte « Proposition de style » de la fiche).
+Migration `20261202_collectif_propositions_style.sql` (état dans ETAT-PRODUCTION.md). Le SOCLE seulement : la lecture et la
+validation par le client (note, « Autre style », valider, livre 3D) sont la tranche 4-5.
+- **`propositionStyle.ts`** (pur, importable navigateur) — LA règle et LES mots (`TEXTES_PROPOSITION`, recopiés de la maquette ;
+  ceux qui n'y sont pas sont marqués « hors maquette »). Une proposition PAR MAGAZINE : jusqu'à trois ambiances (une montrée en
+  premier, `premiere`), un titre (22 caractères, `maxlength` de la maquette), jusqu'à trois couvertures (des PHOTOS de l'édition,
+  jamais une illustration), un déroulé de temps `{ cle, nom, repere, pages, densite, phrase, photos }`.
+- **Une ambiance = des RÉFÉRENCES, jamais une couleur ni une police** : `palette: { style_id, cle }` (une palette de
+  `collectif_styles.palettes`) et `typo: { style_id }` (les deux noms et l'échantillon EN IMAGE d'un style). La maquette calculait
+  ses couleurs et servait trois polices : écarté. Les couleurs d'un temps se DÉRIVENT de la palette (`couleursDuTemps`), jamais
+  stockées. Aucune date, aucun délai : « Elle arrive le 12 juin » et la validation tacite de la maquette ne sont PAS repris ; le
+  repère d'un temps (« Jour 1 ») est un texte facultatif tapé par l'atelier.
+- **Le jsonb ne se croit jamais** : `lireProposition` (tolérant, pour relire la base : clés inconnues, `__proto__`, bornes, clés
+  d'ambiance et de temps uniques) ; `lireSaisieProposition` (strict, pour la saisie : rien ne s'écarte en silence, 422 avec la
+  liste). `referencesInvalides` : une palette ou des typographies disparues, une photo qui n'est pas de CETTE édition (arrivée,
+  hors corbeille) ou « à ne pas publier » ; vérifié par le serveur dès le brouillon.
+- **L'état se DÉRIVE des dates** (`etatProposition`) : aucune ligne = `a_preparer`, `publiee_le` vide = `brouillon`, `publiee`,
+  `validee`. Ni `etats.ts`, ni les `check` de l'édition, ni `prochaine.ts` ne bougent.
+- **Publier** (`manquesPourPublier`) : au moins une ambiance, chacune nommée avec palette et typographies ; un titre ; une
+  couverture ; un déroulé d'au moins un temps, chacun nommé avec ses pages. La phrase, le repère, les photos d'un temps sont
+  facultatifs ; un total de pages différent de la pagination prévue est une REMARQUE (`remarquesProposition`), pas un refus.
+  Seulement la collecte CLOSE (`momentDePublier` : état EFFECTIF `composition` ; la maquette : « À publier après la collecte. »),
+  édition non archivée. Une proposition publiée ne se modifie pas (« Remettre en brouillon » d'abord) ; une validée ne se retire
+  pas. **Aucun mail** : publier est un geste de l'atelier, en deux temps à l'écran (`verifier: true` puis le geste).
+- **Droits** : `publier_proposition_style` (l'atelier, par la route admin et son cookie) ; `valider_proposition_style` (le
+  responsable, tranche 4, aucune route ne le demande encore).
+- **`GET | POST /api/admin/collectif/editions/[id]/proposition-style`** : actions `enregistrer` (création si `version: null`),
+  `publier` (`verifier: true` = ce qui manque, rien d'écrit), `depublier`. Chaque écriture conditionnée par `version` (verrou
+  optimiste ; un entier plutôt que `maj_le`, dont l'égalité se joue mal en filtre). Journal : `proposition_style_commencee` (la
+  création seulement), `proposition_style_publiee`, `proposition_style_depubliee`. Sans la table : 503
+  `migration_proposition_style_absente` à l'écriture, `absente: true` à la lecture.
+- **Les goûts se FIGENT** dès qu'une proposition de l'édition est publiée (`propositionPublieeDansEdition` → `propositionPubliee`
+  de `goutsModifiables`) : `POST /api/collectif/gouts` répond 409 `gouts_figes` ; une lecture ratée = 500, jamais « modifiable »
+  par défaut ; la table absente = rien de publié.
+- **Le client** (`src/app/edition/[token]/donneesProposition.ts`, `chargerPropositionsStyle`) : l'état de chaque magazine, et le
+  contenu SEULEMENT publié (`vueClient` : ni brouillon, ni nom de l'atelier, ni version), styles résolus (palette, typos,
+  échantillon signé), photos signées en vignette et version moyenne (jamais l'original), une photo devenue « à ne pas publier »
+  écartée. Table absente = « pas de proposition » ; une autre erreur LÈVE, comme le reste de `donnees.ts`.
+- **La bande de la fiche** : `etapesEdition` reste à cinq étapes (une épreuve du harnais la tient). `etapesAvecProposition`
+  l'ENROBE (« Proposition de style » entre la collecte et la composition), seulement si `editionAvecProposition` (Style ouvert ou
+  une proposition existante) : les éditions d'avant gardent leur bande. Idem `prochaineProposition` devant `prochaineEtape`.
+- **Un magazine qui porte une proposition (brouillon, publiée, validée) n'est pas vide** : `on delete cascade` la supprimerait.
+  `magazineVide(m, nbTours, avecProposition)` (3e argument, `false` par défaut = la règle d'avant), `MagazineActuel.proposition`
+  et `MagazineRetirable.proposition` : `planMagazines` refuse (409, « porte une proposition de style »), `retraitMagazine` grise la
+  poubelle (`RAISON_MAGAZINE_PROPOSITION`). Le PATCH de l'édition lit `magazinesAvecProposition` avant le plan, puis la RELIT
+  juste avant le DELETE (une jointure ne se filtre pas dans un DELETE ; la course restante est de quelques millisecondes).
+  Table absente : aucun magazine n'en porte, rien ne change. ⚠️ La fiche (`admin/collectif/donnees.ts`) appelle encore
+  `magazineVide(m, t.total)` : à lui passer le 3e argument pour que la poubelle le dise avant le clic.
+- **La route des goûts relit la publication à CHAQUE essai** de sa boucle, juste avant l'écriture.
+- **« Rouvrir la collecte » est refusé** sous une proposition publiée (« la remettre en brouillon d'abord ») ou validée
+  (`refusRouvrirCollecte`, pur), par la route du geste dès le premier clic ; `gestes.ts` et la machine à états ne bougent pas.

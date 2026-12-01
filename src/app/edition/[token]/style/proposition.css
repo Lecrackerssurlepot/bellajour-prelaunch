@@ -1,0 +1,210 @@
+/* La proposition de style côté client (lot 2, tranche 3, 01/12) : l'encart « L'atelier prépare votre
+   proposition » et la lecture sobre de ce qui est publié (VueProposition.tsx). Aucun geste.
+   Tout sous `.ec-espace .ec-pr*` ; jetons de l'espace seulement (jour et nuit), aucune couleur écrite
+   ici : les quatre couleurs d'une palette viennent des DONNÉES et se posent en style en ligne.
+   Chargée APRÈS `gouts.css` (importée par le composant, lui-même importé par l'écran) : les classes
+   `ec-gt-*` réutilisées (étiquette, titre, chapo) gardent leurs règles. */
+
+.ec-espace .ec-pr {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+  min-width: 0;
+  padding: var(--m-espace-5);
+  border: 1px solid var(--ec-carte-bord);
+  border-radius: var(--ec-r-carte);
+  background: var(--ec-carte);
+  box-shadow: var(--ec-ombre-carte);
+}
+.ec-espace .ec-pr--attente {
+  gap: var(--m-espace-2);
+}
+/* (0,2,0) contre `.bj-atelier h2`. */
+.ec-espace .ec-pr-attente-titre {
+  margin: 0;
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(22px, 2.4vw, 28px);
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--ec-titre);
+}
+.ec-espace .ec-pr-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2) var(--m-espace-3);
+}
+.ec-espace .ec-pr-tete .ec-gt-eti {
+  min-width: 0;
+}
+.ec-espace .ec-pr-etat {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 var(--m-espace-3);
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-creux);
+  color: var(--ec-muted);
+  font-size: var(--m-taille-etiquette);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ec-espace .ec-pr-etat--ok {
+  background: var(--ec-ok-soft);
+  color: var(--ec-ok);
+}
+.ec-espace .ec-pr-titre {
+  overflow-wrap: anywhere;
+}
+
+/* L'ambiance montrée en premier, et les couvertures candidates. */
+.ec-espace .ec-pr-haut {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--m-espace-5);
+  align-items: start;
+}
+.ec-espace .ec-pr-ambiance {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--m-espace-2);
+  min-width: 0;
+}
+.ec-espace .ec-pr-ambiance-nom {
+  font-size: var(--m-taille-base);
+  font-weight: 600;
+  color: var(--ec-text);
+}
+.ec-espace .ec-pr-palette {
+  display: flex;
+  width: 100%;
+  max-width: 280px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: var(--m-rayon-champ);
+  box-shadow: inset 0 0 0 1px var(--ec-line);
+}
+.ec-espace .ec-pr-palette > span {
+  flex: 1;
+}
+.ec-espace .ec-pr-echantillon {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  padding: var(--m-espace-2);
+  box-sizing: border-box;
+  border-radius: var(--m-rayon-champ);
+  background: var(--ec-page);
+}
+.ec-espace .ec-pr-aa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-1);
+  padding: var(--m-espace-3);
+  border-radius: var(--m-rayon-champ);
+  background: var(--ec-page);
+  color: var(--ec-encre);
+}
+.ec-espace .ec-pr-aa b {
+  font-family: var(--m-police-titre-famille);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 0.9;
+}
+.ec-espace .ec-pr-aa span {
+  font-size: var(--m-taille-etiquette);
+  color: var(--ec-muted);
+}
+.ec-espace .ec-pr-couvs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-couvs li {
+  min-width: 0;
+}
+.ec-espace .ec-pr-couv {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--m-rayon-image);
+  background: var(--ec-creux);
+  box-shadow: var(--ec-ombre-couv);
+}
+
+/* Le déroulé : une liste, un temps par ligne. */
+.ec-espace .ec-pr-deroule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-deroule .ec-gt-eti {
+  margin: 0;
+}
+.ec-espace .ec-pr-temps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-pr-un {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--m-espace-3);
+  min-width: 0;
+  padding-top: var(--m-espace-3);
+  border-top: 1px solid var(--ec-line);
+}
+.ec-espace .ec-pr-points {
+  flex: none;
+  display: flex;
+  margin-top: 4px;
+}
+.ec-espace .ec-pr-points > span {
+  width: 14px;
+  height: 14px;
+  margin-left: -4px;
+  border-radius: var(--m-rayon-rond);
+  box-shadow: 0 0 0 2px var(--ec-carte-pleine);
+}
+.ec-espace .ec-pr-points > span:first-child {
+  margin-left: 0;
+}
+.ec-espace .ec-pr-un-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ec-espace .ec-pr-un-texte strong {
+  font-weight: 600;
+  color: var(--ec-text);
+}
+.ec-espace .ec-pr-phrase {
+  font-size: var(--m-taille-petit);
+  line-height: 1.45;
+  color: var(--ec-text);
+}
+
+@media (max-width: 700px) {
+  .ec-espace .ec-pr {
+    padding: var(--m-espace-4);
+  }
+  .ec-espace .ec-pr-haut {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--m-espace-4);
+  }
+  .ec-espace .ec-pr-couvs {
+    gap: var(--m-espace-2);
+  }
+}

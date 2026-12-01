@@ -17,6 +17,15 @@ import { libelleCreneau } from "@/lib/collectif/creneaux";
 import { MIGRATION_COLLECTIF, MIGRATION_RDV } from "@/lib/collectif/migration";
 import { clesAgendaPret, lireInterlocuteurs, lireRendezVous } from "@/lib/collectif/rendezvous";
 import { etapesEdition, prochaineEtape } from "@/lib/collectif/prochaine";
+import {
+  detailEtapeProposition,
+  editionAvecProposition,
+  etapesAvecProposition,
+  etatProposition,
+  prochaineProposition,
+  type EtatProposition,
+} from "@/lib/collectif/propositionStyle";
+import { lirePropositions } from "@/lib/collectif/propositionStyleServeur";
 import { plafondLienMax } from "@/lib/collectif/plafonds";
 import { quandRdv } from "@/lib/collectif/boite";
 import { PARTS_TEXTE } from "@/lib/collectif/brief";
@@ -37,6 +46,7 @@ import PanneauDocuments from "./PanneauDocuments";
 import PanneauGestes from "./PanneauGestes";
 import PanneauMessages from "./PanneauMessages";
 import PanneauRendezVous from "./PanneauRendezVous";
+import PropositionsStyle from "./PropositionsStyle";
 import PanneauLiens from "./PanneauLiens";
 import PanneauProvenances from "./PanneauProvenances";
 import LienResponsable from "./LienResponsable";
@@ -139,7 +149,14 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
   const h = await headers();
   const origine = origineDepuis(h.get("x-forwarded-host") ?? h.get("host"), h.get("x-forwarded-proto"));
   const liens = liensEdition(origine, e);
-  const prochaine = prochaineEtape(etat, e.cloture_le);
+  /* Lot 2, tranche 3 : la proposition de style de chaque magazine, seulement pour sa PLACE dans la bande des étapes et dans
+     « Prochaine étape ». Une lecture qui échoue ou une table absente = « rien commencé » : la fiche tient, la carte du
+     panneau Magazines dit elle-même ce qui ne va pas. Une édition sans Style ouvert ni proposition garde sa bande d'avant. */
+  const lueProps = await lirePropositions(makeSupabase(), e.id);
+  const parMagazineProp = new Map((lueProps.statut === "ok" ? lueProps.valeur : []).map((l) => [l.magazine_id, l]));
+  const etatsProposition: EtatProposition[] = magazines.map((m) => etatProposition(parMagazineProp.get(m.id) ?? null));
+  const avecProposition = editionAvecProposition(styleOuvertPour(e), etatsProposition);
+  const prochaine = (avecProposition ? prochaineProposition(etat, etatsProposition) : null) ?? prochaineEtape(etat, e.cloture_le);
   /* L'état de la collecte, en tête de la fiche (21/10, retour de Mathias) : ouverte jusqu'au …, ou terminée le … par …, avec « Rouvrir » dans le bloc. */
   const collecteBloc = blocCollecte({ etat, clotureLe: e.cloture_le, archivee: Boolean(e.archive_le), geste: lu.fiche.gesteCollecte });
 
@@ -198,6 +215,7 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
     composition: `${briefs} sur ${magazines.length} brief${magazines.length > 1 ? "s" : ""} validé${briefs > 1 ? "s" : ""}`,
     bat: batValides ? `${batValides} sur ${magazines.length} validé${batValides > 1 ? "s" : ""}` : tours ? `${tours} tour${tours > 1 ? "s" : ""} publié${tours > 1 ? "s" : ""}` : "après la composition",
     impression: e.tirage ? `${e.tirage} exemplaires` : "tirage à fixer",
+    proposition: detailEtapeProposition(etat, etatsProposition),
     livraison: e.livraison?.livree_le
       ? `livrée le ${formaterJourParis(e.livraison.livree_le)}`
       : e.livraison?.expediee_le
@@ -239,10 +257,11 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
   const pluriel = (n: number, mot: string) => `${n.toLocaleString("fr-FR")} ${mot}${n > 1 ? "s" : ""}`;
   const couverturesAimees = (n: number) => (n === 0 ? "aucune couverture aimée" : `${n} couverture${n > 1 ? "s" : ""} aimée${n > 1 ? "s" : ""}`);
 
+  const etapesDeLaBande = avecProposition ? etapesAvecProposition(etapesEdition(etat), etat, etatsProposition) : etapesEdition(etat);
   const apercu = (
     <>
-      <ol className="eca-etapes">
-        {etapesEdition(etat).map((et, i) => (
+      <ol className={avecProposition ? "eca-etapes eca-etapes--six" : "eca-etapes"}>
+        {etapesDeLaBande.map((et, i) => (
           <li key={et.cle} className={`eca-etape eca-etape--${et.statut}`}>
             <span className="eca-etape-signe" aria-hidden="true">
               {et.statut === "fait" ? COCHE : i + 1}
@@ -501,6 +520,8 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
                 {e.gouts_maj_le ? ` · dernier geste le ${formaterInstantParis(e.gouts_maj_le)}` : ""}
               </span>
             </section>
+              {/* Lot 2 (01/12), tranche 3 : la proposition de style, une carte par magazine, que l'atelier prépare et publie. */}
+              <PropositionsStyle id={e.id} paginationPrevue={e.pagination_prevue ?? null} />
               {magazines.map((m) => {
                 const p = pastilleMag(m);
                 const couverture = m.brief.aimees.find((a) => a.url)?.url ?? null;

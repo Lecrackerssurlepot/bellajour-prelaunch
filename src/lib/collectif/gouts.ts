@@ -361,8 +361,9 @@ export type ContexteGouts = {
   styleOuvert: boolean;
   /**
    * La proposition de style publiée fige les goûts (« L'atelier s'en est
-   * servi. »). La proposition n'existe pas encore dans le code : aucun appelant
-   * ne le pose dans la tranche 1, et rien ne le devine.
+   * servi. »). Tranche 3 (01/12) : `POST /api/collectif/gouts` le pose
+   * (`propositionPublieeDansEdition`, propositionStyleServeur.ts) ; la page Style
+   * le lit dans `chargerPropositionsStyle(...).publieeDansEdition`.
    */
   propositionPubliee?: boolean;
 };

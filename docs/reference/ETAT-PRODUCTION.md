@@ -10,6 +10,22 @@ Un fait sans date ne vaut rien — chaque ligne porte la sienne.
 
 ---
 
+## 01/12/2026 — Édition collective, lot 2 tranche 3 (la proposition de style) : le SOCLE sur branche, migration APPLIQUÉE le 01/12 avec l'accord de Mathias, vérifiée en SQL (14 colonnes, RLS, 0 ligne)
+
+- Branche `feat/espace-responsable-lot-2` (worktree `bellajour-espace-lot1`), rien de committé ni poussé à cette date. Le socle
+  seulement : module pur `src/lib/collectif/propositionStyle.ts`, lectures serveur `propositionStyleServeur.ts`, droits
+  `publier_proposition_style` (atelier) et `valider_proposition_style` (responsable, tranche 4, inutilisé), route
+  `GET | POST /api/admin/collectif/editions/[id]/proposition-style` (enregistrer, publier, remettre en brouillon), lecture du
+  client `src/app/edition/[token]/donneesProposition.ts`, gel des goûts (`POST /api/collectif/gouts` : 409 `gouts_figes`),
+  phrases du journal, harnais (section « 01/12 : la proposition de style », 57 épreuves). **Aucun écran**, aucun mail.
+- **`supabase/migrations/20261202_collectif_propositions_style.sql` : APPLIQUÉE le 01/12 avec l'accord de Mathias, vérifiée en SQL (14 colonnes, RLS, 0 ligne).** Une table neuve
+  `collectif_propositions_style` (une ligne par magazine, RLS fermée), rien d'autre ne bouge. Sans elle : toute lecture dit
+  « pas de proposition » (rien de publié, goûts modifiables), toute écriture répond 503 `migration_proposition_style_absente`.
+  Après l'avoir appliquée : les requêtes de vérification sont en tête du fichier, puis un brouillon enregistré et publié sur une
+  édition d'ESSAI doit arriver en base (version qui monte, `publiee_le` posé) avec ses lignes `proposition_style_*` au journal.
+- La machine à états de l'édition ne bouge pas : l'état de la proposition est dérivé de ses dates. Un magazine qui porte une
+  proposition ne se retire plus en réglages ; « Rouvrir la collecte » est refusé sous une proposition publiée ou validée.
+
 ## 01/12/2026 — Édition collective, lot 2 tranche 1 (le Style par édition, « Vos goûts ») : le SOCLE sur branche, migration APPLIQUÉE le 01/12 (vérifiée en SQL)
 
 - Branche `feat/espace-responsable-lot-2` (worktree `bellajour-espace-lot1`), rien de committé ni poussé à cette date. Le socle

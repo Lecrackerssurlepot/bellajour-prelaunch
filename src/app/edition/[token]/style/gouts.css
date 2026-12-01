@@ -16,7 +16,10 @@
 
 .ec-espace .ec-gt-defile {
   flex: 1;
-  padding-bottom: var(--m-espace-2);
+  /* Pas de marge basse ici (01/12, mur de pages) : un `position: sticky; bottom: 0` s'arrête au bord INTÉRIEUR du
+     padding du conteneur qui défile, et la bande qui restait dessous laissait voir les pages passer sous le pied.
+     Le respir du bas est celui du pied lui-même. */
+  padding-bottom: 0;
 }
 .ec-espace .ec-gt-q {
   max-width: 980px;
@@ -328,6 +331,10 @@
   gap: var(--m-espace-3);
   padding: var(--m-espace-3) 0 calc(var(--m-espace-3) + env(safe-area-inset-bottom, 0px));
   background: var(--ec-bg);
+  /* Le fond se prolonge sous le pied (opaque, jusqu'au bas du conteneur) : quelle que soit la marge basse du parent
+     (le corps de l'écran en pose une, `padding-bottom` d'un téléphone), rien ne paraît dessous. Le débordement d'une
+     ombre n'agrandit jamais la zone qui défile. */
+  box-shadow: 0 var(--m-espace-6) 0 0 var(--ec-bg);
 }
 .ec-espace .ec-gt-pied .ec-bouton {
   flex: none;
@@ -336,6 +343,7 @@
   position: static;
   justify-content: flex-end;
   padding-bottom: var(--m-espace-2);
+  box-shadow: none;
 }
 .ec-espace .ec-gt-confirme {
   display: flex;

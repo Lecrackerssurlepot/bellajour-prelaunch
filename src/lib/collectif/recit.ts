@@ -117,6 +117,20 @@ export function phraseEvenement(type: string, payload: Record<string, unknown>):
       return "Goûts modifiés par le client.";
     case "gouts_recommences":
       return "Goûts recommencés par le client.";
+    /* Lot 2, tranche 3 (01/12) : la proposition de style d'un magazine (propositionStyle.ts). */
+    case "proposition_style_commencee": {
+      const mag = typeof payload.nom === "string" && payload.nom ? ` (« ${payload.nom} »)` : "";
+      return `Proposition de style commencée${mag}, par ${par}.`;
+    }
+    case "proposition_style_publiee": {
+      /* La maquette : « Proposition de style publiée. » ; le magazine et qui, en plus. */
+      const mag = typeof payload.nom === "string" && payload.nom ? ` (« ${payload.nom} »)` : "";
+      return `Proposition de style publiée${mag}, par ${par}.`;
+    }
+    case "proposition_style_depubliee": {
+      const mag = typeof payload.nom === "string" && payload.nom ? ` (« ${payload.nom} »)` : "";
+      return `Proposition de style remise en brouillon${mag}, par ${par}.`;
+    }
     case "brief_style_choisi":
       return `Magazine ${String(payload.magazine)} : style ${String(payload.style ?? "")} choisi par le client.`;
     case "brief_valide":

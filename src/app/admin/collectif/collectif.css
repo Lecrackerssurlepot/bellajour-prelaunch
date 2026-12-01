@@ -1674,6 +1674,13 @@
   padding: 0;
   list-style: none;
 }
+/* Six étapes quand l'édition fait la proposition de style (lot 2, 01/12) : au-dessus de 1080 px, six colonnes ; en dessous, les
+   trois puis deux colonnes des règles de largeur suivent (3 et 2 rangées pleines). (0,3,0) pour passer devant `.eca-etapes`. */
+@media (min-width: 1081px) {
+  .eca-root .eca-etapes.eca-etapes--six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
 .eca-root .eca-etape {
   display: flex;
   align-items: center;

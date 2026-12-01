@@ -7,6 +7,7 @@ import { collectifOuvert } from "@/lib/collectif/interrupteur";
 import { journaliser } from "@/lib/collectif/journal";
 import { colonneAbsente, ERREUR_MIGRATION_ABSENTE, ERREUR_PERSONNES_ABSENTE, ERREUR_STYLE_ABSENTE, MESSAGE_PERSONNES_ABSENTE, MESSAGE_STYLE_ABSENTE, personnesAbsentes, styleGoutsAbsent, tableAbsente } from "@/lib/collectif/migration";
 import { styleOuvertPour } from "@/lib/collectif/gouts";
+import { magazinesAvecProposition } from "@/lib/collectif/propositionStyleServeur";
 import type { BriefLigne } from "@/lib/collectif/brief";
 import { lireSaisieEdition, magazineVide, planMagazines, resserrerRangs, type MagazineActuel } from "@/lib/collectif/saisie";
 import type { ReglagesPlafond } from "@/lib/collectif/plafonds";
@@ -96,6 +97,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       ? await supabase.from("collectif_tours").select("magazine_id").in("magazine_id", ids)
       : { data: [], error: null };
     if (tours.error) return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
+    /* Lot 2, tranche 3 : un magazine qui porte une proposition de style n'est pas vide (la cascade
+       la supprimerait). Table absente (migration 20261202) : aucune, la règle d'avant. */
+    const avecProposition = await magazinesAvecProposition(supabase, id);
+    if (avecProposition.statut === "erreur") return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
     const nbTours = new Map<string, number>();
     for (const t of (tours.data ?? []) as { magazine_id: string }[]) nbTours.set(t.magazine_id, (nbTours.get(t.magazine_id) ?? 0) + 1);
     actuels = (mags.data ?? []).map((m) => ({
@@ -103,6 +108,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       rang: m.rang as number,
       nom: m.nom as string,
       vide: magazineVide(m, nbTours.get(m.id as string) ?? 0),
+      /* `planMagazines` refuse de retirer un magazine qui porte une proposition (même règle que `magazineVide(…, true)`). */
+      proposition: avecProposition.valeur.has(m.id as string),
     }));
     plan = planMagazines(actuels, saisie.magazines);
     if (!plan.ok) {
@@ -130,36 +137,46 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   let restes: MagazineActuel[] = [];
+  /* Les magazines qui portent une proposition, relus juste avant le retrait (tranche 3). */
+  let proposesAuRetrait = new Set<string>();
   if (plan?.ok && (plan.renommer.length || plan.renumeroter.length || plan.ajouter.length || plan.retirer.length)) {
     for (const r of plan.renommer) {
       const { error } = await supabase.from("collectif_magazines").update({ nom: r.nom }).eq("id", r.id).eq("edition_id", id);
       if (error) return NextResponse.json({ error: "ecriture_impossible" }, { status: 500 });
     }
 
-    const retirer = plan.retirer;
+    const retirerDemandes = plan.retirer;
     let renumeroter = plan.renumeroter;
     let ajouter = plan.ajouter;
     const partis: MagazineActuel[] = [];
-    if (retirer.length) {
+    if (retirerDemandes.length) {
       /* Seulement des magazines VIDES (planMagazines). La requête le redit : si le
          client a commencé ou validé le brief depuis la lecture, la ligne reste.
          (Un tour, que seul l'atelier crée, ne se garde pas ici : la suppression
-         l'emporterait en cascade.) */
-      const { data, error } = await supabase
-        .from("collectif_magazines")
-        .delete()
-        .in("id", retirer)
-        .eq("edition_id", id)
-        .is("brief_valide_le", null)
-        .is("bat_valide_le", null)
-        .is("style_id", null)
-        .is("palette_cle", null)
-        .is("texte", null)
-        .select("id");
+         l'emporterait en cascade.) Lot 2, tranche 3 : une proposition de style créée
+         depuis la lecture se RELIT juste avant (une jointure ne se filtre pas dans un
+         DELETE) ; son magazine reste, et la réponse le dit (409 plus bas). */
+      const relue = await magazinesAvecProposition(supabase, id);
+      if (relue.statut === "erreur") return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
+      proposesAuRetrait = relue.valeur;
+      const retirer = retirerDemandes.filter((m) => !relue.valeur.has(m));
+      const { data, error } = retirer.length
+        ? await supabase
+            .from("collectif_magazines")
+            .delete()
+            .in("id", retirer)
+            .eq("edition_id", id)
+            .is("brief_valide_le", null)
+            .is("bat_valide_le", null)
+            .is("style_id", null)
+            .is("palette_cle", null)
+            .is("texte", null)
+            .select("id")
+        : { data: [], error: null };
       if (error) return NextResponse.json({ error: "ecriture_impossible" }, { status: 500 });
       const supprimes = new Set(((data ?? []) as { id: string }[]).map((d) => d.id));
       partis.push(...actuels.filter((m) => supprimes.has(m.id)));
-      restes = actuels.filter((m) => retirer.includes(m.id) && !supprimes.has(m.id));
+      restes = actuels.filter((m) => retirerDemandes.includes(m.id) && !supprimes.has(m.id));
       if (restes.length) {
         /* La course : on resserre ce qui est VRAIMENT resté, sans collision. */
         const restants = actuels.filter((m) => !supprimes.has(m.id));
@@ -210,7 +227,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       {
         error: "magazine_commence",
         partiel: true,
-        erreurs: [{ champ: "magazines", message: `« ${restes[0].nom} » : le client vient de commencer ce magazine, il n'a pas été retiré.` }],
+        erreurs: [
+          {
+            champ: "magazines",
+            message: proposesAuRetrait.has(restes[0].id)
+              ? `« ${restes[0].nom} » porte une proposition de style, il n'a pas été retiré.`
+              : `« ${restes[0].nom} » : le client vient de commencer ce magazine, il n'a pas été retiré.`,
+          },
+        ],
         magazines,
         journal: journalOk,
       },

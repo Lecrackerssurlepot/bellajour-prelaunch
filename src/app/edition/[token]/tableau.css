@@ -1008,7 +1008,8 @@
 }
 
 /* ── « Vos goûts » à la place de l'encart Style (lot 2, 01/12) : l'état, deux pages d'aperçu, la jauge, UN bouton ── */
-.ec-espace .ec-tdb-gouts {
+.ec-espace .ec-tdb-gouts,
+.ec-espace .ec-tdb-prop {
   justify-content: flex-start;
 }
 .ec-espace .ec-tdb-gouts-apercu {
@@ -1022,17 +1023,43 @@
 .ec-espace .ec-tdb-gouts .ec-gt-prog {
   margin-top: auto;
 }
+/* ── La proposition de style (lot 2, tranche 3, 01/12) : la même carte, la phrase du module, au plus UN bouton. La couverture,
+   quand l'atelier a publié, se montre en petit ; sans bouton (« L'atelier prépare… »), rien d'autre. ── */
+.ec-espace .ec-tdb-prop .ec-texte {
+  margin: 0;
+}
+.ec-espace .ec-tdb-prop-apercu {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.ec-espace .ec-tdb-prop-apercu img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--m-rayon-image);
+  box-shadow: var(--ec-ombre-couv);
+}
+.ec-espace .ec-tdb-prop .ec-bouton--plein {
+  margin-top: auto;
+}
 @media (max-width: 1100px) {
   /* Une colonne : rien à y faire de plus que le bouton, la carte se réduit comme celle de « Bientôt ». */
-  .ec-espace .ec-tdb-grille > .ec-tdb-gouts {
+  .ec-espace .ec-tdb-grille > .ec-tdb-gouts,
+  .ec-espace .ec-tdb-grille > .ec-tdb-prop {
     order: 3;
     gap: var(--m-espace-3);
     padding: var(--m-espace-4) var(--m-espace-5);
   }
-  .ec-espace .ec-tdb-gouts .ec-bouton--plein {
+  .ec-espace .ec-tdb-gouts .ec-bouton--plein,
+  .ec-espace .ec-tdb-prop .ec-bouton--plein {
     min-height: var(--m-cible-mini);
   }
-  .ec-espace .ec-tdb-gouts-apercu {
+  .ec-espace .ec-tdb-gouts-apercu,
+  .ec-espace .ec-tdb-prop-apercu {
     display: none;
   }
 }

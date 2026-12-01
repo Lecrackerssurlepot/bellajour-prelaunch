@@ -28,6 +28,7 @@ import { joursAvant, parler, phraseJours } from '@/lib/collectif/espace'
 import { LIBELLE_ETAT_EDITION, collecteOuverte, etatEffectif } from '@/lib/collectif/etats'
 import { TEXTES_GOUTS, TOTAL_QUESTIONS, avancementGouts, boutonGouts, goutsModifiables, lireGouts, phraseAvancement, styleOuvertPour } from '@/lib/collectif/gouts'
 import { stylesOuverts } from '@/lib/collectif/interrupteur'
+import { TEXTES_PROPOSITION, encartClient, estPubliee, type EtatProposition } from '@/lib/collectif/propositionStyle'
 import { origineDepuis } from '@/lib/collectif/liens'
 import { plafondLienMax } from '@/lib/collectif/plafonds'
 import { phrasePhotosEffacees } from '@/lib/collectif/retention'
@@ -36,6 +37,7 @@ import { EnTeteEcran } from '../_composants/Ecran'
 import CartePhotos from './CartePhotos'
 import LigneContenus from './LigneContenus'
 import { chargerEspace, chargerTableau, type Tableau } from './donnees'
+import { chargerPropositionsStyle, type PropositionsEdition } from './donneesProposition'
 import { PagesDuel } from './style/GoutsPages'
 import './style/gouts.css'
 import './tableau.css'
@@ -59,6 +61,18 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
   const h = await headers()
   const origine = origineDepuis(h.get('x-forwarded-host') ?? h.get('host'), h.get('x-forwarded-proto'))
   const tableau = await chargerTableau(edition, origine)
+  /* La proposition de style (lot 2, tranche 3) : la carte de droite en suit l'état. Une lecture ratée ne fait JAMAIS tomber le
+     tableau de bord (la carte d'avant reste) et ne dit jamais « l'atelier prépare » à sa place. */
+  const styleOuvert = styleOuvertPour(edition)
+  let propositions: PropositionsEdition | null = null
+  try {
+    propositions = await chargerPropositionsStyle(edition)
+  } catch {
+    propositions = null
+  }
+  const etatsProposition = (propositions?.magazines ?? []).map((m) => m.etat)
+  const etatProposition = etatClient(etatsProposition)
+  const goutsComplets = avancementGouts(lireGouts(edition.gouts)).complet
   /* Le responsable sur un appareil pas encore reconnu (T-154) reste salué : il lit, il est lui-même. */
   const prenom = role === 'responsable' || acces.appareilInconnu ? (edition.responsable_nom ?? '').trim().split(/\s+/)[0] : ''
   const delai = edition.cloture_le ? phraseJours(joursAvant(edition.cloture_le, maintenant)) : ''
@@ -113,8 +127,10 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
             effacees={phrasePhotosEffacees(edition.photos_supprimees_le)}
           />
 
-          {styleOuvertPour(edition) ? (
-            <CarteGouts token={token} gouts={edition.gouts} ecrire={goutsModifiables({ role, styleOuvert: true }) && !acces.appareilInconnu} photos={tableau.mosaique} />
+          {etatProposition === 'publiee' || etatProposition === 'validee' || (styleOuvert && goutsComplets && propositions) ? (
+            <CarteProposition token={token} etat={etatProposition} couverture={premiereCouverture(propositions)} />
+          ) : styleOuvert ? (
+            <CarteGouts token={token} gouts={edition.gouts} ecrire={goutsModifiables({ role, styleOuvert: true, propositionPubliee: propositions?.publieeDansEdition ?? false }) && !acces.appareilInconnu} photos={tableau.mosaique} />
           ) : (
             <CarteStyle token={token} tableau={tableau} p={p} ecrire={peut(role, 'choisir_style')} ouverts={stylesOuverts()} />
           )}
@@ -146,6 +162,22 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
       </div>
     </section>
   )
+}
+
+/* Ce que le client lit de l'avancement des propositions (une par magazine) : une publiée et pas encore validée, c'est « prête » ;
+   tout validé, c'est « validée » ; sinon l'atelier prépare (à préparer et brouillon se lisent pareil). */
+function etatClient(etats: readonly EtatProposition[]): 'attente' | 'publiee' | 'validee' {
+  if (etats.some((e) => e === 'publiee')) return 'publiee'
+  if (etats.length > 0 && etats.every((e) => e === 'validee')) return 'validee'
+  return 'attente'
+}
+
+/* La première couverture candidate d'une proposition publiée, pour l'aperçu de la carte (rien si aucune). */
+function premiereCouverture(propositions: PropositionsEdition | null): string | null {
+  for (const m of propositions?.magazines ?? []) {
+    if (estPubliee(m.etat) && m.proposition?.couvertures[0]?.vignette) return m.proposition.couvertures[0].vignette
+  }
+  return null
 }
 
 /* L'éventail de l'encart Style : trois couvertures de Bellajour, toujours les
@@ -204,6 +236,35 @@ function CarteGouts({ token, gouts, ecrire, photos }: { token: string; gouts: un
       <Link href={cheminSection(token, 'style')} prefetch={false} className="ec-bouton ec-bouton--plein">
         {ecrire ? boutonGouts(g) : 'Voir'}
       </Link>
+    </section>
+  )
+}
+
+/* La proposition de style, à la place de « Vos goûts » une fois les goûts donnés (lot 2, tranche 3) : trois états, UN bouton au plus.
+   En attente : « L'atelier prépare votre proposition » (aucun bouton, rien à faire). Prête : « La voir ». Validée : le libellé du module. */
+function CarteProposition({ token, etat, couverture }: { token: string; etat: 'attente' | 'publiee' | 'validee'; couverture: string | null }) {
+  const e = encartClient(etat === 'validee' ? 'validee' : etat === 'publiee' ? 'publiee' : 'brouillon')
+  return (
+    <section className="ec-carte ec-tdb-carte ec-tdb-style ec-tdb-prop" aria-labelledby="ec-tdb-prop">
+      <div className="ec-tdb-carte-tete">
+        <span className="ec-tdb-etiquette">{TEXTES_PROPOSITION.documentNom}</span>
+        {etat === 'publiee' ? <span className="ec-tdb-etat">{TEXTES_PROPOSITION.documentAValider}</span> : null}
+        {etat === 'validee' ? <span className="ec-tdb-fait">{TEXTES_PROPOSITION.documentValidee}</span> : null}
+      </div>
+      <h2 className="ec-tdb-titre" id="ec-tdb-prop">
+        {e.titre}
+      </h2>
+      <p className="ec-texte">{e.texte}</p>
+      {couverture && etat !== 'attente' ? (
+        <div className="ec-tdb-prop-apercu" aria-hidden="true">
+          <img src={couverture} alt="" loading="lazy" decoding="async" />
+        </div>
+      ) : null}
+      {e.bouton ? (
+        <Link href={cheminSection(token, 'style')} prefetch={false} className="ec-bouton ec-bouton--plein">
+          {e.bouton}
+        </Link>
+      ) : null}
     </section>
   )
 }

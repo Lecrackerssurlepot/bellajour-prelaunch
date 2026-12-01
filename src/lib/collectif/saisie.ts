@@ -431,14 +431,23 @@ export type MagazineActuel = {
   id: string;
   rang: number;
   nom: string;
-  /** Rien n'y est attaché : aucune pièce de brief, aucun tour, rien de validé (`magazineVide`). */
+  /** Rien n'y est attaché : aucune pièce de brief, aucun tour, rien de validé, aucune proposition de style (`magazineVide`). */
   vide: boolean;
+  /**
+   * Lot 2, tranche 3 (01/12) : une proposition de style (brouillon, publiée ou validée) est
+   * rangée sous ce magazine. Le retirer la supprimerait EN CASCADE : il n'est donc pas vide, et
+   * le refus le dit (`planMagazines`). Absent = aucune (table absente, ou appelant d'avant).
+   */
+  proposition?: boolean;
 };
 
 /** Ce que dit la poubelle grisée d'un magazine commencé (planche 10, mot pour mot). */
 export const RAISON_MAGAZINE_COMMENCE = "Le client a commencé ce magazine : il ne se retire pas. Changez son nom si besoin.";
 /** Ce que dit la poubelle grisée du seul magazine qui reste. */
 export const RAISON_DERNIER_MAGAZINE = "Une édition garde au moins un magazine.";
+
+/** Lot 2, tranche 3 (01/12) : la poubelle grisée d'un magazine qui porte une proposition de style (hors planche 10). */
+export const RAISON_MAGAZINE_PROPOSITION = "Il porte une proposition de style : il ne se retire pas.";
 
 /**
  * Un magazine est VIDE si rien ne le référence ni ne le remplit : aucune pièce de
@@ -448,8 +457,11 @@ export const RAISON_DERNIER_MAGAZINE = "Une édition garde au moins un magazine.
  * les couvertures proposées pointent vers un tour). Lu par la fiche ET par le PATCH,
  * dont la suppression redit les colonnes brutes (`style_id`, `palette_cle`, `texte`,
  * les deux validations) : une ligne qu'on croit vide l'est aussi pour la base.
+ * Lot 2, tranche 3 (01/12) : `avecProposition` (une ligne de `collectif_propositions_style`
+ * pour ce magazine, quel que soit son état) le dit commencé : `on delete cascade` la
+ * supprimerait avec lui. Sans la table, l'appelant passe `false` : la règle d'avant.
  */
-export function magazineVide(m: BriefLigne & { bat_valide_le?: string | null }, nbTours: number): boolean {
+export function magazineVide(m: BriefLigne & { bat_valide_le?: string | null }, nbTours: number, avecProposition = false): boolean {
   const c = compositionDu(m);
   return (
     stylesDeLaComposition(c).length === 0 &&
@@ -460,12 +472,13 @@ export function magazineVide(m: BriefLigne & { bat_valide_le?: string | null }, 
     !m.texte &&
     !m.brief_valide_le &&
     !m.bat_valide_le &&
-    nbTours === 0
+    nbTours === 0 &&
+    !avecProposition
   );
 }
 
 /** La ligne d'un magazine dans le formulaire : `id` nul tant qu'il n'est pas enregistré. */
-export type MagazineRetirable = { id: string | null; vide: boolean };
+export type MagazineRetirable = { id: string | null; vide: boolean; /** Une proposition de style y est rangée (tranche 3). */ proposition?: boolean };
 
 /**
  * La poubelle d'une ligne : un magazine pas encore enregistré ou encore vide se
@@ -473,6 +486,7 @@ export type MagazineRetirable = { id: string | null; vide: boolean };
  */
 export function retraitMagazine(m: MagazineRetirable, total: number): { ok: true } | { ok: false; raison: string } {
   if (total <= 1) return { ok: false, raison: RAISON_DERNIER_MAGAZINE };
+  if (m.id !== null && m.proposition === true) return { ok: false, raison: RAISON_MAGAZINE_PROPOSITION };
   if (m.id !== null && !m.vide) return { ok: false, raison: RAISON_MAGAZINE_COMMENCE };
   return { ok: true };
 }
@@ -556,12 +570,14 @@ export function planMagazines(actuels: MagazineActuel[], demandes: MagazineSaisi
   }
 
   const retires = tries.filter((m) => !gardes.includes(m.id));
-  const commence = retires.find((m) => !m.vide);
+  const commence = retires.find((m) => !m.vide || m.proposition === true);
   if (commence) {
     return {
       ok: false,
       conflit: true,
-      message: `« ${commence.nom} » : le client a commencé ce magazine, il ne se retire pas. Changez son nom si besoin.`,
+      message: commence.proposition
+        ? `« ${commence.nom} » porte une proposition de style, il ne se retire pas. Changez son nom si besoin.`
+        : `« ${commence.nom} » : le client a commencé ce magazine, il ne se retire pas. Changez son nom si besoin.`,
     };
   }
 

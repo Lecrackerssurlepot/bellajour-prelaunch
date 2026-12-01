@@ -588,6 +588,9 @@ const attenduDroits: Record<Action, Role[]> = {
   supprimer_ses_photos: ["participant"],
   /* 01/12 (lot 2) : « Vos goûts », le responsable seul ; l'atelier ouvre le Style par la route admin. */
   dire_gouts: ["responsable"],
+  /* 01/12 (lot 2, tranche 3) : la proposition de style ; publier = l'atelier (route admin), valider = le responsable (tranche 4). */
+  publier_proposition_style: ["atelier"],
+  valider_proposition_style: ["responsable"],
 };
 ok("chaque action, chaque role : exactement le tableau du PRD",
    ACTIONS.length === Object.keys(attenduDroits).length
@@ -10333,7 +10336,304 @@ async function verifGouts0112() {
     (() => { const s = lire("src/lib/collectif/gouts.ts").replace(/\/\*[\s\S]*?\*\//g, ""); return !/process\.env|makeSupabase|fetch\(|from "react"|next\/|<[A-Z][a-zA-Z]* /.test(s); })());
 }
 
-void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(() => {
+/* ── 01/12 : la proposition de style (lot 2, tranche 3) ──
+   L'atelier PRÉPARE puis PUBLIE une proposition par magazine ; le client ne lit rien avant. Migration 20261202
+   ÉCRITE, NON appliquée : lecture = « pas de proposition », écriture = 503 nommé. L'état de l'édition ne bouge pas. */
+async function verifPropositionStyle0112() {
+  titre("— 01/12 : la proposition de style —");
+  const P = await import("@/lib/collectif/propositionStyle");
+  const S = await import("@/lib/collectif/propositionStyleServeur");
+  const M = await import("@/lib/collectif/migration");
+  const D = await import("@/lib/collectif/droits");
+  const R = await import("@/lib/collectif/recit");
+  const Pr = await import("@/lib/collectif/prochaine");
+  const G = await import("@/lib/collectif/gouts");
+  const T = P.TEXTES_PROPOSITION;
+  const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const ED = u(900), MAG = u(901), MAG2 = u(902), ST1 = u(910), ST2 = u(911);
+
+  /* La maquette, recopiée ; aucune date, aucun délai. */
+  ok("les libellés de la maquette, à la lettre (client, carte de l'atelier, geste, bande, prochaine étape)",
+    T.attenteTitre === "L'atelier prépare votre proposition" && T.pretTitre === "Votre proposition est prête" && T.pretTexte === "La couverture, l'ambiance, le déroulé. À valider."
+      && T.laVoir === "La voir" && T.etiquette === "La proposition de l'atelier" && T.leDeroule === "Le déroulé" && T.nTemps(4) === "Quatre temps" && T.nTemps(1) === "Un temps"
+      && T.carteTitre === "Proposition de style" && T.ambiancePremiere === "L'ambiance montrée en premier" && T.rienNePartSeul === "Rien ne part seul." && T.publierAuClient === "Publier au client"
+      && T.piedAPublierApres === "À publier après la collecte." && T.piedAttend === "Attend la réponse du client." && T.piedValidee === "Validée par le client."
+      && T.gestePublier === "Publier la proposition de style" && T.gestePublierEffet === "Le client la voit dans Style."
+      && T.puceAPublier === "Proposition à publier" && T.pucePubliee === "Proposition publiée" && T.puceValidee === "Proposition validée"
+      && T.etapeApresCollecte === "après la collecte" && T.etapeAPublier === "à publier" && T.etapePubliee === "publiée, attend le client" && T.etapeValidee === "validée"
+      && T.prochaineAtelier === "Préparer et publier la proposition de style" && T.prochaineClient === "Valider la proposition de style"
+      && T.autresStyles(2) === "Le client a demandé un autre style 2 fois." && T.derouleAtelier(38) === "Le déroulé · 38 pages" && T.ligneTempsAtelier("aeree", 6) === "6 pages · aérée" && T.ligneTemps("dense", 8) === "Dense · 8 pages");
+  const visibles = [...(Object.values(T) as unknown[]).filter((v): v is string => typeof v === "string"), T.nTemps(4), T.autresStyles(1), T.derouleAtelier(null), T.ligneTemps("equilibree", null), ...P.DENSITES.map((d) => d.libelle)];
+  ok("aucun texte de la proposition ne porte « ! », un cadratin, une date ou un délai promis (« 12 juin », « Elle arrive », « Sans réponse »)",
+    visibles.every((t) => !t.includes("!") && !t.includes("—") && !/\b(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b/i.test(t) && !/Elle arrive|Sans réponse|part à l'impression/.test(t)));
+  ok("la densité : les trois mots de la maquette (`DENS`), dans son ordre ; les bornes de la maquette (titre 22, nom d'un temps 24, trois ambiances, trois couvertures)",
+    P.DENSITES.map((d) => `${d.cle}:${d.libelle}`).join() === "aeree:Aérée,equilibree:Équilibrée,dense:Dense"
+      && P.BORNES_PROPOSITION.titre === 22 && P.BORNES_PROPOSITION.nomTemps === 24 && P.BORNES_PROPOSITION.ambiances === 3 && P.BORNES_PROPOSITION.couvertures === 3);
+
+  /* La lecture d'un jsonb sale. */
+  const sale = JSON.parse(JSON.stringify({
+    pirate: 1,
+    ambiances: [
+      { cle: "nuit", nom: "  Crépuscule  ", palette: { style_id: ST1.toUpperCase(), cle: "soir" }, typo: { style_id: ST2 } },
+      { cle: "nuit", nom: "Océan", palette: { style_id: "pas-un-uuid", cle: "x" }, typo: null },
+      { nom: "Corail", palette: null, typo: { style_id: ST1 } },
+      { nom: "Quatrième", palette: null, typo: null },
+    ],
+    premiere: "inconnue",
+    titre: "   Un titre beaucoup trop long pour la couverture   ",
+    couvertures: [u(1).toUpperCase(), u(1), "pirate", u(2), u(3), u(4)],
+    deroule: [
+      { cle: "t1", nom: "Brisbane", pages: "6", densite: "aeree", phrase: "L'arrivée.", photos: [u(1), u(1), u(5)], repere: "Jour 1" },
+      { cle: "t1", nom: "La côte", pages: 0, densite: "enorme", photos: "x" },
+      "illisible",
+    ],
+  }));
+  const lu = P.lireProposition(sale);
+  ok("`lireProposition` : clés inconnues ignorées, trois ambiances au plus, clés uniques (une clé prise est refaite), `premiere` inconnue = la première",
+    lu.ambiances.length === 3 && lu.ambiances.map((a) => a.cle).join() === "nuit,a1,a2" && lu.premiere === "nuit" && !("pirate" in lu) && lu.ambiances[0].nom === "Crépuscule");
+  ok("`lireProposition` : une palette mal formée vaut `null`, un uuid se range en minuscules",
+    lu.ambiances[0].palette?.style_id === ST1 && lu.ambiances[1].palette === null && lu.ambiances[2].typo?.style_id === ST1);
+  ok("`lireProposition` : titre resserré et coupé à 22 ; couvertures en minuscules, dédoublonnées, trois au plus, un id illisible écarté",
+    lu.titre.length <= 22 && lu.titre === "Un titre beaucoup trop" && lu.couvertures.join() === [u(1), u(2), u(3)].join());
+  ok("`lireProposition` : un temps illisible écarté ; pages « 6 » = 6, 0 = non dites ; densité inconnue = « Équilibrée » ; photos dédoublonnées ; repère gardé",
+    lu.deroule.length === 2 && lu.deroule[0].pages === 6 && lu.deroule[1].pages === null && lu.deroule[1].densite === "equilibree" && lu.deroule[0].photos.join() === [u(1), u(5)].join()
+      && lu.deroule[0].repere === "Jour 1" && lu.deroule.map((t) => t.cle).join() === "t1,t2" && lu.deroule[1].photos.length === 0);
+  const proto = P.lireProposition(JSON.parse('{"__proto__":{"titre":"pirate"},"ambiances":[{"__proto__":{"nom":"x"},"nom":"A"}]}'));
+  ok("`__proto__` ne vaut rien ; null, undefined (colonne absente), texte, tableau, nombre : une proposition vide, sans lever",
+    proto.titre === "" && proto.ambiances[0]?.nom === "A" && [null, undefined, "x", [], 42, true].every((v) => JSON.stringify(P.lireProposition(v)) === JSON.stringify(P.CONTENU_VIDE)));
+  const strict = P.lireSaisieProposition(sale);
+  ok("`lireSaisieProposition` (la saisie de l'atelier) : rien ne s'écarte EN SILENCE ; un brouillon vide passe ; un non-objet est refusé",
+    !strict.ok && strict.erreurs.some((e) => e.includes("22 caractères")) && strict.erreurs.some((e) => e.includes("3 au plus")) && strict.erreurs.some((e) => e.includes("densité inconnue"))
+      && strict.erreurs.some((e) => /photo n'est pas reconnue/.test(e)) && strict.erreurs.some((e) => /nombre de pages/.test(e))
+      && P.lireSaisieProposition({}).ok && !P.lireSaisieProposition(null).ok && !P.lireSaisieProposition([]).ok);
+
+  /* Publiable ? */
+  const complet = P.lireProposition({
+    ambiances: [{ cle: "a", nom: "Océan", palette: { style_id: ST1, cle: "mer" }, typo: { style_id: ST2 } }, { cle: "b", nom: "Corail", palette: { style_id: ST2, cle: "rose" }, typo: { style_id: ST1 } }],
+    premiere: "b",
+    titre: "Queensland",
+    couvertures: [u(1), u(2)],
+    deroule: [{ nom: "Brisbane", pages: 6, densite: "aeree", photos: [u(3)] }, { nom: "La côte", pages: 14, densite: "equilibree" }],
+  });
+  const vide = P.lireProposition(null);
+  ok("`manquesPourPublier` : vide = une ambiance, un titre, une couverture, un déroulé ; complet = rien",
+    P.manquesPourPublier(vide).join() === "une ambiance,un titre,une couverture,un déroulé" && P.manquesPourPublier(complet).length === 0);
+  ok("`manquesPourPublier` : une ambiance sans typographies, sans nom ; un temps sans pages, sans nom ; la phrase et les photos d'un temps restent facultatives",
+    P.manquesPourPublier({ ...complet, ambiances: [{ ...complet.ambiances[0], typo: null, nom: "" }] }).join() === "le nom de chaque ambiance,les typographies de chaque ambiance"
+      && P.manquesPourPublier({ ...complet, deroule: [{ ...complet.deroule[0], pages: null, nom: "" }] }).join() === "le nom de chaque temps,les pages de chaque temps"
+      && P.manquesPourPublier({ ...complet, deroule: [{ ...complet.deroule[0], phrase: "", photos: [] }] }).length === 0);
+  const cat = new Map([[ST1, { palettes: ["mer"], typos: true }], [ST2, { palettes: ["sable"], typos: false }]]);
+  const connues = new Map([[u(1), { signalee: false }], [u(3), { signalee: true }]]);
+  const refs = P.referencesInvalides(complet, cat, connues);
+  ok("`referencesInvalides` : une palette qui n'existe plus, des typographies sans nom, une photo d'ailleurs, une photo « à ne pas publier »",
+    refs.includes("La palette de « Corail » n'existe plus.") && refs.includes("Les typographies de « Océan » n'existent plus.") && refs.includes("Une photo n'est plus dans l'édition.")
+      && refs.includes("Une photo est « à ne pas publier ».") && refs.length === 4
+      && P.referencesInvalides(complet, new Map([[ST1, { palettes: ["mer", "rose"], typos: true }], [ST2, { palettes: ["rose"], typos: true }]]), new Map([[u(1), { signalee: false }], [u(2), { signalee: false }], [u(3), { signalee: false }]])).length === 0);
+  ok("les remarques ne bloquent rien : pages du déroulé ≠ pagination prévue, une seule ambiance ; pas de pagination = rien à dire",
+    P.remarquesProposition(complet, 40).join() === "Le déroulé fait 20 pages, la pagination prévue 40." && P.remarquesProposition(complet, null).length === 0
+      && P.remarquesProposition({ ...complet, ambiances: [complet.ambiances[0]] }, 20).join() === "Une seule ambiance proposée." && P.pagesDuDeroule(complet) === 20 && P.pagesDuDeroule(vide) === null);
+
+  /* L'état dérivé. */
+  const PUB = "2026-12-01T10:00:00.123456+00:00";
+  ok("`etatProposition` : aucune ligne = à préparer ; sans date = brouillon ; publiée ; validée ; une date illisible ne publie rien",
+    P.etatProposition(null) === "a_preparer" && P.etatProposition({ publiee_le: null, validee_le: null }) === "brouillon" && P.etatProposition({ publiee_le: PUB, validee_le: null }) === "publiee"
+      && P.etatProposition({ publiee_le: PUB, validee_le: PUB }) === "validee" && P.etatProposition({ publiee_le: "le 4 octobre", validee_le: null }) === "brouillon"
+      && P.estPubliee("publiee") && P.estPubliee("validee") && !P.estPubliee("brouillon") && !P.estPubliee("a_preparer"));
+  ok("modifier : à préparer et brouillon seulement ; remettre en brouillon : publiée seulement (une validée ne se retire pas)",
+    P.modifiable("a_preparer") && P.modifiable("brouillon") && !P.modifiable("publiee") && !P.modifiable("validee") && P.depubliable("publiee") && !P.depubliable("validee") && !P.depubliable("brouillon"));
+  ok("publier : la collecte close seulement (état EFFECTIF `composition`) ; le pied de la carte suit la maquette",
+    P.momentDePublier("composition") && !P.momentDePublier("preparation") && !P.momentDePublier("bat") && !P.momentDePublier("livree")
+      && P.piedCarteAtelier("brouillon", "preparation") === "À publier après la collecte." && P.piedCarteAtelier("brouillon", "composition") === "Rien ne part seul."
+      && P.piedCarteAtelier("publiee", "composition") === "Attend la réponse du client." && P.piedCarteAtelier("validee", "bat") === "Validée par le client.");
+  ok("les pastilles : à préparer (hors maquette), à publier, publiée, validée",
+    P.puceProposition("a_preparer").texte === "Proposition à préparer" && P.puceProposition("brouillon").texte === "Proposition à publier" && P.puceProposition("publiee").texte === "Proposition publiée" && P.puceProposition("validee").ton === "vert");
+
+  /* Ce que le client lit. */
+  const ligne = (publiee: string | null, validee: string | null = null) => ({ id: u(800), edition_id: ED, magazine_id: MAG, contenu: complet, choix: { ambiance: "a", autres_styles: 2, couverture: u(9), pirate: true }, version: 3, publiee_le: publiee, publiee_par: "Mathias", validee_le: validee, validee_par: null, maj_le: PUB, cree_par: "mathias", maj_par: "mathias" });
+  const vc = P.vueClient(ligne(PUB));
+  ok("`vueClient` : RIEN tant que non publiée (brouillon, aucune ligne) ; publiée : l'ambiance montrée en premier d'abord, le total des pages",
+    P.vueClient(ligne(null)) === null && P.vueClient(null) === null && vc !== null && vc.ambiances.map((a) => a.cle).join() === "b,a" && vc.pages === 20 && vc.etat === "publiee" && P.vueClient(ligne(PUB, PUB))?.etat === "validee");
+  ok("`vueClient` : ni le nom de l'atelier, ni la version, ni le brouillon ; le choix relu (une couverture hors proposition ne vaut rien)",
+    vc !== null && !/mathias|Mathias|"version"|cree_par|maj_par|publiee_par/.test(JSON.stringify(vc)) && vc.choix.ambiance === "a" && vc.choix.autres_styles === 2 && vc.choix.couverture === null);
+  ok("`lireChoix` : ambiance inconnue = null, « autre style » borné, titre coupé à 22",
+    P.lireChoix({ ambiance: "z", autres_styles: -1, titre: "x".repeat(40) }, complet).ambiance === null && P.lireChoix({ autres_styles: 1.5 }, complet).autres_styles === 0
+      && P.lireChoix({ titre: "x".repeat(40) }, complet).titre?.length === 22 && JSON.stringify(P.lireChoix(null, complet)) === JSON.stringify(P.CHOIX_VIDE));
+  ok("les couleurs d'un temps se DÉRIVENT de la palette (jamais stockées) : trois, qui tournent d'un cran par temps",
+    P.couleursDuTemps(["#1", "#2", "#3", "#4"], 0).join() === "#1,#2,#3" && P.couleursDuTemps(["#1", "#2", "#3", "#4"], 1).join() === "#2,#3,#4" && P.couleursDuTemps(["#1", "#2", "#3", "#4"], 3).join() === "#4,#1,#2" && P.couleursDuTemps([], 2).length === 0);
+  ok("l'encart du tableau de bord : en attente sans date, prête avec « La voir », validée",
+    P.encartClient("a_preparer").titre === T.attenteTitre && P.encartClient("brouillon").texte === "Rien à faire d'ici là." && P.encartClient("publiee").bouton === "La voir" && P.encartClient("validee").bouton === null);
+
+  /* Les droits. */
+  ok("`publier_proposition_style` : l'atelier SEUL ; `valider_proposition_style` : le responsable SEUL (tranche 4) ; l'équipe ni l'un ni l'autre ; deux écritures",
+    D.peut("atelier", "publier_proposition_style") && !D.peut("responsable", "publier_proposition_style") && !D.peut("equipe", "publier_proposition_style")
+      && D.peut("responsable", "valider_proposition_style") && !D.peut("atelier", "valider_proposition_style") && !D.peut("equipe", "valider_proposition_style") && !D.peut("participant", "valider_proposition_style")
+      && D.ACTIONS_ECRITURE.includes("publier_proposition_style") && D.ACTIONS_ECRITURE.includes("valider_proposition_style") && P.peutPublier("atelier") && !P.peutPublier("responsable"));
+  ok("une proposition publiée fige les goûts (`goutsModifiables`, `propositionPubliee`)",
+    G.goutsModifiables({ role: "responsable", styleOuvert: true, propositionPubliee: false }) && !G.goutsModifiables({ role: "responsable", styleOuvert: true, propositionPubliee: true }));
+
+  /* La bande et la prochaine étape : DÉRIVÉES, `etapesEdition` intacte. */
+  const bande = (etat: Parameters<typeof Pr.etapesEdition>[0], etats: Parameters<typeof P.etapesAvecProposition>[2]) => P.etapesAvecProposition(Pr.etapesEdition(etat), etat, etats);
+  ok("`etapesEdition` ne bouge pas : cinq étapes, sans proposition",
+    Pr.etapesEdition("composition").length === 5 && !Pr.etapesEdition("composition").some((e) => (e.cle as string) === "proposition"));
+  ok("la bande AVEC la proposition : six étapes, « Proposition de style » entre la collecte et la composition",
+    bande("composition", ["brouillon"]).map((e) => e.cle).join() === "collecte,proposition,composition,bat,impression,livraison" && bande("composition", ["brouillon"])[1].nom === "Proposition de style");
+  ok("la bande : collecte ouverte = à venir ; composition sans tout validé = proposition en cours, composition à venir ; tout validé = faite, composition en cours ; après = faite",
+    bande("preparation", []).map((e) => e.statut).join() === "encours,avenir,avenir,avenir,avenir,avenir"
+      && bande("composition", ["validee", "publiee"]).map((e) => e.statut).join() === "fait,encours,avenir,avenir,avenir,avenir"
+      && bande("composition", ["validee", "validee"]).map((e) => e.statut).join() === "fait,fait,encours,avenir,avenir,avenir"
+      && bande("bat", ["publiee"]).map((e) => e.statut).join() === "fait,fait,fait,encours,avenir,avenir");
+  ok("une édition d'avant (Style jamais ouvert, aucune proposition) n'a PAS l'étape ; le Style ouvert ou une proposition existante, si",
+    !P.editionAvecProposition(false, ["a_preparer", "a_preparer"]) && !P.editionAvecProposition(false, []) && P.editionAvecProposition(true, []) && P.editionAvecProposition(false, ["brouillon"]));
+  ok("le détail de l'étape et la prochaine étape : à publier l'emporte (chez l'atelier), puis publiée (chez le client), tout validé = on compose",
+    P.detailEtapeProposition("preparation", ["publiee"]) === "après la collecte" && P.detailEtapeProposition("composition", ["publiee", "brouillon"]) === "à publier"
+      && P.detailEtapeProposition("composition", ["publiee", "validee"]) === "publiée, attend le client" && P.detailEtapeProposition("composition", ["validee"]) === "validée"
+      && P.prochaineProposition("composition", ["a_preparer"])?.camp === "atelier" && P.prochaineProposition("composition", ["publiee"])?.texte === "Valider la proposition de style"
+      && P.prochaineProposition("composition", ["validee"]) === null && P.prochaineProposition("preparation", ["a_preparer"]) === null && P.prochaineProposition("bat", ["publiee"]) === null);
+
+  /* Le journal. */
+  ok("le récit dit les trois lignes en français, avec le magazine et qui (aucun nom brut)",
+    ["proposition_style_commencee", "proposition_style_publiee", "proposition_style_depubliee"].every((t) => { const p = R.phraseEvenement(t, { par: "Mathias", nom: "Magazine 1" }); return p !== t && !p.includes("_") && p.includes("« Magazine 1 »") && p.includes("Mathias"); })
+      && R.phraseEvenement("proposition_style_publiee", { par: "Mathias" }) === "Proposition de style publiée, par Mathias.");
+
+  /* La migration et sa détection. */
+  ok("`propositionStyleAbsente` : PGRST205 ou 42P01 qui NOMME la table ; une autre table, une colonne, un autre code : non",
+    M.propositionStyleAbsente({ code: "PGRST205", message: "Could not find the table 'public.collectif_propositions_style' in the schema cache" })
+      && M.propositionStyleAbsente({ code: "42P01", message: 'relation "public.collectif_propositions_style" does not exist' })
+      && !M.propositionStyleAbsente({ code: "PGRST205", message: "Could not find the table 'public.collectif_participants' in the schema cache" })
+      && !M.propositionStyleAbsente({ code: "42703", message: "collectif_propositions_style.x" }) && !M.propositionStyleAbsente(null)
+      && M.MESSAGE_PROPOSITION_STYLE_ABSENTE.includes("20261202_collectif_propositions_style.sql") && M.ERREUR_PROPOSITION_STYLE_ABSENTE === "migration_proposition_style_absente"
+      && !(M.TABLES_COLLECTIF as readonly string[]).includes("collectif_propositions_style"));
+  const sql = lire(M.MIGRATION_PROPOSITION_STYLE);
+  const sqlCode = sql.replace(/--.*$/gm, "");
+  ok("la migration 20261202 : une table NEUVE, begin/commit, deux clés étrangères en cascade, unique (magazine_id), validée ⇒ publiée, index par édition, RLS fermée, notify pgrst, requêtes de vérification",
+    /create table if not exists public\.collectif_propositions_style \(/.test(sqlCode) && /^begin;/m.test(sqlCode) && /^commit;/m.test(sqlCode)
+      && /edition_id\s+uuid not null references public\.collectif_editions\(id\) on delete cascade/.test(sqlCode) && /magazine_id\s+uuid not null references public\.collectif_magazines\(id\) on delete cascade/.test(sqlCode)
+      && /unique \(magazine_id\)/.test(sqlCode) && /check \(validee_le is null or publiee_le is not null\)/.test(sqlCode)
+      && /create index if not exists collectif_propositions_style_edition_idx\s+on public\.collectif_propositions_style \(edition_id\)/.test(sqlCode)
+      && /alter table public\.collectif_propositions_style enable row level security;/.test(sqlCode) && /revoke all on public\.collectif_propositions_style from anon, authenticated;/.test(sqlCode)
+      && sqlCode.includes("notify pgrst, 'reload schema';") && sql.includes("information_schema.columns") && sql.includes("pg_constraint"));
+  ok("la migration 20261202 ne touche à RIEN d'autre : ni l'état ni les `check` de l'édition, aucune donnée écrite, rien de supprimé",
+    !/alter table public\.collectif_(editions|magazines)|\bupdate\b|\binsert\b|\bdelete\s+from\b|\bdrop\b|\betat\b/i.test(sqlCode) && !/\bcontenu\s+jsonb\s+not null\s+default/i.test(sqlCode));
+
+  /* Les lectures serveur, contre une fausse base. */
+  type Client = Parameters<typeof S.lirePropositions>[0];
+  const comme = (c: { from: (t: string) => RequeteMem }) => c as unknown as Client;
+  const absente = baseEnMemoire({}, ({ table }) => (table === "collectif_propositions_style" ? { code: "PGRST205", message: "Could not find the table 'public.collectif_propositions_style' in the schema cache" } : null));
+  const [la, lb, lc] = await Promise.all([S.lirePropositions(comme(absente.client), ED), S.propositionPublieeDansEdition(comme(absente.client), ED), S.lirePropositionDuMagazine(comme(absente.client), ED, MAG)]);
+  ok("table absente : « pas de proposition » (lecture vide, rien de publié), jamais une erreur",
+    la.statut === "ok" && la.absente && la.valeur.length === 0 && lb.statut === "ok" && lb.valeur === false && lc.statut === "ok" && lc.valeur === null && lc.absente);
+  const enPanne = baseEnMemoire({}, ({ table }) => (table === "collectif_propositions_style" ? { code: "57014", message: "canceling statement due to statement timeout" } : null));
+  const lp = await S.propositionPublieeDansEdition(comme(enPanne.client), ED);
+  ok("une AUTRE erreur se rend comme telle (on ne dit pas « rien de publié » sur une lecture ratée)", lp.statut === "erreur");
+  const base = baseEnMemoire({
+    collectif_propositions_style: [
+      { id: u(801), edition_id: ED, magazine_id: MAG, publiee_le: null, validee_le: null },
+      { id: u(802), edition_id: u(999), magazine_id: u(998), publiee_le: PUB, validee_le: null },
+    ],
+    collectif_photos: [
+      { id: u(1), edition_id: ED, confirmee_le: PUB, supprimee_le: null, signalee: false, vignette_key: "v1" },
+      { id: u(2), edition_id: ED, confirmee_le: PUB, supprimee_le: PUB, signalee: false, vignette_key: "v2" },
+      { id: u(3), edition_id: u(999), confirmee_le: PUB, supprimee_le: null, signalee: false, vignette_key: "v3" },
+      { id: u(4), edition_id: ED, confirmee_le: null, supprimee_le: null, signalee: false, vignette_key: null },
+      { id: u(5), edition_id: ED, confirmee_le: PUB, supprimee_le: null, signalee: true, vignette_key: "v5" },
+    ],
+  });
+  const pub1 = await S.propositionPublieeDansEdition(comme(base.client), ED);
+  const pub2 = await S.propositionPublieeDansEdition(comme(base.client), u(999));
+  ok("« publiée dans l'édition » : le brouillon ne fige rien ; la proposition publiée d'une AUTRE édition non plus",
+    pub1.statut === "ok" && pub1.valeur === false && pub2.statut === "ok" && pub2.valeur === true);
+  (await import("@/lib/collectif/horsCorbeille")).oublierAbsence();
+  (await import("@/lib/collectif/grillePhotos")).oublierMoyenneAbsente();
+  const ph = await S.lirePhotosNommees(comme(base.client), ED, [u(1), u(2), u(3), u(4), u(5), u(6)]);
+  const connuesLues = ph.statut === "ok" ? S.photosConnuesDe(ph.valeur) : new Map();
+  ok("les photos nommées : seulement celles de CETTE édition, arrivées, hors corbeille ; « à ne pas publier » rendue MARQUÉE (la règle la refuse)",
+    ph.statut === "ok" && [...connuesLues.keys()].sort().join() === [u(1), u(5)].join() && connuesLues.get(u(5))?.signalee === true
+      && P.referencesInvalides({ ...P.CONTENU_VIDE, couvertures: [u(1), u(2), u(3)] }, new Map(), connuesLues).join() === "2 photos ne sont plus dans l'édition.");
+
+  /* Les routes. */
+  const route = "src/app/api/admin/collectif/editions/[id]/proposition-style/route.ts";
+  const rc = codeSeul(route);
+  const post = rc.slice(rc.indexOf("export async function POST("));
+  ok("la route admin : interrupteur, cookie de l'atelier REVÉRIFIÉ avant tout, le droit `publier_proposition_style`, ids filtrés (uuid), magazine de CETTE édition",
+    rc.indexOf("collectifOuvert()") < rc.indexOf("quiEstConnecteRequete(request)") && post.indexOf("quiEstConnecteRequete(request)") < post.indexOf("makeSupabase()")
+      && /peutPublier\("atelier"\)/.test(post) && /estUuid\(corps\.magazine\)/.test(post) && /\.eq\("id", magazineId\)\.eq\("edition_id", id\)/.test(post));
+  ok("la route admin : AUCUN mail, aucun envoi (rien ne part seul)",
+    !/brevo|sendBrevoEmail|envoyerMail|mails/i.test(rc));
+  ok("publier : collecte close (`momentDePublier` sur l'état EFFECTIF), édition non archivée, rien ne manque, les références tiennent ; `verifier: true` n'écrit rien",
+    /etatEffectif\(ed\.data\.etat, ed\.data\.cloture_le, new Date\(\)\)/.test(post) && /if \(!momentDePublier\(etatEdition\)\)/.test(post) && /ed\.data\.archive_le/.test(post)
+      && /manquesPourPublier\(contenu\)/.test(post) && /if \(manques\.length \|\| references\.length\)/.test(post)
+      && post.indexOf("corps.verifier === true") < post.indexOf("publiee_le: maintenant"));
+  ok("chaque écriture est conditionnée par la VERSION lue (verrou optimiste) ; publier exige le brouillon, remettre en brouillon exige « non validée »",
+    (rc.match(/\.eq\("version", (ligne|e\.ligne)\.version\)/g) ?? []).length === 3 && /\.is\("publiee_le", null\)\s*\.is\("validee_le", null\)/.test(post)
+      && /publiee_le: null, publiee_par: null[\s\S]*?\.is\("validee_le", null\)/.test(post) && /version: (ligne|e\.ligne)\.version \+ 1/.test(rc) && /"23505"/.test(rc));
+  ok("le journal : une ligne à la publication, une à la remise en brouillon, une à la création du brouillon (pas une par enregistrement)",
+    /"proposition_style_publiee"/.test(post) && /"proposition_style_depubliee"/.test(post) && (rc.match(/journaliser\(/g) ?? []).length === 3 && /"proposition_style_commencee"/.test(rc));
+  ok("sans la migration : 503 `migration_proposition_style_absente` qui nomme le fichier (lecture absente ou écriture refusée) ; la lecture GET dit `absente`",
+    /if \(lue\.absente\) return migrationAbsente\(\)/.test(post) && (rc.match(/if \(propositionStyleAbsente\(error\)\) return migrationAbsente\(\)/g) ?? []).length === 4
+      && /ERREUR_PROPOSITION_STYLE_ABSENTE, message: MESSAGE_PROPOSITION_STYLE_ABSENTE \}, \{ status: 503 \}/.test(rc) && /absente: props\.absente/.test(rc));
+  const rg = codeSeul("src/app/api/collectif/gouts/route.ts");
+  ok("les goûts se FIGENT quand une proposition de l'édition est publiée : 409 `gouts_figes`, la lecture ratée = 500 (jamais « modifiable » par défaut)",
+    /propositionPublieeDansEdition\(supabase, edition\.id\)/.test(rg) && /propositionPubliee: publiee\.valeur \}\)\) return goutsFiges\(\)/.test(rg)
+      && /publiee\.statut === "erreur"\) return NextResponse\.json\(\{ error: "lecture_impossible" \}, \{ status: 500 \}\)/.test(rg) && /"gouts_figes"/.test(rg)
+      && rg.indexOf("propositionPublieeDansEdition(") < rg.indexOf(".update("));
+  const dc = codeSeul("src/app/edition/[token]/donneesProposition.ts");
+  ok("la lecture du client : par `vueClient` (rien avant publication), photos signées en vignette et moyenne (jamais l'original), « à ne pas publier » écartée, aucun nom de l'atelier",
+    /vueClient\(l\)/.test(dc) && /signerLectureVignette, p\.vignette_key/.test(dc) && /signerLectureMoyenne, p\.moyenne_key/.test(dc) && !/r2_key/.test(dc)
+      && /filter\(\(p\) => !p\.signalee\)/.test(dc) && !/publiee_par|cree_par|maj_par/.test(dc) && /throw new Error/.test(dc));
+
+  /* Ce qui ne bouge pas. */
+  ok("l'état de l'édition ne bouge pas : etats.ts et prochaine.ts ne parlent pas de la proposition ; `prochaineEtape` inchangée",
+    !/proposition/i.test(lire("src/lib/collectif/etats.ts")) && !/proposition/i.test(lire("src/lib/collectif/prochaine.ts")) && Pr.prochaineEtape("composition", null).texte === "Composer et publier le premier bon à tirer");
+  ok("propositionStyle.ts est PUR : ni base, ni réseau, ni environnement, ni JSX ; aucune police, aucune couleur libre saisie",
+    (() => { const s = codeSeul("src/lib/collectif/propositionStyle.ts"); return !/process\.env|makeSupabase|fetch\(|from "react"|next\/|<[A-Z][a-zA-Z]* |@font-face|fonts\.load|\.woff/.test(s) && !/couleurs?\s*:\s*\[\s*"#/.test(s); })());
+  ok("la vue du client ne sert aucune police : l'échantillon des typographies est une IMAGE signée",
+    !/@font-face|\.woff|fonts\.googleapis/.test(dc) && /echantillon_key/.test(dc));
+  ok("aucune reconnaissance ni lecture IA des photos dans la proposition", ![lire("src/lib/collectif/propositionStyle.ts"), lire("src/lib/collectif/propositionStyleServeur.ts"), lire(route), dc].some((s) => /openai|lecture-ia|visage|faciale/i.test(s)));
+
+  /* Les trois risques corrigés (suite du 01/12). */
+  const Sa = await import("@/lib/collectif/saisie");
+  const briefVide = { style_id: null, palette_cle: null, texte: null, doubles: [], couvertures_aimees: [], brief_valide_le: null, bat_valide_le: null };
+  ok("1. `magazineVide` : un magazine qui porte une proposition n'est PAS vide ; sans le troisième argument (table absente, appelant d'avant), la règle d'avant",
+    Sa.magazineVide(briefVide, 0) && !Sa.magazineVide(briefVide, 0, true) && Sa.magazineVide(briefVide, 0, false));
+  const deuxMags = [{ id: "a", rang: 1, nom: "Le seminaire", vide: true }, { id: "b", rang: 2, nom: "La soiree", vide: true, proposition: true }];
+  const refusRetrait = Sa.planMagazines(deuxMags, [{ id: "a", nom: "Le seminaire" }]);
+  ok("1. `planMagazines` refuse de retirer un magazine qui porte une proposition (409, la phrase le dit) ; sans proposition, il se retire comme avant",
+    !refusRetrait.ok && refusRetrait.conflit === true && refusRetrait.message === "« La soiree » porte une proposition de style, il ne se retire pas. Changez son nom si besoin."
+      && Sa.planMagazines([deuxMags[0], { ...deuxMags[1], proposition: false }], [{ id: "a", nom: "Le seminaire" }]).ok
+      && Sa.planMagazines([deuxMags[0], { id: "b", rang: 2, nom: "La soiree", vide: true }], [{ id: "a", nom: "Le seminaire" }]).ok);
+  const rp = Sa.retraitMagazine({ id: "b", vide: true, proposition: true }, 2);
+  ok("1. la poubelle d'une ligne (`retraitMagazine`) le dit aussi ; une ligne pas encore enregistrée se retire toujours",
+    !rp.ok && rp.raison === Sa.RAISON_MAGAZINE_PROPOSITION && Sa.retraitMagazine({ id: null, vide: true, proposition: true }, 2).ok && Sa.retraitMagazine({ id: "b", vide: true }, 2).ok);
+  const avecAbs = await S.magazinesAvecProposition(comme(absente.client), ED);
+  const baseMags = baseEnMemoire({ collectif_propositions_style: [{ id: u(803), edition_id: ED, magazine_id: MAG2, publiee_le: null, validee_le: null }, { id: u(804), edition_id: u(999), magazine_id: u(997) }] });
+  const avecLu = await S.magazinesAvecProposition(comme(baseMags.client), ED);
+  const avecPanne = await S.magazinesAvecProposition(comme(enPanne.client), ED);
+  ok("1. `magazinesAvecProposition` : table absente = aucun (règle d'avant) ; un brouillon compte ; une autre édition non ; une autre erreur se rend",
+    avecAbs.statut === "ok" && avecAbs.valeur.size === 0 && avecAbs.absente && avecLu.statut === "ok" && [...avecLu.valeur].join() === MAG2 && avecPanne.statut === "erreur");
+  const rr = codeSeul("src/app/api/admin/collectif/editions/[id]/route.ts");
+  ok("1. le PATCH : les magazines qui portent une proposition sont lus AVANT `planMagazines` (500 si la lecture rate), relus juste avant le DELETE, jamais supprimés",
+    rr.indexOf("magazinesAvecProposition(supabase, id)") < rr.indexOf("planMagazines(actuels") && /proposition: avecProposition\.valeur\.has\(m\.id as string\)/.test(rr)
+      && /if \(avecProposition\.statut === "erreur"\) return NextResponse\.json\(\{ error: "lecture_impossible" \}, \{ status: 500 \}\)/.test(rr)
+      && /const retirer = retirerDemandes\.filter\(\(m\) => !relue\.valeur\.has\(m\)\);/.test(rr) && rr.indexOf("const relue = await magazinesAvecProposition") < rr.indexOf(".delete()")
+      && /restes = actuels\.filter\(\(m\) => retirerDemandes\.includes\(m\.id\) && !supprimes\.has\(m\.id\)\)/.test(rr) && /porte une proposition de style, il n'a pas été retiré\./.test(rr));
+  const rg2 = codeSeul("src/app/api/collectif/gouts/route.ts");
+  const boucle = rg2.slice(rg2.indexOf("for (let essai = 0; essai < ESSAIS; essai++) {"));
+  ok("2. les goûts : la publication est RELUE à chaque essai de la boucle, avant l'écriture (une publication pendant un conflit est vue)",
+    boucle.indexOf("propositionPublieeDansEdition(supabase, edition.id)") > 0 && boucle.indexOf("propositionPublieeDansEdition(supabase, edition.id)") < boucle.indexOf(".update(")
+      && (rg2.match(/propositionPublieeDansEdition\(supabase/g) ?? []).length === 1 && /styleOuvert: styleOuvertPour\(ligne\), propositionPubliee: publiee\.valeur/.test(boucle));
+  ok("3. « Rouvrir la collecte » : refusé sous une proposition publiée (la remettre en brouillon) ou validée ; un brouillon ou rien ne s'y oppose",
+    P.refusRouvrirCollecte(["brouillon", "publiee"]) === "Proposition de style publiée : la remettre en brouillon d'abord."
+      && P.refusRouvrirCollecte(["validee", "publiee"]) === "Proposition de style validée : la collecte ne rouvre plus."
+      && P.refusRouvrirCollecte(["brouillon", "a_preparer"]) === null && P.refusRouvrirCollecte([]) === null);
+  const rge = codeSeul("src/app/api/admin/collectif/editions/[id]/geste/route.ts");
+  ok("3. la route du geste le dit dès le premier clic (`verifier`), avant toute écriture ; la table des gestes et la machine à états ne bougent pas",
+    /if \(cle === "rouvrir_collecte"\) \{\s*const props = await lirePropositions\(supabase, id\);/.test(rge) && rge.indexOf("refusRouvrirCollecte(") < rge.indexOf("corps.verifier === true")
+      && rge.indexOf("refusRouvrirCollecte(") < rge.indexOf(".update(patch)") && /champ: "proposition", message: raison/.test(rge)
+      && !/proposition/i.test(lire("src/lib/collectif/gestes.ts")) && !/proposition/i.test(lire("src/lib/collectif/etats.ts")));
+  void MAG2;
+}
+
+void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });
