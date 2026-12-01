@@ -5,7 +5,10 @@ import { idsPlanche } from "@/lib/mise-en-page/editeur";
 import { idsCouverture, ID_COUVERTURE } from "@/lib/mise-en-page/couverture";
 import { estDerniere } from "@/lib/mise-en-page/magazine";
 import { lireTrace, type TraceAnalyse } from "@/lib/mise-en-page/compositeur/trace";
+import { ficheBibliotheque } from "@/lib/mise-en-page/bibliotheque";
+import { templateParId } from "@/lib/mise-en-page/magazine";
 import { cls, useEd } from "./contexte";
+import { codeCourt, nomCourtBib } from "./modeleBibliotheque";
 import { Ico } from "./icones";
 import { vignetteDe } from "./images";
 import { pourquoiDeLaDouble, type CartePhoto, type Laissee, type Ligne, type RegleVue } from "./modelePourquoi";
@@ -27,6 +30,17 @@ type Lecture =
   | { etat: "erreur" }
   | { etat: "illisible" }
   | { etat: "ok"; trace: TraceAnalyse };
+
+/** Les libellés du registre, posés par le serveur sur la racine de l'écran ; lus une fois. */
+let libellesLus: Record<string, string> | null = null;
+const libelleDuRegistre = (code: string): string | null => {
+  if (!libellesLus) {
+    try { libellesLus = JSON.parse(document.querySelector<HTMLElement>(".mep-editeur")?.dataset.libellesRegles ?? "{}") as Record<string, string>; } catch { libellesLus = {}; }
+  }
+  return libellesLus[code] ?? null;
+};
+/** Le nom d'un gabarit pour les yeux : « Demi-page · 2 photos · 198d7e » (bibliothèque), son nom sinon. */
+const nomGabarit = (id: string): string | null => { const f = ficheBibliotheque(id); return f ? `${nomCourtBib(f)} · ${codeCourt(f.id)}` : templateParId(id)?.nom ?? null; };
 
 const versionReglesEcran = (): string => (typeof document !== "undefined" ? document.querySelector<HTMLElement>(".mep-editeur")?.dataset.versionRegles ?? "" : "");
 
@@ -91,7 +105,15 @@ function Carte({ c }: { c: CartePhoto }) {
           {c.notes.map((n) => <li key={n.nom} className={`ed-pq-n--${n.cran}`} title={`${n.nom} : ${n.cran}`}><span>{n.nom}</span><i aria-hidden="true" /></li>)}
         </ul>
       ) : null}
-      {c.lu.length ? <div className="ed-pq-lu"><small>Lu par l&apos;IA</small>{c.lu.join(" · ")}</div> : null}
+      {c.sujet || c.motif || c.ville || c.lu.length ? (
+        <div className="ed-pq-lu">
+          <small>Lu par l&apos;IA</small>
+          {c.sujet ? <div className="ed-pq-sujet">{c.sujet}</div> : null}
+          {c.motif ? <div>Motif : {c.motif}</div> : null}
+          {c.ville ? <div>Ville : {c.ville}</div> : null}
+          {c.lu.length ? c.lu.join(" · ") : null}
+        </div>
+      ) : null}
       {c.place || c.raison ? <div className="ed-pq-place">{c.raison ?? ""}{c.place ? <small>{c.place}</small> : null}</div> : null}
       {c.serie ? <div className="ed-pq-serie">{c.serie}</div> : null}
       <Regles liste={c.regles} />
@@ -130,7 +152,7 @@ export function Pourquoi() {
   void adresses;
 
   const vue = useMemo(() => (lecture.etat === "ok" && ids.length
-    ? pourquoiDeLaDouble({ trace: lecture.trace, planche: surCouverture ? -1 : ip, ids, noms })
+    ? pourquoiDeLaDouble({ trace: lecture.trace, planche: surCouverture ? -1 : ip, ids, noms, libelle: libelleDuRegistre, nomGabarit })
     : null), [lecture, ids, ip, surCouverture, noms]);
 
   const trace = lecture.etat === "ok" ? lecture.trace : null;
@@ -140,8 +162,8 @@ export function Pourquoi() {
 
   const basculer = () => {
     const pourquoi = !ouvert;
-    majUi({ pourquoi });
-    try { window.localStorage.setItem(CLE_POURQUOI, pourquoi ? "1" : "0"); } catch { /* stockage refusé */ }
+    majUi(pourquoi ? { pourquoi, gabarits: false } : { pourquoi });
+    try { window.localStorage.setItem(CLE_POURQUOI, pourquoi ? "1" : "0"); if (pourquoi) window.localStorage.setItem("bj-mep-gabarits", "0"); } catch { /* stockage refusé */ }
   };
   const resume = ouvert && vue?.role ? vue.role.mot : null;
 
@@ -164,16 +186,18 @@ export function Pourquoi() {
                 <div className="ed-pq-double">
                   {vue.role ? <div className="ed-pq-role"><b>{vue.role.mot}</b><span>{vue.role.sens}</span></div> : null}
                   {vue.chapitre ? <div className="ed-pq-chap">{vue.chapitre}</div> : null}
+                  {vue.phrase ? <div className="ed-pq-phrase"><p>{vue.phrase}</p><Regles liste={vue.phraseRegles} /></div> : null}
                   {vue.ensemble.length ? <section><h3>Ensemble</h3><Lignes liste={vue.ensemble} /></section> : null}
                   {vue.gabarit.ids.length || vue.gabarit.lignes.length || vue.gabarit.raison ? (
                     <section>
                       <h3>Gabarit</h3>
                       {vue.gabarit.ids.length ? <Lignes liste={vue.gabarit.ids} /> : null}
                       {vue.gabarit.lignes.length ? <Lignes liste={vue.gabarit.lignes} /> : null}
+                      {vue.classes.length ? <Lignes liste={vue.classes} /> : null}
                       {vue.gabarit.raison ? (
                         <div className="ed-pq-rg">
-                          {vue.gabarit.raison.retenu ? <p><b>Retenu</b> {vue.gabarit.raison.retenu}{vue.gabarit.raison.raison ? ` · ${vue.gabarit.raison.raison}` : ""}</p> : vue.gabarit.raison.raison ? <p>{vue.gabarit.raison.raison}</p> : null}
-                          {vue.gabarit.raison.ecartes.map((x) => <p key={x.gabarit}><b>Écarté</b> {x.gabarit}{x.pourquoi ? ` · ${x.pourquoi}` : ""}</p>)}
+                          {vue.gabarit.raison.retenu ? <p><b>Retenu</b> {vue.gabarit.raison.retenu}{vue.gabarit.raison.niveau ? ` · niveau ${vue.gabarit.raison.niveau}` : ""}{vue.gabarit.raison.raison ? ` · ${vue.gabarit.raison.raison}` : ""}</p> : vue.gabarit.raison.raison ? <p>{vue.gabarit.raison.raison}</p> : null}
+                          {(vue.gabarit.raison.ecartesVus ?? []).map((x, i) => <p key={`${x.gabarit}${i}`}><b>Écarté</b> {x.gabarit}{x.regle ? ` · ${x.regle}` : ""}{x.pourquoi ? ` · ${x.pourquoi}` : ""}</p>)}
                         </div>
                       ) : null}
                       <Regles liste={vue.gabarit.regles} />

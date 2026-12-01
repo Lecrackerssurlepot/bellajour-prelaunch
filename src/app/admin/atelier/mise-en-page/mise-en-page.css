@@ -2381,6 +2381,8 @@
 .mep-editeur .ed-pq-n--forte { --c: 100%; }
 .mep-editeur .ed-pq-lu small, .mep-editeur .ed-pq-place small { display: block; color: var(--m-couleur-papier-texte-doux); }
 .mep-editeur .ed-pq-lu { line-height: 1.35; }
+.mep-editeur .ed-pq-sujet { color: var(--m-couleur-papier-texte); font-weight: 600; }
+.mep-editeur .ed-pq-phrase p { margin: 0; color: var(--m-couleur-papier-texte); font-style: italic; }
 .mep-editeur .ed-pq-serie { color: var(--m-couleur-papier-texte-doux); }
 .mep-editeur .ed-pq-laissees ul { flex-direction: row; flex-wrap: wrap; gap: var(--m-espace-2); }
 .mep-editeur .ed-pq-lai { display: flex; gap: var(--m-espace-2); width: 230px; padding: var(--m-espace-1); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); font-size: var(--m-taille-etiquette); }
@@ -2398,3 +2400,67 @@
   .mep-editeur .ed-pq-lai { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .mep-editeur .ed-pq-chev { transition: none; } }
+
+/* ── le panneau « Gabarits » (01/12) : la bibliothèque des épingles et les réglages du gabarit posé, sous la planche, repliable ──
+   Même rangée que « Pourquoi » (`.ed-volets`). La liste à gauche (filtres, vignettes filaires, « Plus »), la fiche et les réglages à droite. */
+.mep-editeur .ed-volets { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.mep-editeur .ed-gbp-corps { display: flex; flex-direction: column; gap: var(--m-espace-2); max-height: min(40vh, 340px); padding: var(--m-espace-2) var(--m-espace-3) var(--m-espace-3); overflow: hidden; border-top: 1px solid var(--m-couleur-papier-survol); }
+.mep-editeur .ed-gbp-cote { align-self: flex-start; }
+.mep-editeur .ed-gb-corps { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(190px, 0.75fr) minmax(250px, 1fr); grid-template-areas: "l f r"; gap: var(--m-espace-4); min-height: 0; flex: 1 1 auto; overflow: hidden; }
+.mep-editeur .ed-gb-liste, .mep-editeur .ed-gb-fichecol, .mep-editeur .ed-gb-regcol { min-width: 0; min-height: 0; overflow: auto; font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-gb-liste { grid-area: l; font-size: inherit; }
+.mep-editeur .ed-gb-fichecol { grid-area: f; }
+.mep-editeur .ed-gb-regcol { grid-area: r; }
+.mep-editeur .ed-gb-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--m-espace-1) var(--m-espace-2); }
+.mep-editeur .ed-gb-filtres select { height: 28px; max-width: 100%; padding: 0 var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); font: inherit; font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-gb-filtres .ed-bt[aria-pressed="true"] { border-color: var(--m-couleur-accent); color: var(--m-couleur-accent); font-weight: 600; }
+.mep-editeur .ed-gb-compte { margin: var(--m-espace-2) 0 var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-gb-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: var(--m-espace-2); align-items: start; }
+.mep-editeur .ed-gb-grille--double { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); }
+.mep-editeur .ed-gb-v { appearance: none; position: relative; display: flex; justify-content: center; padding: var(--m-espace-1); border: 0; border-radius: var(--m-rayon-champ); background: none; cursor: pointer; }
+.mep-editeur .ed-gb-v:hover, .mep-editeur .ed-gb-v:focus-visible { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-gb-v--pose .ed-gab-dessin { box-shadow: 0 0 0 2px var(--m-couleur-accent); }
+.mep-editeur .ed-gb-v--non { opacity: 0.45; }
+.mep-editeur .ed-gb-v--petit { padding: 2px; }
+.mep-editeur .ed-gb-niv { position: absolute; left: 6px; bottom: 2px; color: var(--m-couleur-papier-texte-doux); font-size: 10px; line-height: 1; letter-spacing: -1px; }
+.mep-editeur .ed-gb-plus { margin-top: var(--m-espace-2); }
+.mep-editeur .ed-gb-plus b { margin-left: var(--m-espace-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-gb-fiche { display: flex; flex-direction: column; gap: var(--m-espace-2); }
+.mep-editeur .ed-gb-fiche-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--m-espace-2); font-size: var(--m-taille-petit); }
+.mep-editeur .ed-gb-fiche-t code, .mep-editeur .ed-gb-fiche small { color: var(--m-couleur-papier-texte-doux); font-family: inherit; font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-gb-fiche small { display: block; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.mep-editeur .ed-gb-n1, .mep-editeur .ed-gb-n2, .mep-editeur .ed-gb-n3 { padding: 1px var(--m-espace-2); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-ligne); font-size: var(--m-taille-etiquette); font-weight: 600; }
+.mep-editeur .ed-gb-tags { display: flex; flex-wrap: wrap; gap: var(--m-espace-1); margin: 0; padding: 0; list-style: none; }
+.mep-editeur .ed-gb-tags li { padding: 1px var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-pilule); color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-gb-besoins ol, .mep-editeur .ed-gb-retires ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0 0 0 var(--m-espace-4); }
+.mep-editeur .ed-gb-besoins li span { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-gb-retires ul { list-style: none; padding: 0; color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-gb-vars > div { display: flex; flex-wrap: wrap; gap: var(--m-espace-1); }
+.mep-editeur .ed-gb-hors { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-rg { display: flex; flex-direction: column; gap: var(--m-espace-2); }
+.mep-editeur .ed-rg-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--m-espace-2); font-size: var(--m-taille-petit); }
+.mep-editeur .ed-rg-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--m-espace-2); }
+.mep-editeur .ed-rg-ligne > span { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-rg-ligne > span:first-child { min-width: 72px; }
+.mep-editeur .ed-rg .ed-bt[aria-pressed="true"] { border-color: var(--m-couleur-accent); color: var(--m-couleur-accent); font-weight: 600; }
+.mep-editeur .ed-rg .ed-bt:disabled, .mep-editeur .ed-rg .ed-seg button:disabled { opacity: 0.45; cursor: default; }
+.mep-editeur .ed-rg-zone { display: flex; flex-direction: column; gap: var(--m-espace-1); margin: 0; padding: var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); }
+.mep-editeur .ed-rg-zone legend { padding: 0 var(--m-espace-1); font-weight: 600; }
+.mep-editeur .ed-rg-zone--off { opacity: 0.7; }
+.mep-editeur .ed-rg-cur { display: grid; grid-template-columns: 84px minmax(0, 1fr) 52px; align-items: center; gap: var(--m-espace-2); color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-rg-cur input { width: 100%; accent-color: var(--m-couleur-accent); }
+.mep-editeur .ed-rg-cur output { color: var(--m-couleur-papier-texte); text-align: right; font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-rg-non { margin: 0 0 0 var(--m-espace-2); padding: 1px var(--m-espace-2); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-survol); color: var(--m-couleur-accent); font-size: var(--m-taille-etiquette); font-style: normal; font-weight: 600; cursor: help; }
+.mep-editeur .ed-rg-main { margin: 0; color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-gbp-corps { user-select: text; -webkit-user-select: text; }
+@container (max-width: 900px) {
+  .mep-editeur .ed-gbp .ed-gb-corps { grid-template-columns: minmax(0, 1.1fr) minmax(250px, 1fr); grid-template-areas: "l r" "l f"; grid-template-rows: minmax(0, 1fr) auto; }
+}
+@container (max-width: 620px) {
+  .mep-editeur .ed-gbp .ed-gb-corps { grid-template-columns: minmax(0, 1fr); grid-template-areas: "l" "r" "f"; grid-template-rows: none; overflow: auto; }
+  .mep-editeur .ed-gbp .ed-gb-liste, .mep-editeur .ed-gbp .ed-gb-fichecol, .mep-editeur .ed-gbp .ed-gb-regcol { overflow: visible; }
+}
+@container (max-width: 520px) {
+  .mep-editeur .ed-gbp .ed-pq-tete { flex-wrap: wrap; padding-block: var(--m-espace-1); }
+  .mep-editeur .ed-gbp .ed-pq-sous { flex-basis: 100%; order: 9; }
+}

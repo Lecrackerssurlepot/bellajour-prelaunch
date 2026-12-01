@@ -29,6 +29,7 @@ import { useLectureIAGardee } from "./lectureIAClient";
 import { variablesStyle } from "@/lib/mise-en-page/style";
 import { StylePanneau } from "./StylePanneau";
 import { Pourquoi } from "./Pourquoi";
+import { GabaritsBibliotheque } from "./GabaritsBibliotheque";
 
 /**
  * L'éditeur d'UN magazine : il porte l'état pur (`EtatEditeur`, jamais muté : `appliquer(etat, geste)`), l'état
@@ -400,7 +401,7 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
           <div className={`ed-centre${surCouverture ? " ed-centre--couv" : ""}`} onPointerDown={() => { if (ui.zone !== "planche") majUi({ zone: "planche" }); }}>
             {surCouverture ? <SceneCouverture /> : <Scene />}
             {surCouverture ? <CouverturesProposees /> : null}
-            <Pourquoi />
+            <div className="ed-volets"><GabaritsBibliotheque /><Pourquoi /></div>
             {surCouverture ? <BandeCouverture /> : <Bande />}
             <CheminDeFer />
             {ui.rangee && !d && !ro ? (surCouverture ? <RangeeCouverture /> : planche ? <Rangee key={`${planche.id}|${ui.rangee}`} pl={planche} cible={ui.rangee} /> : null) : null}

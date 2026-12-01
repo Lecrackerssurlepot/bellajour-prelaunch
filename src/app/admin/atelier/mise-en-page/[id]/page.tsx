@@ -6,7 +6,7 @@ import { estUuid } from "@/lib/collectif/cles";
 import BarreAtelier, { liensParticuliers } from "../../../BarreAtelier";
 import { LIBRE_PATTERN } from "../libelles";
 import Editeur, { type CibleEditeur } from "./Editeur";
-import { versionRegles } from "@/lib/mise-en-page/regles";
+import { REGISTRE, libelleRegle, versionRegles } from "@/lib/mise-en-page/regles";
 import "../../../admin.css";
 import "../../atelier.css";
 import "../mise-en-page.css";
@@ -32,6 +32,13 @@ function lireCible(id: string): CibleEditeur | null {
   return isValidNumeroToken(id) ? { type: "dossier", token: id } : null;
 }
 
+/** Les libellés courts du registre (`libelleRegle`), code → texte, rendus ici pour que le volet « Pourquoi » ne recopie rien (26 Ko, le registre entier en pèse 200). */
+function libellesDuRegistre(): string {
+  const m: Record<string, string> = {};
+  for (const r of REGISTRE) { const l = libelleRegle(r.id); if (l) m[r.id] = l; }
+  return JSON.stringify(m);
+}
+
 export default async function PageEditeur({ params }: { params: Promise<{ id: string }> }) {
   const qui = await quiEstConnecte();
   if (!qui) redirect("/admin/login");
@@ -45,7 +52,7 @@ export default async function PageEditeur({ params }: { params: Promise<{ id: st
   return (
     /* 18/11 (M-30) : la version du registre des règles, lue au serveur (le navigateur n'importe jamais le registre entier) : la
        proposition gardée la porte, « Ce que j'ai changé » la cite */
-    <div className="adm-root ate-root mep-editeur" data-version-regles={versionRegles()}>
+    <div className="adm-root ate-root mep-editeur" data-version-regles={versionRegles()} data-libelles-regles={libellesDuRegistre()}>
       <BarreAtelier monde="particuliers" collectif={collectifOuvert()} liens={liens} />
       <Editeur cible={cible} />
     </div>

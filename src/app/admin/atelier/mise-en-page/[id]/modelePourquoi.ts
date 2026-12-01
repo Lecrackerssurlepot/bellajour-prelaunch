@@ -47,44 +47,12 @@ const ROLES: Record<string, { mot: string; sens: string }> = {
 /** Les types de série, en mots. Un type inconnu s'affiche tel quel. */
 const TYPE_SERIE: Record<string, string> = { angles: "angles différents", quasi_identiques: "presque identiques" };
 
-/** Les règles dont le texte a été relu dans le registre. Les autres s'affichent par leur code seul : rien n'est supposé. */
-const REGLES: Record<string, string> = {
-  "N-40": "Crans pris dans le lot",
-  "N-42": "Presque identiques : une série",
-  "N-43": "Sans date : près de sa voisine",
-  "N-44": "Neuf photos au plus",
-  "N-46": "Capacité selon les formats",
-  "N-47b": "Serrer avant la réserve",
-  "N-48": "Moment chargé, plus dense",
-  "N-49": "Belle photo seule",
-  "N-50": "Paires et séries unies",
-  "N-52": "Un détail rejoint son sujet",
-  "N-55": "Zone importante par la chaleur",
-  "N-57": "Panorama : largeur gardée",
-  "N-61": "Petit chapitre fondu",
-  "N-62": "Taille selon la densité",
-  "N-09": "Dernière page : une verticale",
-  "M-06": "Densité selon le profil",
-  "M-07": "Aucune page presque vide",
-  "M-08": "Six photos au plus",
-  "M-29": "Rogner sans abîmer le sujet",
-  "M-31": "Personne jamais coupée",
-  "S-032": "Paires et séries unies",
-  "S-097": "Fond perdu régulier",
-  "S-098": "Capacité selon les formats",
-  "D2": "Cinq causes d'écart",
-  "D3": "Sans date : par ressemblance",
-  "D4": "Série : tout ce qui diffère",
-  "DA-1": "Ouvertures toutes pareilles",
-  "DA-10": "Couleur prise dans la photo",
-  "DA-12": "Photo faible jamais seule",
-  "DA-13": "Jamais en vignette",
-  "DA-16": "Le temps va de gauche à droite",
-  "DA-17": "Dernière page : dernier moment fort",
-  "DA-18": "Même minute, même page",
-  "DA-19": "Même sujet, même double",
-};
-export const glossRegle = (code: string): string | null => REGLES[code] ?? null;
+/**
+ * Le libellé court d'une règle, tiré du REGISTRE (`libelleRegle`, `regles/registre.ts`) et non recopié : il est rendu par le serveur dans la page
+ * (`data-libelles-regles`, le navigateur n'importe jamais le registre entier) et passé ici en `EntreePourquoi.libelle`. Hors registre (P-…, R…) : null,
+ * l'écran affiche alors le code nu. Sans résolveur (harnais), aucun libellé.
+ */
+export type LibelleRegle = (code: string) => string | null;
 
 const MAJ = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /** « interieur » → « Intérieur », « golden_hour » → « Golden hour » : les valeurs de la lecture IA, en mots. */
@@ -116,6 +84,10 @@ export type CartePhoto = {
   raison: string | null;
   regles: RegleVue[];
   serie: string | null;
+  /** 01/12 (C24) : ce que la trace sait de la photo en plus (le sujet lu par l'IA, le motif, la ville du GPS) ; null = pas lu, jamais deviné. */
+  sujet: string | null;
+  motif: string | null;
+  ville: string | null;
 };
 export type Laissee = {
   id: string;
@@ -128,7 +100,12 @@ export type Laissee = {
   regles: RegleVue[];
   ecart: string;
 };
-export type RaisonGabarit = { retenu: string; raison: string; ecartes: { gabarit: string; pourquoi: string }[] };
+export type RaisonGabarit = {
+  retenu: string; raison: string; ecartes: { gabarit: string; pourquoi: string }[];
+  /** 01/12 : le niveau graphique du retenu (le plus haut des parties), la règle qui a écarté chaque suivant, en tête de sa raison (« CG-10 · … »). */
+  niveau?: number | null;
+  ecartesVus?: { gabarit: string; pourquoi: string; regle: string | null }[];
+};
 export type FauteVue = { texte: string; detail: string; regle: RegleVue; dur: boolean };
 export type Fraicheur = "ok" | "retouchee" | "autre-version";
 
@@ -149,6 +126,10 @@ export type Pourquoi = {
   plusLaissees: number;
   /** Les règles qui ont composé la double (décision de la planche). */
   regles: RegleVue[];
+  /** 01/12 (C24) : la phrase de la trame sur cette double (`doubles[].pourquoi`), et le sens des classes de forme G, M, D qu'elle cite. */
+  phrase: string | null;
+  phraseRegles: RegleVue[];
+  classes: Ligne[];
 };
 
 /* ─────────────────────────── les bornes ─────────────────────────── */
@@ -161,8 +142,8 @@ const MEME_MOMENT_S = 30 * 60;
 
 /* ─────────────────────────── le calcul ─────────────────────────── */
 
-const regleVue = (code: string): RegleVue => ({ code, texte: glossRegle(code) });
-const regles = (liste: readonly string[]): RegleVue[] => [...new Set(liste)].map(regleVue);
+const regleVue = (code: string, lib?: LibelleRegle): RegleVue => ({ code, texte: lib?.(code) ?? null });
+const regles = (liste: readonly string[], lib?: LibelleRegle): RegleVue[] => [...new Set(liste)].map((c) => regleVue(c, lib));
 const dateMs = (d: string | null): number | null => {
   if (!d) return null;
   const t = Date.parse(d);
@@ -198,7 +179,7 @@ function lieuDe(p: PhotoTrace): string | null {
   return `${cote} · ${pl.gabarit}`;
 }
 
-function carte(p: PhotoTrace, cran: (v: number) => Cran): CartePhoto {
+function carte(p: PhotoTrace, cran: (v: number) => Cran, lib?: LibelleRegle): CartePhoto {
   const notes: NoteVue[] = p.notes ? NOMS_NOTES.filter((k) => p.notes?.[k]).map((k) => ({ nom: NOM_NOTE[k], cran: p.notes![k]!.cran })) : [];
   const classees = p.notes ? NOMS_NOTES.filter((k) => p.notes?.[k]).sort((a, b) => p.notes![b]!.valeur - p.notes![a]!.valeur) : [];
   const fortes = classees.filter((k) => RANG[p.notes![k]!.cran] >= RANG.bonne).slice(0, 3);
@@ -206,13 +187,14 @@ function carte(p: PhotoTrace, cran: (v: number) => Cran): CartePhoto {
   const c = cran(p.note);
   return {
     id: p.id, nom: nomCourt(p.nom), dansLaTrace: true, mot: { texte: MOT_CRAN[c], cran: c }, porte, notes, lu: luDe(p), place: lieuDe(p),
-    raison: p.raison || null, regles: regles(p.regles),
+    raison: p.raison || null, regles: regles(p.regles, lib),
+    sujet: p.sujet ?? null, motif: p.motif ?? null, ville: p.ville ?? null,
     serie: p.serie ? `Série ${p.serie.id}${p.serie.type ? `, ${TYPE_SERIE[p.serie.type] ?? p.serie.type}` : ""}${p.serie.elue ? " · l'élue" : ""}` : null,
   };
 }
 
 const carteInconnue = (id: string, nom: string): CartePhoto => ({
-  id, nom: nomCourt(nom), dansLaTrace: false, mot: null, porte: [], notes: [], lu: [], place: null, raison: null, regles: [], serie: null,
+  id, nom: nomCourt(nom), dansLaTrace: false, mot: null, porte: [], notes: [], lu: [], place: null, raison: null, regles: [], serie: null, sujet: null, motif: null, ville: null,
 });
 
 /** Le rôle d'une double, lu dans le « (idée) » du mot de place (« double 3 (dense) ») ou dans le mot lui-même (« page 1 »). */
@@ -231,7 +213,7 @@ function roleDe(mots: string[], couverture: boolean): { cle: string } | null {
 const fondPerdu = (detail: string): boolean => /\([^)]*fond perdu[^)]*\)/.test(detail);
 
 /** Les fautes d'une double (`ou` : « double 3 »). */
-function fautesDe(trace: TraceAnalyse, ou: string[]): FauteVue[] {
+function fautesDe(trace: TraceAnalyse, ou: string[], lib?: LibelleRegle): FauteVue[] {
   const vues = new Set<string>();
   const out: FauteVue[] = [];
   const ajouter = (f: Faute, dur: boolean) => {
@@ -239,7 +221,7 @@ function fautesDe(trace: TraceAnalyse, ou: string[]): FauteVue[] {
     const cle = `${dur}|${f.faute}|${f.detail}`;
     if (vues.has(cle)) return;
     vues.add(cle);
-    out.push({ texte: MAJ(f.faute), detail: f.detail, regle: regleVue(f.regle), dur });
+    out.push({ texte: MAJ(f.faute), detail: f.detail, regle: regleVue(f.regle, lib), dur });
   };
   for (const f of trace.controle.fautes) ajouter(f, true);
   for (const f of trace.controle.signaux) ajouter(f, false);
@@ -251,15 +233,23 @@ function fautesDe(trace: TraceAnalyse, ou: string[]): FauteVue[] {
  * `docs/moteur/couches/C24-trace-des-doubles.md` et relu par `lireTrace`). Une entrée par planche ; une double en deux pages a deux
  * gabarits (gauche, droite), dits ensemble. Une trace d'avant n'a pas `doubles` : null, rien n'est inventé.
  */
-export function lireRaisonGabarit(trace: TraceAnalyse, indexTrace: number): RaisonGabarit | null {
+export function lireRaisonGabarit(trace: TraceAnalyse, indexTrace: number, nomDe?: (id: string) => string | null, lib?: LibelleRegle): RaisonGabarit | null {
   const d = trace.doubles?.find((x) => x.planche === indexTrace);
   if (!d || !d.gabarits.length) return null;
   const cote = (c: string): string => (c === "gauche" ? "page gauche : " : c === "droite" ? "page droite : " : "");
   const plusieurs = d.gabarits.length > 1;
-  const retenu = d.gabarits.map((g) => g.retenu).join(" + ");
+  /* `PAGES[a|b]` : les deux pages d'une double posée en pages ; un gabarit réglé garde son nom de base */
+  const nom = (id: string): string => id.replace(/^PAGES\[(.*)\]$/, "$1").split("|").map((x) => nomDe?.(x.replace(/@R1\..*$/, "")) ?? x).join(" + ");
+  const retenu = d.gabarits.map((g) => nom(g.retenu)).join(" + ");
   const raison = d.gabarits.map((g) => `${plusieurs ? cote(g.cote) : ""}${g.raison}`).join(" · ");
-  const ecartes = d.gabarits.flatMap((g) => g.ecartes.map((e) => ({ gabarit: e.id, pourquoi: `${plusieurs ? cote(g.cote) : ""}${e.raison}` }))).slice(0, 4);
-  return { retenu, raison, ecartes };
+  const ecartes = d.gabarits.flatMap((g) => g.ecartes.map((e) => ({ gabarit: nom(e.id), pourquoi: `${plusieurs ? cote(g.cote) : ""}${e.raison}` }))).slice(0, 4);
+  /* la règle en tête de chaque raison d'écart (« CG-10 · pas sur la planche voisine ») : son libellé vient du registre, le reste est dit tel quel */
+  const ecartesVus = d.gabarits.flatMap((g) => g.ecartes.map((e) => {
+    const m = /^([A-Z]{1,3}-?\d+[a-z]?)\s*·\s*(.*)$/.exec(e.raison);
+    return { gabarit: nom(e.id), pourquoi: `${plusieurs ? cote(g.cote) : ""}${m ? m[2] : e.raison}`, regle: m ? (lib?.(m[1]) ?? m[1]) : null };
+  })).slice(0, 4);
+  const niveaux = d.gabarits.map((g) => g.niveau).filter((n): n is 1 | 2 | 3 => n !== undefined);
+  return { retenu, raison, ecartes, niveau: niveaux.length ? Math.max(...niveaux) : null, ecartesVus };
 }
 
 export type EntreePourquoi = {
@@ -270,11 +260,16 @@ export type EntreePourquoi = {
   ids: readonly string[];
   /** Le nom de chaque photo du catalogue (pour une photo ajoutée depuis la trace). */
   noms: ReadonlyMap<string, string>;
+  /** Le libellé court d'une règle (le registre, rendu par le serveur) ; absent : le code nu. */
+  libelle?: LibelleRegle;
+  /** Le nom lisible d'un gabarit par son id (la bibliothèque, le catalogue) ; absent : l'id. */
+  nomGabarit?: (id: string) => string | null;
 };
 
 /** Le volet d'une double. Ne lève jamais : une trace qui ne dit rien donne des listes vides, pas une exception. */
 export function pourquoiDeLaDouble(e: EntreePourquoi): Pourquoi {
   const { trace } = e;
+  const lib = e.libelle;
   const cran = crans(trace);
   const couverture = e.planche < 0;
   const parId = new Map(trace.photos.map((p) => [p.id, p]));
@@ -296,12 +291,12 @@ export function pourquoiDeLaDouble(e: EntreePourquoi): Pourquoi {
 
   const photos = e.ids.map((id) => {
     const p = parId.get(id);
-    return p ? carte(p, cran) : carteInconnue(id, e.noms.get(id) ?? id);
+    return p ? carte(p, cran, lib) : carteInconnue(id, e.noms.get(id) ?? id);
   });
 
   const base: Pourquoi = {
     fraicheur, indexTrace, role: null, chapitre: null, ensemble: [], gabarit: { ids: [], lignes: [], regles: [], raison: null },
-    fautes: [], photos, laissees: [], plusLaissees: 0, regles: [],
+    fautes: [], photos, laissees: [], plusLaissees: 0, regles: [], phrase: null, phraseRegles: [], classes: [],
   };
   /* Une double refaite depuis la trace : ses photos gardent leur carte, mais ni son rôle ni ses raisons ne sont dits (ils seraient faux). */
   if (fraicheur === "autre-version" || indexTrace === null) return base;
@@ -359,7 +354,7 @@ export function pourquoiDeLaDouble(e: EntreePourquoi): Pourquoi {
     const cote = pl.cote === "gauche" ? "Page gauche" : pl.cote === "droite" ? "Page droite" : pl.cote === "double" ? "Double page" : "Couverture";
     gabarits.set(pl.gabarit, [...new Set([...(gabarits.get(pl.gabarit) ?? []), cote])]);
   }
-  const ids: Ligne[] = [...gabarits].map(([g, cotes]) => ({ mot: g, detail: cotes.join(" et ") }));
+  const ids: Ligne[] = [...gabarits].map(([g, cotes]) => ({ mot: e.nomGabarit?.(g.replace(/@R1\..*$/, "")) ?? g, detail: cotes.join(" et ") }));
   const lignes: Ligne[] = [];
   if (role) lignes.push({ mot: role.mot, detail: role.sens });
   if (principale && fondPerdu(principale.detail)) lignes.push({ mot: "Fond perdu" });
@@ -367,11 +362,11 @@ export function pourquoiDeLaDouble(e: EntreePourquoi): Pourquoi {
   const enNoms = (s: string): string => s.replace(/(?:loc-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (id) => parNom.get(id) ?? "une photo");
   const remarques = couverture ? [] : decisionsPlanche.filter((d) => d !== principale).slice(0, 4);
   for (const d of remarques) lignes.push({ mot: "Pose", detail: enNoms(d.detail) });
-  const reglesGabarit = regles([...reglesDouble, ...remarques.flatMap((d) => d.regles)]);
+  const reglesGabarit = regles([...reglesDouble, ...remarques.flatMap((d) => d.regles)], lib);
 
   /* ── les fautes ── */
   const ou = couverture ? ["couverture"] : [`double ${indexTrace}`, ...(indexTrace === 0 ? ["page 1"] : [])];
-  const fautes = fautesDe(trace, ou).map((f) => ({ ...f, detail: enNoms(f.detail) }));
+  const fautes = fautesDe(trace, ou, lib).map((f) => ({ ...f, detail: enNoms(f.detail) }));
 
   /* ── les photos du même moment, ailleurs ── */
   const laissees: Laissee[] = [];
@@ -394,22 +389,26 @@ export function pourquoiDeLaDouble(e: EntreePourquoi): Pourquoi {
       const d = dateMs(p.date) ?? centre;
       const dt = d < Math.min(...bornes) ? (Math.min(...bornes) - d) / 1000 : d > Math.max(...bornes) ? (d - Math.max(...bornes)) / 1000 : 0;
       const ecart = dt === 0 ? "Dans le même créneau" : `${minutes(dt)} d'écart`;
-      if (p.etat === "reserve") laissees.push({ id: p.id, nom: nomCourt(p.nom), etat: "En réserve", vers: null, raison: p.raison, regles: regles(p.regles), ecart });
-      else if (p.etat === "ecartee") laissees.push({ id: p.id, nom: nomCourt(p.nom), etat: "Écartée", vers: null, raison: p.raison, regles: regles(p.regles), ecart });
-      else if (p.etat === "couverture") laissees.push({ id: p.id, nom: nomCourt(p.nom), etat: "En couverture", vers: null, raison: "Posée sur la couverture", regles: regles(p.regles), ecart });
+      if (p.etat === "reserve") laissees.push({ id: p.id, nom: nomCourt(p.nom), etat: "En réserve", vers: null, raison: p.raison, regles: regles(p.regles, lib), ecart });
+      else if (p.etat === "ecartee") laissees.push({ id: p.id, nom: nomCourt(p.nom), etat: "Écartée", vers: null, raison: p.raison, regles: regles(p.regles, lib), ecart });
+      else if (p.etat === "couverture") laissees.push({ id: p.id, nom: nomCourt(p.nom), etat: "En couverture", vers: null, raison: "Posée sur la couverture", regles: regles(p.regles, lib), ecart });
       else {
         const n = p.place?.planche ?? null;
         const meme = p.serie && tracees.some((x) => x.serie?.id === p.serie?.id);
         laissees.push({
           id: p.id, nom: nomCourt(p.nom), etat: n === null ? "Posée ailleurs" : n === 0 ? "Page 1" : `Double ${n}`, vers: n,
-          raison: meme ? "Même série, posée à côté" : "Posée sur une autre double", regles: regles(p.regles), ecart,
+          raison: meme ? "Même série, posée à côté" : "Posée sur une autre double", regles: regles(p.regles, lib), ecart,
         });
       }
     }
   }
 
+  /* C24 : la phrase de la trame sur cette double, ses règles, et le sens des classes G, M, D que les décisions de la planche citent */
+  const doubleTrace = trace.doubles?.find((x) => x.planche === indexTrace);
+  const citees = new Set(decisionsPlanche.flatMap((d) => [...d.detail.matchAll(/\((?:[^)]*,\s*)?([GMD])(?=[,)])/g)].map((m) => m[1])));
+  const classesCitees: Ligne[] = trace.classes ? (["G", "M", "D"] as const).filter((k) => citees.has(k)).map((k) => ({ mot: `Classe ${k}`, detail: trace.classes![k] })) : [];
   return {
-    ...base, role, chapitre, ensemble, gabarit: { ids, lignes, regles: reglesGabarit, raison: lireRaisonGabarit(trace, indexTrace) },
-    fautes, laissees, plusLaissees: plus, regles: regles(reglesDouble),
+    ...base, role, chapitre, ensemble, gabarit: { ids, lignes, regles: reglesGabarit, raison: lireRaisonGabarit(trace, indexTrace, e.nomGabarit, lib) },
+    fautes, laissees, plusLaissees: plus, regles: regles(reglesDouble, lib), phrase: doubleTrace?.pourquoi ?? null, phraseRegles: regles(doubleTrace?.regles ?? [], lib), classes: classesCitees,
   };
 }
