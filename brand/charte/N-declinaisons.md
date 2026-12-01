@@ -131,3 +131,8 @@ précis se feront avec Louis : des structures intéressantes, pas un modèle uni
 - **Les mockups** se font **toujours** avec le magazine 3D de la phase 3 (`brand/assets/3d/magazine/`), sous les angles nommés, même de face (règle de la fiche J). Commande : `node brand/assets/3d/magazine/exporter.mjs <couverture>`.
 - **La couverture** porte toujours une vraie photo.
 - **Le titre imprimé** est en Instrument Serif (`police.magazine`). La couleur du titre passe au noir quand la photo est claire (luminance supérieure à 0,6).
+
+## Les gabarits prêts à remplir (01/12)
+
+`brand/gabarits/` : posts, story et brochure A4 construits sur ces règles, avec leurs exports et
+les prompts pour Claude. Fabrication : `node brand/scripts/gabarits.mjs`. Voir son README.

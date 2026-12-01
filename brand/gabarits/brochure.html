@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Gabarit brochure A4 · Bellajour</title>
+<!-- Brochure PDF numérique (fiche N) : A4 portrait, RVB, marges 15 mm, logo en haut à gauche,
+     numéro de page en étiquette. Pas de fond perdu, pas de CMJN.
+     node brand/scripts/gabarits.mjs   →   brand/gabarits/exports/brochure-a4.pdf
+     Trois pages types : couverture, page intérieure, dernière page. On duplique une <section>
+     pour ajouter une page. TEXTES D'EXEMPLE : à remplacer, aucun chiffre ni prix ici sans source. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=Inter+Tight:wght@400;500&family=Instrument+Serif&display=block">
+<link rel="stylesheet" href="commun.css">
+<style>
+  @page { size: 210mm 297mm; margin: 0; }
+  @media print { html, body { background: none; } body { display: block; padding: 0; } }
+  .page { width: 210mm; height: 297mm; padding: 15mm; display: flex; flex-direction: column; break-after: page; }
+  .page:last-of-type { break-after: auto; }
+  .tete { display: flex; justify-content: space-between; align-items: center; }
+  .tete .logo { width: 34mm; }
+  .tete .etiquette { font-size: 8pt; }
+  .corps { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  p.texte { font-size: 10.5pt; line-height: 1.6; max-width: 120mm; }
+
+  /* Couverture : la photo occupe le cadre intérieur, le titre en bas. */
+  .p-couv .photo { position: relative; flex: 1; margin: 10mm 0 8mm; overflow: hidden; border-radius: 2mm; }
+  .p-couv .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .p-couv .titre { font-size: 44pt; }
+  .p-couv .sous { font-size: 12pt; margin-top: 4mm; }
+
+  /* Page intérieure : titre, texte en deux temps, une double page en pleine largeur. */
+  .p-int .titre { font-size: 30pt; margin: 14mm 0 6mm; max-width: 150mm; }
+  .p-int .colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+  .p-int .colonnes h2 { font-size: 8pt; margin-bottom: 2mm; }
+  .p-int .colonnes p { font-size: 10pt; line-height: 1.6; }
+  .p-int figure { margin-top: 14mm; }
+  .p-int figure img { width: 100%; display: block; border-radius: 1mm; }
+  .p-int figcaption { font-size: 8pt; margin-top: 2.5mm; }
+
+  /* Dernière page : fond nuit, une phrase, le contact. */
+  .p-fin { background: var(--m-couleur-nuit-fond); color: var(--m-couleur-nuit-texte); }
+  .p-fin .corps { justify-content: center; gap: 10mm; }
+  .p-fin .signature { font-size: 40pt; }
+  .p-fin .doux { color: var(--m-couleur-nuit-texte-doux); }
+  .p-fin .contact { display: flex; flex-direction: column; gap: 2mm; font-size: 11pt; }
+</style>
+</head>
+<body>
+
+<section class="planche page p-couv" data-nom="brochure-a4">
+  <div class="tete">
+    <img class="logo" src="../assets/logo/pack/bellajour-noir.svg" alt="Bellajour">
+    <p class="etiquette doux">Brochure · 2026</p>
+  </div>
+  <div class="photo"><img src="../assets/visuels/objet-magazines-sur-la-table.jpg" alt=""></div>
+  <h1 class="titre">L'Édition collective</h1>
+  <p class="sous doux">Le magazine d'un groupe, composé par notre atelier.</p>
+</section>
+
+<section class="planche page p-int">
+  <div class="tete">
+    <img class="logo" src="../assets/logo/pack/bellajour-noir.svg" alt="Bellajour">
+    <p class="etiquette doux">02</p>
+  </div>
+  <div class="corps">
+    <h2 class="titre">Chacun dépose ses photos. L'atelier compose.</h2>
+    <div class="colonnes">
+      <div><h2 class="etiquette doux">Pour vous</h2><p>Un lien à partager au groupe. Chacun envoie ses photos depuis son téléphone, sans compte à créer.</p></div>
+      <div><h2 class="etiquette doux">Pour l'atelier</h2><p>Nous trions, nous mettons en page, vous validez la maquette avant l'impression.</p></div>
+    </div>
+    <figure>
+      <img src="../assets/visuels/double-page-coral-bay.jpg" alt="">
+      <figcaption class="etiquette doux">Une double page composée à l'atelier</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="planche page p-fin">
+  <div class="tete">
+    <img class="logo" src="../assets/logo/pack/bellajour-blanc.svg" alt="Bellajour">
+    <p class="etiquette doux">03</p>
+  </div>
+  <div class="corps">
+    <p class="signature">Vivez. Nous composons.</p>
+    <div class="contact">
+      <p>bellajour.fr/partenaires</p>
+      <p class="doux">@bellajour__</p>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
