@@ -24,10 +24,12 @@ qu'il contient. **Je n'ai rien à faire : c'est le dossier touché qui apporte s
 | `src/lib/collectif/**` | `src/lib/collectif/CLAUDE.md` | l'Édition collective (B2B) : tables à part, droits par token, interrupteur |
 | `src/app/api/**` | `src/app/api/CLAUDE.md` | webhooks, secrets, effets de bord, rate-limit |
 | `src/app/admin/**` | `src/app/admin/CLAUDE.md` | back-office, auth, ce qui écrit vraiment |
-| `supabase/**` | `supabase/CLAUDE.md` | les 10 tables, migrations, la règle des replis 42703 |
+| `supabase/**` | `supabase/CLAUDE.md` | les tables, migrations, la règle des replis 42703 |
 | `scripts/**` | `scripts/CLAUDE.md` | ce que chaque script fait, et lequel touche la PROD |
 
 Documents lus à la demande, jamais chargés d'office :
+- `docs/ARCHITECTURE.md` — le plan d'ensemble (produit, couches, pages, parcours, données, marque, éditeur).
+  Lisible par un humain ; copie dans Notion. `docs/EDITEUR-MODE-EMPLOI.md` pour l'éditeur interne.
 - `docs/backlog/INDEX.md` — le travail restant, priorisé. **Le point d'entrée de toute séance.**
 - `docs/reference/ETAT-PRODUCTION.md` — l'état daté du système (ce qui est branché, ce qui manque).
   Tout fait périssable va LÀ, jamais dans un `CLAUDE.md`.
@@ -104,4 +106,4 @@ Auth : cookie HMAC maison pour l'admin, token d'URL de 32 caractères pour la cl
 le 04/09 **Supabase Auth pour le compte cliente** (Google + mot de passe) — en « identité
 seulement » : aucun client Supabase dans le navigateur, les données passent toujours par la
 service key côté serveur, et **le compte ne remplace jamais le token**.
-Il n'y a **ni ORM, ni framework de test, ni CI**.
+Il n'y a **ni ORM, ni framework de test** ; un contrôle GitHub Actions (`.github/workflows/verif.yml`) repasse types, lint et harnais à chaque PR.

@@ -1,6 +1,6 @@
 # API — effets de bord et surfaces exposées
 
-38 routes. Beaucoup écrivent en base, envoient des mails, encaissent ou commandent une impression.
+Environ 120 routes (`find src/app/api -name route.ts`). Beaucoup écrivent en base, envoient des mails, encaissent ou commandent une impression.
 Chargé dès qu'on touche une route.
 
 ## Qui est protégé par quoi
