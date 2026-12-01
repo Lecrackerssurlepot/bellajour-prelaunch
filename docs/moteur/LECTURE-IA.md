@@ -199,6 +199,17 @@ La version 3 = la 2, plus :
 Une lecture n'est écrite en version 3 que si l'un de ces champs existe (sinon 2, comme avant) ; les versions 1 et 2 se lisent exactement
 comme avant ; une version inconnue est refusée. Validateur : `lireLectureIA` ; tests : `scripts/verif-mep-compositeur.ts`.
 
+## La version 6 (01/12) : le motif
+
+La version 6 = la 5 (versions 4 et 5 du 18/11 : complément de planche, regard complémentaire, classement des couvertures), plus un champ
+facultatif par photo : `motif`, le sujet que la photo partage avec ses voisines de la même visite, 1 à 4 mots génériques normalisés
+(`normaliserMotif` : minuscules, sans article ni ponctuation, « aucun » = absent), par exemple « jardin japonais », « azulejos », « statue ».
+Jamais une personne. Il sert la règle DA-19 (même sujet, même double), derrière le réglage `motifs` du compositeur. Une lecture n'est
+écrite en version 6 que si un motif existe ; les versions 1 à 5 se lisent comme avant. La planche qui le lit (`corpsPlanche7`, B6 + motif)
+n'est PAS encore branchée à la route ; un dossier déjà lu reçoit son motif seul par `scripts/lecture-motifs.ts` (mêmes planches, même
+modèle), écrit à côté de la lecture (`lecture-ia-motifs.json`) et fondu au banc par `projet-vers-banc.ts --motifs`. Tests :
+`scripts/verif-mep-revue-da.ts`.
+
 ## L'exemple
 
 

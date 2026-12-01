@@ -31,7 +31,7 @@ import { largeurEmPolice, roleDeTeinte, styleValide, texteSousStyle, texteStyle,
 import { ROLES_COULEUR, contraste } from "../nuancier";
 import { gabaritsClasses, noterGabarit, partDansLePli, perteCadre } from "../editeur/operations";
 import { PENALITE_PLI, POIDS_GRANDE_COUPE, SEUIL_DPI, TAILLE_DEFAUT } from "../editeur/outils";
-import { REGLAGES_POSE } from "./reglagesCompositeur";
+import { REGLAGES_POSE, REGLAGES_V2 } from "./reglagesCompositeur";
 import { ImpasseComposition } from "./trame";
 import type { Luminance } from "./types";
 
@@ -83,6 +83,9 @@ export type Trame = {
    *  (avec son air) tient dans le cadre » ; `toutLeCadre` : les photos dont tout le cadre compte (15 % au plus retirés) ; `mode` : prudent,
    *  normal ou franc (le resserrement qui met en avant). Absent = la pose d'avant, à l'identique. */
   recadrage?: { mode: "prudent" | "normal" | "franc"; toutLeCadre: string[]; air?: Record<string, Boite> } | null;
+  /** 01/12 : la revue du DA, chacun derrière son réglage ; absent = la pose d'avant, à l'identique. `vignetteDure` (DA-13) : aucune photo
+   *  sous 35 cm² ; `bandesVraies` (DA-14) : aucun cadre de texte hors photo laissé vide. */
+  revue?: { vignetteDure?: boolean; bandesVraies?: boolean };
 };
 
 /* Les réglages du poseur (REGLES-POSE.md) vivent dans `reglagesCompositeur.ts` (`REGLAGES_POSE`), mêmes noms, mêmes valeurs. */
@@ -675,6 +678,8 @@ export class Poseur {
     extra += R.W_ORDRE * Math.abs(rang - g.ordre[j]) / Math.max(1, n - 1);
     const cm2 = aire(F) / 100;
     if (cm2 < R.AIRE_MIN_CM2) extra += R.W_PETITE * (1 - cm2 / R.AIRE_MIN_CM2);
+    /* DA-13 (H-17) : une vignette ne se pose plus du tout : la forme coûte comme une forme dure (une autre forme, ou la photo sort) */
+    if (cm2 < R.AIRE_MIN_CM2 && this.trame.revue?.vignetteDure) extra += REGLAGES_V2.PEN_VIGNETTE_DURE;
     /* M-06 (sobre) : pas de timbre (moins de 50 cm²) dans un magazine de famille : des compositions nettes */
     if (this.trame.sobre && cm2 < 50) extra += 6;
     /* M-08 (Mathias, 17/11) : une photo où l'on voit des personnes ne se pose jamais en petite vignette (profil P1 : 70 mm au plus petit côté
@@ -792,7 +797,10 @@ export class Poseur {
     const pi = this.pagesImprimees(partie.cible, g.photos, encres, partie.serie);
     /* P3-01 : un cadre de texte du gabarit resté vide sur le papier est du blanc qui coûte */
     const blanc = g.textes.filter((tg) => !utilises.has(tg.index) && !tg.surPhoto).reduce((s2, tg) => s2 + aire(tg.rect), 0) / (210 * 297);
-    const pagesS1 = pi.cout + REGLAGES_POSE.W_CADRE_VIDE * blanc;
+    /* DA-14 (H-04) : une bande de titre sans texte vrai : chaque cadre de texte hors photo resté vide coûte comme une forme dure (estimé ici,
+       recompté au second tour sur les textes vraiment posés : il vit donc dans la part « pages » que le second tour remplace) */
+    const bandesVides = this.trame.revue?.bandesVraies ? g.textes.filter((tg) => !utilises.has(tg.index) && !tg.surPhoto).length : 0;
+    const pagesS1 = pi.cout + REGLAGES_POSE.W_CADRE_VIDE * blanc + REGLAGES_V2.PEN_BANDE_VIDE * bandesVides;
     extra += pagesS1;
     raisons.push(...pi.raisons);
     if (blanc > 0.03) raisons.push(`cadres de texte du gabarit laissés vides (${Math.round(blanc * 100)} % de page)`);
@@ -1191,6 +1199,11 @@ export class Poseur {
     const pi = this.pagesImprimees(partie.cible, g.photos, encresFinales, partie.serie);
     const blancFinal = g.textes.filter((tg) => !contenus.has(tg.index) && !tg.surPhoto).reduce((s2, tg) => s2 + aire(tg.rect), 0) / (210 * 297);
     let score = cand.s1 - (cand.pagesS1 ?? 0) + rec.reduce((s, r) => s + r.cout, 0) + pi.cout + REGLAGES_POSE.W_CADRE_VIDE * blancFinal;
+    if (this.trame.revue?.bandesVraies) {
+      const vides = g.textes.filter((tg) => !contenus.has(tg.index) && !tg.surPhoto).length;
+      score += REGLAGES_V2.PEN_BANDE_VIDE * vides;
+      if (vides) ecarts.push(`${vides} cadre(s) de texte hors photo laissé(s) vide(s) : aucune forme sans bande ne tenait (DA-14)`);
+    }
     for (const b of bilansT) {
       if (b.place === "ajoute-vide") score += REGLAGES_POSE.PEN_TEXTE_AJOUTE_VIDE;
       else if (b.place === "ajoute-sur-photo") score += b.role === "legende" && b.lie_a && b.sur_photo === b.lie_a ? REGLAGES_POSE.PEN_LEGENDE_SUR_SA_PHOTO : REGLAGES_POSE.PEN_TEXTE_SUR_PHOTO;

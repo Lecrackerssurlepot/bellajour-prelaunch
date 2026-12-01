@@ -73,7 +73,7 @@ export { LIEUX_MAX, MOT_AMBIANCE, MOT_THEME, TAILLES_PROPOSEES, autresTailles, d
 export { ImpasseComposition, motsPorteurs, phraseAjustement, teinteDe } from "./trame";
 export { motLaissee, motPlace, nomCourt } from "./mots";
 export { bandeCalme, entreeDepuisEditeur, type DonneesEditeur } from "./depuisEditeur";
-export { REGLAGES_V2, REGLES_V2, PARAMETRES_PROFIL } from "./reglagesCompositeur";
+export { GABARIT_DERNIERE_BANDEAU, REGLAGES_V2, REGLES_V2, PARAMETRES_PROFIL } from "./reglagesCompositeur";
 export { TABLE_DENSITE, nombreVoulu, phraseDouble } from "./densite";
 export { motsDesNotes, distanceEmpreinte } from "./notes";
 export { QUESTIONS_CLIENT, themeDeLOccasion } from "./fiche";
@@ -166,7 +166,10 @@ export function composer(e0: EntreeCompo): ResultatCompo {
     const coeurs = new Set([...(e.marques?.coeurs ?? []), ...(fiche.preferees ?? [])]);
     const sorties = new Set(e.corrections?.marques?.sorties ?? []);
     for (const x of P.values()) { if (coeurs.has(x.id)) x.v2!.coeur = true; if (sorties.has(x.id)) x.v2!.sortie = true; }
-    selV2 = entonnoirV2(P, fiche.personnes, journal);
+    /* DA-11, DA-12 (01/12) : seulement quand leur réglage est actif */
+    selV2 = entonnoirV2(P, fiche.personnes, journal, {
+      ...(e.v2.passants && profil === "couple" ? { groupeProfil: REGLAGES_V2.GROUPE_COUPLE } : {}), ...(e.v2.plancherNote ? { plancherNote: true } : {}),
+    });
   }
   const { cand } = selV2 ?? entonnoir(P, e.piles, journal);
   /* N-61 (18/11 au soir) : un chapitre minuscule ne coûte pas une double d'ouverture : il se fond dans son voisin */

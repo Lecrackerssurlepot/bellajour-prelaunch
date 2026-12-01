@@ -134,10 +134,13 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
           ...(ia.point_accroche !== undefined ? { pointAccroche: ia.point_accroche } : {}),
           ...(ia.regard_vers !== undefined ? { regardVers: ia.regard_vers === "sans_visage" ? null : ia.regard_vers } : {}),
           ...(ia.couverture_classee ? { rangCouverture: ia.couverture_classee.rang } : {}),
+          /* v6 (01/12, DA-19) : le motif ; absent reste absent */
+          ...(ia.motif ? { motif: ia.motif } : {}),
         } : null,
         empreinte: m?.dhash ?? null, chaleur: m?.chaleur ?? null,
         ...(ia?.regard?.recadrage ? { recadrageConseil: ia.regard.recadrage } : {}),
         chapitre: chapDe.get(p.id) ?? null,
+        ...(p.ville?.trim() ? { ville: p.ville.trim() } : {}),
         ...(gardees.has(p.id) && !d.ecarteesAtelier.has(p.id) ? { gardee: true as const } : {}),
       };
     });

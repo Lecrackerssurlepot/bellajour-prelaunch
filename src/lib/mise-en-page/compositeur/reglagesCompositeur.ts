@@ -204,8 +204,21 @@ export const REGLES_V2 = {
   VENDABLE_MAX: r(60, "N-62", "le plus grand magazine vendu au public : la grille des prix (PAGES_MAX_PUBLIC), relue au harnais"),
   PEN_LIBRE_LARGE_MELEE: r(4, "N-59", "v2.1 : trois photos au plus en gabarit libre, dont une très large qui ne se recadre pas, laissent les pages presque vides (M-07 dure) : la recette coûte comme une page rigide"),
   CHAPITRE_PHOTOS_MIN: r(4, "N-61", "un chapitre de moins de 4 photos gardées ne coûte pas une ouverture : il se fond dans son voisin (réglage de départ)"),
+  /* 01/12 : la revue du directeur artistique (DA-11 à DA-18), réglages de DÉPART, lus seulement quand leur réglage nommé est actif */
+  GROUPE_COUPLE: r(2, "DA-11", "H-01 : le groupe d'un profil « couple » est de deux personnes, quel que soit le compte des passants", "2026-12-01"),
+  PLANCHER_PAGE_SEULE: r(0.35, "DA-12", "H-02 : sous cette note (S-001), une photo ne prend jamais une page à elle, même seule trace de son moment (réglage de départ du DA)", "2026-12-01"),
+  PEN_VIGNETTE_DURE: r(100, "DA-13", "H-17 : une photo sous 35 cm² coûte comme une forme dure (la même pénalité qu'un visage coupé)", "2026-12-01"),
+  PEN_BANDE_VIDE: r(100, "DA-14", "H-04 : un cadre de texte hors photo laissé vide coûte comme une forme dure", "2026-12-01"),
+  DERNIERE_FORTE: r(0.8, "DA-17", "H-11 : la dernière page prend la photo la plus tardive du dernier jour dont la note atteint 0,8", "2026-12-01"),
+  PEN_PAIRE_PLI: r(1.2, "DA-18", "H-09 : une paire à la minute séparée par le pli (une page chacune) coûte autant qu'une paire coupée entre deux doubles (PEN_COUPE_PAIRE)", "2026-12-01"),
+  PAIRE_SECONDES: r(60, "DA-18", "H-07, H-09 : deux photos prises à une minute au plus l'une de l'autre forment une paire (si elles ne sont pas presque identiques)", "2026-12-01"),
+  /* 01/12 au soir : les retours de Mathias sur le rejeu d'un vrai voyage (DA-19 à DA-21), lus seulement quand leur réglage est actif */
+  OUVERTURE_DEBUT_PART: r(1 / 3, "DA-20", "les premiers moments d'un chapitre d'UN seul jour : son premier tiers, dans l'ordre du temps (consigne du 01/12 ; à confirmer au rejeu)", "2026-12-01"),
 } as const satisfies Table;
 export const REGLAGES_V2 = valeurs(REGLES_V2);
+/** DA-21 (01/12) : le gabarit d'une horizontale en dernière page : la grille de secours « Grille 1 · bandeau » (175 × 128,5 mm, rapport
+ *  1,36 : une photo 4:3 n'y perd que 2 % de sa hauteur), du blanc autour. Un gabarit qui EXISTE (`grilles.ts`), aucun dessiné neuf. */
+export const GABARIT_DERNIERE_BANDEAU = "G-P1-b";
 
 /**
  * Les PARAMÈTRES PAR PROFIL (`PARAMETRES.csv` de la définition v2, portés en DONNÉES) : la densité moyenne visée, le plafond de densité

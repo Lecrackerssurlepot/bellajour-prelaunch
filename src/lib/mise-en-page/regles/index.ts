@@ -11,3 +11,4 @@ export { RETOURS_MATHIAS, INTERDITS_DURS, REGLES_DU_BANC } from "./tunnel";
 export { DECISIONS_V2, REGLES_DEFINITION_V2 } from "./definitionV2";
 export { DECISIONS_SOCLE } from "./decisions1911";
 export { RETOURS_21_11 } from "./retours2111";
+export { REVUE_DA_01_12 } from "./revueDa0112";

@@ -46,6 +46,10 @@ export type CtxDensite = {
   seuilTopImage?: number;
   /** v2.1 : le recadrage par ce qu'on coupe est actif (M-29) ; une page ne reste jamais presque vide (M-07 dure). */
   recadrage?: boolean;
+  /** 01/12 (DA-18, réglage `paireMinute`) : une paire à la minute reste sur la MÊME page ; la séparer par le pli coûte. */
+  paireMinute?: boolean;
+  /** 01/12 (DA-19, réglage `motifs`) : deux photos du même motif, le même jour, ne sont jamais coupées entre deux doubles. */
+  motifs?: boolean;
 };
 
 export type Voulu = { cible: number; min: number; max: number; regles: string[]; belle: Ph | null; serie: boolean; personnes: boolean; moment: number };

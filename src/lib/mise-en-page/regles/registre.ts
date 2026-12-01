@@ -15,6 +15,7 @@ import { INTERDITS_DURS, REGLES_DU_BANC, RETOURS_MATHIAS } from "./tunnel";
 import { DECISIONS_V2, REGLES_DEFINITION_V2 } from "./definitionV2";
 import { DECISIONS_SOCLE } from "./decisions1911";
 import { RETOURS_21_11 } from "./retours2111";
+import { REVUE_DA_01_12 } from "./revueDa0112";
 import { DOMAINES, STATUTS, type Domaine, type IdRegle, type Regle, type Statut } from "./types";
 
 /** Une règle reprise, avec sa retouche. */
@@ -23,7 +24,7 @@ const retouchee = (r: Regle): Regle => {
   return s ? { ...r, ...s, id: r.id } : r;
 };
 
-export const REGISTRE: readonly Regle[] = [...RETOURS_MATHIAS, ...DECISIONS_V2, ...DECISIONS_SOCLE, ...RETOURS_21_11, ...INTERDITS_DURS, ...REGLES_DU_BANC, ...REGLES_DEFINITION_V2, ...REPRISE.map(retouchee)];
+export const REGISTRE: readonly Regle[] = [...RETOURS_MATHIAS, ...DECISIONS_V2, ...DECISIONS_SOCLE, ...RETOURS_21_11, ...REVUE_DA_01_12, ...INTERDITS_DURS, ...REGLES_DU_BANC, ...REGLES_DEFINITION_V2, ...REPRISE.map(retouchee)];
 
 const PAR_ID: ReadonlyMap<IdRegle, Regle> = new Map(REGISTRE.map((r) => [r.id, r]));
 

@@ -12,9 +12,10 @@ import { POIDS_ROLE, REGLAGES_COMPO } from "./reglagesCompositeur";
 import { T, casseTitre, dateFr, plageFr, rond, rondPy, type Boite4, type Ph } from "./selection";
 import type { CouvertureTrame, PhotoPlanche, PlancheTrame, Trame } from "./pose";
 import type { ChapitreCompo, Decision, Fiche, PourquoiDouble, ReglagesV2 } from "./types";
-import { REGLAGES_V2, type ParametresProfil } from "./reglagesCompositeur";
+import { GABARIT_DERNIERE_BANDEAU, REGLAGES_V2, type ParametresProfil } from "./reglagesCompositeur";
 import { nombreVoulu, phraseDouble, type CtxDensite } from "./densite";
 import { belle, ecartPalettes } from "./selectionV2";
+import { distanceEmpreinte } from "./notes";
 import { cotesProteges, recadrable, zoneV2 } from "./recadrageV2";
 import type { StyleMagazine } from "../style";
 import { cadresPhotoSurFace, gabaritCouverture, gabaritsTournes, ordreGabaritsProposes } from "../couverture";
@@ -410,6 +411,28 @@ function moities(g: Ph[], spec: Spec): [Ph[], Ph[]] {
 }
 
 type CleV2 = [number, string, number, number, number, number];
+
+/** DA-19 : le motif lu (lecture v6) et le jour d'une photo ; null sans l'un des deux. */
+const motifJour = (x: Ph): string | null => (x.v2?.ia?.motif && x.date ? `${x.v2.ia.motif}|${x.date.slice(0, 10)}` : null);
+export type GroupeMotif = { cle: string; a: number; b: number };
+/**
+ * DA-19 : les groupes d'un même motif le même jour, de la première à la dernière photo dans la suite (au moins deux photos). Un groupe
+ * qui couvre plus de `PHOTOS_MAX_DOUBLE` photos ne tient sur aucune double (« vallée » toute une journée) : il n'est pas imposé. Les plus
+ * serrés d'abord.
+ */
+export function groupesMotif(seq: readonly Ph[]): GroupeMotif[] {
+  const premier = new Map<string, number>(), dernier = new Map<string, number>();
+  seq.forEach((x, i) => { const k = motifJour(x); if (k) { if (!premier.has(k)) premier.set(k, i); dernier.set(k, i); } });
+  return [...premier].map(([cle, a]) => ({ cle, a, b: dernier.get(cle)! }))
+    .filter((g) => g.b > g.a && g.b - g.a + 1 <= REGLAGES_V2.PHOTOS_MAX_DOUBLE)
+    .sort((x, y) => (x.b - x.a) - (y.b - y.a) || x.a - y.a);
+}
+/** DA-19 : pour chaque coupure j (entre seq[j − 1] et seq[j]), vrai si elle sépare deux photos d'un groupe imposé. La fin (j = n) jamais. */
+export function coupuresMotif(n: number, groupes: readonly GroupeMotif[]): boolean[] {
+  const interdite: boolean[] = new Array<boolean>(n + 1).fill(false);
+  for (const g of groupes) for (let j = g.a + 1; j <= g.b; j++) interdite[j] = true;
+  return interdite;
+}
 const cleV2 = (k: CleV2): string => k.join("|");
 
 /**
@@ -417,10 +440,15 @@ const cleV2 = (k: CleV2): string => k.join("|");
  * bornes dures), les recettes de forme, les paires (N-50), l'écho ou le contraste (N-51), et l'ÉTAT DU RYTHME (N-47) : doubles denses de
  * suite, doubles chargées de suite, page récit vue. État : (position, classe, doubles sans fond perdu, denses de suite, chargées de suite, récit).
  */
-export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode: Mode, cd: CtxDensite, paires: ReadonlySet<string>): [number, [Ph[], Spec][]] | null {
+export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode: Mode, cd: CtxDensite, paires: ReadonlySet<string>, imposes?: readonly GroupeMotif[]): [number, [Ph[], Spec][], number?] | null {
   const R = REGLAGES_COMPO, R2 = REGLAGES_V2;
   const n = seq.length;
   const trans: Record<string, number> = { "G|G": R.C_GG, "D|D": R.C_DD, "M|M": R.C_MM };
+  /* DA-19 (réglage `motifs`) : les coupures INTERDITES : entre deux photos du même motif prises le même jour, aucune double ne se ferme
+     (les photos d'entre elles restent avec elles ; le découpage se réajuste autour). Sans découpage possible, le groupe le plus large est
+     lâché, puis le suivant : le sujet le plus serré tient le plus longtemps ; sans aucun, le découpage d'avant. */
+  const groupes = imposes ?? (cd.motifs ? groupesMotif(seq) : []);
+  const coupeInterdite = groupes.length ? coupuresMotif(n, groupes) : null;
   const memo = new Map<string, [number, Spec] | null>();
   const coupe = (j: number): number => {
     if (j <= 0 || j >= n) return 0;
@@ -470,7 +498,15 @@ export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode:
           }
           return c;
         };
-        const ajuste = (x: Recette): Recette => [x[0] + petiteRespiration + pageVide(x) + toutCadre(x) + pageRigide(x) + (x[1].idee === "seule" && !pleinDef(g[0]) ? R2.PEN_SEULE_PETITE : 0) + (x[1].idee === "libre" ? (U.length && V.length ? 1.0 : 0) + (U.length >= 2 ? 0.8 : 0) + (cd.recadrage && g.length <= 3 && U.length && V.length ? R2.PEN_LIBRE_LARGE_MELEE : 0) : 0) + (g.length >= 4 && U.some((y) => y.nbPers > 0) ? 0.6 : 0), x[1]];
+        /* DA-18 (H-09) : une paire à la minute posée de part et d'autre du pli (une page chacune) coûte : la vue et son selfie se lisent ensemble */
+        const pairePli = (x: Recette) => {
+          if (!cd.paireMinute || x[1].type !== "pages") return 0;
+          const gauche = new Set((x[1].gauche?.photos ?? []).map((p) => p.id)), droite = new Set((x[1].droite?.photos ?? []).map((p) => p.id));
+          let c = 0;
+          for (let q = 0; q + 1 < g.length; q++) if (paires.has(`${g[q].id}|${g[q + 1].id}`) && ((gauche.has(g[q].id) && droite.has(g[q + 1].id)) || (droite.has(g[q].id) && gauche.has(g[q + 1].id)))) c += R2.PEN_PAIRE_PLI;
+          return c;
+        };
+        const ajuste = (x: Recette): Recette => [x[0] + pairePli(x) + petiteRespiration + pageVide(x) + toutCadre(x) + pageRigide(x) + (x[1].idee === "seule" && !pleinDef(g[0]) ? R2.PEN_SEULE_PETITE : 0) + (x[1].idee === "libre" ? (U.length && V.length ? 1.0 : 0) + (U.length >= 2 ? 0.8 : 0) + (cd.recadrage && g.length <= 3 && U.length && V.length ? R2.PEN_LIBRE_LARGE_MELEE : 0) : 0) + (g.length >= 4 && U.some((y) => y.nbPers > 0) ? 0.6 : 0), x[1]];
         let best = ajuste(rsH[0]);
         for (const x0 of rsH) { const x = ajuste(x0); if (x[0] < best[0]) best = x; }
         let c = best[0] + (R2.W_CIBLE * (g.length - v.cible) ** 2) / v.cible + (g.length < v.min ? 2 : 0) + (maigre ? R2.PEN_PAGE_MAIGRE_V21 : 0);
@@ -493,6 +529,7 @@ export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode:
       for (let j = i + 1; j <= Math.min(n, i + R2.PHOTOS_MAX_SERIE); j++) {
         if (n - j < nd - k - 1) break;
         if (k === nd - 1 && j !== n) continue;
+        if (coupeInterdite?.[j]) continue;
         const r = cg(i, j);
         if (r === null) continue;
         const spec = r[1], m = j - i;
@@ -514,7 +551,11 @@ export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode:
     couches.push(nouv);
   }
   const fin = [...couches[couches.length - 1].values()].filter((x) => x.cle[0] === n);
-  if (!fin.length) return null;
+  if (!fin.length) {
+    if (!groupes.length) return null;
+    const r = decouperV2(seq, nd, sommetId, mode, cd, paires, groupes.slice(0, -1));
+    return r ? [r[0], r[1], (r[2] ?? 0) + 1] : null;
+  }
   fin.sort((a, b) => a.v[0] - b.v[0] || (cleV2(a.cle) < cleV2(b.cle) ? -1 : 1));
   let cur = fin[0];
   const out: [Ph[], Spec][] = [];
@@ -531,7 +572,7 @@ export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode:
  * en bougeant de `ENTORSE_PLACES` places au plus (une double) ; un portrait et l'ambiance voisine du même moment forment une paire.
  * Le chapitre ne change jamais. Rend la suite réordonnée et les paires (« a|b », voisines dans la suite).
  */
-export function pairesEtEntorses(seq: readonly Ph[], journal: Decision[], ou: string): { seq: Ph[]; paires: Set<string> } {
+export function pairesEtEntorses(seq: readonly Ph[], journal: Decision[], ou: string, paireMinute = false): { seq: Ph[]; paires: Set<string> } {
   const R2 = REGLAGES_V2;
   const l = [...seq];
   const paires = new Set<string>();
@@ -560,6 +601,13 @@ export function pairesEtEntorses(seq: readonly Ph[], journal: Decision[], ou: st
     const portrait = (x: Ph) => x.nbPers > 0 && x.sujet === "personnes";
     const ambiance = (x: Ph) => x.nbPers === 0 && (x.sujet === "paysage" || x.sujet === "lieu");
     if (a.moment && a.moment === b.moment && ((portrait(a) && ambiance(b)) || (portrait(b) && ambiance(a)))) paires.add(`${a.id}|${b.id}`);
+    /* DA-18 (H-07, H-09, réglage `paireMinute`) : deux photos prises à `PAIRE_SECONDES` au plus, au même lieu (ville du GPS) et pas presque
+       identiques (la sélection a déjà gardé l'élue d'un presque-identique) forment une PAIRE : une vue et son selfie, un panneau et sa fleur */
+    else if (paireMinute && a.date && b.date && Math.abs(T(b.date).getTime() - T(a.date).getTime()) / 1000 <= R2.PAIRE_SECONDES
+      && (!a.ville || !b.ville || a.ville === b.ville) && distanceEmpreinte(a.v2?.empreinte ?? null, b.v2?.empreinte ?? null) > R2.QUASI_IDENTIQUE_BITS) {
+      paires.add(`${a.id}|${b.id}`);
+      journal.push({ quoi: "paire", ou, detail: `${a.nom} et ${b.nom} : prises à ${Math.round(Math.abs(T(b.date).getTime() - T(a.date).getTime()) / 1000)} s, au même lieu, pas presque identiques : posées ensemble`, regles: ["DA-18"] });
+    }
   }
   return { seq: l, paires };
 }
@@ -568,13 +616,14 @@ export function pairesEtEntorses(seq: readonly Ph[], journal: Decision[], ou: st
 
 type Repartition = Map<number, [number, [Ph[], Spec][]]>;
 
-type Decoupe = [number, [Ph[], Spec][]] | null;
+/** Le coût, les doubles, et (DA-19) le nombre de groupes de motif lâchés pour que le découpage tienne (absent = aucun). */
+type Decoupe = [number, [Ph[], Spec][], number?] | null;
 /** Les découpages déjà calculés (ils ne dépendent pas du nombre de pages) et le mode retenu par chapitre (N-36), pour la trace. */
 type Memoire = { decoupes: Map<string, Decoupe>; modes: Map<number, Mode>; minK?: Map<number, number> };
 
 /** D-TRA-04 + DA-2 + DA-9 : la répartition des doubles par chapitre et le découpage. `etendu` (N-36) : un nombre de doubles que les
  *  recettes du banc ne savent pas faire est tenté avec le repli ; jamais quand les recettes du banc suffisent (fidélité au banc). */
-type Decoupeur = (seq: Ph[], nd: number, sommetId: string | null, mode: Mode) => [number, [Ph[], Spec][]] | null;
+type Decoupeur = (seq: Ph[], nd: number, sommetId: string | null, mode: Mode) => Decoupe;
 
 function composerChapitres(chaps: number[], seqs: Map<number, Ph[]>, ouvertures: Map<number, Ph | null>, ndDispo: number, sommet: Ph | null, avant: number, etendu: boolean, mem: Memoire, dec: Decoupeur = decouper): Repartition | null {
   const R = REGLAGES_COMPO;
@@ -590,6 +639,7 @@ function composerChapitres(chaps: number[], seqs: Map<number, Ph[]>, ouvertures:
     if (!seq.length) { o.set(ouv ? 1 : 0, [R.ECART_REPARTITION * Math.abs((ouv ? 1 : 0) - brut.get(c)!), [], null]); continue; }
     /* M-14 : en repli seulement, un grand chapitre peut prendre plus de doubles que le banc (12) : sinon un gros lot n'a aucune taille */
     const kMax = etendu ? R.DOUBLES_CHAPITRE_MAX_REPLI : R.DOUBLES_CHAPITRE_MAX;
+    const lache = new Map<number, number>();
     for (let k = ouv ? 2 : 1; k <= Math.min(kMax, seq.length + 1); k++) {
       const nD = k - (ouv ? 1 : 0);
       if (nD < 1) continue;
@@ -601,10 +651,15 @@ function composerChapitres(chaps: number[], seqs: Map<number, Ph[]>, ouvertures:
         if (r) { if (mode !== "banc") mem.modes.set(c, mode); break; }
       }
       if (r === null) continue;
+      /* DA-19 : un nombre de doubles qui lâche un groupe de motif ne passe qu'après ceux qui les tiennent tous (voir plus bas) */
+      lache.set(k, r[2] ?? 0);
       let idx: number | null = null;
       r[1].forEach(([g], i) => { if (sommet && g.includes(sommet)) idx = i + 1; });
       o.set(k, [r[0] + R.ECART_REPARTITION * Math.abs(k - brut.get(c)!), r[1], idx]);
     }
+    /* DA-19 : seuls restent les nombres de doubles qui lâchent le moins de groupes de motif (aucun quand c'est possible) */
+    const moinsLache = Math.min(Infinity, ...lache.values());
+    for (const [k, l] of lache) if (l > moinsLache) o.delete(k);
   }
   /* v2 : le plus petit nombre de doubles qui tient chaque chapitre (la table de densité et le rythme le bornent) */
   mem.minK = new Map(chaps.map((c) => [c, Math.min(Infinity, ...options.get(c)!.keys())]));
@@ -730,7 +785,29 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   let finC = cand.filter((x) => x.nbPers >= 2 && x.sujet === "personnes" && x.date && seuil && x.date >= seuil && x !== page1 && !x.msg);
   /* N-35 : sans gens dans le dernier tiers (ou sans lecture IA), la plus forte du dernier tiers ; sans date, la plus forte des dernières */
   if (!finC.length) finC = seuil ? cand.filter((x) => x.date && x.date >= seuil && x !== page1 && !x.msg) : [...cand].sort((a, b) => a.ordre - b.ordre).slice(-12).filter((x) => x !== page1);
-  const derniere = maxPar(finC, (x) => x.s + (pleinDef(x) ? 0.3 : 0) + (x.nbPers >= 3 ? 0.05 : 0));
+  let derniere = maxPar(finC, (x) => x.s + (pleinDef(x) ? 0.3 : 0) + (x.nbPers >= 3 ? 0.05 : 0));
+  /* DA-17 (H-11, réglage `derniere` = « dernier_moment ») : la dernière page ferme sur le dernier moment fort : la photo la plus tardive
+     du dernier jour photographié dont la note atteint `DERNIERE_FORTE` ; sans elle, les gens ensemble (S-055) */
+  let derniereRegle = "les gens ensemble, du dernier tiers";
+  if (ctx.v2?.reglages.derniere === "dernier_moment") {
+    /* 01/12 au soir (retour de Mathias : « la fin boucle le voyage ») : la dernière photo du voyage est souvent prise à contre-jour ou à
+       travers un hublot ; la mesure locale la dit FLOUE (réserve « à ton œil », N-41) alors que la lecture IA la juge forte. Elle compte
+       ici quand son intérêt ET sa force d'image lus atteignent `DERNIERE_FORTE` ; pour une photo nette, la note du lot (x.s) suffit.
+       Le dernier jour est celui du voyage, réserve « à ton œil » comprise. */
+    const F = REGLAGES_V2.DERNIERE_FORTE;
+    const iaForte = (x: Ph) => (x.v2?.ia?.interet ?? 0) >= F && (x.v2?.ia?.forceImage ?? 0) >= F;
+    const repechable = (x: Ph) => !!x.v2?.floue && x.reserve?.[1] === "N-41, S-003" && !x.ecart && !x.msg && iaForte(x);
+    const pool = [...tous, ...tous_.filter((x) => x.date && repechable(x))].sort(chrono);
+    if (pool.length) {
+      const jour = pool[pool.length - 1].date!.slice(0, 10);
+      const fortes = pool.filter((x) => x.date!.slice(0, 10) === jour && (x.s >= F || repechable(x)) && x !== page1 && !x.msg);
+      if (fortes.length) {
+        derniere = fortes[fortes.length - 1];
+        derniereRegle = "le dernier moment fort du dernier jour";
+        if (derniere.reserve) { derniereRegle += ` (mesurée floue, lue forte par l'IA : intérêt ${(derniere.v2?.ia?.interet ?? 0).toFixed(2)}, force ${(derniere.v2?.ia?.forceImage ?? 0).toFixed(2)})`; derniere.reserve = null; }
+      }
+    }
+  }
   const cartes = tous_.filter((x) => x.sujet === "objet" && x.lieuSur && !x.ecart && x.forme === "U")
     .sort((a, b) => (Number(a.date !== null) - Number(b.date !== null)) || ((a.date ?? "") < (b.date ?? "") ? -1 : (a.date ?? "") > (b.date ?? "") ? 1 : 0));
   const carte = cartes[0] ?? null;
@@ -787,8 +864,29 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   let choisirV2: ((moy: number) => void) | null = null;
   /* v2 (DA-1, N-49) : l'ouverture de chaque chapitre (sa plus forte verticale en pleine définition) ne sort jamais pour la taille :
      sans elle, le chapitre perd son titre */
+  /* DA-20 (réglage `ouvertureDebut`) : l'ouverture se choisit parmi les PREMIERS MOMENTS du chapitre : son premier jour ; un chapitre d'un
+     seul jour, son premier tiers (`OUVERTURE_DEBUT_PART`). Sans photo assez forte (DA-1) au début : la meilleure pleine page du début,
+     jamais une photo d'après (pas de rupture du temps). Sans aucune pleine page au début : le choix d'avant, dit au journal. */
+  const ouvertureDebut = !!V2?.reglages.ouvertureDebut;
+  const debutDuChapitre = (l: readonly Ph[]): Set<string> => {
+    const d = l.filter((x) => x.date).sort(chrono);
+    if (!d.length) return new Set(l.map((x) => x.id));
+    const j0 = d[0].date!.slice(0, 10);
+    const unJour = d.every((x) => x.date!.slice(0, 10) === j0);
+    return new Set((unJour ? d.slice(0, Math.max(1, Math.ceil(d.length * REGLAGES_V2.OUVERTURE_DEBUT_PART))) : d.filter((x) => x.date!.slice(0, 10) === j0)).map((x) => x.id));
+  };
+  const choisirOuverture = (l: readonly Ph[]): { o: Ph | null; regle: "DA-1" | "DA-20" | "DA-20 repli" | "DA-20 rupture" } => {
+    const fortes = l.filter((x) => pleinDef(x) && x.s >= R.OUVERTURE_MIN);
+    if (!ouvertureDebut) return { o: meilleur(fortes), regle: "DA-1" };
+    const debut = debutDuChapitre(l);
+    const o = meilleur(fortes.filter((x) => debut.has(x.id)));
+    if (o) return { o, regle: "DA-20" };
+    const repli = meilleur(l.filter((x) => debut.has(x.id) && pleinDef(x)));
+    if (repli) return { o: repli, regle: "DA-20 repli" };
+    return { o: meilleur(fortes), regle: "DA-20 rupture" };
+  };
   const ouverturesProtegees = new Set<string>();
-  if (V2) for (const c of chaps) { const o = meilleur(parChap.get(c)!.filter((x) => pleinDef(x) && x.s >= R.OUVERTURE_MIN)); if (o) ouverturesProtegees.add(o.id); }
+  if (V2) for (const c of chaps) { const o = choisirOuverture(parChap.get(c)!).o; if (o) ouverturesProtegees.add(o.id); }
   const sortie = (l: readonly Ph[]): Ph[] => (V2 ? V2.ordreDeSortie(l).filter((x) => !ouverturesProtegees.has(x.id)) : []);
   /* v2.1 (M-29, N-55, N-57) : la zone importante lue dans la carte de chaleur, et ce qui est « recadrable » */
   const modeRec = V2?.reglages.recadrage ?? "aucun";
@@ -857,7 +955,13 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   }
 
   /* 6. les ouvertures (DA-1), le sommet (S-053) */
+  const reglesOuverture = new Map<number, string>();
   const ouvertureDe = (c: number, interdites: ReadonlySet<string> = new Set()): Ph | null => {
+    if (ouvertureDebut) {
+      const ch = choisirOuverture(parChap.get(c)!.filter((x) => garde.has(x.id) && !interdites.has(x.id)));
+      reglesOuverture.set(c, ch.regle);
+      return ch.o;
+    }
     const vs = parChap.get(c)!.filter((x) => garde.has(x.id) && pleinDef(x) && x.s >= R.OUVERTURE_MIN && !interdites.has(x.id));
     return meilleur(vs);
   };
@@ -895,14 +999,14 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     if (V2) {
       /* N-50, N-52 : les paires, et la petite entorse qui les rapproche (même journée, une double au plus) */
       pairesV2.clear();
-      for (const c of chaps) { const pe = pairesEtEntorses(seqs.get(c)!, journal, `chapitre ${c}`); seqs.set(c, pe.seq); for (const k of pe.paires) pairesV2.add(k); }
+      for (const c of chaps) { const pe = pairesEtEntorses(seqs.get(c)!, journal, `chapitre ${c}`, !!V2.reglages.paireMinute); seqs.set(c, pe.seq); for (const k of pe.paires) pairesV2.add(k); }
       const parMoment = new Map<string, number>();
       for (const c of chaps) for (const x of seqs.get(c)!) { const k = x.moment ?? `seule:${x.id}`; parMoment.set(k, (parMoment.get(k) ?? 0) + 1); }
       const tailles = [...parMoment.values()].sort((a, b) => a - b);
       cdV2 = {
         moyenne: moyenneV2, plafond: V2.profil.plafond, maxDouble: Math.min(V2.profil.maxDouble, REGLAGES_V2.PHOTOS_MAX_DOUBLE), maxSerie: Math.min(V2.profil.maxSerie, REGLAGES_V2.PHOTOS_MAX_SERIE),
         serree: V2.reglages.densite === "serree", momentTaille: parMoment, medianeMoment: tailles.length ? tailles[Math.floor(tailles.length / 2)] : 1,
-        sommetId: sommet?.id ?? null, dpiDouble150: V2.reglages.dpiDouble150, recadrage: modeRec !== "aucun",
+        sommetId: sommet?.id ?? null, dpiDouble150: V2.reglages.dpiDouble150, recadrage: modeRec !== "aucun", ...(V2.reglages.paireMinute ? { paireMinute: true } : {}), ...(V2.reglages.motifs ? { motifs: true } : {}),
         seuilTopImage: (() => { const v = cand.map((x) => x.v2?.notes?.image.valeur ?? 0).sort((a, b) => b - a); return v.length ? v[Math.max(0, Math.ceil(v.length * REGLAGES_V2.PART_TOP_IMAGE) - 1)] : 0; })(),
       };
     }
@@ -1011,7 +1115,8 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     const q = sansGens.filter((y) => !pris.has(y.id) && y !== x).slice(0, quatriemesPour(k));
     pris.add(x.id); for (const y of q) pris.add(y.id);
     props.push({
-      type: x.visages.length ? "personnes" : "lieu", premiere: [x.id], quatrieme: q.map((y) => y.id), gabarits: gabaritsDe(k),
+      /* DA-11 : avec le réglage `passants`, le type dit ce que la lecture compte (un duo, des personnes), pas seulement les visages mesurés */
+      type: V2?.reglages.passants ? (x.nbPers === 2 ? "duo" : x.nbPers > 0 ? "personnes" : "lieu") : x.visages.length ? "personnes" : "lieu", premiere: [x.id], quatrieme: q.map((y) => y.id), gabarits: gabaritsDe(k),
       titre: ctx.motTitre, sous_titre: periode || null,
       raison: `M-03 : un temps fort (note dans le quart le meilleur) ; M-04 : ${x.visages.length ? `tout le groupe (${x.visages.length} visages)` : "aucune personne"} ; 4e sans personne${k === 0 && gModele ? ` ; C22 : le modèle du client (${gModele.id})` : ""}`,
     });
@@ -1086,6 +1191,15 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   const seuilJourFort = joursTries.length ? joursTries[Math.max(0, Math.ceil(joursTries.length * REGLAGES_V2.JOUR_FORT_PART) - 1)] : Infinity;
   const joursTitres = new Set<string>();
   let chargeesDeSuite = 0;
+  /* DA-15 (H-05, réglage `lieuNouveau`) : les villes de TRAJET (vues le premier jour seulement ou le dernier jour seulement : le départ,
+     l'aéroport, le vol) ne sont jamais un lieu du voyage ; la ville de la double d'avant dit si celle-ci montre un lieu nouveau */
+  const lieuNouveau = !!V2?.reglages.lieuNouveau;
+  const joursVille = new Map<string, Set<string>>();
+  for (const x of tous_) if (x.ville && x.date) joursVille.set(x.ville, (joursVille.get(x.ville) ?? new Set()).add(x.date.slice(0, 10)));
+  const jours = [...parJour.keys()].sort();
+  const trajet = (v: string): boolean => { const j = joursVille.get(v); return !!j && j.size === 1 && (j.has(jours[0]) || j.has(jours[jours.length - 1])); };
+  const villeDe = (l: readonly Ph[]): string | null => l.find((x) => x.ville && !trajet(x.ville))?.ville ?? null;
+  let villeAvant: string | null = null;
   for (const c of chaps) {
     const [, res] = repartition.get(c)!;
     const dc = datesDuChap(c);
@@ -1103,7 +1217,9 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         textes: [{ role: "titre", contenu: titreDe.get(c)!, lie_a: null, source: "ia-lieux", couleur: "accent" }, ...(datesTxt ? [{ role: "texte", contenu: datesTxt, lie_a: null, source: "dates", couleur: "accent" }] : [])],
         chapitre: c, classe: "G", perdu: true, regles: ["DA-1", "M-05", "S-059", "DA-10"],
       });
-      journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: `ouverture : ${o.nom} en pleine page, « ${titreDe.get(c)} »`, regles: ["DA-1", "M-05", "S-059", "DA-10"] });
+      const rOuv = reglesOuverture.get(c);
+      journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: `ouverture : ${o.nom} en pleine page, « ${titreDe.get(c)} »${rOuv === "DA-20" ? " ; prise dans les premiers moments du chapitre" : rOuv === "DA-20 repli" ? " ; aucune photo forte au début : la meilleure pleine page du début" : rOuv === "DA-20 rupture" ? " ; aucune pleine page au début du chapitre : le choix d'avant, le temps est rompu" : ""}`, regles: ["DA-1", "M-05", "S-059", "DA-10", ...(rOuv ? ["DA-20"] : [])] });
+      villeAvant = villeDe([o]) ?? villeAvant;
     }
     for (const [g, spec] of res) {
       numero++;
@@ -1126,6 +1242,12 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       if (V2 && cdPose) {
         /* décision 9 : un titre pour un LIEU NOUVEAU (lu sûr) ou une JOURNÉE ÉVÉNEMENT (jour fort), avec « lieux partout » ; jamais sur une
            double dense (V2-TXT-02 : pas de titre dans une grille), jamais deux titres sur une double */
+        /* DA-15 : la ville du GPS qui change est le titre de la double (un fait, D30), avant le lieu lu et le jour fort */
+        const ville = lieuNouveau ? villeDe(g) : null;
+        if (ville && ville !== villeAvant && g.length <= 5 && !textes.some((t) => t.role === "titre")) {
+          textes.push({ role: "titre", contenu: ville, lie_a: null, source: "gps", facultatif: true }); faits.add(ville); pl.regles!.push("DA-15");
+        }
+        if (ville) villeAvant = ville;
         if (g.length <= 5 && !textes.some((t) => t.role === "titre")) {
           const nouveau = V2.reglages.lieux === "chapitres" ? undefined : g.find((x) => x.lieuSur && !lieuxVus.has(x.lieuSur) && !textes.some((t) => t.contenu === x.lieuSur) && motsPorteurs(x.lieuSur).length >= 1);
           const j = g[0].date?.slice(0, 10);
@@ -1146,6 +1268,15 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       else {
         pl.gauche = { ...(spec.gauche ?? { photos: [] }) };
         pl.droite = { ...(spec.droite ?? { photos: [] }) };
+        /* DA-16 (H-03, réglage `ordre` = « temps ») : le temps d'abord : la photo la plus tôt de la double est sur la page de gauche (une photo
+           seule et l'ouverture gardent leur place) ; sinon les deux pages s'échangent */
+        if (V2?.reglages.ordre === "temps" && g.length > 1 && spec.idee !== "seule") {
+          const tot = [...g].filter((x) => x.date).sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : 0))[0];
+          if (tot && pl.droite.photos?.some((p) => p.id === tot.id) && !pl.gauche.photos?.some((p) => p.id === tot.id)) {
+            [pl.gauche, pl.droite] = [pl.droite, pl.gauche];
+            pl.regles!.push("DA-16");
+          }
+        }
         if (spec.serie) pl.serie = true;
         /* N-36, M-07 : la page d'en face d'une photo seule n'est jamais un vide complet : elle prend la couleur de la photo */
         if (spec.idee === "seule") pl.fond = { gauche: teinteDe(g[0]) ?? "aplatClair" };
@@ -1162,8 +1293,33 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     droite: { photos: page1 ? [{ id: page1.id, role: "pleine", poids: 1.0 }] : [], textes: [...(ctx.motTitre ? [{ role: "titre", contenu: ctx.motTitre, lie_a: null, source: "brief" }] : []), ...(periode ? [{ role: "texte", contenu: periode, lie_a: null, source: "dates" }] : [])] },
   };
   const pf: PlancheTrame = { n: numero + 1, type: "derniere", idee: "derniere", raison: "les gens ensemble (S-055)", gauche: { photos: derniere ? [{ id: derniere.id, role: "pleine", poids: 1.0 }] : [], textes: [] } };
+  /* DA-21 (réglage `derniereBandeau`) : une horizontale en dernière page n'est jamais recadrée en pleine page verticale : elle se pose en
+     bandeau (`GABARIT_DERNIERE_BANDEAU`), en héros, du blanc autour (M-07 habille la page si elle reste trop vide) */
+  if (V2?.reglages.derniereBandeau && derniere?.couchee) {
+    pf.gauche = { photos: [{ id: derniere.id, role: "heros", poids: 1.0 }], textes: [] };
+    pf.gabarit = GABARIT_DERNIERE_BANDEAU;
+    pf.raison = `${derniereRegle} ; horizontale : en bandeau, jamais coupée en pleine page (DA-21)`;
+    journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} est horizontale : posée en bandeau (${GABARIT_DERNIERE_BANDEAU}), jamais recadrée en pleine page`, regles: ["DA-21"] });
+  }
   if (page1) journal.push({ quoi: "page 1", ou: "page 1", detail: `${page1.nom} : la plus forte des premiers moments`, regles: ["S-049", "S-050"] });
-  if (derniere) journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} : les gens ensemble, du dernier tiers`, regles: ["S-055", "N-09"] });
+  if (derniere) journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} : ${derniereRegle}`, regles: derniereRegle.startsWith("le dernier") ? ["DA-17"] : ["S-055", "N-09"] });
+  /* DA-19 : ce que le réglage `motifs` a tenu, ou pas (un chapitre trop étroit garde le découpage d'avant), dit au journal */
+  if (V2?.reglages.motifs) {
+    const ou = new Map<string, { noms: string[]; planches: Set<number> }>();
+    for (const pl of planches) for (const p of [...(pl.photos ?? []), ...(pl.gauche?.photos ?? []), ...(pl.droite?.photos ?? [])]) {
+      const x = P.get(p.id), k = x ? motifJour(x) : null;
+      if (!x || !k) continue;
+      const e = ou.get(k) ?? { noms: [], planches: new Set<number>() };
+      e.noms.push(x.nom); e.planches.add(pl.n); ou.set(k, e);
+    }
+    const ouvertureN = new Set(planches.filter((pl) => pl.idee === "ouverture").map((pl) => pl.n));
+    for (const [k, e] of ou) {
+      if (e.noms.length < 2) continue;
+      const sansOuv = [...e.planches].filter((n) => !ouvertureN.has(n));
+      const pourquoi = e.noms.length > REGLAGES_V2.PHOTOS_MAX_DOUBLE ? `trop de photos pour une double (${e.noms.length})` : sansOuv.length <= 1 ? "l'une ouvre le chapitre, les autres suivent" : "aucun découpage ne les tenait ensemble";
+      journal.push({ quoi: "motif", ou: k.split("|")[0], detail: e.planches.size === 1 ? `${e.noms.join(", ")} : même motif, même jour, sur la même double` : `${e.noms.join(", ")} : même motif, même jour, sur ${e.planches.size} doubles (${pourquoi})`, regles: ["DA-19"] });
+    }
+  }
   const toutes = [p1, ...planches, pf];
 
   /* 10. la trame et la sélection */
@@ -1197,6 +1353,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       visees: posees.size || null,
     },
     faits: [...faits].sort(), sommet: sommet?.id ?? null, chapitres: chapitresT, m10: traceM10,
+    ...(V2 && (V2.reglages.vignetteDure || V2.reglages.bandesVraies) ? { revue: { ...(V2.reglages.vignetteDure ? { vignetteDure: true } : {}), ...(V2.reglages.bandesVraies ? { bandesVraies: true } : {}) } } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),
   };
   const chapitres: ChapitreCompo[] = chaps.map((c) => ({ numero: c, titre: titreDe.get(c)!, statut: statutDe.get(c)!, repli: ctx.chapNom.get(c) ?? `Chapitre ${c}` }));

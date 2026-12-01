@@ -51,6 +51,8 @@ export type IAPhoto = {
   regardVers?: "gauche" | "droite" | "face" | null;
   /** Le rang parmi les candidates couverture (1 = la meilleure), quand le classement a été lu. */
   rangCouverture?: number | null;
+  /** 01/12 (DA-19, lecture v6) : le MOTIF (« jardin japonais »), normalisé ; absent = pas lu. Lu seulement avec le réglage `motifs`. */
+  motif?: string | null;
 };
 
 /** Une photo, telle que le compositeur la lit. `id` est l'identifiant de l'éditeur ; `nom` le nom de fichier (le premier jet s'y relie). */
@@ -89,6 +91,9 @@ export type PhotoCompo = {
   chaleur?: string | null;
   /** v2.1 : ce que le regard fin propose d'enlever (« couper légèrement bas du trottoir »), en mots, pour la raison d'un rognage. */
   recadrageConseil?: string | null;
+  /** 01/12 (H-05) : la ville du GPS de la photo (Geoapify, `PhotoMaq.ville`), un fait ; absente = inconnue. Lue seulement quand le
+   *  réglage `lieuNouveau` est actif. */
+  ville?: string | null;
 };
 
 export const THEMES = ["road_trip", "ville", "plage", "fete", "evenement", "annee", "autre"] as const;
@@ -197,6 +202,38 @@ export type ReglagesV2 = {
   /** v2.1 (M-29) : le recadrage par CE QU'ON COUPE. Absent ou « aucun » = la v2 d'avant (une 21:9 ne perd jamais plus de 45 %) ;
    *  « prudent » (beaucoup d'air, aucun resserrement : le réglage d'un profil sobre), « normal », « franc » (peu d'air, resserrement fort). */
   recadrage?: "aucun" | "prudent" | "normal" | "franc";
+  /* ── 01/12 : les changements de la revue du directeur artistique (DA-11 à DA-18), chacun derrière son réglage. ABSENT = le comportement
+     d'avant, à l'identique : rien ne change dans l'éditeur tant que Mathias n'a pas dit oui (`REGLAGES_EDITEUR` ne les porte pas). ── */
+  /** DA-11 (H-01) : les passants ne sont pas des personnes du voyage ; un profil « couple » vaut un groupe de deux. */
+  passants?: boolean;
+  /** DA-12 (H-02) : une photo sous le plancher de note (`PLANCHER_PAGE_SEULE`) ne prend jamais une page à elle : en réserve. */
+  plancherNote?: boolean;
+  /** DA-13 (H-17) : aucune photo imprimée en vignette (sous `AIRE_MIN_CM2`) : une forme qui le ferait est refusée comme une forme dure. */
+  vignetteDure?: boolean;
+  /** DA-14 (H-04) : jamais un gabarit dont un cadre de texte hors photo resterait vide (une bande de titre sans texte vrai). */
+  bandesVraies?: boolean;
+  /** DA-15 (H-05) : un lieu nouveau (la ville du GPS change d'une double à l'autre, hors villes de trajet) est le titre de la double. */
+  lieuNouveau?: boolean;
+  /** DA-16 (H-03) : « beaute » (absent) : la pleine page prend la gauche quand elle est dans la première moitié ; « temps » : la gauche
+   *  revient à la photo la plus tôt. */
+  ordre?: "beaute" | "temps";
+  /** DA-17 (H-11) : « gens » (absent) : la dernière page montre les gens ensemble ; « dernier_moment » : la photo forte la plus tardive
+   *  du dernier jour. */
+  derniere?: "gens" | "dernier_moment";
+  /** DA-18 (H-07, H-09) : deux photos prises à moins d'une minute, pas presque identiques, forment une PAIRE posée sur la même double. */
+  paireMinute?: boolean;
+  /* ── 01/12 au soir : les retours de Mathias sur le rejeu d'un vrai voyage (DA-19 à DA-21), même principe : ABSENT = rien ne change ── */
+  /** DA-19 : deux photos du même MOTIF (lecture IA v6), le même jour, ne sont jamais sur deux doubles différentes. */
+  motifs?: boolean;
+  /** DA-20 : l'ouverture d'un chapitre se choisit parmi ses premiers moments (le premier jour, ou le premier tiers d'un chapitre d'un jour). */
+  ouvertureDebut?: boolean;
+  /** DA-21 : une horizontale en dernière page se pose en bandeau (`GABARIT_DERNIERE_BANDEAU`), jamais recadrée en pleine page verticale. */
+  derniereBandeau?: boolean;
+};
+/** 01/12 : les huit changements de la revue du DA, tous activés (la variante C du rejeu). Jamais lu par l'éditeur. */
+export const REGLAGES_REVUE_DA: Required<Pick<ReglagesV2, "passants" | "plancherNote" | "vignetteDure" | "bandesVraies" | "lieuNouveau" | "ordre" | "derniere" | "paireMinute" | "motifs" | "ouvertureDebut" | "derniereBandeau">> = {
+  passants: true, plancherNote: true, vignetteDure: true, bandesVraies: true, lieuNouveau: true, ordre: "temps", derniere: "dernier_moment", paireMinute: true,
+  motifs: true, ouvertureDebut: true, derniereBandeau: true,
 };
 export const REGLAGES_V2_DEFAUT: ReglagesV2 = { densite: "serree", lieux: "nouveaux", entorses: "normal", dpiDouble150: true };
 /** 18/11 (soir) : ce que l'ÉDITEUR compose par défaut : la v2.1 (densité par les règles, recadrage « normal »). La v1 reste rejouable

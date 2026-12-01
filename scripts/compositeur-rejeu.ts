@@ -18,6 +18,8 @@
  *                   "reglages": { densite, lieux, entorses, dpiDouble150 } (fichier ou objet), "reponses": { … la fiche … } (fichier ou objet),
  *                   "corrections": { tags, marques, reponses } }]
  * Une variante peut aussi être lancée seule : --reglages <fichier.json> --reponses <fichier.json> [--taille 48] [--version 1|2].
+ * 01/12 : un projet EXPORTÉ de l'éditeur (`scripts/projet-vers-banc.ts`) se rejoue de même ; il porte `passe-1/projet.json` (fiche de départ,
+ * modèle de couverture, style proposé) et pas de lieux lus. `--preuve` écrit l'empreinte de chaque variante (`preuve-banc.json`).
  * Les lectures du complément (passe-2/ia-complement.json) sont fondues dans la lecture quand elles existent (la v1 les ignore).
  * Sortie par variante : planche-contact.jpg, magazine.pdf, photos-posees-et-laissees.html, selection.json ; puis COMPARAISON.html.
  */
@@ -31,6 +33,7 @@ import { cadresDe, type Magazine } from "@/lib/mise-en-page/magazine";
 import { cadrer } from "@/lib/mise-en-page/recadrage";
 import type { StyleMagazine } from "@/lib/mise-en-page/style";
 import { REGLAGES_V2_DEFAUT, type CorrectionsAtelier, type Fiche, type ReglagesV2 } from "@/lib/mise-en-page/compositeur";
+import { empreinteDe } from "./compositeur-empreinte";
 import { comparaison, magazinePdf, magazinePdfEditeur, planchesContact, planchesEnImages, posesEtLaissees, sectionRognes, type Sources, type Variante } from "./compositeur-planche-tests";
 
 type J = Record<string, unknown>;
@@ -49,6 +52,8 @@ const ENTREES = path.join(banc, "sorties", projet, "passe-1");
 const REF = path.join(banc, "sorties", projet, "compo", passe);
 const CACHE = path.join(banc, "compositeur", "cache", projet);
 const V1024 = path.join(banc, "cache", projet, "v1024");
+/** 01/12 : un projet exporté de l'éditeur (`projet-vers-banc.ts`) porte sa fiche de départ, son modèle de couverture et « style proposé ». */
+const PROJET = fs.existsSync(path.join(ENTREES, "projet.json")) ? path.join(ENTREES, "projet.json") : null;
 if (path.resolve(sortie).startsWith(path.resolve(banc, "sorties"))) { console.error("le dossier de sortie ne doit pas être dans les sorties du banc"); process.exit(2); }
 fs.mkdirSync(sortie, { recursive: true });
 
@@ -71,7 +76,9 @@ function entree(): Omit<EntreeCompo, "fiche" | "couverture"> {
     return u > 0 ? i / u : 0;
   };
   const sortes: Record<string, "lieu" | "enseigne" | "autre"> = {};
-  const lc = lire(path.join(banc, "compositeur", "lieux-chapitres.json"));
+  /* 01/12 : un projet exporté de l'éditeur (`projet-vers-banc.ts`) sans lieux lus n'a pas ce fichier : pas de lieux, comme l'éditeur */
+  const fLc = path.join(banc, "compositeur", "lieux-chapitres.json");
+  const lc = fs.existsSync(fLc) ? lire(fLc) : {};
   for (const n of liste(lc.noms_lus)) sortes[String(n.nom).toUpperCase()] = n.sorte as "lieu" | "enseigne" | "autre";
   /* le complément de la passe 2 (définition v2, décision 11), s'il a été lu : fondu dans la lecture, ignoré par la v1 */
   const fComp = path.join(banc, "sorties", projet, "passe-2", "ia-complement.json");
@@ -112,8 +119,11 @@ function entree(): Omit<EntreeCompo, "fiche" | "couverture"> {
           expression: sansVisage(kr.expression) as never, yeuxFermes: sansVisage(kr.yeux_fermes) as never, pointAccroche: kr.point_accroche === true, regardVers: sansVisage(kr.regard) as never,
         } : {}),
         ...(k.couverture ? { rangCouverture: nombre(kc.rang) } : {}),
+        /* 01/12 (DA-19) : le motif, quand le banc l'a (`projet-vers-banc.ts --motifs`) */
+        ...(chaine(k.motif) ? { motif: chaine(k.motif) } : {}),
       } : null,
       chapitre: null,
+      ...(chaine(c1.ville) ? { ville: chaine(c1.ville) } : {}),
       empreinte: chaine(c2.dhash), numeroGalerie: nombre(c1.numeroGalerie), chaleur: chaine(c2.chaleur), recadrageConseil: chaine(rg.recadrage) || null,
     };
   });
@@ -123,6 +133,7 @@ function entree(): Omit<EntreeCompo, "fiche" | "couverture"> {
   };
   const reperes = new Map(liste(lc.reperes).map((r) => [String(r.label), String(r.fichier)]));
   const lieux: LieuxChapitres = { sorte: sortes, sansDate: {}, ancre: {}, chapitres: {} };
+  const proj = PROJET ? lire(PROJET) : null;
   for (const s of liste(lc.sans_date)) {
     const f = chaine(s.fichier), ch = Number(s.chapitre);
     if (!f || !(ch > 0)) continue;
@@ -135,8 +146,10 @@ function entree(): Omit<EntreeCompo, "fiche" | "couverture"> {
   const ref = lire(path.join(REF, "tout-garder", "trame.json"));
   const style = objet(ref.style);
   return {
-    photos: out, voyage, lieux, titre: String(ref.titre ?? ""), piles: liste(ens.rafales).length + liste(ens.doublons).length,
-    style: style.paire ? ({ paire: String(style.paire), couleurs: objet(style.couleurs) } as StyleMagazine) : null,
+    photos: out, voyage, lieux: proj && !proj.lieux ? null : lieux, titre: String(ref.titre ?? ""), piles: liste(ens.rafales).length + liste(ens.doublons).length,
+    /* un projet exporté : le style est PROPOSÉ par le compositeur, comme dans l'éditeur (aucun style imposé) */
+    ...(proj && proj.style === "propose" ? {} : { style: style.paire ? ({ paire: String(style.paire), couleurs: objet(style.couleurs) } as StyleMagazine) : null }),
+    ...(proj && chaine(proj.modeleCouverture) ? { modeleCouverture: chaine(proj.modeleCouverture) } : {}),
     quand: "2026-11-18T00:00:00.000Z",
   };
 }
@@ -210,6 +223,9 @@ type Ligne = { taille: string; ts: Record<string, number>; py: Record<string, nu
 
 /* ─────────────── la matrice (définition v2) ─────────────── */
 
+/** La fiche de départ : celle du projet exporté (vide : « la machine propose »), sinon le road trip du projet de test du banc. */
+const FICHE_DE_BASE: Fiche = PROJET ? (objet(lire(PROJET).fiche) as Fiche) : { theme: "road_trip" };
+
 type LigneMatrice = { nom: string; titre?: string; version?: 1 | 2; taille?: "tout" | "machine" | number; reglages?: Partial<ReglagesV2> | string; reponses?: Fiche | string; corrections?: CorrectionsAtelier | string };
 const lireOuObjet = <X>(v: X | string | undefined, base: string): X | undefined => (typeof v === "string" ? (JSON.parse(fs.readFileSync(path.resolve(base, v), "utf8")) as X) : v);
 
@@ -232,7 +248,7 @@ async function matrice(fichier: string | null, seule: LigneMatrice | null): Prom
     const taille = l.taille ?? 48;
     const debut = Date.now();
     const i = composerSur({
-      ...e0, luminances: lum, couverture: null, fiche: { theme: "road_trip", ...reponses, taille: taille === "machine" ? "machine" : taille },
+      ...e0, luminances: lum, couverture: null, fiche: { ...FICHE_DE_BASE, ...reponses, taille: taille === "machine" ? "machine" : taille },
       ...((l.version ?? 2) === 2 ? { v2: reglages, corrections } : {}),
     });
     const ms = Date.now() - debut;
@@ -252,6 +268,8 @@ async function matrice(fichier: string | null, seule: LigneMatrice | null): Prom
     await posesEtLaissees(l.titre ?? l.nom, r, s, petites, path.join(d, "photos-posees-et-laissees.html"));
     if (r.zones) await sectionRognes({ nom: l.nom, titre: l.titre ?? l.nom, r, images: petites }, s, path.join(d, "rognes.jpg"));
     vs.push({ nom: l.nom, titre: l.titre ?? l.nom, r, images: petites });
+    /* 01/12 : l'empreinte de la composition (`compositeur-empreinte.ts`), à comparer à celle du chemin de l'éditeur */
+    if (ARGS.includes("--preuve")) fs.writeFileSync(path.join(d, "preuve-banc.json"), JSON.stringify(empreinteDe(r, (id) => e0.photos.find((p) => p.id === id)?.nom ?? id), null, 1));
     console.log(`${l.nom} : ${r.pages} pages, ${r.selection.compte.posee} posées, ${r.selection.compte.couverture} couverture, ${r.selection.compte.reserve} réserve, ${r.selection.compte.ecartee} écartées, ${r.controle.fautes.length} faute(s) en ${ms} ms`);
     for (const f of r.controle.fautes) console.log(`   faute : ${f.faute} · ${f.ou} · ${f.detail} (${f.regle})`);
   }

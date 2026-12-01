@@ -138,6 +138,9 @@ export {
   ACCROCHE_MOTS_MAX, CLASSEMENT_MAX, EXPRESSIONS_IA, REGARDS_VERS_IA, TYPES_CLASSEMENT_IA, VERSION_LECTURE_IA_5, YEUX_FERMES_IA,
 } from "./lectureIA";
 export type { CouvertureClassee, ExpressionIA, RegardVersIA, TypeClassementIA, YeuxFermesIA } from "./lectureIA";
+/* 01/12 (DA-19) : le motif de chaque photo (lecture v6), la planche B7 et la lecture du motif seul */
+export { MOTIF_MOTS_MAX, MOTIF_SIGNES_MAX, VERSION_LECTURE_IA_6, normaliserMotif } from "./lectureIA";
+export { CONSIGNE_B7, CONSIGNE_MOTIF, SCHEMA_B7, SCHEMA_MOTIF, corpsMotif, corpsPlanche7, lireReponseMotif, lireReponsePlanche7 } from "./lireLesPhotos";
 export { versionPour } from "./lireLesPhotos";
 export {
   BANC_18_11_COMPLEMENT, CLASSEMENT_MIN, CONSIGNE_K, CONSIGNE_P, CONSIGNE_P10, CONSIGNE_R, ETAPES_COMPLEMENT, MAX_PX_COMPLEMENT, REGARD_COMPLEMENT_MAX,

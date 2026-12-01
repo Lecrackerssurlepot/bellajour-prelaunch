@@ -29,7 +29,7 @@ import { valeursReglages, versionReglages } from "./reglages";
 import { nomComparable } from "./premierJet";
 import {
   CANDIDATES_IA, COUVERTURES_IA, FORMAT_LECTURE_IA, IDEE_REGARD_MOTS_MAX, MOMENT_MOTS_MAX, MOT_ROLE, MOT_SUJET, RECADRAGE_MOTS_MAX, REGLE_IA,
-  AMBIANCES_IA, MOMENTS_IA, PERSONNES_IA, PLANS_IA, lireLectureIA, PROFILS_IA, QUI_IA, ROLES_PLANCHE, SUJETS_IA, TONS_IA, TYPES_VOYAGE_IA, VERSION_LECTURE_IA_2, VERSION_LECTURE_IA_3, VERSION_LECTURE_IA_4, VERSION_LECTURE_IA_5, POSES_IA, SUJETS_SPECIAUX_IA, PERSONNES_NOMBRE_MAX,
+  AMBIANCES_IA, MOMENTS_IA, PERSONNES_IA, PLANS_IA, lireLectureIA, PROFILS_IA, QUI_IA, ROLES_PLANCHE, SUJETS_IA, TONS_IA, TYPES_VOYAGE_IA, VERSION_LECTURE_IA_2, VERSION_LECTURE_IA_3, VERSION_LECTURE_IA_4, VERSION_LECTURE_IA_5, VERSION_LECTURE_IA_6, MOTIF_MOTS_MAX, normaliserMotif, POSES_IA, SUJETS_SPECIAUX_IA, PERSONNES_NOMBRE_MAX,
   type AmbianceIA, type CandidateIA, type CouvertureIA, type LectureIA, type LieuxIA, type MomentIA, type PersonnesIA, type PhotoIA, type PlanIA, type RoleIA,
   type RolePlanche, type SujetIA, type VoyageIA,
 } from "./lectureIA";
@@ -171,6 +171,8 @@ export type LuPlanche = {
   plan?: PlanIA; moment_journee?: MomentIA; ambiance?: AmbianceIA; personnes?: PersonnesIA;
   /* B6 (18/11, définition v2) : le complément de planche */
   personnes_nombre?: number; sujet_special?: (typeof SUJETS_SPECIAUX_IA)[number]; force_image?: number; pose?: (typeof POSES_IA)[number]; geste?: boolean; insolite?: boolean;
+  /* B7 (01/12, DA-19) : le motif, normalisé (`normaliserMotif`) ; absent = pas lu, ou « aucun » */
+  motif?: string;
 };
 
 /* ─────────────────────────── C. le regard fin ─────────────────────────── */
@@ -428,7 +430,9 @@ export type ResultatsLecture = {
 
 /** La version la plus BASSE qui porte tout (une 3 seulement si un champ de la 3 existe, une 4 si un champ du complément existe : un fichier
  *  relu par un éditeur d'avant reste lisible). */
-export function versionPour(photos: Readonly<Record<string, PhotoIA>>, voyage?: VoyageIA, lieux?: LieuxIA): 2 | 3 | 4 | 5 {
+export function versionPour(photos: Readonly<Record<string, PhotoIA>>, voyage?: VoyageIA, lieux?: LieuxIA): 2 | 3 | 4 | 5 | 6 {
+  /* v6 (01/12, DA-19) : le motif */
+  if (Object.values(photos).some((p) => p.motif)) return VERSION_LECTURE_IA_6;
   /* v5 (18/11) : le regard complémentaire ou le classement des couvertures */
   if (Object.values(photos).some((p) => p.expression || p.yeux_fermes || p.point_accroche !== undefined || p.accroche !== undefined || p.regard_vers || p.couverture_classee)) return VERSION_LECTURE_IA_5;
   if (Object.values(photos).some((p) => p.personnes_nombre !== undefined || p.force_image !== undefined || p.sujet_special || p.pose || p.geste !== undefined || p.insolite !== undefined)) return VERSION_LECTURE_IA_4;
@@ -471,6 +475,7 @@ export function versLectureIA(avant: LectureIA | null, cat: Catalogue, r: Result
       ...(b.personnes_nombre !== undefined ? { personnes_nombre: b.personnes_nombre } : {}), ...(b.sujet_special ? { sujet_special: b.sujet_special } : {}),
       ...(b.force_image !== undefined ? { force_image: b.force_image } : {}), ...(b.pose ? { pose: b.pose } : {}),
       ...(b.geste !== undefined ? { geste: b.geste } : {}), ...(b.insolite !== undefined ? { insolite: b.insolite } : {}),
+      ...(b.motif ? { motif: b.motif } : {}),
     };
     if (c) {
       p.regard = { moment: c.moment, idee: c.idee, recadrage: c.recadrage, plat: c.plat };
@@ -551,7 +556,7 @@ export function corrigerTag(l: LectureIA, cat: Catalogue, id: string, quoi: Corr
   const { corrige: _v, ...sans } = p;
   void _v;
   const np: PhotoIA = Object.keys(corrige).length ? { ...sans, corrige } : sans;
-  const lecture: LectureIA = { ...l, version: l.version === VERSION_LECTURE_IA_3 || l.version === VERSION_LECTURE_IA_4 || l.version === VERSION_LECTURE_IA_5 ? l.version : VERSION_LECTURE_IA_2, photos: { ...l.photos, [k]: np } };
+  const lecture: LectureIA = { ...l, version: l.version === VERSION_LECTURE_IA_3 || l.version === VERSION_LECTURE_IA_4 || l.version === VERSION_LECTURE_IA_5 || l.version === VERSION_LECTURE_IA_6 ? l.version : VERSION_LECTURE_IA_2, photos: { ...l.photos, [k]: np } };
   const mot = (v: string | undefined): string => (v === undefined ? "rien" : champ === "role" ? (MOT_ROLE[v as RoleIA] ?? v) : (MOT_SUJET[v as SujetIA] ?? v));
   const lecon: Lecon | null = voulu === propose ? null : {
     type: "tag_corrige", regle: REGLE_IA, photos: [id],
@@ -655,6 +660,87 @@ export function lireReponsePlanche6(x: unknown, n0: number, n: number): Relu<{ p
   const lu = lireReponsePlanche5({ photos: base }, n0, n);
   if (!lu.ok) return lu;
   return { ok: true, valeur: { photos: lu.valeur.photos.map((p) => ({ ...p, ...extra.get(p.numero) })), absents: lu.valeur.absents } };
+}
+
+/**
+ * B7 (01/12, DA-19, retours de Mathias sur un vrai voyage : « même sujet, même double ») : la planche B6 PLUS le MOTIF de chaque photo,
+ * deux à quatre mots génériques qui nomment ce qu'elle montre (« jardin japonais », « azulejos », « statue »), pour garder ensemble les
+ * photos d'un même sujet. PAS ENCORE BRANCHÉE à la route (`corpsPlanche6` y reste) : brancher B7 change la consigne de la production,
+ * à décider par Mathias. Le motif seul se lit aussi sans relire le reste (`corpsMotif`, `scripts/lecture-motifs.ts`).
+ */
+const MOTIF_CONSIGNE = `- motif : le SUJET que la photo partage avec ses voisines de la même visite, en 1 à ${MOTIF_MOTS_MAX} mots génériques en français, minuscules, sans article : l'ensemble visité, pas l'objet de détail (un portique, un pavillon et un bouddha du même jardin japonais : « jardin japonais » tous les trois ; un mur de carreaux bleus : « azulejos » ; une statue : « statue »). Compare les vignettes entre elles : deux photos du même sujet au même endroit reçoivent EXACTEMENT le même motif, deux sujets différents jamais le même. Jamais un nom de personne ni une identité ; « aucun » si rien ne se nomme.`;
+export const SCHEMA_B7 = {
+  type: "object", additionalProperties: false, required: ["photos"], properties: {
+    photos: {
+      type: "array", items: {
+        type: "object", additionalProperties: false,
+        required: [...SCHEMA_B6.properties.photos.items.required, "motif"],
+        properties: { ...SCHEMA_B6.properties.photos.items.properties, motif: { type: "string" } },
+      },
+    },
+  },
+} as const;
+export const CONSIGNE_B7 = `${CONSIGNE_B6}
+${MOTIF_CONSIGNE}`;
+export const corpsPlanche7 = (image: string): CorpsCompo => ({
+  model: MODELE_PLANCHE, reasoning: { effort: "low" },
+  input: [{ role: "user", content: [{ type: "input_text", text: CONSIGNE_B7 }, { type: "input_image", image_url: image, detail: "high" }] }],
+  text: { format: { type: "json_schema", name: "lecture_planche", schema: SCHEMA_B7, strict: true } },
+});
+/** La planche B7 : la relecture stricte de B6, plus le motif (une chaîne, normalisée ; « aucun » ou illisible = absent, jamais un refus). */
+export function lireReponsePlanche7(x: unknown, n0: number, n: number): Relu<{ photos: LuPlanche[]; absents: number[] }> {
+  const r = json(x);
+  if (!estObjet(r) || !clesExactes(r, ["photos"]) || !Array.isArray(r.photos)) return { ok: false, phrase: "planche : il faut { photos: [...] }, rien d'autre" };
+  const motifs = new Map<number, string>();
+  const base: unknown[] = [];
+  for (const e of r.photos) {
+    if (!estObjet(e)) return { ok: false, phrase: "planche : une entrée n'est pas un objet" };
+    const { motif, ...reste } = e;
+    if (typeof motif !== "string" || motif.length > 120) return { ok: false, phrase: `planche : le motif est un texte court (n° ${String(e.numero)})` };
+    const m = normaliserMotif(motif);
+    if (m && typeof e.numero === "number") motifs.set(e.numero, m);
+    base.push(reste);
+  }
+  const lu = lireReponsePlanche6({ photos: base }, n0, n);
+  if (!lu.ok) return lu;
+  return { ok: true, valeur: { photos: lu.valeur.photos.map((p) => (motifs.has(p.numero) ? { ...p, motif: motifs.get(p.numero) } : p)), absents: lu.valeur.absents } };
+}
+
+/** Le MOTIF seul (01/12, DA-19) : une planche déjà lue reçoit son motif sans relire les autres tags (même planche, même modèle, même effort). */
+export const SCHEMA_MOTIF = {
+  type: "object", additionalProperties: false, required: ["photos"], properties: {
+    photos: { type: "array", items: { type: "object", additionalProperties: false, required: ["numero", "motif"], properties: { numero: { type: "integer" }, motif: { type: "string" } } } },
+  },
+} as const;
+export const CONSIGNE_MOTIF = `Tu es l'iconographe d'un magazine photo personnel imprimé.
+L'image est une planche de vignettes numérotées (le numéro est dans le coin haut gauche de chaque vignette).
+Pour CHAQUE numéro, rends :
+${MOTIF_CONSIGNE}
+Interdit : identifier, nommer ou décrire l'identité d'une personne.`;
+export const corpsMotif = (image: string): CorpsCompo => ({
+  model: MODELE_PLANCHE, reasoning: { effort: "low" },
+  input: [{ role: "user", content: [{ type: "input_text", text: CONSIGNE_MOTIF }, { type: "input_image", image_url: image, detail: "high" }] }],
+  text: { format: { type: "json_schema", name: "motif_planche", schema: SCHEMA_MOTIF, strict: true } },
+});
+/** La réponse du motif seul : chaque numéro DANS la planche, une fois ; le motif normalisé (« aucun » = absent). */
+export function lireReponseMotif(x: unknown, n0: number, n: number): Relu<{ motifs: Map<number, string>; absents: number[] }> {
+  const r = json(x);
+  if (!estObjet(r) || !clesExactes(r, ["photos"]) || !Array.isArray(r.photos)) return { ok: false, phrase: "motif : il faut { photos: [...] }, rien d'autre" };
+  const vus = new Set<number>();
+  const motifs = new Map<number, string>();
+  for (const e of r.photos) {
+    if (!estObjet(e) || !clesExactes(e, ["numero", "motif"])) return { ok: false, phrase: "motif : une entrée a un champ en trop ou en moins" };
+    const num = e.numero;
+    if (typeof num !== "number" || !Number.isInteger(num) || num < n0 || num >= n0 + n) return { ok: false, phrase: `motif : le numéro ${String(num)} n'est pas sur la planche (${n0} à ${n0 + n - 1})` };
+    if (vus.has(num)) return { ok: false, phrase: `motif : le numéro ${num} revient deux fois` };
+    if (typeof e.motif !== "string" || e.motif.length > 120) return { ok: false, phrase: "motif : un texte court" };
+    vus.add(num);
+    const m = normaliserMotif(e.motif);
+    if (m) motifs.set(num, m);
+  }
+  const absents: number[] = [];
+  for (let k = n0; k < n0 + n; k++) if (!vus.has(k)) absents.push(k);
+  return { ok: true, valeur: { motifs, absents } };
 }
 
 export const MODELE_VOYAGE = MODELE_REGARD;
