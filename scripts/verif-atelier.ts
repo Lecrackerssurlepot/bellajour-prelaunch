@@ -67,6 +67,9 @@ import {
   phraseChoixCouverture,
   SEUIL_PLANCHE,
 } from "@/lib/atelier/formatVisuel";
+/* 02/12/2026 : la découpe de la planche à plat pour le magazine en volume
+   (pur : aucune image, aucun DOM n'est touché à l'import). */
+import { bandesDePlanche, partHorizontale } from "@/app/components/facesPlanche";
 /* Le brouillon LOCAL du panneau d'action (11/09/2026). Module sans React
    exprès : le composant tire `next/navigation` et une feuille de style, ce
    harnais ne peut charger ni l'un ni l'autre. */
@@ -4805,6 +4808,26 @@ ok("420 x 297 (deux A4 cote a cote) -> planche",
    formatDepuisRatio(420, 297) === "planche");
 ok("426 x 297 (deux A4 + le dos) -> planche",
    formatDepuisRatio(426, 297) === "planche");
+/* 02/12/2026 : le magazine en volume de /numero tire ses faces de la planche.
+   Une coupe fausse montrerait au client une couverture qui n'est pas la sienne. */
+{
+  const b = bandesDePlanche(1700, 1138);
+  ok("volume : la page decoupee est au format fini (210 x 297) a la hauteur de la planche",
+     b.page === Math.round((1138 * 210) / 297));
+  ok("volume : la premiere est calee a DROITE de la planche, la quatrieme a GAUCHE",
+     b.premiere.x + b.premiere.l === 1700 && b.quatrieme.x === 0 && b.quatrieme.l === b.page);
+  ok("volume : le dos est lu au milieu de la planche, jamais vide",
+     b.dos.l >= 1 && b.dos.l === 1700 - 2 * b.page && Math.abs(b.dos.x + b.dos.l / 2 - 850) <= 1);
+  const etroite = bandesDePlanche(1400, 1000);
+  ok("volume : une planche sans marge de dos ne fait jamais deborder une page",
+     etroite.page === 700 && etroite.premiere.x === 700 && etroite.dos.l >= 1);
+  ok("volume : le cadrage de l'atelier deplace la premiere, comme la tuile a plat",
+     bandesDePlanche(1700, 1138, "50% 50%").premiere.x === Math.round((1700 - b.page) / 2)
+     && bandesDePlanche(1700, 1138, "0% 50%").premiere.x === 0);
+  ok("volume : un cadrage illisible garde la coupe par defaut (a droite)",
+     partHorizontale("n'importe quoi", 1) === 1 && partHorizontale(undefined, 1) === 1
+     && partHorizontale("right center", 0) === 1 && partHorizontale("250% 0%", 0) === 1);
+}
 ok("1000 x 700 (un export paysage quelconque) -> planche",
    formatDepuisRatio(1000, 700) === "planche");
 ok("700 x 1000 (un export portrait quelconque) -> portrait",
