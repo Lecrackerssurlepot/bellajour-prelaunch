@@ -52,6 +52,8 @@ export type CtxDensite = {
   motifs?: boolean;
   /** 03/12 (CG-24, réglage `accords.pleinEcran`) : les photos qui DOIVENT aller en pleine page ; une recette qui ne le leur donne pas coûte. */
   pleinEcran?: ReadonlySet<string>;
+  /** 02/12 soir (CG-29, réglage `place`) : une page qui réunit une verticale en pied et deux très larges coûte (`PEN_PAGE_EN_PIED`). */
+  place?: boolean;
 };
 
 export type Voulu = { cible: number; min: number; max: number; regles: string[]; belle: Ph | null; serie: boolean; personnes: boolean; moment: number };

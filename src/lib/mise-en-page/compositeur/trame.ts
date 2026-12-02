@@ -12,7 +12,8 @@ import { POIDS_ROLE, REGLAGES_COMPO } from "./reglagesCompositeur";
 import { T, casseTitre, dateFr, plageFr, rond, rondPy, type Boite4, type Ph } from "./selection";
 import type { CouvertureTrame, PhotoPlanche, PlancheTrame, Trame } from "./pose";
 import type { ChapitreCompo, Decision, Fiche, PourquoiDouble, ReglagesV2 } from "./types";
-import { GABARIT_DERNIERE_BANDEAU, REGLAGES_V2, type ParametresProfil } from "./reglagesCompositeur";
+import { GABARIT_DERNIERE_BANDEAU, REGLAGES_PLACE, REGLAGES_V2, type ParametresProfil } from "./reglagesCompositeur";
+import { pageSansCadreVertical } from "./place";
 import { nombreVoulu, phraseDouble, type CtxDensite } from "./densite";
 import { PHRASE_PLEIN_ECRAN, REGLAGES_ACCORDS, choisirPleinEcran, tagsDe, typeDuMagazine, type CausePleinEcran, type TagsAccord } from "./accords";
 import { belle, ecartPalettes } from "./selectionV2";
@@ -525,7 +526,21 @@ export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode:
           const roles = new Map([...(x[1].photos ?? []), ...(x[1].gauche?.photos ?? []), ...(x[1].droite?.photos ?? [])].map((p) => [p.id, String(p.role)]));
           return g.filter((y) => cd.pleinEcran!.has(y.id) && !["pleine", "double"].includes(roles.get(y.id) ?? "")).length * REGLAGES_ACCORDS.PEN_PLEIN_ECRAN;
         };
-        const ajuste = (x: Recette): Recette => [x[0] + pleinEcranCout(x) + pairePli(x) + petiteRespiration + pageVide(x) + toutCadre(x) + pageRigide(x) + (x[1].idee === "seule" && !pleinDef(g[0]) ? R2.PEN_SEULE_PETITE : 0) + (x[1].idee === "libre" ? (U.length && V.length ? 1.0 : 0) + (U.length >= 2 ? 0.8 : 0) + (cd.recadrage && g.length <= 3 && U.length && V.length ? R2.PEN_LIBRE_LARGE_MELEE : 0) : 0) + (g.length >= 4 && U.some((y) => y.nbPers > 0) ? 0.6 : 0), x[1]];
+        /* CG-29 (02/12 soir, réglage `place`) : une page qui réunit une verticale en pied et deux très larges n'a aucune forme qui donne à la
+           personne un cadre vertical (elle y serait coupée) : la recette coûte, le découpage cherche ailleurs. Seulement quand c'est la PLEINE
+           d'en face qui entasse le reste sur une page : sans pleine, les photos se répartissent déjà sur deux pages et toute autre recette
+           (au banc, le moment libre) pose les très larges en vignettes, pire que le mal */
+        const pageEnPied = (x: Recette) => {
+          if (!cd.place || x[1].type !== "pages") return 0;
+          let c = 0;
+          for (const [cote, face] of [[x[1].gauche, x[1].droite], [x[1].droite, x[1].gauche]] as const) {
+            if (!(face?.photos ?? []).some((p) => p.role === "pleine")) continue;
+            const ps = (cote?.photos ?? []).map((p) => g.find((y) => y.id === p.id)).filter((y): y is Ph => !!y);
+            if (pageSansCadreVertical(ps.map((y) => ({ l: y.l, h: y.h, personnes: y.nbPers, visages: y.visages.length })))) c += REGLAGES_PLACE.PEN_PAGE_EN_PIED;
+          }
+          return c;
+        };
+        const ajuste = (x: Recette): Recette => [x[0] + pageEnPied(x) + pleinEcranCout(x) + pairePli(x) + petiteRespiration + pageVide(x) + toutCadre(x) + pageRigide(x) + (x[1].idee === "seule" && !pleinDef(g[0]) ? R2.PEN_SEULE_PETITE : 0) + (x[1].idee === "libre" ? (U.length && V.length ? 1.0 : 0) + (U.length >= 2 ? 0.8 : 0) + (cd.recadrage && g.length <= 3 && U.length && V.length ? R2.PEN_LIBRE_LARGE_MELEE : 0) : 0) + (g.length >= 4 && U.some((y) => y.nbPers > 0) ? 0.6 : 0), x[1]];
         let best = ajuste(rsH[0]);
         for (const x0 of rsH) { const x = ajuste(x0); if (x[0] < best[0]) best = x; }
         let c = best[0] + (R2.W_CIBLE * (g.length - v.cible) ** 2) / v.cible + (g.length < v.min ? 2 : 0) + (maigre ? R2.PEN_PAGE_MAIGRE_V21 : 0);
@@ -1036,7 +1051,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         ...(pleinEcran.size ? { pleinEcran: new Set(pleinEcran.keys()) } : {}),
         moyenne: moyenneV2, plafond: V2.profil.plafond, maxDouble: Math.min(V2.profil.maxDouble, REGLAGES_V2.PHOTOS_MAX_DOUBLE), maxSerie: Math.min(V2.profil.maxSerie, REGLAGES_V2.PHOTOS_MAX_SERIE),
         serree: V2.reglages.densite === "serree", momentTaille: parMoment, medianeMoment: tailles.length ? tailles[Math.floor(tailles.length / 2)] : 1,
-        sommetId: sommet?.id ?? null, dpiDouble150: V2.reglages.dpiDouble150, recadrage: modeRec !== "aucun", ...(V2.reglages.paireMinute ? { paireMinute: true } : {}), ...(V2.reglages.motifs ? { motifs: true } : {}),
+        sommetId: sommet?.id ?? null, dpiDouble150: V2.reglages.dpiDouble150, recadrage: modeRec !== "aucun", ...(V2.reglages.place && modeRec !== "aucun" ? { place: true } : {}), ...(V2.reglages.paireMinute ? { paireMinute: true } : {}), ...(V2.reglages.motifs ? { motifs: true } : {}),
         seuilTopImage: (() => { const v = cand.map((x) => x.v2?.notes?.image.valeur ?? 0).sort((a, b) => b - a); return v.length ? v[Math.max(0, Math.ceil(v.length * REGLAGES_V2.PART_TOP_IMAGE) - 1)] : 0; })(),
       };
     }
@@ -1365,6 +1380,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   }
   const nommees = new Set(posees);
   for (const p of props) for (const id of [...p.premiere, ...(p.quatrieme ?? [])]) nommees.add(id);
+  const placeV2 = !!V2?.reglages.place && modeRec !== "aucun";
   const photosT: Trame["photos"] = {};
   for (const x of tous_) {
     photosT[x.id] = {
@@ -1379,6 +1395,10 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       ...(V2 && modeRec !== "aucun" && !x.zone && x.v2?.zone21?.coeur ? { zoneDeChaleur: true as const } : {}),
       /* 02/12 (CG-28, seconde passe) : un paysage en plan large, sans personne, n'a pas de sujet qu'un recadrage couperait (lecture IA) */
       ...(V2 && modeRec !== "aucun" && x.sujet === "paysage" && x.plan === "large" && x.nbPers === 0 ? { vueLarge: true as const } : {}),
+      /* 02/12 soir (CG-30, réglage `place`) : un paysage ou un lieu en plan large ne va pas dans le plus petit cadre ; une photo que la lecture
+         dit détail (objet ou plat serré, rôle détail, document) l'y remplace */
+      ...(placeV2 && (x.sujet === "paysage" || x.sujet === "lieu") && x.plan === "large" ? { large: true as const } : {}),
+      ...(placeV2 && (estDetail(x) || x.roleIa === "detail" || x.v2?.ia?.sujetSpecial === "document") ? { detailOk: true as const } : {}),
     };
   }
   const chapitresT: Record<string, { titre: string; statut: string; repli: string }> = {};
@@ -1398,6 +1418,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     /* C25 (03/12) : les accords (CG-22, CG-23), seulement sous leur réglage ; la couleur (CG-25, CG-26) est posée par `composerAvecTrame` */
     ...(accordsR?.table ? { accords: { table: { type: typeDuMagazine(accordsR.type, V2!.reglages.niveauGraphique!, ctx.sobre), tags: Object.fromEntries(tous_.map((x): [string, TagsAccord] => [x.id, tagsDe(x.v2?.ia, x.nbPers)])) } } } : {}),
     ...(V2?.reglages.niveauGraphique ? { choix: { niveau: V2.reglages.niveauGraphique, notes: Object.fromEntries(tous_.map((x) => [x.id, x.s])), ...(V2.reglages.gout?.length ? { gout: [...V2.reglages.gout] } : {}) } } : {}),
+    ...(placeV2 ? { place: true as const } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),
   };
   const chapitres: ChapitreCompo[] = chaps.map((c) => ({ numero: c, titre: titreDe.get(c)!, statut: statutDe.get(c)!, repli: ctx.chapNom.get(c) ?? `Chapitre ${c}` }));

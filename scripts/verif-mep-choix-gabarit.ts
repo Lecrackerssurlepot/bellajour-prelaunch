@@ -31,6 +31,9 @@ import { empreinteCadre } from "@/lib/mise-en-page/reglagesGabarit";
 import { CADRE_CROISSANCE_MAX, CADRE_GOUTTIERE_MM, LUE_ENTAMEE_TOLERANCE, PART_DU_HAUT, RETRAIT_MAX_SANS_SUJET, RETRAIT_MAX_TRES_LARGE, VISAGE_CRANE, VOISIN_CEDE_MAX, cadreSouple, estAveugle, estSerre, partRetiree, recadrageGardeLeHaut, recadrageAveugle, recadrageSujetLu, retraitMaxSansSujet, seuilFauteSansSujet, sujetConnu, visageAvecCrane, zoneLueEntamee } from "@/lib/mise-en-page/compositeur/recadrageV2";
 import { cadrer } from "@/lib/mise-en-page/recadrage";
 import { REGLAGES_EDITEUR } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_PLACE, REGLES_PLACE } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
+import { agrandirSansDeformer, aireMinCadre, bandesVides, cadreCouche, cadreDansLaBande, cadreDetail, cadreTropPetit, enPied, enPiedCoupe, pageDuCadre, pageSansCadreVertical, paysageEnDetail, zoneUtile } from "@/lib/mise-en-page/compositeur/place";
+import { MARGES } from "@/lib/mise-en-page/geometrie";
 
 type Ok = (nom: string, reussi: boolean) => void;
 
@@ -303,6 +306,9 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
   /* ── 8. CG-28 (02/12) : le sujet reste entier ── */
   verifierCG28(ok, photos);
 
+  /* ── 9. la place des photos (02/12 soir, CG-29 à CG-32, réglage `place`) ── */
+  verifierPlace(ok, photos);
+
   /* ── 7. les libellés courts du registre ── */
   ok("registre : libellé court tiré de l'énoncé (borné, jamais inventé : null hors registre)",
     libelleRegle("DA-5") === "Pas de trou blanc dans une page" && (libelleRegle("S-088") ?? "").length <= 70 && libelleRegle("P-08") === null && libelleRegle("CG-07") !== null);
@@ -439,4 +445,96 @@ function verifierCG28(ok: Ok, photos: PhotoCompo[]): void {
   /* la v1 (sans recadrage v2.1) n'est pas touchée : aucune faute CG-28 */
   const v1 = composer(entree(large, REGLAGES_V2_DEFAUT));
   ok("CG-28 : hors recadrage v2.1 (réglage `recadrage` absent), aucune faute ni décision CG-28", !v1.controle.fautes.some((f) => f.regle === "CG-28") && !v1.decisions.some((d) => /CG-28/.test(d.detail)));
+}
+
+/** CG-29 à CG-32 (02/12 soir, réglage `ReglagesV2.place`, allumé dans l'éditeur seulement) : la géométrie pure de `place.ts`, le réglage
+ *  éteint = le magazine d'avant à l'octet, et ce que la pose et le contrôle en disent sur un lot fabriqué. */
+function verifierPlace(ok: Ok, photos: PhotoCompo[]): void {
+  /* les seuils : nommés, datés, à faire valider */
+  ok("place : sept seuils nommés (CG-29 à CG-32), datés du 02/12, chacun avec sa règle et sa raison ; `REGLAGES_PLACE` les relit",
+    Object.keys(REGLES_PLACE).length === 7 && Object.values(REGLES_PLACE).every((x) => /^CG-(29|3[012])$/.test(x.regle) && x.depuis === "2026-12-02" && x.raison.length > 20)
+      && REGLAGES_PLACE.PART_MIN_CADRE === REGLES_PLACE.PART_MIN_CADRE.valeur);
+  ok("place : le réglage est allumé dans l'éditeur (`REGLAGES_EDITEUR`) et absent des réglages par défaut",
+    REGLAGES_EDITEUR.place === true && REGLAGES_V2_DEFAUT.place === undefined);
+
+  /* CG-29 */
+  ok("CG-29 : une verticale (rapport ≤ `EN_PIED_RAPPORT_MAX`) avec une personne ou un visage est « en pied » ; une carrée, ou une verticale sans personne, non",
+    enPied({ l: 1848, h: 4000 }, 1, 0) && enPied({ l: 3000, h: 4000 }, 0, 1) && !enPied({ l: 3000, h: 3000 }, 1, 1) && !enPied({ l: 1848, h: 4000 }, 0, 0));
+  const sain = { zone_perdue: 0, personnes_coupees: 0, visages_coupes: 0, visages_hors: 0 };
+  ok("CG-29 : en pied dans un cadre COUCHÉ qui entame sa zone au-delà du seuil (ou coupe une personne) = coupée ; dans un cadre vertical, ou une photo qui n'est pas en pied, jamais",
+    cadreCouche({ l: 175, h: 84 }) && !cadreCouche({ l: 85, h: 147 })
+      && enPiedCoupe(true, { l: 175, h: 84 }, { ...sain, zone_perdue: 0.57 }, REGLAGES_CHOIX.ZONE_ENTAMEE_MAX) && enPiedCoupe(true, { l: 175, h: 84 }, { ...sain, personnes_coupees: 1 }, REGLAGES_CHOIX.ZONE_ENTAMEE_MAX)
+      && !enPiedCoupe(true, { l: 175, h: 84 }, { ...sain, zone_perdue: 0.05 }, REGLAGES_CHOIX.ZONE_ENTAMEE_MAX)
+      && !enPiedCoupe(true, { l: 85, h: 147 }, { ...sain, zone_perdue: 0.9 }, REGLAGES_CHOIX.ZONE_ENTAMEE_MAX) && !enPiedCoupe(false, { l: 175, h: 84 }, { ...sain, zone_perdue: 0.9 }, REGLAGES_CHOIX.ZONE_ENTAMEE_MAX));
+  const pano = { l: 4000, h: 1848, personnes: 0, visages: 0 }, pied = { l: 1848, h: 4000, personnes: 1, visages: 1 };
+  ok("CG-29 (trame) : une page qui réunit une verticale en pied et `TRES_LARGES_PAR_PAGE` très larges n'a pas de cadre vertical pour elle ; une seule très large, ou sans personne en pied, si",
+    pageSansCadreVertical([pano, pano, pied]) && !pageSansCadreVertical([pano, pied]) && !pageSansCadreVertical([pano, pano, { ...pied, personnes: 0, visages: 0 }]) && !pageSansCadreVertical([pied]));
+
+  /* CG-30 */
+  ok("CG-30 : un cadre « détail » est sous `AIRE_DETAIL` du plus grand ; un paysage large y est mal placé quand la partie a plusieurs cadres, jamais seul, jamais une photo qui n'est pas large",
+    cadreDetail(0.3) && !cadreDetail(0.5) && paysageEnDetail(true, 0.3, 3) && !paysageEnDetail(true, 0.3, 1) && !paysageEnDetail(false, 0.3, 3) && !paysageEnDetail(true, 0.6, 3));
+
+  /* CG-31 */
+  const amin = aireMinCadre();
+  ok(`CG-31 : la surface minimale d'un cadre vaut \`PART_MIN_CADRE\` de la page (${Math.round(amin / 100)} cm²) ; 55 × 84 mm (paire 4) est dessous, 85 × 129 mm non`,
+    Math.abs(amin - REGLAGES_PLACE.PART_MIN_CADRE * PAGE_L * PAGE_H) < 1e-6 && cadreTropPetit({ l: 55, h: 84 }) && !cadreTropPetit({ l: 85, h: 129 }));
+  const zu = zoneUtile("gauche");
+  const Fp = { x: 135, y: 60, l: 55, h: 84 }, voisins = [{ x: 15, y: 149, l: 175, h: 129 }, { x: 15, y: 15, l: 175, h: 17 }];
+  const Rp = agrandirSansDeformer(Fp, amin, voisins, zu, CADRE_GOUTTIERE_MM);
+  const libre = (r: { x: number; y: number; l: number; h: number }, o: { x: number; y: number; l: number; h: number }) => r.x + r.l <= o.x - CADRE_GOUTTIERE_MM + 1e-6 || o.x + o.l <= r.x - CADRE_GOUTTIERE_MM + 1e-6 || r.y + r.h <= o.y - CADRE_GOUTTIERE_MM + 1e-6 || o.y + o.h <= r.y - CADRE_GOUTTIERE_MM + 1e-6;
+  ok("CG-31 : un cadre trop petit GRANDIT sans se déformer (même rapport, donc pas plus de recadrage) jusqu'à la surface minimale, dans la zone utile de sa page, à une gouttière des voisins et des textes",
+    !!Rp && Rp.l * Rp.h >= amin - 1 && Math.abs(Rp.l / Rp.h - Fp.l / Fp.h) < 0.01 && Rp.x >= zu.x - 1e-6 && Rp.y >= zu.y - 1e-6 && Rp.x + Rp.l <= zu.x + zu.l + 1e-6 && Rp.y + Rp.h <= zu.y + zu.h + 1e-6 && voisins.every((o) => libre(Rp, o)));
+  ok("CG-31 : sans place autour, aucun agrandissement (null : la pose prend une autre forme, ou le signal reste) ; un cadre assez grand rend lui-même",
+    agrandirSansDeformer({ x: 100, y: 120, l: 50, h: 40 }, amin, [{ x: 15, y: 15, l: 175, h: 100 }, { x: 15, y: 165, l: 175, h: 112 }, { x: 15, y: 120, l: 80, h: 40 }, { x: 155, y: 120, l: 35, h: 40 }], zu, CADRE_GOUTTIERE_MM) === null
+      && agrandirSansDeformer({ x: 15, y: 15, l: 85, h: 129 }, amin, [], zu, CADRE_GOUTTIERE_MM)?.l === 85);
+
+  /* CG-32 */
+  const bloc = [{ x: 15, y: 60, l: 175, h: 100 }, { x: 15, y: 165, l: 175, h: 80 }];
+  const bv = bandesVides(bloc, [], "gauche");
+  ok("CG-32 : les bandes vides d'une page (haut et bas du bloc, entre la marge et le bloc, au moins `BANDE_VIDE_MIN` de la hauteur), avec les cadres qui les bordent",
+    bv.length === 2 && bv[0].cote === "haut" && bv[0].y0 === MARGES.haut && bv[0].y1 === 60 && bv[0].bords.join() === "0" && bv[1].cote === "bas" && bv[1].y1 === PAGE_H - MARGES.bas && bv[1].bords.join() === "1");
+  ok("CG-32 : jamais une bande où vit un texte (posé ou prévu par le gabarit) ; jamais une bande trop étroite ; jamais une page qu'une photo à cheval sur le pli traverse",
+    bandesVides(bloc, [{ x: 15, y: 20, l: 175, h: 20 }], "gauche").every((b) => b.cote !== "haut")
+      && bandesVides([{ x: 15, y: 30, l: 175, h: 230 }], [], "gauche").length === 0
+      && bandesVides([...bloc, { x: 150, y: 200, l: 100, h: 60 }], [], "gauche").length === 0 && pageDuCadre({ x: 150, y: 200, l: 100, h: 60 }) === null);
+  ok("CG-32 : un bord de bloc tenu par UN seul de deux cadres côte à côte ne grandit pas (il ouvrirait un trou blanc) ; tenu par les deux, ils grandissent ensemble",
+    bandesVides([{ x: 15, y: 60, l: 85, h: 180 }, { x: 105, y: 85, l: 85, h: 155 }], [], "gauche").every((b) => b.cote !== "haut")
+      && bandesVides([{ x: 15, y: 60, l: 85, h: 180 }, { x: 105, y: 60, l: 85, h: 180 }], [], "gauche").find((b) => b.cote === "haut")?.bords.length === 2);
+  const g32 = cadreDansLaBande({ x: 15, y: 60, l: 175, h: 100 }, "haut", 20), b32 = cadreDansLaBande({ x: 15, y: 60, l: 175, h: 100 }, "bas", 20);
+  ok("CG-32 : un cadre grandit dans la bande en gardant sa largeur et son autre bord (le bloc reste aligné)",
+    g32.y === 40 && g32.h === 120 && g32.x === 15 && g32.l === 175 && b32.y === 60 && b32.h === 120);
+
+  /* le réglage éteint : le magazine d'avant à l'octet (l'éditeur sans `place` = les réglages d'avant) */
+  const { place: _place, ...sansPlace } = REGLAGES_EDITEUR;
+  void _place;
+  const avant = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, recadrage: "normal" }));
+  ok("place : réglage absent, à false ou undefined = le magazine, les états et les raisons d'avant à l'octet",
+    empreinteMag(avant) === empreinteMag(composer(entree(photos, sansPlace))) && empreinteMag(avant) === empreinteMag(composer(entree(photos, { ...sansPlace, place: false })))
+      && empreinteMag(avant) === empreinteMag(composer(entree(photos, { ...sansPlace, place: undefined }))));
+  ok("place : sans le recadrage v2.1, le réglage ne joue pas (la v2 d'avant à l'octet)",
+    empreinteMag(composer(entree(photos, REGLAGES_V2_DEFAUT))) === empreinteMag(composer(entree(photos, { ...REGLAGES_V2_DEFAUT, place: true }))));
+
+  /* sur un lot fabriqué : des panoramas, des verticales à personnes, des paysages larges */
+  const mele = photos.map((p, i): PhotoCompo => i % 4 === 1
+    ? { ...p, l: 1848, h: 4000, visages: [{ x: 0.42, y: 0.12, l: 0.12, h: 0.06 }], zone: { x: 0.3, y: 0.08, l: 0.4, h: 0.85 }, ...(p.ia ? { ia: { ...p.ia, sujet: "personne", plan: "moyen", personnes: "1", personnesNombre: 1 } } : {}) }
+    : i % 4 === 2 ? { ...p, l: 4000, h: 1848 } : p);
+  const sans = composer(entree(mele, sansPlace)), avec = composer(entree(mele, REGLAGES_EDITEUR));
+  const durs = (r: ResultatCompo) => r.controle.fautes.length;
+  ok(`place : sur un lot de panoramas, de verticales à personnes et de paysages larges, aucune faute dure de plus avec le réglage (${durs(sans)} sans, ${durs(avec)} avec)`,
+    durs(avec) <= durs(sans));
+  const petits = avec.controle.signaux.filter((x) => x.regle === "CG-31");
+  ok(`CG-31 : chaque signal « cadre sous la taille minimale » dit un cadre réellement sous \`PART_MIN_CADRE\` de la page (${petits.length} signal(aux))`,
+    petits.every((x) => { const m = /dans (\d+) × (\d+) mm/.exec(x.detail); return !!m && Number(m[1]) * Number(m[2]) < amin + 200; }));
+  const d32 = avec.decisions.filter((d) => /\(CG-32\)/.test(d.detail)), d31 = avec.decisions.filter((d) => /\(CG-31\)/.test(d.detail));
+  ok(`CG-31, CG-32 : la trace dit chaque cadre agrandi ou grandi dans une bande, avec sa mesure (${d31.length} + ${d32.length} décision(s)) ; rien de cela sans le réglage`,
+    d32.every((d) => /grandi(t|ssent) de \d+ mm sur \d+ mm de bande vide/.test(d.detail)) && d31.every((d) => /cadre agrandi de \d+ à \d+ cm²/.test(d.detail))
+      && !sans.decisions.some((d) => /\(CG-(29|3[012])\)/.test(d.detail)) && !sans.controle.signaux.some((x) => /^CG-(29|3[01])$/.test(x.regle)));
+  /* aucun cadre grandi ne sort de sa page ni ne chevauche une autre photo qu'il ne chevauchait pas */
+  let sorties = 0;
+  for (const pl of avec.jet.magazine.planches) for (const [cible, d] of [["double", pl.double], ["gauche", pl.gauche], ["droite", pl.droite]] as const) {
+    if (!d?.cadres) continue;
+    const ph = cadresDe(d, cible).filter((c) => c.role === "photo");
+    for (const c of ph) if (c.x < -FOND_PERDU - 1e-6 || c.y < -FOND_PERDU - 1e-6 || c.x + c.l > PLANCHE_L + FOND_PERDU + 1e-6 || c.y + c.h > PAGE_H + FOND_PERDU + 1e-6) sorties++;
+  }
+  ok("CG-31, CG-32 : aucun cadre retouché ne sort de la planche (fond perdu compris)", sorties === 0);
 }

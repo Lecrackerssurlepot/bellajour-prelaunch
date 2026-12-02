@@ -75,10 +75,16 @@ export function controler(trame: Trame & { faits: string[] }, pose: Resultat, ma
            sommet, un animal coupé (la carte de chaleur ne le sait pas) */
         /* seconde passe : une seule faute par photo coupée ; si P-14 ou M-29 la comptent déjà, CG-28 ne la recompte pas */
         if (b.recadrage_aveugle && !(b.zone_perdue > 0.5) && !(trame.recadrage && b.zone_perdue > ZONE_AIR_PERDUE_MAX)) dur("recadrage sans sujet connu", ou, `${nom(b.id)} perd ${Math.round(b.coupe.part * 100)} % de sa surface, et aucun visage ne dit où est son sujet`, "CG-28");
-        if (b.zone_perdue > 0.5) dur("zone importante coupée", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante`, "P-14");
+        /* CG-29 (02/12 soir, réglage `place`) : une personne en pied coupée par un cadre couché (aucune forme, aucun échange, aucun découpage ne
+           l'a sauvée) : la faute dit pourquoi ; elle REMPLACE celle de P-14 ou M-29 pour cette photo (une seule faute par photo) */
+        if (trame.place && b.en_pied_coupe && (b.zone_perdue > 0.5 || (!!trame.recadrage && b.zone_perdue > ZONE_AIR_PERDUE_MAX))) dur("personne en pied coupée", ou, `${nom(b.id)} : verticale à personnes dans un cadre couché ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm, elle perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante`, "CG-29");
+        else if (b.zone_perdue > 0.5) dur("zone importante coupée", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante`, "P-14");
         else if (trame.recadrage && b.zone_perdue > ZONE_AIR_PERDUE_MAX) dur("sujet entamé par le recadrage", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante (cœur de la zone)`, "M-29");
         if (trame.recadrage?.toutLeCadre.includes(b.id) && b.coupe.gauche + b.coupe.droite > TOUT_LE_CADRE_LARGEUR_PERDUE + 1e-6) dur("photo où tout le cadre compte, rognée en largeur", ou, `${nom(b.id)} perd ${Math.round((b.coupe.gauche + b.coupe.droite) * 100)} % de sa largeur`, "N-57");
         else if (b.zone_perdue > 0.25) signal("zone importante entamée", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} %`, "P-14");
+        /* CG-30, CG-31 (réglage `place`) : signaux, jamais des fautes dures : la pose les a évités quand une forme le permettait */
+        if (trame.place && b.paysage_en_detail) signal("paysage en vignette", ou, `${nom(b.id)} : un plan large dans le plus petit cadre de la ${x.cible === "double" ? "double" : "page"}`, "CG-30");
+        if (trame.place && b.cadre_petit) signal("cadre sous la taille minimale", ou, `${nom(b.id)} dans ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm (${Math.round((b.cadre.l * b.cadre.h) / (210 * 297) * 100)} % de la page)`, "CG-31");
         const ph = trame.photos[b.id];
         if (!trame.recadrage && ph && ph.l / ph.h >= 1.9 && (b.cadre.l / b.cadre.h < 1.19 || b.coupe.part > 0.45)) dur("21:9 mal posée", ou, `${nom(b.id)} coupée de ${Math.round(b.coupe.part * 100)} %`, "S-098");
       }

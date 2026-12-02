@@ -216,6 +216,22 @@ export const REGLES_V2 = {
   OUVERTURE_DEBUT_PART: r(1 / 3, "DA-20", "les premiers moments d'un chapitre d'UN seul jour : son premier tiers, dans l'ordre du temps (consigne du 01/12 ; à confirmer au rejeu)", "2026-12-01"),
 } as const satisfies Table;
 export const REGLAGES_V2 = valeurs(REGLES_V2);
+/**
+ * 02/12 soir : LA PLACE DES PHOTOS (CG-29 à CG-32), retours de Mathias sur le banc A/B (paires 4, 10, 13, 14, 23, 24, 29, 30). Lus
+ * seulement sous le réglage `ReglagesV2.place` (allumé dans `REGLAGES_EDITEUR`, éteint ailleurs). TOUS à faire valider par Mathias :
+ * ce sont des réglages de départ, calés sur ce que mesurent les paires, jamais sur un projet.
+ */
+export const REGLES_PLACE = {
+  EN_PIED_RAPPORT_MAX: r(0.8, "CG-29", "à faire valider par Mathias : une photo dont la largeur fait au plus 0,8 de la hauteur est VERTICALE ; avec une personne lue (ou un visage), elle veut un cadre vertical (une 3:4 en est, une carrée non)", "2026-12-02"),
+  TRES_LARGES_PAR_PAGE: r(2, "CG-29", "à faire valider par Mathias : à partir de deux photos très larges (`FORMAT_TRES_LARGE`) sur la même page, une verticale à personnes n'y a plus de cadre vertical (banc : 433 formes de page essayées, aucune ne garde les trois sans vignette ni coupe)", "2026-12-02"),
+  PEN_PAGE_EN_PIED: r(4, "CG-29", "à faire valider par Mathias : ce que coûte au découpage une recette qui met, en face d'une PLEINE page, une verticale à personnes sur une page avec deux très larges (sans pleine en face, les autres recettes posaient les très larges en vignettes : la règle ne joue pas) (plus qu'une pleine page manquée, `PEN_PLEIN_ECRAN` 3 : une personne coupée est éliminatoire, une pleine page manquée ne l'est pas)", "2026-12-02"),
+  PART_MIN_CADRE: r(0.1, "CG-31", "à faire valider par Mathias : aucun cadre photo sous 10 % de la page (62 cm², environ 70 × 89 mm) ; paire 4 : le petit cadre (7,4 %) est « un tout petit peu » trop petit, ceux de la paire 14 (29 à 35 %) lui vont", "2026-12-02"),
+  BANDE_VIDE_MIN: r(0.1, "CG-32", "à faire valider par Mathias : une bande sans photo ni texte d'au moins 10 % de la hauteur de page (30 mm), en haut ou en bas du bloc, est de la place perdue (paires 14, 23, 24, 29, 30)", "2026-12-02"),
+  PAS_CROISSANCE_MM: r(1, "CG-32", "le pas (mm) auquel un cadre grandit dans une bande vide ; un cadre ne grandit que si sa photo n'y perd ni visage, ni personne, ni sujet, ni plus que sa borne de recadrage", "2026-12-02"),
+  POIDS_PLACE: r(0.5, "CG-30", "à faire valider par Mathias : au choix de la forme, un paysage en vignette (CG-30) ou un cadre trop petit (CG-31) pèse ce demi-point ; il départage deux formes sans faute dure de plus, et seulement si aucune page ne s'imprime moins", "2026-12-02"),
+} as const satisfies Table;
+export const REGLAGES_PLACE = valeurs(REGLES_PLACE);
+
 /** DA-21 (01/12) : le gabarit d'une horizontale en dernière page : la grille de secours « Grille 1 · bandeau » (175 × 128,5 mm, rapport
  *  1,36 : une photo 4:3 n'y perd que 2 % de sa hauteur), du blanc autour. Un gabarit qui EXISTE (`grilles.ts`), aucun dessiné neuf. */
 export const GABARIT_DERNIERE_BANDEAU = "G-P1-b";

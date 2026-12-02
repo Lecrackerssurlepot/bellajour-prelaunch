@@ -166,8 +166,45 @@ Ce qui manque, dit tel quel :
 Seuils à faire valider par Mathias : `RETRAIT_MAX_SANS_SUJET`, `RETRAIT_MAX_TRES_LARGE`, `LUE_ENTAMEE_TOLERANCE`, `PART_DU_HAUT`,
 `CADRE_CROISSANCE_MAX`, `VOISIN_CEDE_MAX`, `POIDS_AVEUGLE_REPARABLE`, `POIDS_SERRE`, `COUVERTURE_CEDEE_MAX`, `VISAGE_CRANE`.
 
+## 11. La place des photos (CG-29 à CG-32, 02/12 soir, réglage `place`)
+
+Retours de Mathias sur le banc A/B (`REPONSES-MATHIAS-02-12.md`). Réglage `ReglagesV2.place`, allumé dans l'éditeur (`REGLAGES_EDITEUR`),
+éteint ailleurs : sans lui (ou sans le recadrage v2.1), le magazine d'avant à l'octet (harnais). Géométrie pure dans
+`compositeur/place.ts`, seuils dans `REGLES_PLACE` (`reglagesCompositeur.ts`), tous à faire valider par Mathias. Au registre :
+`regles/place0212.ts`.
+
+- **CG-29, une personne en pied a son cadre vertical.** Cause (planche 10, variante plein écran) : la recette « pleine et libre » met la
+  pleine page d'un côté et entasse de l'autre deux panoramas 2,16 et une verticale à personne ; sur 433 formes de page, aucune ne lui
+  donne un cadre vertical sans réduire les panoramas en vignettes. Dans l'ordre : (1) la trame paie `PEN_PAGE_EN_PIED` pour une telle
+  page EN FACE D'UNE PLEINE (`pageSansCadreVertical` ; sans pleine en face, l'autre recette posait les panoramas en vignettes de 22 cm²,
+  pire) ; (2) échange avec le cadre vertical d'une autre photo, si les deux restent saines ; (3) recherche parmi tous les candidats d'un
+  cadre vertical, prise si moins de fautes dures et aucune page moins imprimée ; sinon faute dure « personne en pied coupée ».
+- **CG-30, un paysage large jamais dans le plus petit cadre** (cadre « détail » des accords, `AIRE_DETAIL`) : échange avec une photo de
+  détail, puis formes « deux pages » où le paysage partage sa page avec une photo au plus, prises sans faute dure de plus ni page moins
+  imprimée ; reste = signal « paysage en vignette ».
+- **CG-31, taille minimale** `PART_MIN_CADRE` (10 % de la page) : le cadre grandit SANS se déformer dans la place libre, jamais posé
+  sur une autre photo ; sinon il pèse `POIDS_PLACE` au choix ; reste = signal. Pas sur une page de titre, une respiration, la page 1
+  ni la dernière.
+- **CG-32, les cadres prennent la place** : une bande vide de `BANDE_VIDE_MIN` en haut ou en bas d'une page, sans texte posé ni prévu,
+  est prise par les cadres qui tiennent TOUT le bord du bloc, du même pas, tant que chaque photo reste saine, qu'aucun côté protégé
+  (M-31) n'est rogné davantage et que chaque cadre garde son sens (une horizontale ne devient pas une verticale recadrée). Les deux pages d'une même forme dont
+  les blocs s'alignaient grandissent du même pas (le plus petit). L'échange CG-29 / CG-30 exige aussi que chaque photo ne perde pas plus
+  que sa borne de recadrage. Mêmes pages exclues.
+- La place ne départage deux formes que si la gagnante n'a ni plus de fautes du contrôle, ni plus de souci (CG-28), ni une page moins
+  imprimée ; les formes qu'elle ajoute ne retiennent pas la règle de répétition de céder.
+
+Ce qui n'est pas tenu (banc du 02/12 soir, `design-explorations/banc-ab-2026-12-03/place-02-12/`, `mesures-place.md`) :
+- Paire 13 (planche 19) : la ligne de ville reste dans le plus petit cadre (83 × 40 mm). Toute forme qui lui donne un cadre plus grand
+  porte 5 fautes dures au lieu de 3 (personne coupée, zones entamées de 35 à 53 %) ; la lecture la tague `lieu` / `large`, rôle
+  `vue_ensemble`. Signal CG-30 et CG-31.
+- Planche 10 en plein écran : l'homme est entier (pleine page verticale à droite), mais la pleine qu'il prend décale la suite : à la
+  planche 12, une photo perd 38 % de sa zone (faute nouvelle), deux autres fautes disparaissent (planches 10 et 14).
+- Les cascades : changer une forme change les comptes de répétition des planches suivantes (variante « tous », planche 26 : page
+  droite 85 → 67 %).
+
 ## Tests
-`scripts/verif-mep-choix-gabarit.ts` et `scripts/verif-mep-reglages-gabarit.ts` (dans `verif-atelier.ts`). CG-28 : section 8 du premier.
+`scripts/verif-mep-choix-gabarit.ts` et `scripts/verif-mep-reglages-gabarit.ts` (dans `verif-atelier.ts`). CG-28 : section 8 du premier ;
+CG-29 à CG-32 : section 9 (`verifierPlace`). Banc : `scripts/banc-place.ts`.
 
 ## Historique
 - 01/12/2026 : couche créée (branche `feat/madere-retours-da`), rejouée sur un voyage réel en A, D, E (niveau 2), F (niveau 3).
@@ -175,3 +212,4 @@ Seuils à faire valider par Mathias : `RETRAIT_MAX_SANS_SUJET`, `RETRAIT_MAX_TRE
 - 03/12/2026 : banc A/B des doubles, règles de goût CG-16 à CG-21 éteintes par défaut (section 8), `Poseur.variantesDePlanche`, `composerAvecTrame`.
 - 02/12/2026 : CG-28, le sujet reste entier (section 10), rejoué sur le banc A/B (`design-explorations/banc-ab-2026-12-03/recadrage-02-12/`, hors git).
 - 02/12/2026 (seconde passe) : plus aucun cadre rétréci, le voisin cède sa place, forme jugée après M-31, sujet « touché » par la zone lue, faute seulement au-delà de 34 % hors paysage large, crâne au-dessus des visages (`passe2/`).
+- 02/12/2026 (soir) : CG-29 à CG-32, la place des photos (section 11), réglage `place` allumé dans l'éditeur, rejoué sur les deux bancs dans les six variantes (`place-02-12/`).

@@ -247,6 +247,10 @@ export type ReglagesV2 = {
   /** 03/12 (fiche C25, règles CG-22 à CG-28) : les ACCORDS photos ↔ gabarits, chacun derrière sa clé. Ne jouent que sous
    *  `niveauGraphique`. ABSENT (ou chaque clé absente) = le comportement d'avant, à l'octet. Jamais lu par l'éditeur. */
   accords?: ReglagesAccords;
+  /** 02/12 soir (CG-29 à CG-32, `compositeur/place.ts`) : LA PLACE des photos : une personne en pied a son cadre vertical, un paysage ne va
+   *  jamais dans le plus petit cadre, un cadre a une taille minimale, les cadres prennent la place disponible. Lu seulement avec le
+   *  recadrage v2.1. ABSENT = la pose d'avant, à l'octet. Allumé dans `REGLAGES_EDITEUR`. */
+  place?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -276,7 +280,7 @@ export const REGLAGES_REVUE_DA: Required<Pick<ReglagesV2, "passants" | "plancher
 export const REGLAGES_V2_DEFAUT: ReglagesV2 = { densite: "serree", lieux: "nouveaux", entorses: "normal", dpiDouble150: true };
 /** 18/11 (soir) : ce que l'ÉDITEUR compose par défaut : la v2.1 (densité par les règles, recadrage « normal »). La v1 reste rejouable
  *  (`DonneesEditeur.version: 1`, `scripts/compositeur-rejeu.ts --version 1`). */
-export const REGLAGES_EDITEUR: ReglagesV2 = { ...REGLAGES_V2_DEFAUT, recadrage: "normal" };
+export const REGLAGES_EDITEUR: ReglagesV2 = { ...REGLAGES_V2_DEFAUT, recadrage: "normal", place: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

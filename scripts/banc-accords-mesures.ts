@@ -32,14 +32,15 @@ export const VARIANTES: Record<string, ReglagesV2["accords"] | undefined> = {
   tous: { table: true, pleinEcran: true, nuancier: "auto", retour: true },
 };
 
-export type Compositeur = (accords: ReglagesV2["accords"] | undefined, gout?: readonly string[]) => ReturnType<typeof composerAvecTrame>;
+/** `extra` (02/12 soir) : d'autres réglages posés par-dessus ceux du banc (le réglage `place` de CG-29 à CG-32, `banc-place.ts`). */
+export type Compositeur = (accords: ReglagesV2["accords"] | undefined, gout?: readonly string[], extra?: Partial<ReglagesV2>) => ReturnType<typeof composerAvecTrame>;
 
 export async function preparerBanc(cb: (typeof BANCS_REJOUABLES)[number]) {
   const b = ouvrirBanc(path.resolve(BASE_BANC_AB, cb.banc), cb.projet);
   const e0 = entreeDuBanc(b);
   await completerChaleur(b, e0.photos);
   const lum = await luminancesDuBanc(b, e0.photos.map((p) => p.id));
-  const compo: Compositeur = (accords, gout) => composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche: { ...b.ficheDeBase, taille: "machine" }, v2: { ...REGLAGES_V2_DEFAUT, ...REGLAGES_BANC, ...(accords ? { accords } : {}), ...(gout?.length ? { gout } : {}) }, corrections: null });
+  const compo: Compositeur = (accords, gout, extra) => composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche: { ...b.ficheDeBase, taille: "machine" }, v2: { ...REGLAGES_V2_DEFAUT, ...REGLAGES_BANC, ...(accords ? { accords } : {}), ...(gout?.length ? { gout } : {}), ...(extra ?? {}) }, corrections: null });
   return { b, compo, sources: { v1024: b.v1024, fichierDe: b.fichierDe } };
 }
 

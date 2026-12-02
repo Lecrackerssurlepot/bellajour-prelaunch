@@ -149,7 +149,9 @@ function sansCadreVidePage1(m: Magazine): void {
 
 /** CG-27 : les fautes dures qu'un retour de photo peut réparer (une forme impossible pour CES photos). */
 const FAUTES_RETOUR = new Set(["page presque vide", "page presque vide, même colorée", "sujet entamé par le recadrage", "zone importante coupée", "personne coupée",
-  "visage coupé", "trou blanc dans le bloc de photos", "photo de personnes trop petite", "sujet caché", "photo où tout le cadre compte, rognée en largeur"]);
+  "visage coupé", "trou blanc dans le bloc de photos", "photo de personnes trop petite", "sujet caché", "photo où tout le cadre compte, rognée en largeur",
+  /* CG-29 (réglage `place`) : elle n'existe que sous ce réglage */
+  "personne en pied coupée"]);
 
 /**
  * CG-27 (C25) : le RETOUR sélection ← mise en page. Pour chaque double qui garde une faute de `FAUTES_RETOUR` (jamais la page 1, la
