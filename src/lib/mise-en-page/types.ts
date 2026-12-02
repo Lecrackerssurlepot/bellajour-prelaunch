@@ -80,8 +80,9 @@ export type Template = {
   signature: string;
   attribut: "classique" | "original";
   /** `atelier` (lot 4) : enregistré depuis l'éditeur, table `mep_gabarits`. `genere` (lot D) : une découpe de la grammaire, id `GG1-…` (genere.ts).
-   *  `signature` (16/11) : une double tirée de la vitrine du 14/11, id `SG-…` (signatures.ts), un gabarit DESSINÉ. */
-  origine: "annexe" | "grille" | "epingle" | "atelier" | "genere" | "signature";
+   *  `signature` (16/11) : une double tirée de la vitrine du 14/11, id `SG-…` (signatures.ts), un gabarit DESSINÉ.
+   *  `style` (02/12) : une double à fond travaillé (demi-page, bandeau, damier…), id `ST-…` (styles.ts), un gabarit DESSINÉ jamais proposé d'office. */
+  origine: "annexe" | "grille" | "epingle" | "atelier" | "genere" | "signature" | "style";
   cadres: Cadre[];
   /** Aplats dessinés SOUS les cadres, dans cet ordre. */
   decor?: Aplat[];

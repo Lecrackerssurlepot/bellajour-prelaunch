@@ -32,17 +32,22 @@ export const AVANCE_GENERES = 0.05;
  */
 export const AVANCE_SIGNATURES = 0.1;
 export const MALUS_SIGNATURE_HORS = 2;
+/**
+ * 02/12 : une double STYLE (styles.ts : demi-page, bandeau, damier…) ne se propose JAMAIS d'office (Mathias : « des fois, dans des trucs
+ * un peu stratégiques »). Elle a l'avance des dessinés, puis `MALUS_STYLE` l'envoie derrière eux : au tiroir et sous R, jamais en tête.
+ */
+export const MALUS_STYLE = 2;
 export const BONUS_ORIGINE: Readonly<Record<Portee, Readonly<Record<Template["origine"], number>>>> = {
   /* lot R (D1) : la double a ses générées (deux pages de la grammaire) : même ordre que la page, mêmes écarts ; `BONUS_ANNEXE` reste l'écart d'avant sur les grilles */
   double: {
     signature: AVANCE_SIGNATURES + AVANCE_DESSINES + AVANCE_GENERES,
     annexe: AVANCE_DESSINES + AVANCE_GENERES, epingle: AVANCE_DESSINES + AVANCE_GENERES, atelier: AVANCE_DESSINES + AVANCE_GENERES,
-    genere: AVANCE_GENERES, grille: 0,
+    style: AVANCE_DESSINES + AVANCE_GENERES, genere: AVANCE_GENERES, grille: 0,
   },
   page: {
     signature: AVANCE_SIGNATURES + AVANCE_DESSINES + AVANCE_GENERES,
     annexe: AVANCE_DESSINES + AVANCE_GENERES, epingle: AVANCE_DESSINES + AVANCE_GENERES, atelier: AVANCE_DESSINES + AVANCE_GENERES,
-    genere: AVANCE_GENERES, grille: 0,
+    style: AVANCE_DESSINES + AVANCE_GENERES, genere: AVANCE_GENERES, grille: 0,
   },
 };
 /**

@@ -1,0 +1,74 @@
+/**
+ * Le harnais des DOUBLES STYLE (02/12, styles.ts), appelé par verif-atelier.ts.
+ *   1. le catalogue : neuf doubles aux ids stables ST-01 à ST-09, d'origine « style », relues par `templateParId`, à la suite des dessinés ;
+ *   2. la couleur : rien que des RÔLES du nuancier (aucun alias, aucune teinte), et jamais un aplat qui tient lieu de fond de page
+ *      (T-209 : un fond uni se pose par `Template.fond`, en couleur libre) ; l'inversion (un texte sur le profond prend le clair) ;
+ *   3. la géométrie : décors dans la boîte du fond perdu, textes à 10 mm du bord rogné et du pli (R185) ;
+ *   4. le classement : une double style n'est JAMAIS proposée d'office, elle reste au tiroir ; rien d'avant ne bouge.
+ * Sans base, sans réseau, sans écriture.
+ */
+
+import * as O from "@/lib/mise-en-page/editeur";
+import { TEMPLATES_DESSINES, templateParId, type PhotoRef } from "@/lib/mise-en-page/magazine";
+import { TEMPLATES_STYLES } from "@/lib/mise-en-page/styles";
+import { fondPropose } from "@/lib/mise-en-page/signatures";
+import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L } from "@/lib/mise-en-page/geometrie";
+import { ROLES_COULEUR, type RoleCouleur } from "@/lib/mise-en-page/nuancier";
+import { MALUS_STYLE } from "@/lib/mise-en-page/editeur/outils";
+
+type Rapporter = (nom: string, reussi: boolean) => void;
+const estRole = (v: unknown): v is RoleCouleur => (ROLES_COULEUR as readonly string[]).includes(v as string);
+
+export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => void): Promise<void> {
+  titre("— mise en page, doubles style (02/12) : demi-page, bandeau, damier, rayures… des fonds qui ne sont pas que des aplats —");
+  const ids = TEMPLATES_STYLES.map((t) => t.id);
+
+  ok(`styles : ${ids.length} doubles aux ids stables ST-01 à ST-09, uniques, d'origine « style », relues par templateParId, à la suite des autres dessinés`,
+    ids.length === 9 && ids.every((id, i) => id === `ST-${String(i + 1).padStart(2, "0")}`) && new Set(ids).size === 9
+      && TEMPLATES_STYLES.every((t) => t.portee === "double" && t.origine === "style" && t.attribut === "original" && templateParId(t.id) === t)
+      && TEMPLATES_DESSINES.slice(-9).every((t, i) => t === TEMPLATES_STYLES[i]));
+  ok("styles : le compte des photos et la signature sont ceux des cadres ; une à deux photos, un titre dans chacune",
+    TEMPLATES_STYLES.every((t) => t.nbPhotos === t.cadres.filter((c) => c.role === "photo").length && t.nbPhotos >= 1 && t.nbPhotos <= 2 && t.cadres.some((c) => c.role === "titre")));
+
+  ok("styles : rien que des RÔLES du nuancier (décor, fond proposé, couleur des textes) : ni alias (aplat, noir, blanc), ni teinte",
+    TEMPLATES_STYLES.every((t) => (t.decor ?? []).every((a) => estRole(a.teinte)) && Object.values(t.fond ?? {}).every(estRole)
+      && t.cadres.every((c) => c.couleur === undefined || estRole(c.couleur))));
+  ok("styles (T-209) : aucun aplat ne tient lieu de FOND de page (aucun ne couvre une page entière) : le fond uni passe par `Template.fond`",
+    TEMPLATES_STYLES.every((t) => (t.decor ?? []).every((a) => !(a.l >= PAGE_L && a.h >= PAGE_H)))
+      && ["ST-01", "ST-02", "ST-09"].every((id) => { const t = templateParId(id)!; return !t.decor && !!fondPropose(t, "double"); }));
+  ok("styles : chaque double porte un motif (un décor) ou un fond proposé, jamais rien",
+    TEMPLATES_STYLES.every((t) => (t.decor?.length ?? 0) > 0 || !!t.fond));
+  const demi = templateParId("ST-01")!;
+  ok("styles (E-08) : la demi-page pose le profond à gauche et le clair à droite ; le texte de gauche prend le clair, le titre de droite le profond ; le miroir échange les côtés",
+    JSON.stringify(fondPropose(demi, "double")) === JSON.stringify({ gauche: "aplatSourd", droite: "aplatClair" })
+      && JSON.stringify(fondPropose(demi, "double", true)) === JSON.stringify({ gauche: "aplatClair", droite: "aplatSourd" })
+      && demi.cadres.filter((c) => c.role !== "photo").every((c) => (c.x + c.l <= PAGE_L ? c.couleur === "aplatClair" : c.couleur === "aplatSourd")));
+
+  const FP = FOND_PERDU;
+  ok("styles : chaque décor tient dans la boîte du fond perdu, sans rectangle vide ; les motifs ont de 1 à 8 rectangles",
+    TEMPLATES_STYLES.every((t) => (t.decor ?? []).every((a) => a.l > 0 && a.h > 0 && a.x >= -FP && a.y >= -FP && a.x + a.l <= PLANCHE_L + FP + 1e-9 && a.y + a.h <= PAGE_H + FP + 1e-9) && (t.decor?.length ?? 0) <= 8));
+  const fautes: string[] = [];
+  for (const t of TEMPLATES_STYLES) for (const c of t.cadres) {
+    if (c.role === "photo") continue;
+    const dehors = c.x < 10 || c.y < 10 || c.x + c.l > PLANCHE_L - 10 || c.y + c.h > PAGE_H - 10;
+    const pli = c.x < PAGE_L + 10 && c.x + c.l > PAGE_L - 10;
+    if (dehors || pli) fautes.push(`${t.id}:${c.role}`);
+  }
+  ok(`styles (R185) : tout texte à 10 mm au moins du bord rogné et du pli${fautes.length ? ` (fautes : ${fautes.join(", ")})` : ""}`, fautes.length === 0);
+
+  const refs = (os: string): PhotoRef[] => [...os].map((o, i) => ({ id: `p${i}`, nom: `p${i}`, l: o === "L" ? 3000 : 2000, h: o === "L" ? 2000 : 3000, date: null }));
+  let jamaisEnTete = true, auTiroir = true;
+  for (const os of ["P", "L", "PP", "PL", "LL"]) {
+    const liste = O.gabaritsClasses("double", refs(os), null);
+    const styles = liste.filter((x) => x.template.origine === "style");
+    if (liste[0].template.origine === "style") jamaisEnTete = false;
+    if (!styles.length) auTiroir = false;
+    const premierStyle = liste.findIndex((x) => x.template.origine === "style");
+    if (liste.slice(0, premierStyle).some((x) => x.template.origine === "genere" || x.template.origine === "grille") === false && liste.some((x) => x.template.origine === "epingle" && liste.indexOf(x) > premierStyle)) jamaisEnTete = false;
+  }
+  ok(`styles : jamais proposée d'office (MALUS_STYLE = ${MALUS_STYLE} : derrière tous les autres dessinés, pour une ou deux photos de toute orientation), mais toujours au tiroir`,
+    jamaisEnTete && auTiroir && MALUS_STYLE >= 1);
+  const sans = O.gabaritsClasses("double", refs("PL"), null).filter((x) => x.template.origine !== "style").map((x) => x.template.id).join();
+  ok("styles : le classement des autres gabarits ne bouge pas (même ordre une fois les doubles style retirées de la liste)",
+    sans.length > 0 && !sans.includes("ST-") && O.gabaritsClasses("double", refs("PL"), null).filter((x) => x.template.origine !== "style").every((x, i, l) => i === 0 || l[i - 1].note <= x.note + 1e-9));
+}

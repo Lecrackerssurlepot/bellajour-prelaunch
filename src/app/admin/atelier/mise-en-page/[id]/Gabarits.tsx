@@ -156,7 +156,7 @@ function Legende({ g, legende }: { g: GabaritPour; legende?: string[] }) {
     return <span className={`ed-gab-nom${g.template.portee === "double" ? " ed-gab-nom--double" : ""}`}>{legende.map((l, i) => <span key={i} className="ed-gab-l">{l}</span>)}</span>;
   }
   /* T-214 : une signature se dit par son nom (« Les tirages jetés »), pas par son code SG-xx */
-  return <span>{g.template.origine === "atelier" ? "Le mien" : g.template.origine === "signature" ? g.template.nom : g.id}</span>;
+  return <span>{g.template.origine === "atelier" ? "Le mien" : g.template.origine === "signature" || g.template.origine === "style" ? g.template.nom : g.id}</span>;
 }
 
 /* ─── le tiroir : les gabarits compatibles en vignettes. La double page reste entière sous l'aperçu en direct. ─── */
