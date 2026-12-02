@@ -1,6 +1,6 @@
 /**
  * Les ACCORDS du catalogue (02/12) : on ne fabrique plus une palette à partir des photos, on tient un catalogue FERMÉ d'accords beaux par
- * eux-mêmes (112 variantes : un clair, un profond, un accent) et les photos servent à CHOISIR ceux qui vont avec elles, puis à les caler
+ * eux-mêmes (137 variantes : un clair, un profond, un accent) et les photos servent à CHOISIR ceux qui vont avec elles, puis à les caler
  * de quelques degrés. Une couleur de l'accord rappelle les photos, les autres les accompagnent sans y être (demande de Mathias du 02/12 :
  * « des couleurs qui iraient bien AVEC, pas forcément prendre des couleurs du magazine »).
  *
@@ -23,15 +23,18 @@ import {
 
 /* ─────────────────────────── le catalogue (données) ─────────────────────────── */
 
-export const CLAIRS = { "blanc": "#ffffff", "ivoire": "#f7f3e6", "lin": "#f0ecdd", "crème": "#f3e9d2", "sable": "#e6d5bb", "grège": "#d8c8b9", "vanille": "#f7e6a9", "beurre": "#ffedad", "pêche": "#f6d8c2", "rose poudré": "#f1d6d3", "bleu poudre": "#bdd7de", "bleu glacé": "#cee7f3", "ciel pâle": "#c6d8ea", "matcha": "#c2d8c4", "écume": "#aad5bf", "sauge pâle": "#d6dcc6", "vert d'eau": "#c1cebd", "lilas pâle": "#ddd4ea", "pervenche": "#b9c7f8", "gris perle": "#e4e3df", "blanc cassé": "#fffef2" } as const;
-export const PROFONDS = { "cacao": "#583722", "chocolat": "#3d2722", "raisin": "#441910", "lie-de-vin": "#642226", "betterave": "#67002c", "cerise noire": "#8e1825", "bordeaux": "#571926", "bleu nuit": "#263651", "orage": "#23354d", "oxford": "#12213f", "bleu classique": "#0f2a52", "minuit": "#2a4177", "zaffre": "#0d21a5", "ardoise": "#344b65", "bouteille": "#20392d", "forêt": "#2f4132", "olive noire": "#3c3b2a", "lichen": "#575939", "aubergine": "#3e2439", "charbon": "#222222", "noir": "#181717", "encre": "#2a2623", "rouge profond": "#980418", "bleu marine": "#041861" } as const;
-export const ACCENTS = { "terracotta": "#b5573a", "adobe": "#c75824", "ambre": "#c8842c", "ocre": "#c39b56", "citron": "#d1d067", "olive dorée": "#9c9431", "laiton": "#b39a5c", "camel": "#b98b5e", "tan": "#d6b896", "cuir": "#9a5b34", "rouge cerise": "#b70014", "rouge toscan": "#a91b18", "vermillon": "#d64842", "magenta": "#d93b73", "saumon": "#f77985", "rose ancien": "#e198ac", "rose taupe": "#8a6674", "lavande": "#967bb0", "bleu franc": "#5591d1", "bleu givre": "#8ba3c5", "gris ardoise": "#637992", "sauge": "#879878", "or pâle": "#d8bf7a", "pierre": "#9c9389", "brique": "#882706" } as const;
+export const CLAIRS = { "blanc": "#ffffff", "ivoire": "#f7f3e6", "lin": "#f0ecdd", "crème": "#f3e9d2", "sable": "#e6d5bb", "grège": "#d8c8b9", "vanille": "#f7e6a9", "beurre": "#ffedad", "pêche": "#f6d8c2", "rose poudré": "#f1d6d3", "bleu poudre": "#bdd7de", "bleu glacé": "#cee7f3", "ciel pâle": "#c6d8ea", "matcha": "#c2d8c4", "écume": "#aad5bf", "sauge pâle": "#d6dcc6", "vert d'eau": "#c1cebd", "lilas pâle": "#ddd4ea", "pervenche": "#b9c7f8", "gris perle": "#e4e3df", "blanc cassé": "#fffef2",
+  "rose dragée": "#f6e6e9", "pierre de lune": "#d4cbc4", "lait rosé": "#f5edeb", "platine": "#e5dce1", "lait": "#fff3e6", "avoine": "#ebe1d8" } as const;
+export const PROFONDS = { "cacao": "#583722", "chocolat": "#3d2722", "raisin": "#441910", "lie-de-vin": "#642226", "betterave": "#67002c", "cerise noire": "#8e1825", "bordeaux": "#571926", "bleu nuit": "#263651", "orage": "#23354d", "oxford": "#12213f", "bleu classique": "#0f2a52", "minuit": "#2a4177", "zaffre": "#0d21a5", "ardoise": "#344b65", "bouteille": "#20392d", "forêt": "#2f4132", "olive noire": "#3c3b2a", "lichen": "#575939", "aubergine": "#3e2439", "charbon": "#222222", "noir": "#181717", "encre": "#2a2623", "rouge profond": "#980418", "bleu marine": "#041861",
+  "obsidienne": "#1a090f", "mûre": "#48182e", "nuit violette": "#1c1e4e", "prune sombre": "#470b24", "prune": "#381932", "cacao gris": "#514549", "brun cacao": "#5e443b", "chocolat noir": "#231515", "catawba": "#763b41", "olive brune": "#463c1f" } as const;
+export const ACCENTS = { "terracotta": "#b5573a", "adobe": "#c75824", "ambre": "#c8842c", "ocre": "#c39b56", "citron": "#d1d067", "olive dorée": "#9c9431", "laiton": "#b39a5c", "camel": "#b98b5e", "tan": "#d6b896", "cuir": "#9a5b34", "rouge cerise": "#b70014", "rouge toscan": "#a91b18", "vermillon": "#d64842", "magenta": "#d93b73", "saumon": "#f77985", "rose ancien": "#e198ac", "rose taupe": "#8a6674", "lavande": "#967bb0", "bleu franc": "#5591d1", "bleu givre": "#8ba3c5", "gris ardoise": "#637992", "sauge": "#879878", "or pâle": "#d8bf7a", "pierre": "#9c9389", "brique": "#882706",
+  "rouge vif": "#bb211f", "rose baiser": "#b76e79", "lilas bleu": "#adbae4", "lilas fumé": "#b89da6" } as const;
 
 export type NomClair = keyof typeof CLAIRS;
 export type NomProfond = keyof typeof PROFONDS;
 export type NomAccent = keyof typeof ACCENTS;
 
-export const FAMILLES_ACCORDS = { "F01": "Profond chaud et bleu pâle", "F02": "Beige et marron (ton sur ton chaud)", "F03": "Bleu foncé et marron", "F04": "Bleus ton sur ton", "F05": "Vert pâle et sombre", "F06": "Vert et rose ou terre", "F07": "Jaune beurre et sombre", "F08": "Rouges et roses", "F09": "Noir et un accent", "F10": "Neutres (sobre)", "F11": "Lilas et pervenche", "F12": "Soirée (nuit et métal)" } as const;
+export const FAMILLES_ACCORDS = { "F01": "Profond chaud et bleu pâle", "F02": "Beige et marron (ton sur ton chaud)", "F03": "Bleu foncé et marron", "F04": "Bleus ton sur ton", "F05": "Vert pâle et sombre", "F06": "Vert et rose ou terre", "F07": "Jaune beurre et sombre", "F08": "Rouges et roses", "F09": "Noir et un accent", "F10": "Neutres (sobre)", "F11": "Lilas et pervenche", "F12": "Soirée (nuit et métal)", "F13": "Prunes et roses pâles" } as const;
 
 export type CodeFamille = keyof typeof FAMILLES_ACCORDS;
 export type NiveauAccord = "sobre" | "éditorial" | "affirmé";
@@ -152,6 +155,32 @@ const LIGNES: readonly (readonly [string, CodeFamille, NomClair, NomProfond, Nom
   ["V111", "F12", "ciel pâle", "noir", "bleu franc", "A-02"],
   /* ajouts APRÈS coup : toujours en fin de liste, les ids ne bougent jamais */
   ["V112", "F04", "blanc cassé", "bleu marine", "bleu franc", "couverture de Mathias « Côte d'Azur » (BJ-A09), 02/12"],
+  /* 02/12 (soir) : les onze épingles ajoutées par Mathias au tableau « Couleurs » (pin 22 à 32). Toujours en fin de liste. */
+  ["V113", "F13", "rose dragée", "obsidienne", "rose baiser", "pin 23"],
+  ["V114", "F13", "pierre de lune", "mûre", "lilas fumé", "pin 25"],
+  ["V115", "F13", "lait rosé", "mûre", "rose baiser", "pin 26"],
+  ["V116", "F13", "lait", "prune", "rose taupe", "pin 30"],
+  ["V117", "F13", "lait", "prune", "or pâle", "pin 30"],
+  ["V118", "F13", "platine", "chocolat noir", "lilas fumé", "pin 28"],
+  ["V119", "F13", "platine", "catawba", "lilas fumé", "pin 28"],
+  ["V120", "F13", "pervenche", "prune sombre", "lilas bleu", "pin 29"],
+  ["V121", "F13", "ciel pâle", "prune sombre", "rose ancien", "pin 29"],
+  ["V122", "F13", "pierre de lune", "obsidienne", "rose baiser", "pin 23, pin 25"],
+  ["V123", "F13", "rose dragée", "mûre", "lavande", "pin 23, pin 25"],
+  ["V124", "F13", "lilas pâle", "prune", "lilas fumé", "pin 30, pin 28"],
+  ["V125", "F11", "pervenche", "nuit violette", "lilas bleu", "pin 27"],
+  ["V126", "F11", "lilas pâle", "nuit violette", "or pâle", "pin 27"],
+  ["V127", "F11", "ivoire", "nuit violette", "lilas bleu", "pin 27"],
+  ["V128", "F08", "crème", "cerise noire", "rouge vif", "pin 24"],
+  ["V129", "F08", "ivoire", "chocolat noir", "rouge vif", "pin 24, pin 28"],
+  ["V130", "F09", "crème", "noir", "rouge vif", "pin 24"],
+  ["V131", "F02", "avoine", "cacao gris", "pierre", "pin 31"],
+  ["V132", "F02", "avoine", "cacao gris", "rose taupe", "pin 31"],
+  ["V133", "F02", "vanille", "brun cacao", "camel", "pin 32"],
+  ["V134", "F02", "avoine", "brun cacao", "tan", "pin 31, pin 32"],
+  ["V135", "F02", "lait", "brun cacao", "terracotta", "pin 32"],
+  ["V136", "F06", "rose poudré", "olive brune", "rose ancien", "pin 22"],
+  ["V137", "F06", "rose dragée", "olive brune", "olive dorée", "pin 22"],
 ];
 
 export type Variante = {
@@ -179,7 +208,7 @@ export function niveauDe(clair: string, profond: string, accent: string): Niveau
   return "éditorial";
 }
 
-/** Les 112 variantes du catalogue, dans l'ordre des ids (c'est aussi l'ordre qui départage deux notes égales). */
+/** Les 137 variantes du catalogue, dans l'ordre des ids (c'est aussi l'ordre qui départage deux notes égales). */
 export const VARIANTES: readonly Variante[] = LIGNES.map(([id, famille, c, p, a, source]): Variante => {
   const clair = CLAIRS[c], profond = PROFONDS[p], accent = TOUT[a];
   return {
