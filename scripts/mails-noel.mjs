@@ -430,6 +430,7 @@ export const MAILS = [
     preheader: "Elle est partie ce matin.",
     liens: ["LIEN_CARTE"],
     blocs: [
+      carteDe(),
       titre("Elle est arrivée."),
       evocation(`${vous(`votre carte est partie ce matin chez ${DEST}, à ${P("EMAIL_DEST")}.`)} La suite lui appartient.`),
       bouton("Revoir la carte", P("LIEN_CARTE")),
