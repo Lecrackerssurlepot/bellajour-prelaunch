@@ -745,6 +745,8 @@ export default async function NumeroPage({
               : { token: numero.token })}
             previsualisation={previsualisation}
             modifiable
+            nbPages={numero.nb_pages}
+            finition={finitionDuDossier(numero.finition)}
           />
 
           {!retourDePaiement && (

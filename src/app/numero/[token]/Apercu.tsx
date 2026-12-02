@@ -46,6 +46,8 @@ import { useEffect, useState } from 'react'
 import Reveal from '../../(atelier)/components/Reveal'
 import Loupe, { type VueLoupe } from '../../components/Loupe'
 import { useLiensFrais } from './liensFrais'
+import Volume3D from './Volume3D'
+import { FINITION_DEFAUT, type Finition } from '@/lib/atelier/impression'
 import {
   construirePlanche,
   enTeteCouvertures,
@@ -74,6 +76,8 @@ export default function Apercu({
   token,
   modifiable = false,
   previsualisation = false,
+  nbPages = null,
+  finition = FINITION_DEFAUT,
 }: {
   plat: string | null
   /** T-093 — les couvertures proposées, dans l'ordre. Vide ou à un seul
@@ -104,6 +108,11 @@ export default function Apercu({
       prévisualisation est un bouton qu'on ne relit pas. Ils restent inertes,
       le choix appartient au client. */
   previsualisation?: boolean
+  /** 02/12/2026 — le magazine en volume (Volume3D.tsx) : le nombre de pages
+      donne l'épaisseur du dos carré, la finition son brillant ou son mat.
+      Absents : l'épaisseur et la finition par défaut du modèle. */
+  nbPages?: number | null
+  finition?: Finition
 }) {
   const [ouvert, setOuvert] = useState<number | null>(null)
   /* Un lien signé expire au bout d'une heure : une image qui échoue redemande
@@ -130,6 +139,12 @@ export default function Apercu({
   /* Le format mesuré de chaque couverture, par URL. Vide au premier rendu
      (serveur compris) : on ne découpe rien tant qu'on ne sait pas. */
   const [formats, setFormats] = useState<Record<string, FormatVisuel>>({})
+  /* 02/12/2026 — les cartes dont le magazine en volume est RENDU. Tant qu'une
+     carte n'y est pas (pas encore chargé, pas de WebGL, image illisible), sa
+     tuile à plat reste visible : c'est l'écran d'avant, inchangé. */
+  const [volumes, setVolumes] = useState<Record<number, boolean>>({})
+  const poserVolume = (k: number, pret: boolean) =>
+    setVolumes((v) => (Boolean(v[k]) === pret ? v : { ...v, [k]: pret }))
 
   const { couvertures, doubles: tuilesDoubles } = construirePlanche({
     plat,
@@ -266,6 +281,10 @@ export default function Apercu({
             <div className="nu-pl-couvertures">
               {couvertures.map((c, k) => {
                 const estRetenue = c.rang !== undefined && etats[k] === 'retenue'
+                /* Dossier historique : la carte « La quatrième » reste à plat,
+                   elle est déjà au dos du magazine de la carte « La couverture ». */
+                const quatriemeSeule = c.rang === undefined && k > 0
+                const enVolume = Boolean(volumes[k])
                 return (
                   <div
                     className={estRetenue ? 'nu-pl-carte nu-pl-carte--retenue' : 'nu-pl-carte'}
@@ -276,7 +295,7 @@ export default function Apercu({
                         <>
                           <button
                             type="button"
-                            className="nu-pl-tuile nu-pl-tuile--premiere"
+                            className={enVolume ? 'nu-pl-tuile nu-pl-tuile--premiere est-3d' : 'nu-pl-tuile nu-pl-tuile--premiere'}
                             onClick={() => setOuvert(loupePremiere[k])}
                             aria-label={`Agrandir : ${c.entiere.legende}`}
                           >
@@ -292,6 +311,15 @@ export default function Apercu({
                                 />
                               </span>
                             </span>
+                            <Volume3D
+                              src={c.premiere.src}
+                              format="planche"
+                              cadrage={c.premiere.cadrage}
+                              nbPages={nbPages}
+                              finition={finition}
+                              pret={enVolume}
+                              onPret={(pret) => poserVolume(k, pret)}
+                            />
                             <span className="nu-pl-zoom" aria-hidden="true">Agrandir</span>
                           </button>
                           <button
@@ -308,7 +336,7 @@ export default function Apercu({
                       ) : (
                         <button
                           type="button"
-                          className="nu-pl-tuile nu-pl-tuile--seule"
+                          className={enVolume ? 'nu-pl-tuile nu-pl-tuile--seule est-3d' : 'nu-pl-tuile nu-pl-tuile--seule'}
                           onClick={() => setOuvert(loupeEntiere[k])}
                           aria-label={`Agrandir : ${c.entiere.legende}`}
                         >
@@ -318,6 +346,17 @@ export default function Apercu({
                             loading={k === 0 ? 'eager' : 'lazy'}
                             decoding="async"
                           />
+                          {c.format === 'portrait' && !quatriemeSeule && (
+                            <Volume3D
+                              src={c.entiere.src}
+                              format="portrait"
+                              quatrieme={c.rang === undefined ? c4 : null}
+                              nbPages={nbPages}
+                              finition={finition}
+                              pret={enVolume}
+                              onPret={(pret) => poserVolume(k, pret)}
+                            />
+                          )}
                           <span className="nu-pl-zoom" aria-hidden="true">Agrandir</span>
                         </button>
                       )}
