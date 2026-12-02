@@ -53,6 +53,14 @@ export type IAPhoto = {
   rangCouverture?: number | null;
   /** 01/12 (DA-19, lecture v6) : le MOTIF (« jardin japonais »), normalisé ; absent = pas lu. Lu seulement avec le réglage `motifs`. */
   motif?: string | null;
+  /* ── 03/12 (C25, la table d'accords) : trois tags de la lecture que le compositeur ne recevait pas ; lus SEULEMENT sous `accords`.
+     Absent = pas lu (jamais faux). ── */
+  /** v2 : la planche a vu un texte lisible en grand (panneau, enseigne) : il ne va jamais en détail. */
+  texteLisible?: boolean | null;
+  /** v2 : la planche la propose en « couverture », « pleine » ou « double » (« aucune » = null). */
+  candidate?: "couverture" | "pleine" | "double" | null;
+  /** v1 : le plus grand visage est un selfie (bras tendu) : jamais la principale d'une double qui a mieux. */
+  selfie?: boolean | null;
 };
 
 /** Une photo, telle que le compositeur la lit. `id` est l'identifiant de l'éditeur ; `nom` le nom de fichier (le premier jet s'y relie). */
@@ -236,6 +244,29 @@ export type ReglagesV2 = {
   /** 03/12 (banc A/B, `REGLES_GOUT` de `choixGabarit.ts`) : les règles de GOÛT allumées, par leur id (CG-16…). Ne jouent que sous
    *  `niveauGraphique` (le choix en liste ordonnée). ABSENT ou vide = le comportement d'avant, à l'octet. Jamais lu par l'éditeur. */
   gout?: readonly string[];
+  /** 03/12 (fiche C25, règles CG-22 à CG-28) : les ACCORDS photos ↔ gabarits, chacun derrière sa clé. Ne jouent que sous
+   *  `niveauGraphique`. ABSENT (ou chaque clé absente) = le comportement d'avant, à l'octet. Jamais lu par l'éditeur. */
+  accords?: ReglagesAccords;
+};
+
+/** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
+export type ReglagesAccords = {
+  /** A (CG-22) : la TABLE d'accords tags → gabarits (`TABLE_ACCORDS`) : une préférence chiffrée pour des étiquettes de gabarit et pour
+   *  l'emplacement de chaque photo, au premier tour de la pose. */
+  table?: boolean;
+  /** A (CG-23) : le TYPE de magazine, qui déplace le mélange des niveaux 2 et 3 (il ne filtre pas : CG-03 reste le plafond). Absent :
+   *  déduit du niveau graphique et du profil (`typeDuMagazine`). */
+  type?: "simple" | "creatif" | "fou";
+  /** B (CG-24) : la PLEINE PAGE obligatoire (tout le monde, beau paysage, moment important), plafonnée par magazine. */
+  pleinEcran?: boolean;
+  /** C (CG-25, CG-26) : les ACCORDS DE COULEUR du catalogue : le magazine retient un nuancier candidat (« auto » = le premier, ou l'id
+   *  d'un accord du catalogue, `V001`…) et chaque double reçoit, ou non, un fond (côté, profond ou inversé). */
+  nuancier?: "auto" | string;
+  /** C, question de goût laissée par la conversation « couleurs » (DA contre A-03) : un fond CLAIR de l'accord est permis sur une page
+   *  peu imprimée. Absent = jamais de fond clair (le banc : il perd 10 fois sur 11). */
+  fondClair?: boolean;
+  /** D (CG-27) : le RETOUR sélection ← mise en page : une double fautive cède UNE photo à sa voisine ou à la réserve. */
+  retour?: boolean;
 };
 /** 01/12 : les huit changements de la revue du DA, tous activés (la variante C du rejeu). Jamais lu par l'éditeur. */
 export const REGLAGES_REVUE_DA: Required<Pick<ReglagesV2, "passants" | "plancherNote" | "vignetteDure" | "bandesVraies" | "lieuNouveau" | "ordre" | "derniere" | "paireMinute" | "motifs" | "ouvertureDebut" | "derniereBandeau">> = {
@@ -327,6 +358,16 @@ export type ResultatCompo = {
   /** 01/12 (C23) : pour chaque partie posée (une double, ou chaque page d'une double en deux pages), le gabarit retenu, pourquoi, et les
    *  deux suivants avec la règle qui les a écartés, en mots simples. La trace les garde (`doubles`) ; le magazine n'en dépend pas. */
   gabarits?: GabaritRetenu[];
+  /** 03/12 (C25) : ce que les accords ont fait, seulement sous `ReglagesV2.accords` : les nuanciers candidats et le retenu (CG-25), le fond
+   *  de chaque double (CG-26), les retours de photos (CG-27). */
+  accords?: ResultatAccords;
+};
+
+export type ResultatAccords = {
+  candidats?: { id: string; nom: string; niveau: string; famille: string; note: number; raison: string; inversionTient: boolean; roles: Record<string, string> }[];
+  retenu?: string | null;
+  fonds?: { planche: number; cote: "gauche" | "droite" | null; sorte: "aucun" | "clair" | "profond" | "inversé"; raison: string }[];
+  retours?: { photo: string; de: number; vers: number | "réserve"; faute: string; fautesAvant: number; fautesApres: number }[];
 };
 
 /** Le gabarit retenu pour une partie de planche, et les deux suivants écartés (C23). `planche` = l'index dans le magazine proposé. */

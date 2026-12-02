@@ -32,6 +32,7 @@ import type { StyleMagazine } from "./style";
 import type { CouleurLibre, FondPlanche } from "./couleursLibres";
 import type { Couverture } from "./couverture";
 import type { Detourage } from "./detourage";
+import type { FormeDuTexte, PoliceTexte } from "./formeTexte";
 
 /* ─────────────────────────── Les données ─────────────────────────── */
 
@@ -51,7 +52,10 @@ export type Affectation = { photoId: string | null; recadrage: Recadrage; hesita
 export type ContourTexte = { mm: number; couleur: CouleurLibre; reserve?: true };
 /** `couleur` (lot G, 14/11, facultative, écrite seulement quand elle existe) : la couleur CHOISIE pour ce texte, un rôle du nuancier
  *  ou un hexa (couleursLibres.ts) ; absente, c'est celle du gabarit (l'encre, ou « blanc »). Elle suit le texte d'un gabarit à l'autre. */
-export type TexteCadre = { contenu: string; taille: number; gras: boolean; couleur?: CouleurLibre; contour?: ContourTexte };
+/** `forme` et `police` (02/12, formeTexte.ts, facultatives, écrites seulement quand elles existent) : la DÉFORMATION et la disposition du texte
+ *  dans son cadre (échelles, approche, interligne, biais, casse, lettres empilées, alignement, calage), et une police DU CATALOGUE pour ce
+ *  texte seul. Elles suivent le texte d'un gabarit à l'autre, comme sa couleur et son contour. */
+export type TexteCadre = { contenu: string; taille: number; gras: boolean; couleur?: CouleurLibre; contour?: ContourTexte; forme?: FormeDuTexte; police?: PoliceTexte };
 
 export type Disposition = {
   templateId: string;

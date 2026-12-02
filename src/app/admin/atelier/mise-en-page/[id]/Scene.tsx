@@ -23,6 +23,9 @@ import { Chaleur } from "./Chaleur";
 import { Pastilles } from "./Gabarits";
 import { FondBord } from "./FondBord";
 import { BarreTexte } from "./BarreTexte";
+import { FormeTexteBarre, SEANCE_VIDE, type SeanceForme } from "./FormeTexteBarre";
+import { styleBoiteForme } from "./formeEcran";
+import { MOT_ALERTE_FORME, contenuForme } from "@/lib/mise-en-page/formeTexte";
 import { BarrePhoto } from "./BarrePhoto";
 import { useMasqueEcran } from "./detourageClient";
 import { BoutonTexteSujet } from "./Detoureur";
@@ -578,6 +581,8 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
   const refT = f.ref;
   /* la barre du texte : pendant qu'on le tire, le texte suit (mm à l'écran) ; le réglage s'écrit au lâcher */
   const [tire, setTire] = useState<{ x: number; y: number } | null>(null);
+  /* 02/12 : la séance de la forme (volet ouvert, origine, disposition posée), gardée ici : elle survit à la fermeture de la saisie */
+  const [seance, setSeance] = useState<SeanceForme>(SEANCE_VIDE);
   const st: React.CSSProperties = tire ? { ...stBase, left: `calc(${String(stBase.left)} + ${pc(tire.x, PLANCHE_L)})`, top: `calc(${String(stBase.top)} + ${pc(tire.y, PAGE_H)})` } : stBase;
   const libelle = f.vide || !f.contenu;
   /* lot C : sous un style, la police, la graisse, le corps (à l'échelle du gabarit), l'interlignage, les capitales, l'approche et la
@@ -597,6 +602,10 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
         textTransform: ts.capitales ? "uppercase" : "none", ...(ts.approche ? { letterSpacing: `${ts.approche}em` } : {}),
       }
     : { ...st, fontSize: corpsEcran(f.taille), fontWeight: f.gras ? 600 : 400, ...(f.teinte ? { color: cssDeCouleur(f.teinte) } : f.blanc ? { color: "#fff" } : {}) };
+  /* 02/12 : un texte DÉFORMÉ se compose dans sa boîte virtuelle (`styleBoiteForme`) : le cadre ne garde que sa place, sa rotation (biais
+     compris) et sa police ; le texte affiché est celui qui s'écrit (`contenuForme` : casse, lettres empilées). Le retrait passe dans la boîte. */
+  const mise = f.mise;
+  if (mise) { style.padding = 0; style.textTransform = "none"; delete style.letterSpacing; delete style.lineHeight; }
   /* habillage (01/12 soir) : le contour, centré sur le dessin des lettres comme le trait du PDF ; en réserve, les lettres sont vides */
   if (f.contour) {
     style.WebkitTextStroke = `${mmEnCqw(f.contour.mm)} ${cssDeCouleur(f.contour.couleur)}`;
@@ -623,6 +632,11 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
   const choisi = !fantome && !ro && !!ui.texteSel && memeRef(ui.texteSel, refT);
   const plSel = choisi ? etat.magazine.planches.find((x) => x.id === refT.plancheId) : undefined;
   const infoReg = plSel ? zoneDuTexte(dispositionDe(plSel, refT.cible), refT.index, refT.cible) : null;
+  /* 02/12 : la forme du texte sélectionné (dispositions, déformer), sous lui ; les pastilles de lisibilité, sur son coin */
+  const barreForme = choisi ? <FormeTexteBarre f={f} seance={seance} setSeance={setSeance} /> : null;
+  const alertes = f.alertes.length && !fantome ? (
+    <span className="ed-txt-alertes" style={{ left: st.left, top: st.top }}>{f.alertes.map((a) => <em key={a}>{MOT_ALERTE_FORME[a]}</em>)}</span>
+  ) : null;
   const barre = infoReg ? (
     <BarreTexte plancheId={refT.plancheId} cible={refT.cible} info={infoReg} onDeplace={setTire}
       style={{ left: st.left, top: `max(-20px, calc(${String(st.top)} - 34px))` }} />
@@ -640,7 +654,9 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
     return (
       <>
       {barre}
+      {alertes}
       <div className="ed-txt-outils" style={{ left: st.left, top: `calc(${String(st.top)} + ${String(st.height)})`, minWidth: st.width }}>
+        {barreForme}
         <Nuances compact valeur={f.teinte} photos={plT ? idsPlanche(plT) : []} retirer="Couleur du gabarit"
           onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
         <ContourTexteBarre f={f} />
@@ -652,7 +668,7 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
           </div>
         ) : null}
       </div>
-      <div className="ed-txt ed-txt--edit" style={style} contentEditable suppressContentEditableWarning role="textbox" aria-label={`Texte : ${LIBELLE[f.role]}`}
+      <div key="saisie" className="ed-txt ed-txt--edit" style={style} contentEditable suppressContentEditableWarning role="textbox" aria-label={`Texte : ${LIBELLE[f.role]}`}
         ref={(n) => {
           if (n && !n.dataset.pret) {
             n.dataset.pret = "1";
@@ -665,7 +681,7 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
             }, 0);
           }
         }}
-        onBlur={(e) => { if ((e.relatedTarget as HTMLElement | null)?.closest?.(".ed-nuances")) return; fermerTexteDom(envoyer); }}
+        onBlur={(e) => { if ((e.relatedTarget as HTMLElement | null)?.closest?.(".ed-nuances, .ed-tforme")) return; fermerTexteDom(envoyer); }}
         onKeyDown={(e) => { if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); e.currentTarget.blur(); } }} />
       </>
     );
@@ -683,13 +699,21 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
       </>
     );
   }
+  const visible = libelle ? f.parDefaut ?? (f.contenu || LIBELLE[f.role]) : f.contenu;
+  const ecrit = ts && !mise ? texteTypo(visible) : visible;
   return (
     <>
     {barre}
-    <div className={cls("ed-txt", libelle && !f.parDefaut && "ed-txt--libelle", libelle && f.parDefaut && "ed-txt--auto", !f.tient && "ed-txt--trop")} style={style} data-texte={fantome ? undefined : `${refT.plancheId}|${refT.cible}|${refT.index}`} role={fantome ? undefined : "button"} tabIndex={fantome || ro ? -1 : 0}
+    {alertes}
+    {barreForme ? <div className="ed-txt-outils" style={{ left: st.left, top: `calc(${String(st.top)} + ${String(st.height)})`, minWidth: st.width }}>{barreForme}</div> : null}
+    <div key="vue" className={cls("ed-txt", libelle && !f.parDefaut && "ed-txt--libelle", libelle && f.parDefaut && "ed-txt--auto", !f.tient && "ed-txt--trop")} style={style} data-texte={fantome ? undefined : `${refT.plancheId}|${refT.cible}|${refT.index}`} role={fantome ? undefined : "button"} tabIndex={fantome || ro ? -1 : 0}
       aria-label={fantome ? undefined : `Modifier : ${libelle ? f.parDefaut ?? LIBELLE[f.role] : f.contenu}`} title={f.tient ? undefined : "Trop long pour son cadre"}
       onClick={ouvrir} onKeyDown={clavier}>
-      {ts ? texteTypo(libelle ? f.parDefaut ?? (f.contenu || LIBELLE[f.role]) : f.contenu) : libelle ? f.parDefaut ?? (f.contenu || LIBELLE[f.role]) : f.contenu}
+      {mise ? (
+        <span className="ed-txt-f" style={styleBoiteForme(mise)}>
+          {contenuForme(ts ? texteTypo(visible) : visible, f.forme, ts ? ts.capitales : false)}
+        </span>
+      ) : ecrit}
     </div>
     </>
   );

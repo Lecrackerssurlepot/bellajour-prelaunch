@@ -27,6 +27,7 @@ import { hexVersRgb } from "./nuancier";
 import { cadresCouverture, contenuImprime, decorCouverture, idsCouverture, type Couverture } from "./couverture";
 import { nuanceIdml, piecesDuFond, type CouleurLibre, type PieceFond } from "./couleursLibres";
 import { OMBRE_DOUCE } from "./signatures";
+import { ECHELLE_TEXTE_IDML, INTERLIGNE_TEXTE_IDML, attributsIdml, contenuIdml, facetteDe, rotationTexte, texteStyleDuTexte } from "./formeTexte";
 
 /** Une photo prête à l'export : l / h en px APRÈS orientation EXIF, `nomLien` unique dans Links/. */
 /** `l` × `h` : dimensions DROITES. `tag` : orientation EXIF du fichier (1 ou absent = stocké droit). */
@@ -69,6 +70,32 @@ export function contoursHorsIdml(magazine: Magazine): number {
   let n = 0;
   for (const p of magazine.planches) for (const d of [p.double, p.gauche, p.droite]) for (const t of d?.textes ?? []) if (t.contour && t.contenu.trim()) n++;
   return n;
+}
+
+/**
+ * 02/12 (formeTexte.ts) : les textes dont une part de la FORME ne part pas dans l'IDML (D28) : une échelle (`ECHELLE_TEXTE_IDML` faux), un
+ * interligne (`INTERLIGNE_TEXTE_IDML` faux, Affinity relit 120 %). Leur nombre, chacun à dire à l'export ; le PDF les porte.
+ */
+export function formesHorsIdml(magazine: Magazine): { echelles: number; interlignes: number } {
+  let echelles = 0, interlignes = 0;
+  for (const p of magazine.planches) for (const d of [p.double, p.gauche, p.droite]) for (const t of d?.textes ?? []) {
+    if (!t.forme || !t.contenu.trim()) continue;
+    if (!ECHELLE_TEXTE_IDML && (t.forme.echelleX || t.forme.echelleY)) echelles++;
+    if (!INTERLIGNE_TEXTE_IDML && t.forme.interligne) interlignes++;
+  }
+  return { echelles, interlignes };
+}
+
+/** 02/12 : les familles choisies pour un texte écrit (formeTexte.ts), hors de celles du style : ce que l'export dit d'installer. */
+export function famillesDesTextes(magazine: Magazine): string[] {
+  const p = magazine.style ? paireParId(magazine.style.paire) : null;
+  const deja = new Set(p ? facettesDe(p).map((x) => x.police.famille) : []);
+  const out = new Set<string>();
+  for (const pl of magazine.planches) for (const d of [pl.double, pl.gauche, pl.droite]) for (const t of d?.textes ?? []) {
+    const f = t.contenu.trim() ? facetteDe(t.police) : null;
+    if (f && !deja.has(f.police.famille)) out.add(f.police.famille);
+  }
+  return [...out];
 }
 
 /** La partie linéaire [a, b, c, d] de l'orientation EXIF `tag` (celle de `placementOriente`, à l'échelle 1). */
@@ -355,6 +382,21 @@ export function fontsDuStyle(p: Paire): string {
   }).join("");
 }
 
+/**
+ * 02/12 : les polices CHOISIES pour un texte (formeTexte.ts), une `FontFamily` par famille (Self `dtN`), sans celles que la paire déclare déjà
+ * (`deja` : noms PostScript). Rien sans police choisie : Fonts.xml d'avant, octet pour octet.
+ */
+function fontsDesTextes(polices: ReadonlyMap<string, { famille: string; ps: string; style: string }> | undefined, deja: ReadonlySet<string>): string {
+  if (!polices?.size) return "";
+  const familles = new Map<string, { ps: string; style: string }[]>();
+  for (const p of polices.values()) if (!deja.has(p.ps)) familles.set(p.famille, [...(familles.get(p.famille) ?? []), { ps: p.ps, style: p.style }]);
+  let i = 0;
+  return [...familles].map(([famille, faces]) => {
+    i += 1;
+    return `<FontFamily Self="dt${i}" Name="${echapperXml(famille)}">${faces.map((fc, k) => `<Font Self="dt${i}Font${k + 1}" FontFamily="${echapperXml(famille)}" Name="${echapperXml(`${famille} ${fc.style}`)}" PostScriptName="${echapperXml(fc.ps)}" FontStyleName="${echapperXml(fc.style)}"/>`).join("")}</FontFamily>`;
+  }).join("");
+}
+
 /** Le nom du style de paragraphe d'un niveau (« Titre », « Texte », « Légende »). */
 export const STYLE_PARAGRAPHE: Readonly<Record<NiveauNom, { self: string; nom: string }>> = {
   titre: { self: "ParagraphStyle/Titre", nom: "Titre" },
@@ -447,7 +489,12 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
   const contourAttr = (t: { contour?: { mm: number; couleur: CouleurLibre; reserve?: true } } | undefined): string =>
     CONTOUR_TEXTE_IDML && t?.contour ? ` StrokeWeight="${f(t.contour.mm * K, 4)}" StrokeColor="${nuance(t.contour.couleur)}"${t.contour.reserve ? ` FillColor="Swatch/None"` : ""}` : "";
 
+  /* 02/12 : les polices CHOISIES pour un texte (formeTexte.ts), déclarées dans Fonts.xml après celles d'avant, seulement si elles servent */
+  const policesTexte = new Map<string, { famille: string; ps: string; style: string }>();
+
   const texteXml = (e: Element, nom: string): string => {
+    const t0 = e.disposition.textes[e.indexTexte];
+    if (t0 && (t0.forme || t0.police) && e.cadre.role !== "photo") return texteFormeXml(e, nom);
     const { x, y, w, h } = convertir(e.cadre);
     const t = e.disposition.textes[e.indexTexte];
     const contenu = t?.contenu ?? "";
@@ -478,6 +525,41 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
     });
     }
     return `<TextFrame Self="${nid()}" Name="${echapperXml(nom)}" ItemLayer="${CALQUE}" ParentStory="${sid}" ContentType="TextType" ItemTransform="${transformRotation(e.cadre.rotation, x, y, w, h)}">${geom(x, y, w, h)}<TextFramePreference TextColumnCount="1"/></TextFrame>`;
+  };
+
+  /**
+   * 02/12 : un texte qui porte une forme ou une police (formeTexte.ts). N'entre que ce qu'Affinity relit fidèlement (D28) : la police nommée,
+   * l'approche (`Tracking`), les capitales, l'alignement (`Justification`), le calage (`VerticalJustification`), la rotation augmentée du
+   * biais, les lettres empilées et le bas de casse (le texte lui-même) ; l'échelle et l'interligne attendent leur essai (drapeaux de
+   * formeTexte.ts) et l'export les compte (`formesHorsIdml`). Le corps est celui de l'écran et du PDF (ajusté dans la boîte virtuelle).
+   */
+  const texteFormeXml = (e: Element, nom: string): string => {
+    const { x, y, w, h } = convertir(e.cadre);
+    const t = e.disposition.textes[e.indexTexte]!;
+    const role = e.cadre.role === "photo" ? "texte" : e.cadre.role;
+    const contenu = t.contenu;
+    const taille = t.taille ?? e.cadre.taille ?? 10;
+    const forme = t.forme ?? null;
+    const sid = nid("st");
+    const ts = texteStyleDuTexte(sty?.style ?? null, role, taille, t.couleur ?? e.cadre.couleur, t, e.cadre, contenu, ajusterTitres);
+    const fac = facetteDe(t.police);
+    if (fac && !policesTexte.has(`${fac.police.id}|${t.police!.graisse}`)) policesTexte.set(`${fac.police.id}|${t.police!.graisse}`, { famille: fac.police.famille, ps: fac.facette.ps, style: fac.facette.style });
+    const nv = sty ? sty.paire.niveaux[role] : null;
+    const attrs = forme ? attributsIdml(forme, ts ? ts.approche : (forme.approche ?? 0) / 1000, nv ? nv.approche : 0, nv ? nv.capitales : false, ts ? ts.corps : taille) : { caracteres: "", paragraphe: "", cadre: "" };
+    const police = fac ? ` FontStyle="${echapperXml(fac.facette.style)}"` : "";
+    const proprietes = fac ? `<Properties><AppliedFont type="string">${echapperXml(fac.police.famille)}</AppliedFont></Properties>` : "";
+    const ouvreStory = `<Story Self="${sid}" AppliedTOCStyle="n" StoryTitle="$ID/"><StoryPreference FrameType="TextFrameType" StoryOrientation="Horizontal" StoryDirection="LeftToRightDirection"/>`;
+    if (sty && ts && nv) {
+      const remplissage = ts.role === null ? nuance(t.couleur ?? (ts.couleur as CouleurLibre)) : ts.role !== "encre" ? NUANCE_ROLE[ts.role].self : null;
+      const ecart = (Math.abs(ts.corps - nv.corps) > 0.005 ? ` PointSize="${ts.corps}"` : "") + police + (remplissage ? ` FillColor="${remplissage}"` : "") + contourAttr(t) + attrs.caracteres;
+      stories.push({ sid, corps: `${ouvreStory}<ParagraphStyleRange AppliedParagraphStyle="${STYLE_PARAGRAPHE[role].self}"${attrs.paragraphe}><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]"${ecart} AppliedLanguage="${LANGUE}">${proprietes}${contenuStory(contenuIdml(texteTypo(contenu), forme))}</CharacterStyleRange></ParagraphStyleRange></Story>` });
+    } else {
+      const gras = t.gras ?? e.cadre.gras ?? false;
+      const corps = ts ? ts.corps : taille;
+      const remplissage = t.couleur ? ` FillColor="${nuance(t.couleur)}"` : e.cadre.couleur === "blanc" ? ` FillColor="Color/Paper"` : "";
+      stories.push({ sid, corps: `${ouvreStory}<ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/$ID/NormalParagraphStyle"${attrs.paragraphe}><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]" PointSize="${corps}"${fac ? police : ` FontStyle="${gras ? "Bold" : "Regular"}"`}${remplissage}${contourAttr(t)}${attrs.caracteres} AppliedLanguage="${LANGUE}">${fac ? proprietes : `<Properties><AppliedFont type="string">Arial</AppliedFont></Properties>`}${contenuStory(contenuIdml(contenu, forme))}</CharacterStyleRange></ParagraphStyleRange></Story>` });
+    }
+    return `<TextFrame Self="${nid()}" Name="${echapperXml(nom)}" ItemLayer="${CALQUE}" ParentStory="${sid}" ContentType="TextType" ItemTransform="${transformRotation(rotationTexte(e.cadre.rotation, forme), x, y, w, h)}">${geom(x, y, w, h)}<TextFramePreference TextColumnCount="1"${attrs.cadre}/></TextFrame>`;
   };
 
   /** Un aplat (D28 : un fond de couleur est relu fidèlement). */
@@ -519,11 +601,11 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
     return corps;
   };
 
-  return { nid, stories, photoXml, texteXml, aplatXml, elementsXml, papierXml, fondXml, libres };
+  return { nid, stories, photoXml, texteXml, aplatXml, elementsXml, papierXml, fondXml, libres, policesTexte };
 }
 
 /** Le paquet autour des spreads et des stories, dans l'ordre du Python (mimetype d'abord, designmap en dernier). */
-function paquet(spreads: Spread[], stories: { sid: string; corps: string }[], doc: { largeurPt: number; nbPages: number; vis: boolean; marges: string; sty?: StyleActif | null; libres?: ReadonlyMap<string, string> }): FichierIdml[] {
+function paquet(spreads: Spread[], stories: { sid: string; corps: string }[], doc: { largeurPt: number; nbPages: number; vis: boolean; marges: string; sty?: StyleActif | null; libres?: ReadonlyMap<string, string>; polices?: ReadonlyMap<string, { famille: string; ps: string; style: string }> }): FichierIdml[] {
   const { nbPages } = doc;
   const sty = doc.sty ?? null;
   /* lot G : les nuances des couleurs libres, après celles du nuancier (vide sans couleur libre : Graphic.xml d'avant) */
@@ -536,11 +618,11 @@ function paquet(spreads: Spread[], stories: { sid: string; corps: string }[], do
   if (sty) {
     /* lot C : Noir et Papier restent (le style normal d'InDesign les attend), l'ancienne « Aplat » laisse la place aux six rôles */
     add("Resources/Graphic.xml", `${PI}<idPkg:Graphic ${NS}><Color Self="Color/Black" Model="Process" Space="CMYK" ColorValue="0 0 0 100" Name="Black"/><Color Self="Color/Paper" Model="Process" Space="CMYK" ColorValue="0 0 0 0" Name="Paper"/>${nuancesDuStyle(sty.style)}${libres}<Swatch Self="Swatch/None" Name="None"/></idPkg:Graphic>`);
-    add("Resources/Fonts.xml", `${PI}<idPkg:Fonts ${NS}>${fontsDuStyle(sty.paire)}</idPkg:Fonts>`);
+    add("Resources/Fonts.xml", `${PI}<idPkg:Fonts ${NS}>${fontsDuStyle(sty.paire)}${fontsDesTextes(doc.polices, new Set(facettesDe(sty.paire).map((x) => x.facette.ps)))}</idPkg:Fonts>`);
     add("Resources/Styles.xml", `${PI}<idPkg:Styles ${NS}>${stylesDuStyle(sty.paire)}</idPkg:Styles>`);
   } else {
     add("Resources/Graphic.xml", `${PI}<idPkg:Graphic ${NS}><Color Self="Color/Black" Model="Process" Space="CMYK" ColorValue="0 0 0 100" Name="Black"/><Color Self="Color/Paper" Model="Process" Space="CMYK" ColorValue="0 0 0 0" Name="Paper"/>${COULEUR_APLAT}${libres}<Swatch Self="Swatch/None" Name="None"/></idPkg:Graphic>`);
-    add("Resources/Fonts.xml", `${PI}<idPkg:Fonts ${NS}><FontFamily Self="di1" Name="Arial"><Font Self="di1Font1" FontFamily="Arial" Name="Arial Regular" PostScriptName="ArialMT" FontStyleName="Regular"/><Font Self="di1Font2" FontFamily="Arial" Name="Arial Bold" PostScriptName="Arial-BoldMT" FontStyleName="Bold"/></FontFamily></idPkg:Fonts>`);
+    add("Resources/Fonts.xml", `${PI}<idPkg:Fonts ${NS}><FontFamily Self="di1" Name="Arial"><Font Self="di1Font1" FontFamily="Arial" Name="Arial Regular" PostScriptName="ArialMT" FontStyleName="Regular"/><Font Self="di1Font2" FontFamily="Arial" Name="Arial Bold" PostScriptName="Arial-BoldMT" FontStyleName="Bold"/></FontFamily>${fontsDesTextes(doc.polices, new Set())}</idPkg:Fonts>`);
     add("Resources/Styles.xml", `${PI}<idPkg:Styles ${NS}><RootCharacterStyleGroup Self="rcs"><CharacterStyle Self="CharacterStyle/$ID/[No character style]" Name="$ID/[No character style]"/></RootCharacterStyleGroup><RootParagraphStyleGroup Self="rps"><ParagraphStyle Self="ParagraphStyle/$ID/[No paragraph style]" Name="$ID/[No paragraph style]"/><ParagraphStyle Self="ParagraphStyle/$ID/NormalParagraphStyle" Name="$ID/NormalParagraphStyle" PointSize="10" FillColor="Color/Black"><Properties><BasedOn type="object">ParagraphStyle/$ID/[No paragraph style]</BasedOn><AppliedFont type="string">Arial</AppliedFont></Properties></ParagraphStyle></RootParagraphStyleGroup><RootObjectStyleGroup Self="ros"><ObjectStyle Self="ObjectStyle/$ID/[None]" Name="$ID/[None]"/></RootObjectStyleGroup></idPkg:Styles>`);
   }
   add("Resources/Preferences.xml", `${PI}<idPkg:Preferences ${NS}><DocumentPreference PageHeight="${f(PH, 4)}" PageWidth="${f(doc.largeurPt, 4)}" PagesPerDocument="${nbPages}" FacingPages="${doc.vis ? "true" : "false"}" DocumentBleedTopOffset="${f(FOND_PERDU * K, 4)}" DocumentBleedBottomOffset="${f(FOND_PERDU * K, 4)}" DocumentBleedInsideOrLeftOffset="${f(FOND_PERDU * K, 4)}" DocumentBleedOutsideOrRightOffset="${f(FOND_PERDU * K, 4)}" DocumentBleedUniformSize="true" PageBinding="LeftToRight"/>${doc.marges}</idPkg:Preferences>`);
@@ -572,7 +654,7 @@ function paquet(spreads: Spread[], stories: { sid: string; corps: string }[], do
 export function construireIdml(magazine: Magazine, photos: Map<string, PhotoExport>, options: { liens: OptionsLiens; detourage?: boolean }): FichierIdml[] {
   /* Lot C : avec un style, polices et nuances nommées, styles de paragraphe ; sans, exactement l'export d'avant. */
   const sty = styleActif(magazine.style);
-  const { stories, aplatXml, elementsXml, papierXml, fondXml, libres } = fabrique(photos, options, conv, sty, true);
+  const { stories, aplatXml, elementsXml, papierXml, fondXml, libres, policesTexte } = fabrique(photos, options, conv, sty, true);
 
   const planches: Planche[] = magazine.planches.length > 0
     ? magazine.planches
@@ -615,7 +697,7 @@ export function construireIdml(magazine: Magazine, photos: Map<string, PhotoExpo
     spreads.push({ sid: `sp${i + 1}`, pc: seul ? 1 : 2, bl: seul === "droite" ? 0 : 1, corps });
   });
 
-  return paquet(spreads, stories, { largeurPt: PW, nbPages: numeroPage, vis: true, marges: MP, sty, libres });
+  return paquet(spreads, stories, { largeurPt: PW, nbPages: numeroPage, vis: true, marges: MP, sty, libres, polices: policesTexte });
 }
 
 /* ─────────────────────────── La couverture (lot B, 12/11) ─────────────────────────── */

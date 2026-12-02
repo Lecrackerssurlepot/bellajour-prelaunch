@@ -14,7 +14,10 @@ import { styleValide, type StyleMagazine } from "../style";
 import { FORMAT_PREMIER_JET, VERSION_PREMIER_JET, lirePremierJet, type PremierJet } from "../editeur/premierJet";
 import { controler } from "./controle";
 import { PAIRE_DU_PROFIL, chapitrer, devinerFiche, ficheEffective, lieuDuVoyage, profilDe, sobreDe, tailleACompose } from "./fiche";
-import { Poseur, type Trame } from "./pose";
+import { Poseur, type Resultat as ResultatPose, type Trame } from "./pose";
+import { candidatDuCatalogue, nuancierDeLAccord, proposerAccords, type CandidatAccord } from "../accordsCouleurs";
+import { REGLAGES_ACCORDS } from "./accords";
+import type { Controle, ResultatAccords } from "./types";
 import { enMotsSimples } from "./choixGabarit";
 import { charger, entonnoir } from "./selection";
 import { entonnoirV2 } from "./selectionV2";
@@ -104,9 +107,22 @@ export function appliquerCorrections(e: Entree): Entree {
 const REGLE = /\b(P\d?-\d+(?: bis| ter)?|M-\d+|S-\d+|DA-\d+|N-\d+|D\d+|C-\d+)\b/g;
 const reglesDe = (s: string, defaut: string): string[] => { const m = s.match(REGLE); return m && m.length ? [...new Set(m)] : [defaut]; };
 
+/** CG-25 (C25, réglage `accords.nuancier`, sous `niveauGraphique`) : les nuanciers candidats du catalogue et le retenu (« auto » = le
+ *  premier ; un id du catalogue = celui-là, calé sur le lot). Null hors réglage : rien ne change. */
+function accordsDeCouleur(e: EntreeCompo): { candidats: CandidatAccord[]; retenu: CandidatAccord | null } | null {
+  const n = e.v2?.niveauGraphique ? e.v2.accords?.nuancier : undefined;
+  if (!n) return null;
+  const photos = e.photos.filter((p) => p.palette.length && !p.ecart).map((p) => ({ palette: p.palette }));
+  const { candidats } = proposerAccords(photos);
+  const retenu = n === "auto" ? candidats[0] ?? null : candidats.find((c) => c.id === n) ?? candidatDuCatalogue(n, photos);
+  return { candidats, retenu };
+}
+
 /** Le style proposé quand l'atelier n'en impose pas : la paire du profil, le nuancier tiré des couleurs réelles des photos (R-C-01). */
-function styleDe(e: EntreeCompo, paire: string): StyleMagazine | null {
+function styleDe(e: EntreeCompo, paire: string, accord: CandidatAccord | null = null): StyleMagazine | null {
   if (e.style !== undefined) return e.style;
+  /* CG-25 : sous les accords de couleur, le nuancier est celui de l'accord retenu */
+  if (accord) { const s: StyleMagazine = { paire, couleurs: nuancierDeLAccord(accord) }; if (styleValide(s)) return s; }
   const n = proposerNuancier(e.photos.map((p) => p.palette).filter((p) => p.length));
   const s: StyleMagazine = { paire, couleurs: { ...(n?.couleurs ?? COULEURS_ORIGINE) } };
   return styleValide(s) ? s : null;
@@ -129,6 +145,66 @@ function sansCadreVidePage1(m: Magazine): void {
     return plein;
   });
   m.planches[0] = { ...m.planches[0], droite: { ...d, textes: d.textes.filter((_, i) => garder[i] !== false), cadres: nouveaux.map((c) => ({ ...c })) } };
+}
+
+/** CG-27 : les fautes dures qu'un retour de photo peut réparer (une forme impossible pour CES photos). */
+const FAUTES_RETOUR = new Set(["page presque vide", "page presque vide, même colorée", "sujet entamé par le recadrage", "zone importante coupée", "personne coupée",
+  "visage coupé", "trou blanc dans le bloc de photos", "photo de personnes trop petite", "sujet caché", "photo où tout le cadre compte, rognée en largeur"]);
+
+/**
+ * CG-27 (C25) : le RETOUR sélection ← mise en page. Pour chaque double qui garde une faute de `FAUTES_RETOUR` (jamais la page 1, la
+ * dernière ni une ouverture) : UNE photo (celle que la faute cite, sinon la moins bien notée) part vers une voisine du même chapitre, sinon
+ * en réserve « utilisable ailleurs ». Chaque essai repose le magazine entier ; il n'est gardé que si le nombre de fautes dures BAISSE. Une
+ * double qui a cédé ne cède plus, une receveuse ne cède jamais (pas de cascade) ; `RETOUR_ESSAIS_MAX` poses au plus. Pur, déterministe.
+ */
+function retourSelection<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose) {
+  let trame: Tr = trame0, pose = pose0, controle = controle0;
+  const retours: NonNullable<ResultatAccords["retours"]> = [];
+  const intouchables = new Set<number>();
+  let essais = 0;
+  const idsDe = (pl: Tr["planches"][number]) => [...(pl.photos ?? []), ...(pl.gauche?.photos ?? []), ...(pl.droite?.photos ?? [])].map((p) => p.id);
+  const libre = (pl: Tr["planches"][number] | undefined) => !!pl && pl.type !== "page1" && pl.type !== "derniere" && !["ouverture", "itineraire"].includes(String(pl.idee ?? ""));
+  const fautives = [...new Set(controle.fautes.filter((f) => FAUTES_RETOUR.has(f.faute)).map((f) => /^double (\d+)$/.exec(f.ou)?.[1]).filter((x): x is string => !!x).map(Number))].sort((a, b) => a - b);
+  for (const i of fautives) {
+    if (essais >= REGLAGES_ACCORDS.RETOUR_ESSAIS_MAX) break;
+    if (intouchables.has(i)) continue;
+    const pl = trame.planches[i];
+    if (!libre(pl)) continue;
+    const ids = idsDe(pl);
+    if (ids.length < 2) continue;
+    const faute = controle.fautes.find((f) => f.ou === `double ${i}` && FAUTES_RETOUR.has(f.faute))!;
+    const citee = ids.find((id) => faute.detail.includes(trame.photos[id]?.fichier ?? "\u0000"));
+    const notes = trame.choix?.notes ?? {};
+    const photo = citee ?? [...ids].sort((a, b) => (notes[a] ?? 0) - (notes[b] ?? 0) || (a < b ? -1 : 1))[0];
+    const voisines = [i - 1, i + 1].filter((j) => libre(trame.planches[j]) && trame.planches[j].chapitre === pl.chapitre && !intouchables.has(j) && idsDe(trame.planches[j]).length < REGLAGES_V2.PHOTOS_MAX_DOUBLE);
+    let mieux: { trame: Tr; pose: ResultatPose; controle: Controle; vers: number | "réserve" } | null = null;
+    for (const vers of [...voisines, "réserve" as const]) {
+      if (essais >= REGLAGES_ACCORDS.RETOUR_ESSAIS_MAX) break;
+      essais++;
+      const t2 = structuredClone(trame) as Tr;
+      const p2 = t2.planches[i];
+      const sans = <X extends { id: string }>(l?: X[]): X[] => (l ?? []).filter((p) => p.id !== photo);
+      if (p2.photos) p2.photos = sans(p2.photos);
+      if (p2.gauche?.photos) p2.gauche.photos = sans(p2.gauche.photos);
+      if (p2.droite?.photos) p2.droite.photos = sans(p2.droite.photos);
+      if (vers === "réserve") { if (t2.tri) { t2.tri.choisies = (t2.tri.choisies ?? []).filter((id) => id !== photo); t2.tri.reserve = [...(t2.tri.reserve ?? []), photo].sort(); } }
+      else {
+        const q = t2.planches[vers];
+        const ajout = { id: photo, role: "satellite", poids: 0.35 };
+        if (q.type === "double" || (!q.gauche && !q.droite)) q.photos = [...(q.photos ?? []), ajout];
+        else { const cote = (q.gauche?.photos?.length ?? 0) <= (q.droite?.photos?.length ?? 0) ? "gauche" : "droite"; q[cote] = { ...(q[cote] ?? {}), photos: [...(q[cote]?.photos ?? []), ajout] }; }
+      }
+      const r2 = poser(t2);
+      const c2 = controler(t2, r2, r2.magazine);
+      if (c2.fautes.length < (mieux?.controle.fautes.length ?? controle.fautes.length)) mieux = { trame: t2, pose: r2, controle: c2, vers };
+    }
+    if (!mieux) continue;
+    retours.push({ photo, de: pl.n, vers: mieux.vers === "réserve" ? "réserve" : trame.planches[mieux.vers].n, faute: `${faute.faute} (${faute.detail})`, fautesAvant: controle.fautes.length, fautesApres: mieux.controle.fautes.length });
+    intouchables.add(i);
+    if (mieux.vers !== "réserve") intouchables.add(mieux.vers);
+    trame = mieux.trame; pose = mieux.pose; controle = mieux.controle;
+  }
+  return { trame, pose, controle, retours, essais };
 }
 
 /** M-14 : le compositeur ne jette JAMAIS à l'écran : une issue, ou une phrase qui dit la cause et le geste. */
@@ -209,7 +285,8 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
       `${cand.length} candidates sur ${tous.length} (minimum ${REGLAGES_COMPO.PHOTOS_MIN})`,
     );
   }
-  const style = styleDe(e, PAIRE_DU_PROFIL[profil]);
+  const couleurs = accordsDeCouleur(e);
+  const style = styleDe(e, PAIRE_DU_PROFIL[profil], couleurs?.retenu ?? null);
   const parLieux = fiche.theme === "road_trip" || (!fiche.theme && e.voyage?.type === "road_trip");
   /* v2 (V2-TXT-03) : le titre du client d'abord (le seul texte qu'on n'invente pas), puis le lieu corrigé à la main (même hors v2),
      puis le lieu lu (`lieuDuVoyage` : la région unique, sinon le pays, déjà résolu dans `voyage.pays`), puis le nom du projet */
@@ -224,8 +301,34 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     v2: e.v2 && selV2 ? { reglages: e.v2, profil: PARAMETRES_PROFIL[profil], groupe: selV2.groupe, ordreDeSortie: selV2.ordreDeSortie, stylise: fiche.ambiance === "stylise" } : null,
   }, journal);
 
-  const pose = new Poseur(t.trame, e.luminances, e.quand).poser();
-  sansCadreVidePage1(pose.magazine);
+  /* CG-26 : l'accord retenu va à la pose (le fond de chaque double) */
+  if (couleurs?.retenu) {
+    const r = couleurs.retenu;
+    t.trame.accords = { ...(t.trame.accords ?? {}), couleur: { id: r.id, nom: r.nom, clair: r.roles.clair, profond: r.roles.profond, fondClair: !!e.v2?.accords?.fondClair } };
+    journal.push({ quoi: "couleurs", ou: "magazine", detail: `accord « ${r.nom} » (${r.id}, ${r.niveau}) retenu parmi ${couleurs.candidats.map((c) => c.id).join(", ")} : ${r.raison}`, regles: ["CG-25"] });
+  }
+  const poserTrame = (tr: Trame): ResultatPose => { const r = new Poseur(tr, e.luminances, e.quand).poser(); sansCadreVidePage1(r.magazine); return r; };
+  let pose = poserTrame(t.trame);
+  /* CG-27 (C25, réglage `accords.retour`) : une double qui garde une faute dure cède une photo, si le magazine y gagne */
+  let retours: NonNullable<ResultatAccords["retours"]> | null = null;
+  if (e.v2?.niveauGraphique && e.v2.accords?.retour) {
+    const r = retourSelection(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame);
+    retours = r.retours;
+    if (r.retours.length) {
+      t.trame = r.trame; pose = r.pose;
+      for (const m of r.retours) {
+        const x = P.get(m.photo);
+        const nomP = x?.nom ?? m.photo;
+        const pt = t.trame.planches.find((p) => p.n === m.de);
+        if (m.vers === "réserve") { if (x) x.reserve = ["utilisable ailleurs : sa double n'avait aucune forme sans faute", "CG-27"]; t.place.delete(m.photo); t.lieu.delete(m.photo); }
+        else { const pv = t.trame.planches.find((p) => p.n === m.vers); t.place.set(m.photo, `double ${m.vers} (${pv?.idee ?? ""})`); t.lieu.set(m.photo, { n: Number(m.vers), type: String(pv?.type ?? "double"), idee: String(pv?.idee ?? ""), role: "satellite" }); }
+        const dd = t.doubles.find((d) => d.planche === m.de);
+        const dit = `${nomP} ${m.vers === "réserve" ? "mise en réserve « utilisable ailleurs »" : `cédée à la double ${m.vers}`} : ${m.faute} (fautes ${m.fautesAvant} → ${m.fautesApres})`;
+        if (dd) { dd.phrase = `${dd.phrase} ; ${dit}`; dd.regles = [...new Set([...dd.regles, "CG-27"])]; }
+        journal.push({ quoi: `planche ${m.de}`, ou: pt?.idee ? String(pt.idee) : "double", detail: dit, regles: ["CG-27"] });
+      }
+    } else journal.push({ quoi: "retour", ou: "magazine", detail: `aucun retour ne baisse les fautes (${r.essais} essai${r.essais > 1 ? "s" : ""})`, regles: ["CG-27"] });
+  }
   /* M-13 : les marques de l'atelier restent dans le tri du magazine proposé : ses coups de cœur restent des coups de cœur, ses gardées
      restent gardées (même hors des pages), aucune ne passe en réserve */
   if (e.marques && pose.magazine.tri) {
@@ -295,6 +398,11 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     couverture: pose.magazine.couverture && premiere ? { premiere: premiere.premiere, quatrieme: premiere.quatrieme ?? [] } : null,
     propositionsCouverture,
     gabarits: gabaritsRetenus(pose.planches),
+    ...(couleurs || retours ? { accords: {
+      ...(couleurs ? { candidats: couleurs.candidats.map((c) => ({ id: c.id, nom: c.nom, niveau: c.niveau, famille: c.famille, note: c.note, raison: c.raison, inversionTient: c.inversionTient, roles: { ...c.roles } })), retenu: couleurs.retenu?.id ?? null } : {}),
+      ...(pose.fondsAccord ? { fonds: pose.fondsAccord } : {}),
+      ...(retours ? { retours } : {}),
+    } } : {}),
   };
   return { resultat, trame: t.trame };
 }

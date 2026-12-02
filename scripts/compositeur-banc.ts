@@ -97,6 +97,9 @@ export function entreeDuBanc(b: Banc, passe = "passe-10"): Omit<EntreeCompo, "fi
         personnes: (pers === "0" || pers === "1" || pers === "2" || pers === "groupe" ? pers : null),
         momentJournee: chaine(pl.moment_journee) as never, ambiance: chaine(pl.ambiance) as never,
         lieuLu: chaine(rg.lieu)?.trim() || null, couverture: !!rg.couverture,
+        /* 03/12 (C25) : deux tags de la planche, lus seulement sous `accords` ; absents restent absents */
+        ...(typeof pl.texte === "boolean" ? { texteLisible: pl.texte } : {}),
+        ...(pl.candidate === "couverture" || pl.candidate === "pleine" || pl.candidate === "double" ? { candidate: pl.candidate } : {}),
         ...(k.planche ? {
           personnesNombre: nombre(kp.personnes_nombre), sujetSpecial: kp.sujet_special === "animal" || kp.sujet_special === "document" ? kp.sujet_special : null,
           forceImage: nombre(kp.force_image), pose: kp.pose === "pose" || kp.pose === "spontane" ? kp.pose : null, geste: kp.geste === true, insolite: kp.insolite === true,

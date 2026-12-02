@@ -50,14 +50,15 @@ import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L, PT_PAR_MM, boiteCouverture, type
 import { INTERLIGNE_COUVERTURE, cadresCouverture, contenuImprime, decorCouverture, type Couverture } from "./couverture";
 import { FLOU_MARGE_SIGMAS, cadrer, dimsOrientees, flouDe, matriceOrientation, type Recadrage } from "./recadrage";
 import { cadrageDuCadre, unionsDesGroupes } from "./doublons";
-import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposition, type Magazine, type Planche } from "./magazine";
+import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposition, type Magazine, type Planche, type TexteCadre } from "./magazine";
 import type { Cadre, Teinte } from "./types";
-import { AVANCE_FINE_EM, paireParId, policeParId, premiereBase, roleDeTeinte, teinteAncienne, texteSousStyle, texteStyle, type StyleMagazine } from "./style";
+import { AVANCE_FINE_EM, paireParId, policeParId, premiereBase, roleDeTeinte, teinteAncienne, texteSousStyle, texteStyle, texteTypo, type StyleMagazine } from "./style";
 import { hexVersRgb } from "./nuancier";
 import { masquePose, type Detourage } from "./detourage";
 import { OMBRE_DOUCE } from "./signatures";
 import { hexDeCouleur, piecesDuFond, type CouleurLibre } from "./couleursLibres";
 import { FINE } from "./francais";
+import { contenuForme, miseDuTexte, posesDesLignes, rotationTexte, texteStyleDuTexte, type MiseDuTexte } from "./formeTexte";
 
 const K = PT_PAR_MM;
 
@@ -89,7 +90,9 @@ export type ObjetPdf =
       /** Lot G, sans style : la couleur CHOISIE pour ce texte, en hexa (absente : le noir, ou le blanc du gabarit). Sous un style, elle est dans `style.couleur`. */
       couleur?: string;
       /** Habillage (01/12 soir) : le contour des lettres (mm, hexa) ; `reserve` : les lettres vides, seul le contour est tracé. */
-      contour?: { mm: number; couleur: string; reserve: boolean } };
+      contour?: { mm: number; couleur: string; reserve: boolean };
+      /** 02/12 (formeTexte.ts) : la MISE d'un texte déformé (échelles, alignement, calage, approche et interligne effectifs). Absente : l'écriture d'avant. */
+      mise?: MiseDuTexte };
 
 /** Une page du PDF : sa boîte en mm repère planche (fond perdu compris) et ce qu'elle porte. `fond` : le papier teinté du style (absent : blanc). */
 export type PagePdf = { boite: Rect; objets: ObjetPdf[]; fond?: string };
@@ -147,6 +150,8 @@ export function planPdf(magazine: Magazine): PagePdf[] {
           const t = d.textes[iT++];
           const contenu = t?.contenu ?? "", taille = t?.taille ?? cadre.taille ?? 10, gras = t?.gras ?? cadre.gras ?? false;
           if (!contenu.trim()) continue; /* lot R (D2) : un cadre de texte vide n'est jamais exporté (le mot-repère reste à l'écran) */
+          /* 02/12 : un texte qui porte une forme ou une police prend son propre chemin ; sans elles, celui d'avant, octet pour octet */
+          if (t && (t.forme || t.police)) { objets.push(objetTexteForme(sty, cadre, t, contenu, taille, gras)); continue; }
           const ts = sty ? texteStyle(sty, cadre.role, taille, t?.couleur ?? cadre.couleur, { contenu, l: cadre.l, h: cadre.h }) : null;
           /* habillage : le contour d'un texte, sa couleur en hexa (le rôle lu dans le style, ou dans les couleurs d'origine) */
           const contour = t?.contour ? { contour: { mm: t.contour.mm, couleur: hexDeCouleur(t.contour.couleur, sty), reserve: t.contour.reserve === true } } : {};
@@ -158,6 +163,27 @@ export function planPdf(magazine: Magazine): PagePdf[] {
     }
     return { boite: seul === "droite" ? BOITE_PAGE_SEULE : seul === "gauche" ? BOITE_DERNIERE_PAGE : BOITE_DOUBLE, objets, ...(sty && sty.couleurs.papier !== "#ffffff" ? { fond: sty.couleurs.papier } : {}) };
   });
+}
+
+/**
+ * 02/12 : l'objet d'un texte qui porte une forme (formeTexte.ts) ou une police : le style du texte (`texteStyleDuTexte` : police, approche,
+ * interligne, capitales, corps ajusté dans la boîte virtuelle), le texte tel qu'il s'écrit (`contenuForme`), la rotation augmentée du biais,
+ * et la mise. Sans style ni police, le chemin Helvetica, avec la mise.
+ */
+function objetTexteForme(sty: StyleMagazine | null, cadre: Cadre, t: TexteCadre, contenu: string, taille: number, gras: boolean): Extract<ObjetPdf, { type: "texte" }> {
+  const forme = t.forme ?? null;
+  const role = cadre.role === "photo" ? "texte" : cadre.role;
+  const ts = texteStyleDuTexte(sty, role, taille, t.couleur ?? cadre.couleur, t, cadre, contenu, true);
+  const rotation = rotationTexte(cadre.rotation, forme);
+  const c: Cadre = rotation !== (cadre.rotation || 0) ? { ...cadre, rotation } : cadre;
+  const contour = t.contour ? { contour: { mm: t.contour.mm, couleur: hexDeCouleur(t.contour.couleur, sty), reserve: t.contour.reserve === true } } : {};
+  const mise = miseDuTexte(forme, ts);
+  if (ts) {
+    return { type: "texte", cadre: c, contenu: contenuForme(sty ? texteTypo(contenu) : contenu, forme, ts.capitales), taille, gras,
+      style: { police: ts.police.id, graisse: ts.graisse, corps: ts.corps, interligne: ts.interligne, capitales: ts.capitales, approche: ts.approche, couleur: ts.couleur },
+      ...contour, ...(mise ? { mise } : {}) };
+  }
+  return { type: "texte", cadre: c, contenu: contenuForme(contenu, forme, false), taille, gras, ...(t.couleur ? { couleur: hexDeCouleur(t.couleur, null) } : {}), ...contour, ...(mise ? { mise } : {}) };
 }
 
 /** Les polices que le plan demande (une par famille et graisse) : ce que le navigateur doit lire pour que le PDF les embarque. */
@@ -442,6 +468,33 @@ function ecrireTexteStyle(page: PDFPage, boite: { l: number; h: number }, texte:
   if (st.approche) page.pushOperators(setCharacterSpacing(0));
 }
 
+/**
+ * 02/12 : écrit un texte DÉFORMÉ (formeTexte.ts). Le repère d'`ouvrir` (origine au centre, y vers le haut) est mené au coin haut gauche du
+ * cadre puis mis à l'échelle (sx, sy) : on compose alors dans la boîte VIRTUELLE (l / sx × h / sy), lignes coupées à sa largeur, alignées et
+ * calées comme à l'écran (`posesDesLignes`), approche en Tc, espaces fines en fines avances. Le contour posé avant suit l'échelle, comme à l'écran.
+ */
+function ecrireTexteMis(page: PDFPage, boite: { l: number; h: number }, texte: string, corps: number, base: number, font: PDFFont, couleur: RGB, mise: MiseDuTexte): void {
+  const { sx, sy, approche, interligne } = mise;
+  const virt = { l: boite.l / sx, h: boite.h / sy };
+  const retrait = RETRAIT_TEXTE * K;
+  const mesure = (s: string) => font.widthOfTextAtSize(s, corps);
+  const largeur = (s: string) => largeurLigne(s, corps, approche, mesure);
+  const lignes = couperLignes(texte, virt.l - 2 * retrait, largeur);
+  const poses = posesDesLignes(lignes.map(largeur), virt, corps, interligne, base, retrait, mise.aligne, mise.calage);
+  page.pushOperators(concatTransformationMatrix(sx, 0, 0, sy, -boite.l / 2, boite.h / 2));
+  if (approche) page.pushOperators(setCharacterSpacing(approche * corps));
+  lignes.forEach((ligne, k) => {
+    let x = poses[k].x;
+    ligne.split(FINE).forEach((m, j) => {
+      if (j > 0) x += FINE_EM * corps;
+      if (!m) return;
+      page.drawText(m, { x, y: -poses[k].y, size: corps, font, color: couleur });
+      x += mesure(m) + [...m].length * approche * corps;
+    });
+  });
+  if (approche) page.pushOperators(setCharacterSpacing(0));
+}
+
 export type ResultatPdf = {
   octets: Uint8Array; pages: number; photosPosees: number; cadresVides: number;
   /** Lot C : les polices embarquées (« Archivo 900 »), et ce qui n'a pas pu l'être (la police absente est remplacée par Helvetica : à dire). */
@@ -542,7 +595,9 @@ export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Ui
         const pol = policeParId(o.style.police);
         const { l, h } = ouvrir(page, pg.boite, c, c.rotation);
         contourPdf(page, o.contour);
-        ecrireTexteStyle(page, { l, h }, contenuS, o.style, font, pol ? premiereBase(pol, o.style.interligne) : PREMIERE_BASE);
+        const base = pol ? premiereBase(pol, o.style.interligne) : PREMIERE_BASE;
+        if (o.mise) ecrireTexteMis(page, { l, h }, contenuS, o.style.corps, base, font, rgbDeHex(o.style.couleur), o.mise);
+        else ecrireTexteStyle(page, { l, h }, contenuS, o.style, font, base);
         page.pushOperators(popGraphicsState());
         continue;
       }
@@ -552,6 +607,13 @@ export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Ui
       const police = polices[cle];
       const { l, h } = ouvrir(page, pg.boite, c, c.rotation);
       contourPdf(page, o.contour);
+      if (o.mise) {
+        /* 02/12 : le texte déformé sans style (Helvetica) ; la première ligne de base suit l'interligne (demi-interlignage, le modèle de l'écran) */
+        ecrireTexteMis(page, { l, h }, contenu, o.taille, PREMIERE_BASE + (o.mise.interligne - INTERLIGNE) / 2, police,
+          o.couleur ? rgbDeHex(o.couleur) : c.couleur === "blanc" ? TEINTES.blanc : TEINTES.noir, o.mise);
+        page.pushOperators(popGraphicsState());
+        continue;
+      }
       const retrait = RETRAIT_TEXTE * K;
       const lignes = couperLignes(contenu, l - 2 * retrait, (s) => police.widthOfTextAtSize(s, o.taille));
       page.drawText(lignes.join("\n"), {

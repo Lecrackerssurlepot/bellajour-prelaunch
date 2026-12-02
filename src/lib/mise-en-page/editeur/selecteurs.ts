@@ -9,7 +9,8 @@ import type { Detourage } from "../detourage";
 import { coupleDe } from "./habillage";
 import type { Cadrage, Recadrage } from "../recadrage";
 import type { Aplat, Template } from "../types";
-import { grossirSansStyle, placeDuTexte, texteStyle, type TexteStyle } from "../style";
+import { grossirSansStyle, placeDuTexte, type TexteStyle } from "../style";
+import { alertesForme, contenuForme, echellesDe, miseDuTexte, rotationTexte, texteStyleDuTexte, type AlerteForme, type FormeDuTexte, type MiseDuTexte, type PoliceTexte } from "../formeTexte";
 import { PLANCHE_L } from "../geometrie";
 import { piecesDuFond, type CouleurLibre, type PieceFond } from "../couleursLibres";
 import { rangerParTypes, type TypeDeGabarits } from "../typesGabarits";
@@ -204,6 +205,12 @@ export type CadreTexte = {
   tient: boolean;
   /** Finitions du 16/11 : de combien l'écran peut le grossir (plancher de lisibilité) en gardant ses lignes et sans sortir du cadre (≥ 1). */
   grossir: number;
+  /** 02/12 (formeTexte.ts) : la forme et la police CHOISIES pour ce texte (null = aucune), la MISE qui en découle (échelles, alignement,
+   *  calage, approche et interligne effectifs ; null sans forme), et les pastilles de lisibilité (« Trop petit », « Hors page »). */
+  forme: FormeDuTexte | null;
+  police: PoliceTexte | null;
+  mise: MiseDuTexte | null;
+  alertes: AlerteForme[];
 };
 export type CadrePlanche = CadrePhoto | CadreTexte;
 
@@ -258,17 +265,26 @@ export function cadresPlanche(e: EtatEditeur, plancheId?: string): CadrePlanche[
         /* un titre s'ajuste à son cadre avec les chasses de sa police : on mesure ce que l'écran montre (le lieu qui remplace le libellé, sinon le texte) */
         const affiche = !saisi(t) || !t.contenu ? parDefaut ?? (t.contenu || LIBELLE[c.role]) : t.contenu;
         /* lot Signatures (R181) : un cadre GÉANT prend le corps qui le remplit, calculé sur ce que l'écran montre (comme l'export) */
-        const taille = corpsAffiche(c, affiche, e.magazine.style) ?? t.taille;
-        const style = e.magazine.style ? texteStyle(e.magazine.style, c.role, taille, t.couleur ?? c.couleur, { contenu: affiche, l: c.l, h: c.h }) : null;
+        const taille = corpsAffiche(c, affiche, e.magazine.style, t.forme) ?? t.taille;
+        /* 02/12 : une forme ou une police propre au texte passe par `texteStyleDuTexte` (sans elles, exactement l'appel d'avant) */
+        const style = texteStyleDuTexte(e.magazine.style, c.role, taille, t.couleur ?? c.couleur, t, { l: c.l, h: c.h }, affiche, true);
+        const forme = t.forme ?? null;
+        const rotation = rotationTexte(c.rotation, forme);
+        const deforme = !!forme || !!t.police;
         /* finitions du 16/11 : ce que l'écran montre tient-il dans son cadre, et de combien le plancher de lisibilité peut-il le grossir ? */
         const utile = { l: Math.max(0, c.l - 2 * REGLAGES_TEXTE_ECRAN.RETRAIT_MM), h: c.h };
         const place = style ? placeDuTexte(affiche, style, utile) : null;
         const ecrit = saisi(t) && !!t.contenu.trim();
-        out.push({ role: c.role, ref: { plancheId: p.id, cible, index }, x: c.x, y: c.y, l: c.l, h: c.h, rotation: c.rotation || 0,
+        /* une forme : la place se mesure dans la boîte VIRTUELLE (formeTexte.ts) ; l'écran ne grossit pas un texte déformé (ce qu'on voit = ce qui part) */
+        const { sx, sy } = echellesDe(forme);
+        const placeF = deforme && style ? placeDuTexte(contenuForme(affiche, forme && forme.empile ? { empile: true } : null, false), style, { l: utile.l / sx, h: utile.h / sy }) : place;
+        out.push({ role: c.role, ref: { plancheId: p.id, cible, index }, x: c.x, y: c.y, l: c.l, h: c.h, rotation,
           contenu: t.contenu, vide: !saisi(t), taille, gras: t.gras, blanc: c.couleur === "blanc", parDefaut, style, contour: t.contour ?? null,
           teinte: t.couleur ?? null, geant: !!c.geant,
-          tient: !place || place.tient || !(ecrit || parDefaut !== null),
-          grossir: place ? place.grossir : style ? 1 : grossirSansStyle(affiche, taille, REGLAGES_TEXTE_ECRAN.INTERLIGNE_SANS_STYLE, utile, largeurArialGras) });
+          tient: !placeF || placeF.tient || !(ecrit || parDefaut !== null),
+          grossir: deforme ? 1 : place ? place.grossir : style ? 1 : grossirSansStyle(affiche, taille, REGLAGES_TEXTE_ECRAN.INTERLIGNE_SANS_STYLE, utile, largeurArialGras),
+          forme, police: t.police ?? null, mise: miseDuTexte(forme, style),
+          alertes: deforme ? alertesForme(forme, style ? style.corps : taille, c, rotation) : [] });
       }
     }
   }

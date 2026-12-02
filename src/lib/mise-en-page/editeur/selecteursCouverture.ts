@@ -52,6 +52,8 @@ export function cadresDeCouverture(e: EtatEditeur, dosMm: number): CadreCouvertu
       teinte: t.couleur ?? null, contour: null,
       /* finitions du 16/11 : la couverture a son propre rendu (`TexteCouv`, plancher de 6 px) et aucun cadre géant */
       geant: false, tient: true, grossir: 1,
+      /* 02/12 : la couverture ne prend pas de forme de texte (le geste la refuse) */
+      forme: null, police: null, mise: null, alertes: [],
     };
   });
 }

@@ -297,7 +297,7 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
       if (plus.length || !memes(moins, avant)) err.push(`I12 retirerCadres bilan faux (+${plus} −${moins})`);
       break;
     }
-    case "habillerPhotos": case "reglerImage": case "doublerPhoto": case "contourTexte": case "detourer": case "bordDetourage": case "texteDerriere": {
+    case "habillerPhotos": case "reglerImage": case "doublerPhoto": case "contourTexte": case "formerTexte": case "detourer": case "bordDetourage": case "texteDerriere": {
       /* habillage (01/12 soir) : H1, aucun usage de photo ne change (un doublon n'en est pas un), les autres planches restent (sauf « tout le
          magazine » pour le bord), le mode et l'ordre des photos d'origine aussi ; ce qui est écrit se relit */
       if (plus.length || moins.length) err.push(`H1 ${op} a changé les photos posées (+${plus} −${moins})`);

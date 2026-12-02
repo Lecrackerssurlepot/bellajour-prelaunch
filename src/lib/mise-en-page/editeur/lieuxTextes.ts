@@ -16,6 +16,7 @@ import { lieuCourt } from "./moments";
 import { saisi } from "./outils";
 import { FAITS_DE_PHOTO, texteDeFait } from "./faits";
 import { corpsGeant, type StyleMagazine } from "../style";
+import { echellesDe, empiler, type FormeDuTexte } from "../formeTexte";
 import { largeurEm } from "../couverture";
 import type { Cadre } from "../types";
 
@@ -71,8 +72,13 @@ export const largeurArialGras = largeurEm;
  * Lot Signatures (R181) : le corps d'un cadre GÉANT pour ce qu'il montre (le texte écrit, sinon son fait ou son lieu) ; null pour un cadre
  * qui n'est pas géant (son corps est celui du texte). L'écran et l'export l'appellent sur le même texte.
  */
-export function corpsAffiche(c: Cadre, contenu: string, style: StyleMagazine | null | undefined): number | null {
+export function corpsAffiche(c: Cadre, contenu: string, style: StyleMagazine | null | undefined, forme?: FormeDuTexte | null): number | null {
   if (!c.geant || c.role === "photo" || !contenu.trim()) return null;
+  /* 02/12 : un géant déformé remplit sa boîte VIRTUELLE (formeTexte.ts), ses lettres empilées comprises */
+  if (forme) {
+    const { sx, sy } = echellesDe(forme);
+    return corpsGeant(forme.empile ? empiler(contenu) : contenu, { role: c.role, l: c.l / sx, h: c.h / sy }, style, largeurArialGras);
+  }
   return corpsGeant(contenu, { role: c.role, l: c.l, h: c.h }, style, largeurArialGras);
 }
 
@@ -92,7 +98,7 @@ function avecLieux(d: Disposition | null, cible: Cible, cat: CatalogueLieux, sty
   const textes = d.textes.map((t, i) => {
     let u = saisi(t) ? t : { ...t, contenu: defaut[i] ?? "" };
     const c = cadres[i];
-    const corps = c ? corpsAffiche(c, u.contenu, style) : null;
+    const corps = c ? corpsAffiche(c, u.contenu, style, u.forme) : null;
     if (corps !== null && corps !== u.taille) u = { ...u, taille: corps };
     if (u !== t) change = true;
     return u;

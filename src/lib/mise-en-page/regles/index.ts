@@ -13,3 +13,4 @@ export { DECISIONS_SOCLE } from "./decisions1911";
 export { RETOURS_21_11 } from "./retours2111";
 export { REVUE_DA_01_12 } from "./revueDa0112";
 export { CHOIX_GABARIT_01_12, ORDRE_CHOIX_GABARIT, ORDRE_GOUT } from "./choixGabarit0112";
+export { ACCORDS_03_12, ORDRE_ACCORDS } from "./accords0312";

@@ -14,6 +14,7 @@ import type { CouvertureTrame, PhotoPlanche, PlancheTrame, Trame } from "./pose"
 import type { ChapitreCompo, Decision, Fiche, PourquoiDouble, ReglagesV2 } from "./types";
 import { GABARIT_DERNIERE_BANDEAU, REGLAGES_V2, type ParametresProfil } from "./reglagesCompositeur";
 import { nombreVoulu, phraseDouble, type CtxDensite } from "./densite";
+import { PHRASE_PLEIN_ECRAN, REGLAGES_ACCORDS, choisirPleinEcran, tagsDe, typeDuMagazine, type CausePleinEcran, type TagsAccord } from "./accords";
 import { belle, ecartPalettes } from "./selectionV2";
 import { distanceEmpreinte } from "./notes";
 import { cotesProteges, recadrable, zoneV2 } from "./recadrageV2";
@@ -518,7 +519,13 @@ export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode:
           for (let q = 0; q + 1 < g.length; q++) if (paires.has(`${g[q].id}|${g[q + 1].id}`) && ((gauche.has(g[q].id) && droite.has(g[q + 1].id)) || (droite.has(g[q].id) && gauche.has(g[q + 1].id)))) c += R2.PEN_PAIRE_PLI;
           return c;
         };
-        const ajuste = (x: Recette): Recette => [x[0] + pairePli(x) + petiteRespiration + pageVide(x) + toutCadre(x) + pageRigide(x) + (x[1].idee === "seule" && !pleinDef(g[0]) ? R2.PEN_SEULE_PETITE : 0) + (x[1].idee === "libre" ? (U.length && V.length ? 1.0 : 0) + (U.length >= 2 ? 0.8 : 0) + (cd.recadrage && g.length <= 3 && U.length && V.length ? R2.PEN_LIBRE_LARGE_MELEE : 0) : 0) + (g.length >= 4 && U.some((y) => y.nbPers > 0) ? 0.6 : 0), x[1]];
+        /* CG-24 : une photo qui doit la pleine page et que la recette ne pose ni en pleine page ni en double */
+        const pleinEcranCout = (x: Recette) => {
+          if (!cd.pleinEcran) return 0;
+          const roles = new Map([...(x[1].photos ?? []), ...(x[1].gauche?.photos ?? []), ...(x[1].droite?.photos ?? [])].map((p) => [p.id, String(p.role)]));
+          return g.filter((y) => cd.pleinEcran!.has(y.id) && !["pleine", "double"].includes(roles.get(y.id) ?? "")).length * REGLAGES_ACCORDS.PEN_PLEIN_ECRAN;
+        };
+        const ajuste = (x: Recette): Recette => [x[0] + pleinEcranCout(x) + pairePli(x) + petiteRespiration + pageVide(x) + toutCadre(x) + pageRigide(x) + (x[1].idee === "seule" && !pleinDef(g[0]) ? R2.PEN_SEULE_PETITE : 0) + (x[1].idee === "libre" ? (U.length && V.length ? 1.0 : 0) + (U.length >= 2 ? 0.8 : 0) + (cd.recadrage && g.length <= 3 && U.length && V.length ? R2.PEN_LIBRE_LARGE_MELEE : 0) : 0) + (g.length >= 4 && U.some((y) => y.nbPers > 0) ? 0.6 : 0), x[1]];
         let best = ajuste(rsH[0]);
         for (const x0 of rsH) { const x = ajuste(x0); if (x[0] < best[0]) best = x; }
         let c = best[0] + (R2.W_CIBLE * (g.length - v.cible) ** 2) / v.cible + (g.length < v.min ? 2 : 0) + (maigre ? R2.PEN_PAGE_MAIGRE_V21 : 0);
@@ -899,6 +906,16 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   };
   const ouverturesProtegees = new Set<string>();
   if (V2) for (const c of chaps) { const o = choisirOuverture(parChap.get(c)!).o; if (o) ouverturesProtegees.add(o.id); }
+  /* CG-24 (03/12, réglage `accords.pleinEcran`, sous `niveauGraphique`) : les photos qui DOIVENT aller en pleine page (tout le monde, beau
+     paysage, moment important), plafonnées. Elles ne sont PAS protégées de la taille (au banc du voyage en famille, les protéger
+     déplaçait les doubles voisines : 10 → 15 fautes) : une photo sortie pour la place ne force rien */
+  const accordsR = V2?.reglages.niveauGraphique ? V2.reglages.accords : undefined;
+  const pleinEcran = new Map<string, CausePleinEcran>();
+  if (V2 && accordsR?.pleinEcran) {
+    const pe = choisirPleinEcran(milieu.filter((x) => !ouverturesProtegees.has(x.id)).map((x) => ({ id: x.id, tags: tagsDe(x.v2?.ia, x.nbPers), note: x.s, coeur: !!x.v2?.coeur, chapitre: x.chap, pleinDef: pleinDef(x) })), V2.groupe, milieu.length);
+    for (const [k, v] of pe) pleinEcran.set(k, v);
+    journal.push({ quoi: "pleine page", ou: "lot", detail: pe.size ? `${pe.size} photo${pe.size > 1 ? "s" : ""} en pleine page obligatoire (plafond ${Math.max(1, Math.floor(milieu.length * REGLAGES_ACCORDS.PLEIN_ECRAN_PART))}) : ${[...pe].map(([id, c]) => `${P.get(id)?.nom ?? id} (${c})`).join(", ")}` : "aucune photo ne doit la pleine page", regles: ["CG-24"] });
+  }
   const sortie = (l: readonly Ph[]): Ph[] => (V2 ? V2.ordreDeSortie(l).filter((x) => !ouverturesProtegees.has(x.id)) : []);
   /* v2.1 (M-29, N-55, N-57) : la zone importante lue dans la carte de chaleur, et ce qui est « recadrable » */
   const modeRec = V2?.reglages.recadrage ?? "aucun";
@@ -1016,6 +1033,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       for (const c of chaps) for (const x of seqs.get(c)!) { const k = x.moment ?? `seule:${x.id}`; parMoment.set(k, (parMoment.get(k) ?? 0) + 1); }
       const tailles = [...parMoment.values()].sort((a, b) => a - b);
       cdV2 = {
+        ...(pleinEcran.size ? { pleinEcran: new Set(pleinEcran.keys()) } : {}),
         moyenne: moyenneV2, plafond: V2.profil.plafond, maxDouble: Math.min(V2.profil.maxDouble, REGLAGES_V2.PHOTOS_MAX_DOUBLE), maxSerie: Math.min(V2.profil.maxSerie, REGLAGES_V2.PHOTOS_MAX_SERIE),
         serree: V2.reglages.densite === "serree", momentTaille: parMoment, medianeMoment: tailles.length ? tailles[Math.floor(tailles.length / 2)] : 1,
         sommetId: sommet?.id ?? null, dpiDouble150: V2.reglages.dpiDouble150, recadrage: modeRec !== "aucun", ...(V2.reglages.paireMinute ? { paireMinute: true } : {}), ...(V2.reglages.motifs ? { motifs: true } : {}),
@@ -1273,7 +1291,10 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         const eoc = g.length >= 2 ? echoOuContraste(a, b) : null;
         const ids = new Set(g.map((x) => x.id));
         const paires = [...pairesV2].filter((k) => k.split("|").every((id) => ids.has(id)));
-        doubles.push({ planche: numero, chapitre: c, photos: g.length, phrase: ph.phrase, regles: [...new Set([...ph.regles, ...spec.regles])], ...(eoc ? { couleur: eoc } : {}), ...(paires.length ? { paires } : {}) });
+        /* CG-24 : la pleine page obligatoire, dite dans le pourquoi de la double (tenue, ou pas : le découpage n'a rien trouvé de mieux) */
+        const roleDe = new Map([...(spec.photos ?? []), ...(spec.gauche?.photos ?? []), ...(spec.droite?.photos ?? [])].map((p) => [p.id, String(p.role)]));
+        const pe = g.filter((x) => pleinEcran.has(x.id)).map((x) => ["pleine", "double"].includes(roleDe.get(x.id) ?? "") ? `${x.nom} en pleine page : ${PHRASE_PLEIN_ECRAN[pleinEcran.get(x.id)!]}` : `${x.nom} devait aller en pleine page (${PHRASE_PLEIN_ECRAN[pleinEcran.get(x.id)!]}) : aucun découpage ne le permettait`);
+        doubles.push({ planche: numero, chapitre: c, photos: g.length, phrase: pe.length ? `${ph.phrase} ; ${pe.join(" ; ")}` : ph.phrase, regles: [...new Set([...ph.regles, ...spec.regles, ...(pe.length ? ["CG-24"] : [])])], ...(eoc ? { couleur: eoc } : {}), ...(paires.length ? { paires } : {}) });
         chargeesDeSuite = g.length >= REGLAGES_V2.CHARGEE_MIN ? chargeesDeSuite + 1 : 0;
       }
       if (spec.type === "double") { pl.photos = spec.photos; pl.textes = textes; }
@@ -1368,6 +1389,8 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     },
     faits: [...faits].sort(), sommet: sommet?.id ?? null, chapitres: chapitresT, m10: traceM10,
     ...(V2 && (V2.reglages.vignetteDure || V2.reglages.bandesVraies) ? { revue: { ...(V2.reglages.vignetteDure ? { vignetteDure: true } : {}), ...(V2.reglages.bandesVraies ? { bandesVraies: true } : {}) } } : {}),
+    /* C25 (03/12) : les accords (CG-22, CG-23), seulement sous leur réglage ; la couleur (CG-25, CG-26) est posée par `composerAvecTrame` */
+    ...(accordsR?.table ? { accords: { table: { type: typeDuMagazine(accordsR.type, V2!.reglages.niveauGraphique!, ctx.sobre), tags: Object.fromEntries(tous_.map((x): [string, TagsAccord] => [x.id, tagsDe(x.v2?.ia, x.nbPers)])) } } } : {}),
     ...(V2?.reglages.niveauGraphique ? { choix: { niveau: V2.reglages.niveauGraphique, notes: Object.fromEntries(tous_.map((x) => [x.id, x.s])), ...(V2.reglages.gout?.length ? { gout: [...V2.reglages.gout] } : {}) } } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),
   };

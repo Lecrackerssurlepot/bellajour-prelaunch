@@ -263,6 +263,9 @@ export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onEx
             {etape.r.floutesManquees.length ? <p className="ed-ex-ligne ed-ex-rouge">{pluriel(etape.r.floutesManquees.length, "flou non fabriqué", "flous non fabriqués")} · image nette</p> : null}
             {etape.r.contoursHorsIdml ? <p className="ed-ex-ligne">{pluriel(etape.r.contoursHorsIdml, "contour de texte", "contours de texte")} à refaire dans Affinity</p> : null}
             {etape.r.detouragesHorsIdml ? <p className="ed-ex-ligne">{pluriel(etape.r.detouragesHorsIdml, "détourage", "détourages")} à refaire dans Affinity</p> : null}
+            {etape.r.formesHorsIdml.echelles ? <p className="ed-ex-ligne">{pluriel(etape.r.formesHorsIdml.echelles, "texte étiré", "textes étirés")} à refaire dans Affinity</p> : null}
+            {etape.r.formesHorsIdml.interlignes ? <p className="ed-ex-ligne">{pluriel(etape.r.formesHorsIdml.interlignes, "interligne", "interlignes")} à refaire dans Affinity</p> : null}
+            {etape.r.famillesDesTextes.length ? <p className="ed-ex-ligne">Installer {etape.r.famillesDesTextes.join(" et ")} sur ce Mac</p> : null}
             <ol className="ed-ex-etapes">
               <li>Ouvrir magazine.idml dans Affinity</li>
               <li>Finir, exporter le PDF</li>

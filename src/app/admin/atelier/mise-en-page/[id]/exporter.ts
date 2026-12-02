@@ -23,7 +23,7 @@
  * `exporter` ne lève jamais : il rend un résultat typé.
  */
 
-import { construireIdml, construireIdmlCouverture, contoursHorsIdml, detoureesIdml, detouragesHorsIdml, floutesIdml, photosUtilisees, DETOURAGE_IDML } from "@/lib/mise-en-page/idml";
+import { construireIdml, construireIdmlCouverture, contoursHorsIdml, formesHorsIdml, famillesDesTextes, detoureesIdml, detouragesHorsIdml, floutesIdml, photosUtilisees, DETOURAGE_IDML } from "@/lib/mise-en-page/idml";
 import { jpegFloute, pngDetoure } from "./dessinPhoto";
 import { avecLieuxParDefaut } from "@/lib/mise-en-page/editeur";
 import type { Magazine } from "@/lib/mise-en-page/magazine";
@@ -123,6 +123,10 @@ export type ResultatExport =
       contoursHorsIdml: number;
       /** Détourage, D28 : les photos détourées que l'IDML porte entières (pas encore relu par Affinity ; le PDF les porte détourées). */
       detouragesHorsIdml: number;
+      /** 02/12, D28 : les textes déformés dont l'échelle ou l'interligne ne part pas dans l'IDML (formeTexte.ts ; le PDF les porte). */
+      formesHorsIdml: { echelles: number; interlignes: number };
+      /** 02/12 : les familles choisies pour un texte (hors du style) : à installer comme celles du style. */
+      famillesDesTextes: string[];
     }
   | { ok: false; raison: "annule" | "dossier_invalide" | "erreur"; message: string };
 
@@ -397,6 +401,8 @@ export async function exporter(args: ArgumentsExport): Promise<ResultatExport> {
       floutesManquees,
       contoursHorsIdml: contoursHorsIdml(pret),
       detouragesHorsIdml: detouragesHorsIdml(pret) + detouresManques,
+      formesHorsIdml: formesHorsIdml(pret),
+      famillesDesTextes: famillesDesTextes(pret),
     };
   } catch (e) {
     if (aborted()) return annule();

@@ -22,6 +22,7 @@ import { ROLES_COULEUR } from "./nuancier";
 import { styleValide } from "./style";
 import { PAGES_MAX_SAISIE, PROPOSITIONS_COUVERTURE_MAX, dosSaisiValide, nombresDuGabarit, type Couverture } from "./couverture";
 import { couleurLibreValide, fondValide } from "./couleursLibres";
+import { formeValide, policeTexteValide } from "./formeTexte";
 import { SORTES_FAIT } from "./types";
 
 /* ─────────────────────────── la migration, vue du code ─────────────────────────── */
@@ -140,7 +141,10 @@ function contourValide(v: unknown): boolean {
  * = la couleur choisie pour ce texte, un rôle du nuancier ou `#rrggbb` minuscule (`couleurLibreValide`), rien d'autre ; elle vaut
  * pour les textes de l'intérieur ET de la couverture.
  */
-const CLES_FACULTATIVES_TEXTE: readonly CleFacultative[] = [{ cle: "couleur", valide: couleurLibreValide }, { cle: "contour", valide: contourValide }];
+/* 02/12 : la forme (formeTexte.ts, relue exactement : bornes, pas, jamais neutre) et la police d'un texte (une facette du catalogue fermé) */
+const CLES_FACULTATIVES_TEXTE: readonly CleFacultative[] = [
+  { cle: "couleur", valide: couleurLibreValide }, { cle: "contour", valide: contourValide }, { cle: "forme", valide: formeValide }, { cle: "police", valide: policeTexteValide },
+];
 
 function texteValide(v: unknown): v is TexteCadre {
   if (!estObjet(v) || !clesAdmises(v, ["contenu", "taille", "gras"], CLES_FACULTATIVES_TEXTE)) return false;

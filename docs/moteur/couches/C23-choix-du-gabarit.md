@@ -115,6 +115,9 @@ joue que si son id est dans `ReglagesV2.gout` (sous `niveauGraphique`) ; absente
 Le juge : gpt-5.4, étalonné sur les 20 doubles du DA (15 verdicts sur 20, aucun refus manqué, corrélation du score 0,90) ; critères fiables :
 hiérarchie, blanc, fond, tenue. Seuils de départ : `REGLAGES_BLANC`, `REGLAGES_GOUT` (choixGabarit.ts), `REGLAGES_TEINTE_PROFONDE`.
 
+## 9. La suite : les accords photos ↔ gabarits (CG-22 à CG-27)
+La table d'accords, la pleine page obligatoire, les couleurs et le retour vivent dans la fiche [C25](C25-accords-photos-gabarits.md).
+
 ## Tests
 `scripts/verif-mep-choix-gabarit.ts` et `scripts/verif-mep-reglages-gabarit.ts` (dans `verif-atelier.ts`).
 

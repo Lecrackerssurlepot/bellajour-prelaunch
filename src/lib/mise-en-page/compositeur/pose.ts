@@ -33,6 +33,7 @@ import { gabaritsClasses, noterGabarit, partDansLePli, perteCadre } from "../edi
 import { PENALITE_PLI, POIDS_GRANDE_COUPE, SEUIL_DPI, TAILLE_DEFAUT } from "../editeur/outils";
 import { REGLAGES_POSE, REGLAGES_V2 } from "./reglagesCompositeur";
 import { ImpasseComposition } from "./trame";
+import { MELANGE_NIVEAUX, REGLAGES_ACCORDS, coutEmplacement, coutTable, type TagsAccord, type TypeMagazine } from "./accords";
 import { REGLAGES_BLANC, REGLAGES_CHOIX, REGLAGES_GOUT, aContreSens, blancMort, goutAllume, enMotsSimples, etatVisage, margesConstantes, sujetCache, texteSurZoneCalme, zonePerdueDe } from "./choixGabarit";
 import { empreinteCadre, idRegle } from "../reglagesGabarit";
 import { etiquettesDe } from "../etiquettes";
@@ -95,6 +96,13 @@ export type Trame = {
   /** 01/12 (C23) : LE CHOIX DU GABARIT en liste ordonnée (`choixGabarit.ts`, CG-01 à CG-13), la bibliothèque proposée, le niveau graphique
    *  au plus ; `notes` : la note S-001 de chaque photo (CG-08). Absent = la pose d'avant, à l'identique. */
   choix?: { niveau: 1 | 2 | 3; notes: Record<string, number>; /** 03/12 : les règles de goût allumées (`REGLES_GOUT`) */ gout?: string[] };
+  /** 03/12 (C25) : les ACCORDS photos ↔ gabarits, chacun présent seulement sous son réglage (`ReglagesV2.accords`). `table` (CG-22, CG-23) :
+   *  le type du magazine et les tags de chaque photo ; `couleur` (CG-25, CG-26) : l'accord retenu, ses hexas, le fond clair permis ou non.
+   *  Absent = la pose d'avant, à l'identique. */
+  accords?: {
+    table?: { type: TypeMagazine; tags: Record<string, TagsAccord> };
+    couleur?: { id: string; nom: string; clair: string; profond: string; fondClair: boolean };
+  };
 };
 
 /* Les réglages du poseur (REGLES-POSE.md) vivent dans `reglagesCompositeur.ts` (`REGLAGES_POSE`), mêmes noms, mêmes valeurs. */
@@ -144,7 +152,9 @@ export type VarianteDePlanche = {
   photos: BilanPhoto[]; textes: BilanTexte[]; disposition: Disposition | null; pagesPosees?: { gauche: Disposition; droite: Disposition };
   pagesImprimees: { page: string; part: number }[];
 };
-export type Resultat = { magazine: Magazine; photosTable: Record<string, string>; raisons: Record<string, string>; planches: PosePlanche[]; couvertures: PoseCouverture[]; ecarts: string[] };
+/** CG-26 : le fond de chaque double sous les accords de couleur (présent seulement sous ce réglage). */
+export type FondAccord = { planche: number; cote: "gauche" | "droite" | null; sorte: "aucun" | "clair" | "profond" | "inversé"; raison: string };
+export type Resultat = { magazine: Magazine; photosTable: Record<string, string>; raisons: Record<string, string>; planches: PosePlanche[]; couvertures: PoseCouverture[]; ecarts: string[]; fondsAccord?: FondAccord[] };
 
 /* ─────────────────────────── Outils ─────────────────────────── */
 
@@ -918,6 +928,11 @@ export class Poseur {
       }
     }
     if (this.trame.choix) this.orienter(partie, g, C);
+    /* CG-22 (C25, réglage `accords.table`) : chaque photo veut un emplacement (principale, accompagnement, détail, côté de son regard) */
+    const tb = this.trame.accords?.table;
+    const tagsIci = tb && !partie.force ? partie.photos.map((p) => tb.tags[p.id] ?? {}) : null;
+    const coteDe = (j: number): "gauche" | "droite" | "pli" => (g.croisePli[j] ? "pli" : g.photos[j].x + g.photos[j].l / 2 < 210 ? "gauche" : "droite");
+    if (tagsIci && n > 1) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const c = coutEmplacement(tagsIci[i], g.aireRel[j], coteDe(j)).cout; C[i][j] += c; E[i][j] += c; }
     const perm = n === 1 ? [0] : hongrois(C);
     const parCadre: PhotoRef[] = new Array(n);
     perm.forEach((j, i) => { parCadre[j] = infos[i].ref; });
@@ -997,7 +1012,61 @@ export class Poseur {
         if (rapport < REGLAGES_GOUT.RAPPORT_HIERARCHIE) { extra += REGLAGES_GOUT.PEN_HIERARCHIE; raisons.push(`CG-18 : la photo forte ${partie.photos[b.i].id} n'a que ${rapport.toFixed(1)} fois la surface de la suivante`); }
       }
     }
+    /* CG-22 : la table (les tags de la double préfèrent une forme, un ton, un niveau) ; CG-23 : le type du magazine déplace le mélange */
+    if (tb && tagsIci) {
+      const ct = coutTable(tagsIci, g.t);
+      extra += ct.cout + MELANGE_NIVEAUX[tb.type][etiquettesDe(g.t).niveau];
+      if (ct.lignes.length) raisons.push(`CG-22 : la double préfère une autre forme (${ct.lignes.join(", ")})`);
+      if (n > 1) perm.forEach((j, i) => { const e = coutEmplacement(tagsIci[i], g.aireRel[j], coteDe(j)); if (e.lignes.length) raisons.push(`CG-22 : ${partie.photos[i].id} hors de sa place (${e.lignes.join(", ")})`); });
+    }
     return { perm, note, s1: note + extra, raisons, pagesS1 };
+  }
+
+  /**
+   * CG-26 (C25, réglage `accords.nuancier`) : le FOND de chaque double, dit (posé ou non, et pourquoi). Jamais clair sauf `fondClair` (banc :
+   * le clair perd 10 fois sur 11) ; le profond de l'accord sur la page la MOINS imprimée, seulement si elle a du blanc (`FOND_PART_MAX`) ;
+   * inversé quand cette page porte un texte (le texte passe au clair de l'accord) ; jamais sur une double dense (`FOND_DENSE_MAX`), une
+   * double sur `FOND_RYTHME` au plus, jamais deux de suite (un fond déjà posé par M-07 compte). Ni la page 1, ni la dernière, ni une ouverture.
+   */
+  private fondsDesAccords(planches: Planche[], poses: PosePlanche[]): FondAccord[] {
+    const coul = this.trame.accords!.couleur!;
+    const A = REGLAGES_ACCORDS;
+    const out: FondAccord[] = [];
+    let dernier = -Infinity;
+    const ecrit = (t: { contenu: string }) => !!t.contenu && !!t.contenu.trim() && !/^(Titre|Texte|Légende)$/.test(t.contenu);
+    planches.forEach((pl, i) => {
+      const n = poses[i]?.n ?? i;
+      const dire = (cote: FondAccord["cote"], sorte: FondAccord["sorte"], raison: string) => {
+        out.push({ planche: n, cote, sorte, raison });
+        poses[i]?.ecarts.push(`CG-26 : ${sorte === "aucun" ? "pas de fond" : `fond ${sorte} page ${cote}`} : ${raison}`);
+      };
+      if (i === 0 || i === planches.length - 1) return;
+      const idee = String(poses[i]?.idee ?? "");
+      if (pl.fond?.gauche || pl.fond?.droite) {
+        dernier = i;
+        const cote = pl.fond.gauche ? "gauche" : "droite", v = pl.fond[cote];
+        return dire(cote, v === "aplatClair" || v === coul.clair ? "clair" : "profond", "posé par M-07 (page presque vide : obligatoire, hors rythme)");
+      }
+      if (idee === "ouverture" || idee === "itineraire") return dire(null, "aucun", "page de titre");
+      const nPh = poses[i].parties.flatMap((x) => x.photos).length;
+      if (nPh > A.FOND_DENSE_MAX) return dire(null, "aucun", `double dense (${nPh} photos)`);
+      if (i - dernier < A.FOND_RYTHME) return dire(null, "aucun", i - dernier === 1 ? "la double d'avant a déjà un fond" : `une double sur ${A.FOND_RYTHME} au plus`);
+      const apres = planches[i + 1];
+      if (i + 1 < planches.length - 1 && (apres?.fond?.gauche || apres?.fond?.droite)) return dire(null, "aucun", "la double d'après a déjà un fond");
+      const parts = poses[i].parties.flatMap((x) => x.pages_imprimees ?? []).filter((x) => x.page === "gauche" || x.page === "droite").sort((a, b) => a.part - b.part || (a.page < b.page ? -1 : 1));
+      const c = parts[0];
+      if (!c || c.part >= A.FOND_PART_MAX) return dire(null, "aucun", `pas de blanc (page la moins imprimée à ${c ? Math.round(c.part * 100) : 100} %)`);
+      const cote = c.page as "gauche" | "droite";
+      if (pl.mode === "double" && (pl.double?.textes ?? []).some(ecrit)) return dire(null, "aucun", "le texte de la double est à cheval sur le fond");
+      const d = pl.mode === "pages" ? pl[cote] : null;
+      const textes = (d?.textes ?? []).filter(ecrit);
+      const sorte: FondAccord["sorte"] = coul.fondClair ? "clair" : textes.length ? "inversé" : "profond";
+      pl.fond = { ...(pl.fond ?? {}), [cote]: sorte === "clair" ? coul.clair : coul.profond } as NonNullable<Planche["fond"]>;
+      if (sorte === "inversé") for (const t of textes) t.couleur = coul.clair as typeof t.couleur;
+      dernier = i;
+      dire(cote, sorte, `${coul.nom} (${coul.id}), page imprimée à ${Math.round(c.part * 100)} %`);
+    });
+    return out;
   }
 
   /* ───── la répétition (P-13, P2-01) ───── */
@@ -2329,7 +2398,8 @@ export class Poseur {
         const grande = poses[i].parties.flatMap((x) => x.photos).sort((a, b) => b.cadre.l * b.cadre.h - a.cadre.l * a.cadre.h)[0];
         /* CG-20 (goût) : la teinte PROFONDE de la photo au lieu de la pâle (au banc, la pâle se lit comme du blanc) */
         const profonde = goutAllume(this.trame, "CG-20") && grande ? this.trame.photos[grande.id]?.teinteProfonde ?? null : null;
-        const teinte = profonde ?? (grande ? this.trame.photos[grande.id]?.teinte : null);
+        /* CG-26 : sous les accords de couleur, le fond de M-07 est le PROFOND de l'accord retenu (une seule famille dans le magazine) */
+        const teinte = this.trame.accords?.couleur?.profond ?? profonde ?? (grande ? this.trame.photos[grande.id]?.teinte : null);
         /* CG-17 : une page morte qui porte un texte prend l'aplat clair du nuancier (le texte reste lisible), sinon la teinte de sa photo */
         const avecTexte = mortCg17 && (d?.textes ?? []).some((t) => t.contenu && t.contenu.trim());
         const fondPose = avecTexte ? "aplatClair" : (teinte ?? "aplatClair");
@@ -2337,6 +2407,8 @@ export class Poseur {
         poses[i].ecarts.push(mortCg17 && pi.part >= REGLAGES_POSE.OCCUPATION_MIN ? `CG-17 : page ${cote} en blanc mort (imprimée à ${Math.round(pi.part * 100)} %) : fond ${fondPose}` : `M-07 : page ${cote} imprimée à ${Math.round(pi.part * 100)} %, sans texte : fond ${teinte ?? "aplatClair"}`);
       }
     });
+
+    const fondsAccord = this.trame.accords?.couleur ? this.fondsDesAccords(planches, poses) : null;
 
     /* couvertures : la première VALIDE va dans le magazine, les autres valides dans `couverturesProposees` (C22), toutes sont rendues.
        C22 (30/11) : tant qu'aucune n'est valide, chaque proposition se pose sur la liste de la PREMIÈRE (l'ordre du banc, ou le modèle du
@@ -2430,7 +2502,7 @@ export class Poseur {
     const compte = new Map<string, number>();
     for (const p of planches) for (const d of [p.double, p.gauche, p.droite]) for (const a of d?.photos ?? []) if (a.photoId) compte.set(a.photoId, (compte.get(a.photoId) ?? 0) + 1);
     for (const [id, k] of compte) if (k > 1) ecarts.push(`photo ${id} posée ${k} fois à l'intérieur`);
-    return { magazine, photosTable, raisons, planches: poses, couvertures, ecarts };
+    return { magazine, photosTable, raisons, planches: poses, couvertures, ecarts, ...(fondsAccord ? { fondsAccord } : {}) };
   }
 
   /** Les textes ajoutés SUR une photo, à éclairer (encre ou papier selon la photo dessous) après la pose. */

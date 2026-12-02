@@ -6,7 +6,7 @@
  */
 
 import type { Cible, ContourTexte, Disposition, Magazine, PhotoRef, RefCadre } from "../magazine";
-import type { ActionImage, ModeDoublon, PorteeHabillage, ReglageBord } from "./habillage";
+import type { ActionImage, ModeDoublon, PorteeHabillage, ReglageBord, ReglageFormeTexte } from "./habillage";
 import type { BordDetourage, Detourage } from "../detourage";
 import type { Recadrage } from "../recadrage";
 import type { Cote } from "../geometrie";
@@ -316,6 +316,9 @@ export type GesteModifiant =
   | { type: "doublerPhoto"; ref: RefCadre; mode: ModeDoublon; n?: number; confirme?: boolean }
   /** Habillage : le contour d'un texte (`ref.index` compte les textes), `null` le retire. */
   | { type: "contourTexte"; ref: RefCadre; contour: ContourTexte | null; confirme?: boolean }
+  /** 02/12 : la FORME d'un texte (déformation, disposition, police, contour, plan), en un geste ; `libelle` nomme l'entrée d'historique
+   *  (le nom de la disposition appliquée). formeTexte.ts, habillage.ts. */
+  | { type: "formerTexte"; ref: RefCadre; reglage: ReglageFormeTexte; libelle?: string; confirme?: boolean }
   /** Détourage (01/12 nuit) : poser le masque de la photo du cadre (calculé dans le navigateur), ou la RESTAURER entière (`null`). */
   | { type: "detourer"; ref: RefCadre; detourage: Detourage | null; confirme?: boolean }
   /** Détourage : le bord du masque déjà posé, net ou doux. */
@@ -423,7 +426,7 @@ export type OpPlan =
   /* T-212 : un texte ajouté proprement */
   | "ajouterTexte"
   /* habillage (01/12 soir) */
-  | "habillerPhotos" | "reglerImage" | "doublerPhoto" | "contourTexte"
+  | "habillerPhotos" | "reglerImage" | "doublerPhoto" | "contourTexte" | "formerTexte"
   /* détourage (01/12 nuit) */
   | "detourer" | "bordDetourage" | "texteDerriere";
 

@@ -38,7 +38,7 @@ const json = (x: unknown) => JSON.stringify(x);
 const pres = (a: number, b: number, e = 1e-6) => Math.abs(a - b) <= e;
 
 /** Relevées le 01/12 sur 94618b1f (le code d'AVANT l'habillage), par `empreintes-habillage.ts` lancé sur une copie de ce commit. */
-const EMPREINTES_AVANT: Record<string, string> = {
+export const EMPREINTES_AVANT: Record<string, string> = {
   valide0: "101000", idml0: "302d6cc0d61dc320", plan0: "c7b5a96549598f3d", decoupes0: "67aa44f5d518d3b3", pdf0: "6f24163ba36f5303",
   valide1: "101000", idml1: "ba8bf7df33b8b819", plan1: "2ed7a473b710d3fc", decoupes1: "67aa44f5d518d3b3", pdf1: "a7bc37dc206ab4a6",
   valide2: "101000", idml2: "bcc347183b58dc4b", plan2: "9e95b907656585aa", decoupes2: "67aa44f5d518d3b3", pdf2: "e2dad66842bd7cbd",

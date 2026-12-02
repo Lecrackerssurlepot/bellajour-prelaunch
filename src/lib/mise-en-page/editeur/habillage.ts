@@ -22,6 +22,7 @@ import { bordDe, detourage as detourageDe, detourageValide, lireMasque, masqueAc
 import { CIBLES, affectation, borner, cadresPhotoDe, dispositionOuNull, egal, estCouverture, indexPlanche, plancheDe } from "./outils";
 import type { Issue } from "./types";
 import { COTE_MIN } from "./libre";
+import { facetteDe, normaliserForme, type FormeDuTexte, type PoliceTexte } from "../formeTexte";
 
 /**
  * Les pas et les bornes de l'habillage, À CONFIRMER par Mathias (aucun n'a été mesuré sur un tirage) : ce sont des valeurs de départ, nommées
@@ -287,6 +288,107 @@ export function contourTexte(m: Magazine, ref: RefCadre, contour: ContourTexte |
   const textes = d.textes.slice();
   textes[ref.index] = n;
   return issue(reposer(m, ref.plancheId, ref.cible, { ...d, textes }), null);
+}
+
+/* ─────────────────────────── la forme d'un texte (02/12) ─────────────────────────── */
+
+/** Le plan d'un texte par rapport aux photos qu'il recoupe : derrière (au moins une photo le couvre), devant, ou null (il n'en recoupe aucune). */
+export type PlanTexte = "devant" | "derriere";
+
+/**
+ * Ce qu'un geste change à un texte (formeTexte.ts) : une clé ABSENTE ne change pas ; `null` retire. `plan` passe le texte sous la plus basse
+ * des photos qu'il recoupe (`derriere`) ou au-dessus de la plus haute (`devant`), par l'ordre des calques, sans changer l'ordre des textes.
+ */
+export type ReglageFormeTexte = { forme?: FormeDuTexte | null; police?: PoliceTexte | null; contour?: ContourTexte | null; plan?: PlanTexte };
+
+/** L'index, dans TOUS les cadres, du cadre texte n° k. */
+function indexTexteComplet(cadres: readonly Cadre[], k: number): number {
+  let n = -1;
+  for (let i = 0; i < cadres.length; i++) if (cadres[i].role !== "photo" && ++n === k) return i;
+  return -1;
+}
+
+/** Le plan d'un texte (`ref.index` compte les textes) : derrière si une photo qu'il recoupe est au-dessus de lui, devant sinon, null s'il n'en recoupe aucune. */
+export function planDuTexte(m: Magazine, ref: RefCadre): PlanTexte | null {
+  if (!ref || estCouverture(ref)) return null;
+  const d = dispositionOuNull(m, ref);
+  const cadres = d ? cadresPropres(d, ref.cible) : null;
+  if (!cadres) return null;
+  const t = indexTexteComplet(cadres, ref.index);
+  if (t < 0) return null;
+  const sur = cadres.map((c, i) => (c.role === "photo" && recouvrement(c, cadres[t]) > 0 ? i : -1)).filter((i) => i >= 0);
+  if (!sur.length) return null;
+  return sur.some((i) => i > t) ? "derriere" : "devant";
+}
+
+/** La nouvelle place (dans tous les cadres) du texte n° `t` pour ce plan, ou -1 (rien à faire, ou l'ordre des textes changerait). */
+function placePourPlan(cadres: readonly Cadre[], t: number, plan: PlanTexte): number {
+  const sur = cadres.map((c, i) => (c.role === "photo" && recouvrement(c, cadres[t]) > 0 ? i : -1)).filter((i) => i >= 0);
+  if (!sur.length) return -1;
+  /* « derrière » : juste sous la plus basse des photos recoupées ; « devant » : juste sur la plus haute. Déjà à sa place : rien. */
+  const v = plan === "derriere" ? Math.min(...sur) : Math.max(...sur);
+  if (plan === "derriere" ? v > t : v < t) return -1;
+  /* les cadres traversés doivent tous être des photos : l'ordre des textes (donc leurs numéros) ne change jamais */
+  const [a, b] = plan === "derriere" ? [v, t - 1] : [t + 1, v];
+  for (let i = a; i <= b; i++) if (cadres[i].role !== "photo") return -1;
+  return v;
+}
+
+/**
+ * LA FORME D'UN TEXTE en un geste (une entrée d'historique) : forme, police, contour et plan, ensemble (une DISPOSITION les pose d'un coup,
+ * « revenir » les remet d'un coup). Tout est borné et normalisé par formeTexte.ts ; une police hors catalogue, une forme ou un contour
+ * illisible : rien. Refus : couverture, texte introuvable, rien ne change. Le contenu du texte n'est jamais touché.
+ */
+export function formerTexte(m: Magazine, ref: RefCadre, r: ReglageFormeTexte): Issue {
+  if (!ref || estCouverture(ref) || !r || typeof r !== "object") return issue(m, "rien");
+  const d = dispositionOuNull(m, ref);
+  const t = d?.textes[ref.index];
+  if (!d || !t) return issue(m, "rien");
+  let n: TexteCadre = t;
+  if ("forme" in r) {
+    const f = r.forme ? normaliserForme(r.forme) : null;
+    const { forme: _f, ...sans } = n;
+    void _f;
+    n = f ? { ...sans, forme: f } : sans;
+  }
+  if ("police" in r) {
+    const { police: _p, ...sans } = n;
+    void _p;
+    if (r.police && !facetteDe(r.police)) return issue(m, "rien");
+    n = r.police ? { ...sans, police: { id: r.police.id, graisse: r.police.graisse } } : sans;
+  }
+  if ("contour" in r) {
+    const { contour: _c, ...sans } = n;
+    void _c;
+    if (r.contour) {
+      const mm = Number.isFinite(r.contour.mm) ? Math.round(r.contour.mm * 100) / 100 : 0;
+      if (!(mm > 0) || !couleurLibreValide(r.contour.couleur)) return issue(m, "rien");
+      n = { ...sans, contour: { mm: Math.min(mm, CONTOUR_TEXTE_MAX_MM), couleur: r.contour.couleur, ...(r.contour.reserve ? { reserve: true as const } : {}) } };
+    } else n = sans;
+  }
+  let d2: Disposition = d;
+  if (!egal(n, t)) {
+    const textes = d.textes.slice();
+    textes[ref.index] = n;
+    d2 = { ...d, textes };
+  }
+  if (r.plan === "devant" || r.plan === "derriere") {
+    const cadres = cadresPropres(d2, ref.cible);
+    const k = cadres ? indexTexteComplet(cadres, ref.index) : -1;
+    const v = cadres && k >= 0 ? placePourPlan(cadres, k, r.plan) : -1;
+    if (cadres && v >= 0) {
+      let iP = 0, iT = 0;
+      const lignes = cadres.map((c) => (c.role === "photo" ? { c: { ...c }, p: d2.photos[iP++] } : { c: { ...c }, t: d2.textes[iT++] }));
+      const [x] = lignes.splice(k, 1);
+      lignes.splice(v, 0, x);
+      d2 = {
+        ...d2, cadres: lignes.map((l) => l.c),
+        photos: lignes.flatMap((l) => ("p" in l && l.p ? [l.p] : [])), textes: lignes.flatMap((l) => ("t" in l && l.t ? [l.t] : [])),
+      };
+    }
+  }
+  if (d2 === d) return issue(m, "rien");
+  return issue(reposer(m, ref.plancheId, ref.cible, d2), null);
 }
 
 /** La page ou la double du cadre est-elle une page seule (première, dernière) ? (l'écran règle alors « fond » sur la page) */

@@ -50,6 +50,8 @@ export type CtxDensite = {
   paireMinute?: boolean;
   /** 01/12 (DA-19, réglage `motifs`) : deux photos du même motif, le même jour, ne sont jamais coupées entre deux doubles. */
   motifs?: boolean;
+  /** 03/12 (CG-24, réglage `accords.pleinEcran`) : les photos qui DOIVENT aller en pleine page ; une recette qui ne le leur donne pas coûte. */
+  pleinEcran?: ReadonlySet<string>;
 };
 
 export type Voulu = { cible: number; min: number; max: number; regles: string[]; belle: Ph | null; serie: boolean; personnes: boolean; moment: number };

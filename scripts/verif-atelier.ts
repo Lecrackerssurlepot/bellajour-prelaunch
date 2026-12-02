@@ -510,11 +510,14 @@ import { verifierMepReleve } from "./verif-mep-releve";
 import { verifierMepAnalyseV2 } from "./verif-mep-analyse-v2";
 import { verifierMepRevueDa } from "./verif-mep-revue-da";
 import { verifierMepChoixGabarit } from "./verif-mep-choix-gabarit";
+/* 03/12 (C25) : les accords photos ↔ gabarits (table, pleine page, couleurs, retour), éteints par défaut */
+import { verifierMepAccords } from "./verif-mep-accords";
 import { verifierMepReglagesGabarit } from "./verif-mep-reglages-gabarit";
 import { verifierMepApercu } from "./verif-mep-apercu";
 /* 01/12 soir : l'habillage (bord, image tournée, flou, doublon voulu, pleine double, contour de texte), écran = PDF = IDML */
 import { verifierMepHabillage } from "./verif-mep-habillage";
 import { verifierMepDetourage } from "./verif-mep-detourage";
+import { verifierMepFormeTexte } from "./verif-mep-forme-texte";
 /* 18/11 (T-216, M-11) : le registre des règles du tunnel (forme, retours de Mathias, contrôles, M-01, version, docs générées). */
 import { verifierMepRegles } from "./verif-mep-regles";
 import { verifierMepSocle } from "./verif-mep-socle";
@@ -7561,7 +7564,7 @@ verifierMepGeneres(ok, titre);
 verifierNoelCartes(ok, titre);
 verifierNoelExemplaires(ok, titre);
 
-void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierMepRevueDa(ok, titre)).then(() => verifierMepChoixGabarit(ok, titre)).then(() => verifierMepReglagesGabarit(ok, titre)).then(() => verifierMepApercu(ok, titre)).then(() => verifierMepHabillage(ok, titre)).then(() => verifierMepDetourage(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(() => {
+void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierMepRevueDa(ok, titre)).then(() => verifierMepChoixGabarit(ok, titre)).then(() => verifierMepAccords(ok, titre)).then(() => verifierMepReglagesGabarit(ok, titre)).then(() => verifierMepApercu(ok, titre)).then(() => verifierMepHabillage(ok, titre)).then(() => verifierMepDetourage(ok, titre)).then(() => verifierMepFormeTexte(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

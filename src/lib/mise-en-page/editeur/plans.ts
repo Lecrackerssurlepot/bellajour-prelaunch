@@ -22,7 +22,7 @@ import { appliquerPremierJet } from "./premierJet";
 import { colorerFond, colorerTexte, colorerTextes, libelleFond, libelleTexte } from "./couleurs";
 import { propositionRafale, rafaleDe } from "./lectureIA";
 import { ajouterTexte, type LecturePourTexte } from "./texteAjoute";
-import { bordDuDetourage, cadreLie, cibleDetourage, contourTexte, detourer, doublerPhoto, estFenetre, habillerPhotos, reglerImage, texteDerriereSujet, texteEtSujet } from "./habillage";
+import { bordDuDetourage, cadreLie, cibleDetourage, contourTexte, detourer, formerTexte, doublerPhoto, estFenetre, habillerPhotos, reglerImage, texteDerriereSujet, texteEtSujet } from "./habillage";
 import { TRAMES, TRAME_DEFAUT } from "./grilleMiseEnPage";
 import { ID_COUVERTURE } from "../couverture";
 import type { ArgsPlan, CibleDepot, EtatEditeur, GesteModifiant, OpPlan, Plan, RefCadre, Refus, SourceGlisser } from "./types";
@@ -410,6 +410,9 @@ function planifierBrut(e: EtatEditeur, g: GesteModifiant): Plan | null {
       const sens = texteEtSujet(m, g.ref);
       return { op: "texteDerriere", libelle: sens === "devant" ? "Texte devant le sujet" : "Texte derrière le sujet", plancheId: g.ref.plancheId, issue: texteDerriereSujet(m, g.ref, cat), args: { ref: g.ref } };
     }
+    case "formerTexte":
+      if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
+      return { op: "formerTexte", libelle: typeof g.libelle === "string" && g.libelle ? g.libelle.slice(0, 60) : "Forme du texte", plancheId: g.ref.plancheId, issue: formerTexte(m, g.ref, g.reglage), args: { ref: g.ref } };
     case "contourTexte":
       if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
       return { op: "contourTexte", libelle: g.contour ? (g.contour.reserve ? "Texte en réserve" : "Contour du texte") : "Sans contour", plancheId: g.ref.plancheId, issue: contourTexte(m, g.ref, g.contour), args: { ref: g.ref } };

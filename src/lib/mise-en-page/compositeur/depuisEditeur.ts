@@ -138,6 +138,10 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
           ...(ia.couverture_classee ? { rangCouverture: ia.couverture_classee.rang } : {}),
           /* v6 (01/12, DA-19) : le motif ; absent reste absent */
           ...(ia.motif ? { motif: ia.motif } : {}),
+          /* 03/12 (C25) : trois tags que le compositeur ne lisait pas, lus seulement sous `accords` ; absents restent absents */
+          ...(typeof ia.texte === "boolean" ? { texteLisible: ia.texte } : {}),
+          ...(ia.candidate && ia.candidate !== "aucune" ? { candidate: ia.candidate } : {}),
+          ...(ia.visages ? { selfie: ia.visages.selfie } : {}),
         } : null,
         empreinte: m?.dhash ?? null, chaleur: m?.chaleur ?? null,
         ...(ia?.regard?.recadrage ? { recadrageConseil: ia.regard.recadrage } : {}),
