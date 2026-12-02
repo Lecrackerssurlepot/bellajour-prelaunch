@@ -20,6 +20,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { recapCarteM4 } from "../src/lib/atelier/carteCadeau";
 import { parametresPour, type CodeMail, type NumeroPourMail } from "@/lib/atelier/mails";
 
 const CODES: Array<{ code: CodeMail; env: string }> = [
@@ -99,7 +100,12 @@ async function main() {
     for (const m of source.matchAll(/\{\{\s*params\.([A-Z_]+)\s*\}\}/g)) attendues.add(m[1]);
 
     /* Ce que le CODE envoie. */
-    const envoyees = new Set(Object.keys(parametresPour(code, DOSSIER)));
+    /* M4 reçoit en plus le récapitulatif de la carte cadeau quand une carte ou un
+       crédit a servi (paiement.ts) ; ses lignes sont toutes sous `{% if %}`. */
+    const envoyees = new Set([
+      ...Object.keys(parametresPour(code, DOSSIER)),
+      ...(code === "M4" ? Object.keys(recapCarteM4(null)) : []),
+    ]);
 
     const manquantes = [...attendues].filter((v) => !envoyees.has(v));
     const inutiles = [...envoyees].filter((v) => !attendues.has(v));
