@@ -31,7 +31,7 @@ aplat d'une double style ne couvre une page entière, et hors doubles style aucu
 - La couverture : ses gabarits (`CV-…`) gardent leurs propres aplats, aucun style n'y est porté.
 - Les styles à filets, cercles ou formes (traits fins, quadrillage, pois, arche, filet autour de la photo) attendent un essai Affinity ;
   le titre répété et la lettre géante attendent un texte lié ; la bichromie est un traitement d'image.
-- Aucun essai Affinity propre à ces neuf doubles n'a été fait : elles n'emploient que des objets déjà éprouvés, mais leur rendu réel
+- Aucun essai Affinity propre à ces doubles n'a été fait : elles n'emploient que des objets déjà éprouvés, mais leur rendu réel
   n'a été vu que par un dessin du plan d'export (`design-explorations/couleurs-2026-12-02/planches/doubles-style-editeur.jpg`).
 
 ## Les tests
@@ -40,3 +40,4 @@ les signatures (rien d'avant ne bouge), R179 compte 78 dessinés proposés et 69
 
 ## Historique
 - 02/12 : créée. Bloc décalé : l'accent puis le clair essayés et écartés au rendu, le profond retenu.
+- 02/12 (soir), demande de Mathias « rajoute les formes aussi » : six doubles de plus, ST-10 Traits fins, ST-11 Filet cadre, ST-12 Double filet, ST-13 Filet sur fond clair (sa couverture « Côte d'Azur », S21), ST-14 Gélule, ST-15 Médaillon. Aucun objet nouveau à l'export : un filet est un RECTANGLE de 1,2 mm (0,5 pour le second contour), un cadre quatre filets, la gélule et le médaillon des cadres photo dont le `rayon` vaut la moitié du petit côté (rectangle arrondi, FIDÈLE à l'essai du 29/10 ; un rayon aussi grand n'a pas été essayé en propre dans Affinity). Restent hors d'atteinte sans essai : pois (cercles en aplat), diagonales, arche à deux coins. R179 : 84 dessinés proposés, 70 types.

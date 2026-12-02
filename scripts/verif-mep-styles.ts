@@ -1,6 +1,6 @@
 /**
  * Le harnais des DOUBLES STYLE (02/12, styles.ts), appelé par verif-atelier.ts.
- *   1. le catalogue : neuf doubles aux ids stables ST-01 à ST-09, d'origine « style », relues par `templateParId`, à la suite des dessinés ;
+ *   1. le catalogue : quinze doubles aux ids stables ST-01 à ST-15, d'origine « style », relues par `templateParId`, à la suite des dessinés ;
  *   2. la couleur : rien que des RÔLES du nuancier (aucun alias, aucune teinte), et jamais un aplat qui tient lieu de fond de page
  *      (T-209 : un fond uni se pose par `Template.fond`, en couleur libre) ; l'inversion (un texte sur le profond prend le clair) ;
  *   3. la géométrie : décors dans la boîte du fond perdu, textes à 10 mm du bord rogné et du pli (R185) ;
@@ -23,10 +23,10 @@ export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => voi
   titre("— mise en page, doubles style (02/12) : demi-page, bandeau, damier, rayures… des fonds qui ne sont pas que des aplats —");
   const ids = TEMPLATES_STYLES.map((t) => t.id);
 
-  ok(`styles : ${ids.length} doubles aux ids stables ST-01 à ST-09, uniques, d'origine « style », relues par templateParId, à la suite des autres dessinés`,
-    ids.length === 9 && ids.every((id, i) => id === `ST-${String(i + 1).padStart(2, "0")}`) && new Set(ids).size === 9
+  ok(`styles : ${ids.length} doubles aux ids stables ST-01 à ST-15, uniques, d'origine « style », relues par templateParId, à la suite des autres dessinés`,
+    ids.length === 15 && ids.every((id, i) => id === `ST-${String(i + 1).padStart(2, "0")}`) && new Set(ids).size === 15
       && TEMPLATES_STYLES.every((t) => t.portee === "double" && t.origine === "style" && t.attribut === "original" && templateParId(t.id) === t)
-      && TEMPLATES_DESSINES.slice(-9).every((t, i) => t === TEMPLATES_STYLES[i]));
+      && TEMPLATES_DESSINES.slice(-15).every((t, i) => t === TEMPLATES_STYLES[i]));
   ok("styles : le compte des photos et la signature sont ceux des cadres ; une à deux photos, un titre dans chacune",
     TEMPLATES_STYLES.every((t) => t.nbPhotos === t.cadres.filter((c) => c.role === "photo").length && t.nbPhotos >= 1 && t.nbPhotos <= 2 && t.cadres.some((c) => c.role === "titre")));
 
@@ -43,6 +43,12 @@ export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => voi
     JSON.stringify(fondPropose(demi, "double")) === JSON.stringify({ gauche: "aplatSourd", droite: "aplatClair" })
       && JSON.stringify(fondPropose(demi, "double", true)) === JSON.stringify({ gauche: "aplatClair", droite: "aplatSourd" })
       && demi.cadres.filter((c) => c.role !== "photo").every((c) => (c.x + c.l <= PAGE_L ? c.couleur === "aplatClair" : c.couleur === "aplatSourd")));
+
+  ok("styles, les FORMES (02/12) : un filet est un rectangle de 1,2 mm au plus épais, un cadre en a quatre ; la gélule et le médaillon sont des photos aux coins arrondis (rayon = la moitié du petit côté)",
+    ["ST-10", "ST-11", "ST-12", "ST-13"].every((id) => (templateParId(id)!.decor ?? []).every((a) => Math.min(a.l, a.h) <= 1.2 + 1e-9))
+      && templateParId("ST-11")!.decor!.length === 4 && templateParId("ST-12")!.decor!.length === 8
+      && ["ST-14", "ST-15"].every((id) => { const c = templateParId(id)!.cadres[0]; return c.role === "photo" && c.rayon === Math.min(c.l, c.h) / 2; })
+      && TEMPLATES_STYLES.slice(0, 9).every((t) => t.cadres.every((c) => c.rayon === undefined)));
 
   const FP = FOND_PERDU;
   ok("styles : chaque décor tient dans la boîte du fond perdu, sans rectangle vide ; les motifs ont de 1 à 8 rectangles",

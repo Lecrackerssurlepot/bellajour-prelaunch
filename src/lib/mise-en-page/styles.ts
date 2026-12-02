@@ -2,7 +2,7 @@
  * Les doubles STYLE (02/12) : des fonds qui ne sont pas (que) des aplats unis. Demi-page, bandeau, bloc décalé, damier, rayures,
  * marinière, ruban, affiche : chacun n'est fait que de RECTANGLES et de textes, ce que l'export sait déjà rendre (D28 : aplats et
  * fonds de page relus fidèlement par Affinity). Recherche d'origine et planche : `design-explorations/couleurs-2026-12-02/`
- * (`STYLES-HORS-APLATS.md`, styles S02, S04, S05, S08 à S10, S18, S20). Fiche : `docs/moteur/couches/C24-doubles-style.md`.
+ * (`STYLES-HORS-APLATS.md`, styles S02, S04, S05, S08 à S10, S18, S20 ; le 02/12 au soir, les FORMES : S03, S06, S07, S16, S21 et le médaillon). Fiche : `docs/moteur/couches/C24-doubles-style.md`.
  *
  * Un style ne connaît que des RÔLES du nuancier (jamais une teinte) : appliqué sous un accord du catalogue (accords.ts), l'aplat clair
  * est le CLAIR de l'accord et l'aplat sourd son PROFOND ; il change donc de couleurs avec lui, et un texte posé sur l'un prend la couleur
@@ -53,6 +53,19 @@ const RAYURES: Aplat[] = [0, 1, 2, 3, 4, 5, 6].map((i) => aplat(rect(i === 0 ? -
 
 /* ─── ST-07 · la marinière : cinq bandes de 9 mm tous les 22 mm sous la photo, sur toute la double ─── */
 const MARINIERE: Aplat[] = [0, 1, 2, 3, 4].map((i) => aplat(rect(-FP, 186 + i * 22, TOUTE_L, 9), "aplatSourd"));
+
+/* ─── Les FORMES (02/12 au soir) : un FILET est un rectangle très fin, un CADRE quatre filets ; une photo ronde ou en gélule est un cadre
+   photo aux coins arrondis (`rayon`, D28 : rectangle arrondi fidèle). Rien de neuf pour l'export. ─── */
+const FILET = 1.2, FILET_FIN = 0.5;
+/** Quatre filets d'épaisseur `e` qui dessinent le contour de `r` (vers l'intérieur). */
+const cadreFilet = (r: Rect, e: number, teinte: Teinte): Aplat[] => [
+  aplat(rect(r.x, r.y, r.l, e), teinte), aplat(rect(r.x, r.y + r.h - e, r.l, e), teinte),
+  aplat(rect(r.x, r.y + e, e, r.h - 2 * e), teinte), aplat(rect(r.x + r.l - e, r.y + e, e, r.h - 2 * e), teinte),
+];
+const autour = (r: Rect, ecart: number): Rect => rect(r.x - ecart, r.y - ecart, r.l + 2 * ecart, r.h + 2 * ecart);
+/* ST-10 · les traits fins : six filets de 1,2 mm tous les 12 mm au pied de la page gauche */
+const TRAITS: Aplat[] = [0, 1, 2, 3, 4, 5].map((i) => aplat(rect(20, 204 + i * 12, 170, FILET), "accent"));
+const PHOTO_FILETS: Rect = rect(245, 50, 140, 196), PHOTO_AZUR: Rect = rect(240, 42, 150, 200);
 
 export const TEMPLATES_STYLES: readonly Template[] = [
   /* La demi-page : le profond à gauche, le clair à droite, la photo à cheval sur les deux ; chaque texte dans la couleur d'en face. */
@@ -117,4 +130,46 @@ export const TEMPLATES_STYLES: readonly Template[] = [
     titre(rect(15, 244, 185, 36), 38, SUR_PROFOND),
     texte(rect(230, 248, 175, 30), 10, SUR_PROFOND),
   ], { fond: { gauche: "aplatSourd", droite: "aplatSourd" } }),
+
+  /* Les traits fins : le titre et le texte en haut de la page gauche, six filets d'accent à son pied, la photo en pleine page en face. */
+  st("ST-10", "Traits fins", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 150, 70), 11),
+  ], { decor: TRAITS }),
+
+  /* Le filet cadre : un contour fin du profond à 12 mm des bords de la page gauche, le titre et le texte dedans ; une pleine page en face. */
+  st("ST-11", "Filet cadre", [
+    photo(PLEINE_D),
+    titre(rect(30, 100, 150, 40), 38, SUR_CLAIR),
+    texte(rect(30, 156, 150, 60), 11),
+  ], { decor: cadreFilet(rect(12, 12, 186, 273), FILET, "aplatSourd") }),
+
+  /* Le double filet : deux contours autour de la photo, un franc et un fin ; le titre et le texte sur la page d'en face. */
+  st("ST-12", "Double filet", [
+    photo(PHOTO_FILETS),
+    titre(rect(20, 100, 170, 40), 38, SUR_CLAIR),
+    texte(rect(20, 156, 150, 60), 11),
+  ], { decor: [...cadreFilet(autour(PHOTO_FILETS, 6), FILET, "aplatSourd"), ...cadreFilet(autour(PHOTO_FILETS, 10), FILET_FIN, "aplatSourd")] }),
+
+  /* Le filet autour de la photo, sur fond clair : la couverture « Côte d'Azur » de Mathias (BJ-A09, filet mesuré ≈ 1,2 mm), en double. */
+  st("ST-13", "Filet sur fond clair", [
+    photo(PHOTO_AZUR),
+    titre(rect(20, 100, 170, 44), 40, SUR_CLAIR),
+    texte(rect(20, 166, 150, 60), 11, SUR_CLAIR),
+  ], { fond: { gauche: "aplatClair", droite: "aplatClair" }, decor: [...cadreFilet(autour(PHOTO_AZUR, 5), FILET, "aplatSourd"), aplat(rect(20, 152, 40, FILET), "aplatSourd")] }),
+
+  /* La gélule : une photo aux bouts ronds sur le profond, le titre sur le clair en face. */
+  st("ST-14", "Gélule", [
+    photo(rect(250, 34, 130, 229), { rayon: 65 }),
+    titre(rect(20, 100, 170, 40), 38, SUR_CLAIR),
+    texte(rect(20, 156, 150, 60), 11, SUR_CLAIR),
+  ], { fond: { gauche: "aplatClair", droite: "aplatSourd" } }),
+
+  /* Le médaillon : une photo ronde sur le profond, son titre dessous en clair ; une pleine page en face. */
+  st("ST-15", "Médaillon", [
+    photo(rect(35, 40, 140, 140), { rayon: 70 }), photo(PLEINE_D),
+    titre(rect(20, 200, 170, 34), 34, SUR_PROFOND),
+    texte(rect(35, 244, 140, 30), 10, SUR_PROFOND),
+  ], { fond: { gauche: "aplatSourd" } }),
 ];

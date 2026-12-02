@@ -126,7 +126,9 @@ function verifierComptes(ok: Rapporter): void {
      (SG-06 « Le nom en grand » celle d'E-D3a et E-D4a, SG-08 « Les mots sur l'aplat » celle d'E-D3b) : la clé ignore textes géants et fond. */
   ok(`R179 : les ${proposes.length} gabarits dessinés proposés font ${nbDessines} types (se partagent une disposition : DP-02 et E-D14c ; E-D3a, E-D4a et SG-06 ; E-D3b et SG-08 ; chacun reste une tête)`,
     /* 02/12 : les neuf doubles style (ST-01 à ST-09) s'ajoutent aux 69 ; cinq rejoignent une disposition existante (la clé ignore aplats et fond) */
-    nbDessines === 69 && proposes.length === 78);
+    /* 02/12 au soir : six doubles à FORMES (ST-10 à ST-15) ; une seule disposition nouvelle (photo à droite, titre à gauche), les autres
+       rejoignent celles du damier et des rayures : filets et coins arrondis ne font pas un type. */
+    nbDessines === 70 && proposes.length === 84);
   ok(`R179 : les ${generes.length} découpes de page générées font ${nbGeneres} types (1 photo : ${parNombre[0]}, 2 : ${parNombre[1]}, 3 : ${parNombre[2]}, 4 : ${parNombre[3]}, 5 : ${parNombre[4]}, 6 : ${parNombre[5]}) ; une photo encadrée de toute taille est UN type`,
     nbGeneres === 81 && parNombre.join() === [1, 12, 20, 16, 8, 24].join());
 }
