@@ -685,7 +685,11 @@ export default function AccueilMotion({ photos }: Props) {
           const h = livre.offsetHeight
           if (!ouv || !texte || !scene || !h) return { s: 1.28, y: innerHeight * 0.15 }
           const haut = texte.offsetTop + texte.offsetHeight + ESPACE_BOUTONS
-          const bas = ouv.offsetHeight - MARGE_BAS
+          /* Le bandeau de Noël est DANS le flux, au-dessus de l'ouverture : il la pousse vers le bas
+             de sa hauteur (36 px mesurés en production le 02/12), et le bas de l'ouverture sort
+             d'autant de l'écran au chargement. */
+          const bandeau = parseFloat(getComputedStyle(ouv).getPropertyValue('--nl-bh')) || 0
+          const bas = ouv.offsetHeight - bandeau - MARGE_BAS
           const s = Math.max(0.6, Math.min(1.28, (bas - haut) / h))
           /* Le centre de la scène est son offsetTop (translate -50 %) : on centre la couverture
              dans la place libre. */
