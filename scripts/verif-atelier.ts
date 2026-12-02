@@ -7682,12 +7682,52 @@ verifierMepLot0();
     lecteursBruts.length === 0);
 }
 
+/* 02/12 — les dossiers d'essai : un envoi COUPÉ en local (ATELIER_MAILS_COUPES) ne doit plus jamais
+   devenir un vrai mail envoyé par la production le lendemain (base commune). Incident du 01/12 : M3. */
+const verifierDossiersEssai = async () => {
+  titre("Dossiers d'essai : un test local ne fait plus partir de vrai mail");
+  const { sendBrevoEmailDetail } = await import("@/lib/brevo");
+  const Es = await import("@/lib/atelier/essai");
+  const { baseEnMemoire } = await import("./fausseBase");
+  const avant = process.env.ATELIER_MAILS_COUPES;
+  process.env.ATELIER_MAILS_COUPES = "1";
+  const r = await sendBrevoEmailDetail({ label: "TEST", templateId: 1, email: "personne@example.com", apiKey: "cle-fictive", params: {} });
+  if (avant === undefined) delete process.env.ATELIER_MAILS_COUPES; else process.env.ATELIER_MAILS_COUPES = avant;
+  {
+    const { originDeConfiance } = await import("@/lib/origine");
+    const avantV = process.env.VERCEL;
+    delete process.env.VERCEL;
+    const local = originDeConfiance("http://localhost:3960");
+    process.env.VERCEL = "1";
+    const surVercel = originDeConfiance("http://localhost:3960");
+    if (avantV === undefined) delete process.env.VERCEL; else process.env.VERCEL = avantV;
+    ok("essai : après un paiement en local, Stripe revient sur la machine locale ; sur Vercel, jamais vers localhost",
+      local === "http://localhost:3960" && surVercel !== "http://localhost:3960" && originDeConfiance("https://pirate.example") !== "https://pirate.example");
+  }
+  ok("essai : un envoi coupé le DIT (coupe: true), sans réseau, et ne se croit pas parti", r.ok === false && r.coupe === true && r.messageId === null);
+  const base = baseEnMemoire({ evenements: [
+    { id: "e1", numero_id: "11111111-1111-4111-8111-111111111111", type: Es.EVT_DOSSIER_ESSAI, payload: {} },
+    { id: "e2", numero_id: "22222222-2222-4222-8222-222222222222", type: "mail_echec", payload: {} },
+  ] });
+  const ids = await Es.lireIdsEssai(base.client as unknown as Parameters<typeof Es.lireIdsEssai>[0]);
+  ok("essai : lireIdsEssai rend les seuls dossiers marqués", ids.size === 1 && ids.has("11111111-1111-4111-8111-111111111111"));
+  const sans = (f: string) => readFileSync(resolve(process.cwd(), f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  const m = sans("src/lib/atelier/mails.ts");
+  const iCoupe = m.indexOf("if (envoi.coupe)"), iEssai = m.indexOf("EVT_DOSSIER_ESSAI", iCoupe), iEchec = m.indexOf('"mail_echec"', iCoupe);
+  ok("essai : mails.ts marque le dossier d'essai AVANT (et à la place de) mail_echec quand l'envoi est coupé",
+    iCoupe > 0 && iEssai > iCoupe && iEchec > iEssai && /if \(envoi\.coupe\) \{[\s\S]*?return \{ statut: "echec" \};\s*\}/.test(m));
+  ok("essai : la relève de production saute les dossiers d'essai",
+    /lireIdsEssai\(supabase\)/.test(sans("src/app/api/atelier/mails/relever/route.ts")) && /!essais\.has\(d\.id\)/.test(sans("src/app/api/atelier/mails/relever/route.ts")));
+  ok("essai : l'effacement des abandons les referme sans préavis, comme un archivé",
+    /lireIdsEssai\(supabase\)/.test(sans("src/lib/atelier/retentionAbandons.ts")) && /archives\.has\(d\.id\) \|\| essai/.test(sans("src/lib/atelier/retentionAbandons.ts")));
+};
+
 verifierMepEditeur(ok, titre);
 verifierMepGeneres(ok, titre);
 verifierNoelCartes(ok, titre);
 verifierNoelExemplaires(ok, titre);
 
-void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(() => {
+void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(verifierDossiersEssai).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

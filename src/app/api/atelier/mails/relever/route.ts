@@ -76,6 +76,7 @@ import {
 import { meriteUnRegardDeRetention, type Jalons } from "@/lib/atelier/retention";
 import { logEvenement } from "@/lib/atelier/evenements";
 import { lireIdsArchives } from "@/lib/atelier/archivage";
+import { lireIdsEssai } from "@/lib/atelier/essai";
 import { memeSecret } from "@/lib/atelier/secret";
 
 export const runtime = "nodejs";
@@ -218,7 +219,11 @@ async function relever(request: Request) {
        auto-validation. Filtré en mémoire, pour ne pas toucher au select et à
        son repli. */
     const archives = await lireIdsArchives(supabase);
-    const lignes = (dossiers ?? []).filter((d) => !archives.has(d.id));
+    /* 02/12 — un dossier d'essai (un envoi coupé en local) ne reçoit plus
+       rien de la production : sans ce filtre, un test local faisait partir
+       un vrai mail le lendemain matin (lib/atelier/essai.ts). */
+    const essais = await lireIdsEssai(supabase);
+    const lignes = (dossiers ?? []).filter((d) => !archives.has(d.id) && !essais.has(d.id));
 
     /* Un seul aller-retour pour TOUT ce qui est déjà parti, avec les dates :
        M3b se décide sur l'âge de M3, et le garde-fou de chaîne sur la simple

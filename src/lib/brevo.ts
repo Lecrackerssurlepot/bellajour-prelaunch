@@ -42,6 +42,9 @@ export type ResultatBrevoEmail = {
   /** L'identifiant que Brevo rend (`<…@smtp-relay.mailin.fr>`). Null quand
       l'envoi a échoué ou que la réponse ne le portait pas. */
   messageId: string | null;
+  /** Vrai quand `ATELIER_MAILS_COUPES` a coupé l'envoi : rien n'est parti, et ce
+      n'est pas un refus de Brevo (lib/atelier/essai.ts). */
+  coupe?: boolean;
 };
 
 /** L'appel historique : vrai si Brevo a accepté. Les appelants qui ont
@@ -69,7 +72,7 @@ export async function sendBrevoEmailDetail(args: ArgsBrevoEmail): Promise<Result
      retire et rien ne se croit envoyé (lib/envois.ts). */
   if (envoisCoupes(process.env[VAR_MAILS_COUPES])) {
     console.warn(motDeCoupure(tag, email, templateId));
-    return rate;
+    return { ...rate, coupe: true };
   }
 
   try {
