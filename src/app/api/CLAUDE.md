@@ -92,6 +92,7 @@ Lire le résultat, rendre 500 sinon (T-038).
   incompatibles chez Stripe** : les deux ensemble font échouer la création de session, donc
   empêchent de payer. La règle vit dans `@/lib/atelier/fondatrice`, avec le risque assumé (tunnel
   sans authentification) et ses quatre bornes. Ne jamais la réécrire dans une route.
+- **Dossier d'essai** (02/12, `lib/atelier/essai.ts`) : un envoi coupé par `ATELIER_MAILS_COUPES` marque le dossier `dossier_essai` au journal (pas `mail_echec`) ; la relève de production le saute pour toujours. Un vrai dossier touché depuis une machine aux mails coupés ne reçoit donc plus de relance : regarder son journal.
 - **L'interrupteur des envois** (`ATELIER_MAILS_COUPES`, T-108) coupe l'appel à Brevo dans
   `sendBrevoEmail` ET dans les trois envois propres de `/api/waitlist` : les deux chemins, sinon
   il mentirait sur la moitié des mails. Il rend `false` comme un échec, donc le verrou de

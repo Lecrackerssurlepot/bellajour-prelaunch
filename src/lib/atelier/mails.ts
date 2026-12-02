@@ -1,6 +1,7 @@
 import { origineDuSite } from "@/lib/site";
 import type { SupabaseClient, PostgrestError } from "@supabase/supabase-js";
 import { logEvenement } from "./evenements";
+import { EVT_DOSSIER_ESSAI } from "./essai";
 import { sendBrevoEmailDetail, deleteBrevoScheduledEmail } from "@/lib/brevo";
 import {
   dateProgrammee,
@@ -822,6 +823,14 @@ export async function envoyerMailAtelier(
         .delete()
         .eq("numero_id", numero.id)
         .eq("code", code);
+      /* 02/12 — envoi COUPÉ par ATELIER_MAILS_COUPES (une machine locale) :
+         ce n'est pas un échec à réessayer. Noté `mail_echec`, la relève de
+         PRODUCTION (base commune) le renvoyait pour de vrai. On marque le
+         dossier comme essai : plus aucun envoi automatique (essai.ts). */
+      if (envoi.coupe) {
+        await logEvenement(supabase, numero.id, EVT_DOSSIER_ESSAI, { code, raison: "envoi coupé (ATELIER_MAILS_COUPES)" });
+        return { statut: "echec" };
+      }
       await logEvenement(supabase, numero.id, "mail_echec", { code, template_id: template });
       return { statut: "echec" };
     }
