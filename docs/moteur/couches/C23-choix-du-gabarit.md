@@ -118,10 +118,60 @@ hiérarchie, blanc, fond, tenue. Seuils de départ : `REGLAGES_BLANC`, `REGLAGES
 ## 9. La suite : les accords photos ↔ gabarits (CG-22 à CG-27)
 La table d'accords, la pleine page obligatoire, les couleurs et le retour vivent dans la fiche [C25](C25-accords-photos-gabarits.md).
 
+## 10. Le sujet reste entier (CG-28, 02/12)
+Retour de Mathias sur le banc A/B : un sujet coupé est éliminatoire (paires 2, 3, 11, 12, 24).
+
+La cause, prouvée au banc (`scripts/banc-recadrage.ts`) :
+- La zone importante vient de la carte de chaleur. Le ciel, un mur lisse, l'eau calme n'y votent pas.
+- Elle tombe donc bas, ou sur une texture (reflets, piquants). La tête d'un oiseau, le haut d'un bâtiment, une ligne de ville restent dehors.
+- Le recadrage CENTRAIT cette zone : il retirait le haut de la photo.
+- Rien ne bornait ce qu'on retire quand aucun visage ne dit où est le sujet (M-29 a retiré la borne).
+- La faute « sujet entamé » ne voit que la zone de chaleur. Quand elle se trompe, rien n'est compté.
+- Quand elle est comptée, la pose garde la forme la moins fautive : rien ne déformait ni n'échangeait un cadre.
+
+La règle, en v2.1 seulement (réglage `recadrage`, ce que compose l'éditeur). Active par défaut : c'est un défaut corrigé.
+Seconde passe du 02/12 : la première rétrécissait des cadres et laissait du blanc (« utiliser plus d'espace »), et changeait de forme
+pour des photos que rien ne disait coupées (le phare à fond perdu). Elle est refaite ainsi :
+- Le sujet est TOUCHÉ quand la zone lue par l'éditeur (visages + saillance) est entamée par le haut, la gauche ou la droite de plus de
+  `LUE_ENTAMEE_TOLERANCE` (le bas, souvent le sol, ne compte pas), ou quand tout le cadre compte (N-57). Sinon, rien ne bouge.
+  Sans zone lue (zone de la seule chaleur), la borne de surface décide seule.
+- (a) Touché et sans visage connu : la coupe verticale se prend surtout en bas (`PART_DU_HAUT`) et, en largeur, la fenêtre garde le plus
+  de la zone lue que l'air de la zone permet (`recadrageSujetLu`). Un cadrage centré qui tenait la zone lue ne bouge pas.
+- Au-delà de `retraitMaxSansSujet` (34 % d'un format courant, 25 % d'un très large ou très haut) la photo est SERRÉE : (b) le cadre
+  grandit dans le blanc (`CADRE_CROISSANCE_MAX`) ou prend sur le voisin de SA rangée ou colonne, qui cède au plus `VOISIN_CEDE_MAX` sans
+  dépasser sa propre borne : le bloc garde ses bords, la gouttière reste (`cadreSouple`). **Un cadre n'est jamais rétréci.** Refusé si
+  un voisin y perd un visage ou si un trou blanc s'ouvre.
+- (c) Sinon la photo s'échange avec un autre cadre, seulement si l'échange n'abîme ni visage, ni personne, ni cœur de zone, ni
+  définition (`echangerPourLeSujet`).
+- (d) Sinon la pose prend une autre forme, mais une forme qui garde un sujet de plus ne passe devant que si aucune de ses pages ne
+  s'imprime moins (`COUVERTURE_CEDEE_MAX`, 5 points). La forme est jugée APRÈS l'ajustement M-31 qu'elle subira (le trou blanc qu'il
+  ouvre compte au choix).
+- La faute dure « recadrage sans sujet connu » : au-delà de `seuilFauteSansSujet` (34 % ; 25 % seulement quand tout le cadre compte),
+  sujet touché, hors paysage en plan large sans personne (`vueLarge`, lecture IA). Une seule faute par photo : si P-14 ou M-29 la
+  comptent déjà, CG-28 ne la recompte pas.
+- La boîte d'un visage monte de `VISAGE_CRANE` de sa hauteur (le crâne), en plus de l'air de P-14.
+
+Ce que la seconde passe ne tient pas (banc du 02/12, `recadrage-02-12/passe2/`) :
+- L'otarie (planche 13) : trois photos (0,52, 2,16, 2,16) ne pavent pas la page gauche sans blanc ni coupe. Le seul gabarit qui la
+  gardait imprimait la page à 47 % au lieu de 79 %. La tête du kookaburra est rendue, l'otarie reste coupée (faute P-14 comptée).
+- L'homme sur le rocher (planche 10) : une verticale en pied dans le seul cadre paysage de la double ; sa tête est visible, il est coupé
+  aux cuisses (P-14 comptée). Il faut un cadre vertical : c'est la trame (ou CG-27) qui doit le prévoir.
+- La tête de l'homme à table : `VISAGE_CRANE` à 0,3 rend le front, pas tout le crâne ; à 0,6 la pose choisissait ailleurs une page presque vide.
+- Le haut du selfie (ligne de ville) dans un bandeau 2,54 : les visages sont en bas, la ville en haut ; rien ne situe la ville.
+
+Ce qui manque, dit tel quel :
+- Aucune donnée ne situe le sujet d'une photo sans visage (animal, bâtiment) : ni boîte, ni point. La lecture IA dit « animal », pas où.
+- Aucune donnée ne repère un passant coupé au bord (le détecteur de visages ne l'a pas vu, la lecture ne compte que les personnes du sujet).
+
+Seuils à faire valider par Mathias : `RETRAIT_MAX_SANS_SUJET`, `RETRAIT_MAX_TRES_LARGE`, `LUE_ENTAMEE_TOLERANCE`, `PART_DU_HAUT`,
+`CADRE_CROISSANCE_MAX`, `VOISIN_CEDE_MAX`, `POIDS_AVEUGLE_REPARABLE`, `POIDS_SERRE`, `COUVERTURE_CEDEE_MAX`, `VISAGE_CRANE`.
+
 ## Tests
-`scripts/verif-mep-choix-gabarit.ts` et `scripts/verif-mep-reglages-gabarit.ts` (dans `verif-atelier.ts`).
+`scripts/verif-mep-choix-gabarit.ts` et `scripts/verif-mep-reglages-gabarit.ts` (dans `verif-atelier.ts`). CG-28 : section 8 du premier.
 
 ## Historique
 - 01/12/2026 : couche créée (branche `feat/madere-retours-da`), rejouée sur un voyage réel en A, D, E (niveau 2), F (niveau 3).
 - 01/12/2026 après-midi : textes remis sur photo et verticaux, réglages d'un gabarit (`@R1.`), CG-14 et CG-15, geste `reglerGabarit`, contrat de l'écran.
 - 03/12/2026 : banc A/B des doubles, règles de goût CG-16 à CG-21 éteintes par défaut (section 8), `Poseur.variantesDePlanche`, `composerAvecTrame`.
+- 02/12/2026 : CG-28, le sujet reste entier (section 10), rejoué sur le banc A/B (`design-explorations/banc-ab-2026-12-03/recadrage-02-12/`, hors git).
+- 02/12/2026 (seconde passe) : plus aucun cadre rétréci, le voisin cède sa place, forme jugée après M-31, sujet « touché » par la zone lue, faute seulement au-delà de 34 % hors paysage large, crâne au-dessus des visages (`passe2/`).

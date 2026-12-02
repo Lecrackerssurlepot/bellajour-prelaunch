@@ -3,11 +3,11 @@
 > **Fichier généré, ne pas éditer.** Source : `src/lib/mise-en-page/regles/` ; régénérer par
 > `npx tsx --tsconfig tsconfig.json scripts/regles-doc.ts`. Le harnais refuse ce fichier s'il n'est pas à jour.
 
-Version du registre : `g7ced6d84` · 439 règles.
+Version du registre : `gea403dbb` · 440 règles.
 
-Par statut : hypothese 325 · confirmee_mathias 68 · codee 34 · en_ombre 12 · retiree 0.
+Par statut : hypothese 325 · confirmee_mathias 68 · codee 35 · en_ombre 12 · retiree 0.
 
-Par domaine : Analyse 29 · Sélection 71 · Structure 99 · Pose 91 · Couleur 68 · Filtres 18 · Typographie 24 · Couverture 21 · Textes 18.
+Par domaine : Analyse 29 · Sélection 71 · Structure 99 · Pose 92 · Couleur 68 · Filtres 18 · Typographie 24 · Couverture 21 · Textes 18.
 
 Un INTERDIT bloque, une PRÉFÉRENCE pèse (poids relatif, 1 = ordinaire). « à préciser » : la condition ou l'action n'est pas encore
 écrite en données mesurables (règle reprise d'un cahier). Les réglages sont ceux de `editeur/reglages.ts`, avec leur valeur actuelle.
@@ -226,7 +226,7 @@ Un INTERDIT bloque, une PRÉFÉRENCE pèse (poids relatif, 1 = ordinaire). « à
 | S-157 | interdit | hypothese | P2 : une double sur trois peut passer au noir et blanc, par double entière, jamais une seule photo. | fete_entre_jeunes, couple |  | REGLES-STRUCTURE-SELECTION.md, 2026-11-17 |
 | S-158 | interdit | hypothese | P2 : le fond noir est un noir TEINTÉ, jamais du noir pur (330 % d'encre en conversion sans recette) ; les photos de nuit y sont posées sans bord blanc. | fete_entre_jeunes, evenement |  | REGLES-STRUCTURE-SELECTION.md, 2026-11-17 |
 
-## Pose (91)
+## Pose (92)
 
 | Id | Famille | Statut | Règle | Profils | Réglages | Source |
 |---|---|---|---|---|---|---|
@@ -270,6 +270,7 @@ Un INTERDIT bloque, une PRÉFÉRENCE pèse (poids relatif, 1 = ordinaire). « à
 | CG-21 | préférence (1) | en_ombre · contrôle compositeur/pose.ts#PEN_PAGE_VIDE_SANS_TEXTE | Quand la double porte un texte, la page peu imprimée le porte.<br>**Quand** le réglage `gout` porte CG-21 et une page est imprimée à moins de la moitié<br>**Alors** une forme qui pose le texte sur l'autre page coûte `PEN_PAGE_VIDE_SANS_TEXTE` | tous |  | banc A/B du 03/12 (grille du DA, juge IA étalonné), éteinte par défaut, 2026-12-03 |
 | CG-22 | préférence (1) | en_ombre · contrôle compositeur/accords.ts#TABLE_ACCORDS | Les tags de la double préfèrent une forme, un ton ou un niveau de gabarit, et chaque photo un emplacement (principale, accompagnement, détail, le côté où elle regarde dans la double) : la table d'accords, chaque ligne avec sa raison et sa source.<br>**Quand** le réglage `accords.table` est présent (sous `niveauGraphique`)<br>**Alors** un gabarit qui ne porte pas ce que la table préfère coûte `POIDS_LIGNE` × la part des photos concernées ; une photo posée contre son emplacement coûte `POIDS_EMPLACEMENT` | tous |  | accords photos ↔ gabarits du 03/12 (C25), éteint par défaut, à trancher par Mathias (CHOIX-A-OU-B), 2026-12-03 |
 | CG-23 | préférence (1) | en_ombre · contrôle compositeur/accords.ts#MELANGE_NIVEAUX | Le type du magazine (simple, créatif, fou) déplace le mélange des niveaux 2 et 3 ; il ne filtre rien.<br>**Quand** le réglage `accords.table` est présent ; le type est choisi, sinon lu dans le curseur (un magazine sobre est simple)<br>**Alors** chaque niveau coûte ce que `MELANGE_NIVEAUX` lui donne pour ce type ; CG-03 reste le plafond | tous |  | accords photos ↔ gabarits du 03/12 (C25), éteint par défaut, à trancher par Mathias (CHOIX-A-OU-B), 2026-12-03 |
+| CG-28 | interdit | codee · contrôle compositeur/recadrageV2.ts#retraitMaxSansSujet | Le sujet reste entier sans que la page perde de la place : le cadre grandit ou prend sur son voisin, s'échange, ou la forme change, jamais un cadre rétréci ; un sujet coupé sans donnée est une faute comptée.<br>**Quand** le réglage `recadrage` (v2.1) est présent et un cadre ne peut pas montrer toute la photo<br>**Alors** le sujet est touché quand la zone lue par l'éditeur est entamée par le haut, la gauche ou la droite (`LUE_ENTAMEE_TOLERANCE`), ou quand tout le cadre compte ; sinon rien ne bouge. Touché et sans visage : (a) la coupe verticale se prend surtout en bas (`PART_DU_HAUT`) et la fenêtre garde le plus de la zone lue ; au-delà de `retraitMaxSansSujet`, (b) le cadre grandit dans le blanc (`CADRE_CROISSANCE_MAX`) ou sur la place du voisin de sa rangée (`VOISIN_CEDE_MAX`, bloc aux mêmes bords, gouttière gardée), jamais rétréci, (c) la photo s'échange avec un autre cadre qui ne l'abîme pas, (d) la pose prend une autre forme si elle n'imprime aucune page moins (`COUVERTURE_CEDEE_MAX`), la forme jugée après l'ajustement M-31 ; au-delà de `seuilFauteSansSujet` (34 %, 25 % quand tout le cadre compte) et hors paysage large, la faute dure « recadrage sans sujet connu » (une seule par photo). La boîte d'un visage monte de `VISAGE_CRANE` (le crâne) | tous |  | retour de Mathias sur le banc A/B du 02/12 (paires 2, 3, 11, 12, 24), seconde passe du 02/12 (pas de bloc rétréci) ; seuils à faire valider, 2026-12-02 |
 | I-01 | interdit | codee · contrôle recadrage.ts#recadrageParContenu | Un visage n'est jamais coupé par le bord d'un cadre.<br>**Quand** une photo à visages détectés est recadrée dans un cadre<br>**Alors** le recadrage garde la zone importante (visages, air au-dessus de la tête, masse saillante) entière dans le cadre | tous | air_tete = 0.15, masse_saillance = 0.85 | R83, banc, 2026-11-09 |
 | I-02 | interdit | codee · contrôle editeur/selecteurs.ts#visagesAuPli | Aucune personne sur le pli d'une double.<br>**Quand** la zone importante d'une photo posée à cheval sur le pli tombe à plus de 30 % dans la bande du pli<br>**Alors** l'export avertit (visage au pli) ; la pose pénalise le gabarit qui la met là | tous | pli_mm = 5 | R-25, B3, DA-3, 2026-11-09 |
 | I-03 | interdit | codee · contrôle editeur/invariants.ts#deux fois sur | Une photo ne se pose jamais deux fois sur une même planche, ni deux fois sur la couverture.<br>**Quand** une planche ou la couverture porte deux fois le même identifiant de photo<br>**Alors** l'état est refusé par les invariants (I9, C3) | tous |  | invariants I9 et C3, 2026-11-02 |

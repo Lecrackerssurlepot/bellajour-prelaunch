@@ -1373,6 +1373,12 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       ...(x.v2?.proteges ? { proteges: { gauche: x.v2.proteges.gauche, droite: x.v2.proteges.droite, haut: x.v2.proteges.haut, bas: x.v2.proteges.bas } } : {}),
       /* 01/12 (CG-07) : la carte de chaleur, pour qu'une photo posée par-dessus ne cache jamais un sujet */
       ...(x.v2?.chaleur ? { chaleur: x.v2.chaleur } : {}),
+      /* 02/12 (CG-28 a) : la zone lue par l'éditeur, quand la zone de la pose est celle de la chaleur (v2.1) : le haut du sujet qu'elle garde */
+      ...(V2 && modeRec !== "aucun" && x.zone && x.v2?.zone21?.coeur ? { zoneLue: [...x.zone] as Boite4 } : {}),
+      /* seconde passe : sans zone lue, la zone de la pose vient de la seule chaleur ; elle ne dit pas où est le sujet */
+      ...(V2 && modeRec !== "aucun" && !x.zone && x.v2?.zone21?.coeur ? { zoneDeChaleur: true as const } : {}),
+      /* 02/12 (CG-28, seconde passe) : un paysage en plan large, sans personne, n'a pas de sujet qu'un recadrage couperait (lecture IA) */
+      ...(V2 && modeRec !== "aucun" && x.sujet === "paysage" && x.plan === "large" && x.nbPers === 0 ? { vueLarge: true as const } : {}),
     };
   }
   const chapitresT: Record<string, { titre: string; statut: string; repli: string }> = {};

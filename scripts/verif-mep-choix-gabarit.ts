@@ -28,6 +28,9 @@ import { CHOIX_GABARIT_01_12, ORDRE_CHOIX_GABARIT, ORDRE_GOUT, libelleRegle, reg
 import { lireRaisonGabarit } from "@/app/admin/atelier/mise-en-page/[id]/modelePourquoi";
 import type { Template } from "@/lib/mise-en-page/types";
 import { empreinteCadre } from "@/lib/mise-en-page/reglagesGabarit";
+import { CADRE_CROISSANCE_MAX, CADRE_GOUTTIERE_MM, LUE_ENTAMEE_TOLERANCE, PART_DU_HAUT, RETRAIT_MAX_SANS_SUJET, RETRAIT_MAX_TRES_LARGE, VISAGE_CRANE, VOISIN_CEDE_MAX, cadreSouple, estAveugle, estSerre, partRetiree, recadrageGardeLeHaut, recadrageAveugle, recadrageSujetLu, retraitMaxSansSujet, seuilFauteSansSujet, sujetConnu, visageAvecCrane, zoneLueEntamee } from "@/lib/mise-en-page/compositeur/recadrageV2";
+import { cadrer } from "@/lib/mise-en-page/recadrage";
+import { REGLAGES_EDITEUR } from "@/lib/mise-en-page/compositeur/types";
 
 type Ok = (nom: string, reussi: boolean) => void;
 
@@ -297,7 +300,143 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
   const v1 = { ...entree(photos, REGLAGES_V2_DEFAUT), v2: undefined, fiche: { theme: "road_trip" as const, pays: "Lieu-Corrigé" } };
   ok("lieu du voyage : le lieu corrigé à la main est pris même hors v2 (mot-titre de la page 1 et de la couverture), et pas sans la correction", motTitre(v1).includes("Lieu-Corrigé") && !motTitre({ ...v1, fiche: { theme: "road_trip" } }).includes("Lieu-Corrigé"));
 
+  /* ── 8. CG-28 (02/12) : le sujet reste entier ── */
+  verifierCG28(ok, photos);
+
   /* ── 7. les libellés courts du registre ── */
   ok("registre : libellé court tiré de l'énoncé (borné, jamais inventé : null hors registre)",
     libelleRegle("DA-5") === "Pas de trou blanc dans une page" && (libelleRegle("S-088") ?? "").length <= 70 && libelleRegle("P-08") === null && libelleRegle("CG-07") !== null);
+}
+
+/** CG-28 (02/12, retour de Mathias sur le banc A/B : « on ne le voit pas entièrement ») : (a) la coupe verticale se prend en bas, (b) le
+ *  cadre se déforme dans ses bornes, et un recadrage aveugle ne sort jamais sans faute. */
+function verifierCG28(ok: Ok, photos: PhotoCompo[]): void {
+  /* la fenêtre (fractions de la photo) que montre un recadrage */
+  const fenetre = (px: { l: number; h: number }, F: { l: number; h: number }, r: { zoom: number; dx: number; dy: number }) => {
+    const c = cadrer(px, F, r);
+    return { x: -c.x / c.l, y: -c.y / c.h, l: F.l / c.l, h: F.h / c.h };
+  };
+  const haute = { l: 1000, h: 2000 }, cadreLarge = { l: 100, h: 150 };
+  /* (a) zone au milieu : la coupe se prend surtout en bas */
+  const w1 = fenetre(haute, cadreLarge, recadrageGardeLeHaut(haute, cadreLarge, { x: 0.3, y: 0.4, l: 0.4, h: 0.2 }));
+  const retire = 1 - w1.h;
+  ok("CG-28 (a) : une verticale dans un cadre moins haut garde son HAUT : la coupe du haut vaut `PART_DU_HAUT` de ce qu'on retire, le reste en bas",
+    Math.abs(w1.y - PART_DU_HAUT * retire) < 0.005 && 1 - w1.y - w1.h > w1.y);
+  /* tête coupée refusée : la zone (une tête) touche le haut de la photo → rien n'est retiré en haut */
+  const w2 = fenetre(haute, cadreLarge, recadrageGardeLeHaut(haute, cadreLarge, { x: 0.3, y: 0.5, l: 0.4, h: 0.2 }, { y: 0, h: 0.7 }));
+  ok("CG-28 (a) : une tête en haut de la photo (zone lue qui monte jusqu'au bord) n'est jamais coupée : la fenêtre part du haut", w2.y < 0.001 && w2.y + w2.h >= 0.7 - 0.001);
+  /* une zone basse : la fenêtre descend juste ce qu'il faut pour la garder entière */
+  const w3 = fenetre(haute, cadreLarge, recadrageGardeLeHaut(haute, cadreLarge, { x: 0.3, y: 0.7, l: 0.4, h: 0.3 }));
+  ok("CG-28 (a) : une zone en bas reste entière : la coupe passe en haut, et pas plus qu'il ne faut", w3.y + w3.h >= 1 - 0.001 && Math.abs(w3.y - retire) < 0.005);
+  /* une zone plus haute que la fenêtre : la coupe s'y partage, surtout en bas */
+  const w4 = fenetre(haute, cadreLarge, recadrageGardeLeHaut(haute, cadreLarge, null, { y: 0, h: 1 }));
+  ok("CG-28 (a) : sans zone qui tienne, la coupe se partage encore surtout en bas (jamais centrée)", w4.y < 1 - w4.y - w4.h);
+
+  /* (a) en largeur : la zone (avec son air) reste entière et, dans ce qu'elle permet, la fenêtre garde le plus de la zone lue (l'échidné) */
+  const pano0 = { l: 2160, h: 1000 }, cadre166 = { l: 166, h: 100 };
+  const w5 = fenetre(pano0, cadre166, recadrageSujetLu(pano0, cadre166, { x: 0.26, y: 0.1, l: 0.66, h: 0.6 }, { x: 0, y: 0, l: 0.84, h: 1 }));
+  ok("CG-28 (a) : en largeur, l'air de la zone reste entier et la fenêtre glisse vers la zone lue (le sujet au bord gauche) au lieu de centrer la chaleur",
+    w5.x <= 0.26 + 1e-3 && w5.x + w5.l >= 0.92 - 1e-3 && Math.abs(w5.x - (0.92 - w5.l)) < 0.005);
+
+  /* seconde passe : ce que la zone lue dit du sujet */
+  const lue = { x: 0.1, y: 0.3, l: 0.8, h: 0.7 };
+  ok("CG-28 : la zone lue n'est entamée que par le haut, la gauche ou la droite ; le bas (le sol) ne compte pas",
+    zoneLueEntamee({ x: 0.1, y: 0.2, l: 0.8, h: 0.6 }, lue) === 0 && zoneLueEntamee({ x: 0.1, y: 0.44, l: 0.8, h: 0.56 }, lue) > LUE_ENTAMEE_TOLERANCE && zoneLueEntamee({ x: 0.3, y: 0, l: 0.7, h: 1 }, lue) > LUE_ENTAMEE_TOLERANCE);
+  const haute46 = { l: 1848, h: 4000 };
+  const juge = (part: number, win: { x: number; y: number; l: number; h: number }, toutLeCadre = false, connu = false) => ({ px: haute46, part, win, lue, toutLeCadre, connu });
+  ok("CG-28 : une photo dont la zone lue tient entière hors du bas n'est jamais aveugle ni serrée, même recadrée de 34 % (le phare à fond perdu)",
+    !estAveugle(juge(0.34, { x: 0, y: 0.2, l: 1, h: 0.66 })) && !estSerre(juge(0.34, { x: 0, y: 0.2, l: 1, h: 0.66 })));
+  ok("CG-28 : sujet touché : au-delà de `RETRAIT_MAX_SANS_SUJET` une faute ; entre la borne des très larges et celle-là, serré sans faute (le cadre grandit s'il peut) ; un visage connu, rien",
+    estAveugle(juge(0.5, { x: 0, y: 0.45, l: 1, h: 0.5 })) && !estAveugle(juge(0.3, { x: 0, y: 0.4, l: 1, h: 0.6 })) && estSerre(juge(0.3, { x: 0, y: 0.4, l: 1, h: 0.6 }))
+      && !estAveugle(juge(0.5, { x: 0, y: 0.45, l: 1, h: 0.5 }, false, true)) && !estSerre(juge(0.5, { x: 0, y: 0.45, l: 1, h: 0.5 }, false, true)));
+  ok("CG-28 : la borne stricte des très larges ne fait faute que si tout le cadre compte (N-57) ; une très large posée en 3:2 (30 %) n'est pas une faute",
+    seuilFauteSansSujet({ l: 4000, h: 1848 }, false) === RETRAIT_MAX_SANS_SUJET && seuilFauteSansSujet({ l: 4000, h: 1848 }, true) === RETRAIT_MAX_TRES_LARGE
+      && estAveugle({ ...juge(0.3, { x: 0, y: 0.4, l: 1, h: 0.6 }, true), px: { l: 4000, h: 1848 } }) && !estAveugle({ ...juge(0.3, { x: 0, y: 0.4, l: 1, h: 0.6 }), px: { l: 4000, h: 1848 } }));
+  ok("CG-28 : bornes de surface : un format courant `RETRAIT_MAX_SANS_SUJET`, un très large ou très haut `RETRAIT_MAX_TRES_LARGE` ; un visage trouvé (sans personne lue en plus) rend le sujet connu",
+    retraitMaxSansSujet({ l: 3000, h: 2000 }) === RETRAIT_MAX_SANS_SUJET && retraitMaxSansSujet({ l: 4000, h: 1848 }) === RETRAIT_MAX_TRES_LARGE && retraitMaxSansSujet({ l: 1848, h: 4000 }) === RETRAIT_MAX_TRES_LARGE
+      && sujetConnu(1, null) && !sujetConnu(0, null) && !sujetConnu(1, { gauche: true })
+      && !recadrageAveugle({ l: 3000, h: 2000 }, 1, false) && recadrageAveugle({ l: 4000, h: 1848 }, 1.5, false) && !recadrageAveugle({ l: 4000, h: 1848 }, 1.5, true));
+
+  /* 24-A : le crâne au-dessus de la boîte d'un visage */
+  const v = { x: 0.6, y: 0.2, l: 0.06, h: 0.13 };
+  const vc = visageAvecCrane(v);
+  ok("CG-28 (24-A) : la boîte protégée d'un visage monte de `VISAGE_CRANE` de sa hauteur (le crâne), garde son bas, ne touche jamais le bord de l'image ; un visage déjà au bord reste tel quel",
+    Math.abs(vc.y - (v.y - VISAGE_CRANE * v.h)) < 1e-9 && Math.abs(vc.y + vc.h - (v.y + v.h)) < 1e-9 && visageAvecCrane({ x: 0.5, y: 0.02, l: 0.1, h: 0.2 }).y > 0.01
+      && visageAvecCrane({ x: 0.5, y: 0.005, l: 0.1, h: 0.2 }).y === 0.005);
+  /* une tête coupée au front est refusée : le recadrage la garde avec son crâne quand la fenêtre le peut */
+  {
+    const px = { l: 2000, h: 924 }, F = { x: 0, y: 0, l: 213, h: 84 };
+    const ph = { ...photos[0], id: "t", nom: "tete.jpg", l: px.l, h: px.h, visages: [{ x: 0.59, y: 0.2, l: 0.06, h: 0.13 }, { x: 0.3, y: 0.36, l: 0.19, h: 0.4 }], zone: { x: 0.3, y: 0.3, l: 0.4, h: 0.5 } };
+    const r0 = composer(entree([ph, ...photos.slice(1)], REGLAGES_EDITEUR));
+    let w: { y: number } | null = null;
+    for (const pl of r0.jet.magazine.planches) for (const [cible, d] of [["double", pl.double], ["gauche", pl.gauche], ["droite", pl.droite]] as const) {
+      if (!d) continue;
+      let ip = 0;
+      for (const c of cadresDe(d, cible)) { if (c.role !== "photo") continue; const a = d.photos[ip++]; if (a?.photoId === "t") w = fenetre(px, c, a.recadrage); }
+    }
+    void F;
+    ok("CG-28 (24-A) : une tête près du haut d'une photo n'est pas coupée au front : la fenêtre garde le crâne au-dessus de la boîte du visage",
+      !!w && (w as { y: number }).y <= 0.2 - VISAGE_CRANE * 0.13 + 0.005);
+  }
+
+  /* (b) le cadre déformé, jamais rétréci */
+  const pano = { l: 4000, h: 1848 };
+  const page = { x: 15, y: 15, l: 180, h: 262 };
+  const F = { x: 15, y: 100, l: 180, h: 100 };   // 1,8 : un 2,16 y perd 17 % → rien à faire
+  const F2 = { x: 15, y: 100, l: 120, h: 100 };  // 1,2 : un 2,16 y perd 44 %
+  const voisin = { x: 15, y: 20, l: 180, h: 70 };
+  const g1 = cadreSouple(F2, pano, [voisin], page);
+  const dans = (r: { x: number; y: number; l: number; h: number }) => r.x >= page.x - 1e-6 && r.y >= page.y - 1e-6 && r.x + r.l <= page.x + page.l + 1e-6 && r.y + r.h <= page.y + page.h + 1e-6;
+  const libreDe = (r: { x: number; y: number; l: number; h: number }, o: typeof voisin) => r.x + r.l <= o.x - CADRE_GOUTTIERE_MM + 1e-6 || o.x + o.l <= r.x - CADRE_GOUTTIERE_MM + 1e-6 || r.y + r.h <= o.y - CADRE_GOUTTIERE_MM + 1e-6 || o.y + o.h <= r.y - CADRE_GOUTTIERE_MM + 1e-6;
+  ok("CG-28 (b) : un cadre trop étroit pour un panorama GRANDIT dans la place libre : dans la page, à une gouttière du voisin, au plus `CADRE_CROISSANCE_MAX`, et la photo n'est plus recadrée à l'aveugle",
+    !!g1 && dans(g1.rect) && libreDe(g1.rect, voisin) && g1.rect.l <= F2.l * (1 + CADRE_CROISSANCE_MAX) + 1e-6 && partRetiree(pano, g1.rect.l / g1.rect.h) <= RETRAIT_MAX_TRES_LARGE + 1e-6 && g1.rect.h === F2.h);
+  ok("CG-28 (b, seconde passe) : sans place ni voisin qui cède, le cadre ne RÉTRÉCIT jamais (le blanc est pire que la coupe) : null, la pose change de forme",
+    cadreSouple({ x: 15, y: 100, l: 100, h: 100 }, pano, [{ x: 120, y: 15, l: 75, h: 262 }], page) === null && cadreSouple({ x: 15, y: 15, l: 60, h: 200 }, pano, [{ x: 80, y: 15, l: 115, h: 262 }], page) === null);
+  /* le voisin de la rangée cède sa place : bloc aux mêmes bords, gouttière gardée, sa photo dans sa borne */
+  const Fr = { x: 15, y: 100, l: 100, h: 80 }, Vr = { x: 120, y: 100, l: 75, h: 80 }, portrait = { l: 3000, h: 4000 };
+  const g4 = cadreSouple(Fr, pano, [Vr], page, [{ rect: Vr, px: portrait, retraitMax: RETRAIT_MAX_SANS_SUJET }]);
+  const v4 = g4?.voisins[0]?.rect;
+  ok("CG-28 (b, seconde passe) : le voisin de la même rangée cède sa place : leur bord commun se déplace, le bloc garde ses bords, la gouttière reste, le voisin cède au plus `VOISIN_CEDE_MAX` et sa photo reste dans sa borne",
+    !!g4 && !!v4 && g4.rect.x === Fr.x && Math.abs(v4.x + v4.l - (Vr.x + Vr.l)) < 1e-6 && Math.abs(v4.x - (g4.rect.x + g4.rect.l) - CADRE_GOUTTIERE_MM) < 1e-6
+      && Vr.l - v4.l <= Vr.l * VOISIN_CEDE_MAX + 1e-6 && partRetiree(pano, g4.rect.l / g4.rect.h) <= RETRAIT_MAX_TRES_LARGE + 1e-6 && partRetiree(portrait, v4.l / v4.h) <= RETRAIT_MAX_SANS_SUJET + 1e-6);
+  ok("CG-28 (b, seconde passe) : un voisin dont la photo perdrait plus que sa borne ne cède rien",
+    cadreSouple(Fr, pano, [Vr], page, [{ rect: Vr, px: pano, retraitMax: partRetiree(pano, Vr.l / Vr.h) }]) === null);
+  const g3 = cadreSouple(F, pano, [voisin], page);
+  ok("CG-28 (b) : un cadre qui ne coupe pas trop ne bouge pas", !!g3 && g3.rect.l === F.l && g3.rect.h === F.h && g3.voisins.length === 0);
+
+  /* l'invariant : un sujet coupé sans donnée ne sort JAMAIS du compositeur sans une faute comptée (CG-28, ou P-14 / M-29 qui la comptent
+     déjà) : sujet inconnu, plus que `RETRAIT_MAX_SANS_SUJET` retiré, zone lue entamée hors du bas, hors paysage large (v2.1) */
+  /* des panoramas et des verticales SANS visage ni zone (rien ne dit où est le sujet), lus comme un sujet serré (un animal, pas un paysage) */
+  const serre = (p: PhotoCompo): PhotoCompo => ({ ...p, visages: [], zone: null, ...(p.ia ? { ia: { ...p.ia, sujet: "autre", plan: "serre" } } : {}) });
+  const large = photos.map((p, i) => (i % 3 === 0 ? serre({ ...p, l: 4000, h: 1848 }) : i % 3 === 1 ? serre({ ...p, l: 1848, h: 4000 }) : p));
+  const r = composer(entree(large, REGLAGES_EDITEUR));
+  const parId = new Map(large.map((p) => [p.id, p]));
+  let aveugles = 0, sansFaute = 0, deformes = 0;
+  r.jet.magazine.planches.forEach((pl, i) => {
+    const ou = i === 0 ? "page 1" : i === r.jet.magazine.planches.length - 1 ? "dernière page" : `double ${i}`;
+    for (const [cible, d] of [["double", pl.double], ["gauche", pl.gauche], ["droite", pl.droite]] as const) {
+      if (!d) continue;
+      let ip = 0;
+      for (const c of cadresDe(d, cible)) {
+        if (c.role !== "photo") continue;
+        const a = d.photos[ip++];
+        const p = a?.photoId ? parId.get(a.photoId) : undefined;
+        if (!p || p.visages.length || (p.ia?.sujet === "paysage" && p.ia.plan === "large")) continue;
+        if (d.cadres) deformes++;
+        const w = fenetre({ l: p.l, h: p.h }, c, a.recadrage);
+        if (1 - w.l * w.h <= RETRAIT_MAX_SANS_SUJET + 0.005) continue;
+        if (p.zone && zoneLueEntamee(w, p.zone) <= LUE_ENTAMEE_TOLERANCE + 0.01) continue;
+        aveugles++;
+        if (!r.controle.fautes.some((f) => /^(CG-28|P-14|M-29)$/.test(f.regle) && f.ou === ou && f.detail.includes(p.nom))) sansFaute++;
+      }
+    }
+  });
+  ok(`CG-28 : sur un lot de panoramas et de verticales sans visage, tout sujet coupé sans donnée porte une faute (CG-28, ou P-14 / M-29 qui la comptent déjà) (${aveugles} cas, ${sansFaute} sans faute ; ${deformes} cadre(s) de dispositions retouchées)`,
+    sansFaute === 0);
+  const decisions = r.decisions.filter((d) => /\(CG-28\)/.test(d.detail));
+  ok("CG-28 : la trace dit chaque cadre agrandi, cédé ou échangé, avec ce que la photo perd avant et après ; aucun cadre n'est plus rétréci",
+    decisions.every((d) => /agrandi|cède|déformé|échangée/.test(d.detail)) && !r.decisions.some((d) => /rétréci/.test(d.detail) && /CG-28/.test(d.detail)));
+  /* la v1 (sans recadrage v2.1) n'est pas touchée : aucune faute CG-28 */
+  const v1 = composer(entree(large, REGLAGES_V2_DEFAUT));
+  ok("CG-28 : hors recadrage v2.1 (réglage `recadrage` absent), aucune faute ni décision CG-28", !v1.controle.fautes.some((f) => f.regle === "CG-28") && !v1.decisions.some((d) => /CG-28/.test(d.detail)));
 }

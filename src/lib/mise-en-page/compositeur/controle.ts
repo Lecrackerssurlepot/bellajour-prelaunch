@@ -71,6 +71,10 @@ export function controler(trame: Trame & { faits: string[] }, pose: Resultat, ma
            (la pose, sous `niveauGraphique`, refuse quand même cette superposition par prudence) */
         if (b.sujet_cache && CARTE_ABSENTE.test(b.sujet_cache)) signal("sujet peut-être caché", ou, `${nom(b.id)} : ${b.sujet_cache}`, "CG-07");
         else if (b.sujet_cache) dur("sujet caché", ou, `${nom(b.id)} : ${b.sujet_cache}`, "CG-07");
+        /* CG-28 (02/12) : plus de `RETRAIT_MAX_SANS_SUJET` retiré d'une photo sans visage qui dise où est son sujet : peut-être une tête, un
+           sommet, un animal coupé (la carte de chaleur ne le sait pas) */
+        /* seconde passe : une seule faute par photo coupée ; si P-14 ou M-29 la comptent déjà, CG-28 ne la recompte pas */
+        if (b.recadrage_aveugle && !(b.zone_perdue > 0.5) && !(trame.recadrage && b.zone_perdue > ZONE_AIR_PERDUE_MAX)) dur("recadrage sans sujet connu", ou, `${nom(b.id)} perd ${Math.round(b.coupe.part * 100)} % de sa surface, et aucun visage ne dit où est son sujet`, "CG-28");
         if (b.zone_perdue > 0.5) dur("zone importante coupée", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante`, "P-14");
         else if (trame.recadrage && b.zone_perdue > ZONE_AIR_PERDUE_MAX) dur("sujet entamé par le recadrage", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante (cœur de la zone)`, "M-29");
         if (trame.recadrage?.toutLeCadre.includes(b.id) && b.coupe.gauche + b.coupe.droite > TOUT_LE_CADRE_LARGEUR_PERDUE + 1e-6) dur("photo où tout le cadre compte, rognée en largeur", ou, `${nom(b.id)} perd ${Math.round((b.coupe.gauche + b.coupe.droite) * 100)} % de sa largeur`, "N-57");

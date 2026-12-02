@@ -17,7 +17,7 @@ import { orientationDe } from "../types";
 import type { Disposition, Magazine, Planche, PhotoRef, TexteCadre, Affectation } from "../magazine";
 import type { Template, Cadre, RoleCadre } from "../types";
 import { cadrer, recadrageParContenu, type Recadrage } from "../recadrage";
-import { PROTEGE_TOLERANCE, zoneTient, zoomMiseEnAvant } from "./recadrageV2";
+import { COUVERTURE_CEDEE_MAX, LUE_ENTAMEE_TOLERANCE, POIDS_AVEUGLE_REPARABLE, POIDS_SERRE, PROTEGE_TOLERANCE, cadreSouple, estAveugle, estSerre, partRetiree, recadrageSujetLu, retraitMaxSansSujet, sujetConnu, visageAvecCrane, zoneLueEntamee, zoneTient, zoomMiseEnAvant, type VoisinCadre } from "./recadrageV2";
 /** v2.1 : le coût du zoom (P-14) n'empêche pas à lui seul un resserrement proposé (N-58). */
 const R2_ZOOM = 0.8;
 /** v2.1 (M-07 dure) : la part imprimée sous laquelle une page sans texte écrit est presque vide (`PAGE_PRESQUE_VIDE` du contrôle). */
@@ -26,7 +26,7 @@ import {
   GABARITS_COUVERTURE, GABARIT_COUVERTURE_DEFAUT, PROPOSITIONS_COUVERTURE_MAX, cadresPhotoCouverture, cadresTexteCouverture, gabaritCouverture, titreSurLeSujet,
   type Couverture, type CadreCouverture, type GabaritCouverture,
 } from "../couverture";
-import type { Rect } from "../geometrie";
+import { MARGES as MARGES_PAGE, type Rect } from "../geometrie";
 import { largeurEmPolice, roleDeTeinte, styleValide, texteSousStyle, texteStyle, type StyleMagazine } from "../style";
 import { ROLES_COULEUR, contraste } from "../nuancier";
 import { gabaritsClasses, noterGabarit, partDansLePli, perteCadre } from "../editeur/operations";
@@ -61,6 +61,14 @@ export type PhotoTrame = {
   proteges?: { gauche: boolean; droite: boolean; haut: boolean; bas: boolean };
   /** 01/12 (CG-07) : la carte de chaleur 16 × 16 (256 chiffres de 0 à 9) : une photo posée dessus ne tombe que sur ses cases froides. */
   chaleur?: string | null;
+  /** 02/12 (CG-28 a, v2.1) : la zone importante LUE par l'éditeur (visages + saillance), quand `zone` est celle de la chaleur : le haut du
+   *  sujet qu'elle garde (une tête, un sommet) ne se coupe pas au placement du recadrage. Absent = rien de plus. */
+  zoneLue?: Boite;
+  /** 02/12 (CG-28, seconde passe) : la lecture dit un paysage en plan large, sans personne : aucun sujet qu'un recadrage couperait (le
+   *  cadre grandit encore s'il le peut, mais la coupe n'est pas une faute). Absent = non. */
+  vueLarge?: true;
+  /** 02/12 (CG-28, seconde passe) : `zone` vient de la seule carte de chaleur (aucune zone lue) : elle ne dit pas où est le sujet. */
+  zoneDeChaleur?: true;
 };
 export type RolePhoto = "pleine" | "double" | "heros" | "satellite" | "detail" | "vue_ensemble";
 export type PhotoPlanche = { id: string; role: RolePhoto | string; poids?: number | null; fond_perdu?: boolean };
@@ -121,6 +129,12 @@ export type BilanPhoto = {
   personnes_coupees: number;
   /** 01/12 (CG-07) : une photo posée par-dessus cache son sujet (case chaude, zone, visage, ou carte absente) : la raison. Absent = rien de caché. */
   sujet_cache?: string;
+  /** 02/12 (CG-28) : ce recadrage retire plus que `retraitMaxSansSujet` d'une photo dont aucun visage ne dit où est le sujet. Absent = non. */
+  recadrage_aveugle?: 1;
+  /** 02/12 (CG-28 b, seconde passe) : recadrage serré sans faute (plus que `retraitMaxSansSujet`, sujet touché) : le cadre grandit s'il le peut. */
+  recadrage_serre?: 1;
+  /** 02/12 (CG-28 b, c) : le cadre a été déformé (grandi, rétréci) ou échangé pour garder le sujet : ce qui a été fait. */
+  cadre_souple?: string;
 };
 export type BilanTexte = { role: string; contenu: string; lie_a: string | null; place: "gabarit" | "ajoute-vide" | "ajoute-sur-photo" | "sans-cadre"; cadre?: Rect; couleur?: string; sur_photo?: string; zone_sous_texte?: number };
 export type Ecarte = { id: string; rang: number; raison: string };
@@ -246,7 +260,7 @@ export function trouEnveloppe(cadres: Rect[], page: Rect): { l: number; h: numbe
 
 /* ─────────────────────────── Le poseur ─────────────────────────── */
 
-type InfoPhoto = { id: string; ref: PhotoRef; visages: Rect[]; zone: Rect | null; px: { l: number; h: number }; corps: Rect[]; personnes: number; proteges: PhotoTrame["proteges"] | null; chaleur: string | null };
+type InfoPhoto = { id: string; ref: PhotoRef; visages: Rect[]; zone: Rect | null; px: { l: number; h: number }; corps: Rect[]; personnes: number; proteges: PhotoTrame["proteges"] | null; chaleur: string | null; zoneLue?: Rect | null; vueLarge?: boolean; lue: Rect | null };
 /** Ce qui entoure un cadre au recadrage : le pli, les textes posés, les photos posées PAR-DESSUS (calques suivants). */
 type Ctx = { pli: boolean; textes: Rect[]; dessus?: Rect[] };
 type TexteGabarit = { role: RoleTexte; rect: Rect; cadre: Cadre; index: number; surPhoto: boolean };
@@ -265,6 +279,8 @@ type Alternative = { rect: Rect; surPhoto: number; zoneSous: number };
 type Construit = {
   disposition: Disposition | null; pages?: { gauche: Disposition; droite: Disposition }; score: number; photos: BilanPhoto[]; textes: BilanTexte[];
   mode: PosePartie["mode"]; aplatDe?: string; ajoutes: Ajoute[]; ecarts: string[]; couverturePages: { page: string; part: number }[];
+  /** 02/12 (CG-28 b) : pour chaque photo au recadrage aveugle, le cadre déformé qui la garde (repère planche), ou null s'il n'y en a pas. */
+  souples?: Map<string, { rect: Rect; grandi: number; voisins: { id: string; rect: Rect }[] } | null>;
 };
 
 const PAGES: Record<"gauche" | "droite", Rect> = { gauche: { x: -3, y: -3, l: 213, h: 303 }, droite: { x: 210, y: -3, l: 213, h: 303 } };
@@ -315,7 +331,9 @@ export class Poseur {
       }
       const ref: PhotoRef = { id, nom: p.fichier, l: p.l, h: p.h, date: p.date ?? null, ...(zone ? { zone } : {}) };
       const corps = (p.corps ?? []).map(boiteEnRect).filter((r): r is Rect => !!r);
-      this.infos.set(id, { id, ref, visages, zone, px: { l: p.l, h: p.h }, corps, personnes: p.personnes ?? 0, proteges: p.proteges ?? null, chaleur: p.chaleur ?? null });
+      /* CG-28 (24-A, v2.1) : la boîte protégée d'un visage monte jusqu'au crâne (la zone et la référence gardent la boîte lue) */
+      const protegees = trame.recadrage ? visages.map(visageAvecCrane) : visages;
+      this.infos.set(id, { id, ref, visages: protegees, zone, px: { l: p.l, h: p.h }, corps, personnes: p.personnes ?? 0, proteges: p.proteges ?? null, chaleur: p.chaleur ?? null, zoneLue: boiteEnRect(p.zoneLue), vueLarge: !!p.vueLarge, lue: boiteEnRect(p.zoneLue) ?? (p.zoneDeChaleur ? null : zone) });
     }
     const st = trame.style ? { paire: trame.style.paire, couleurs: { ...trame.style.couleurs } } : null;
     this.style = st && this.M.style.styleValide(st) ? (st as StyleMagazine) : null;
@@ -658,16 +676,35 @@ export class Poseur {
       cout += R.PEN_VISAGE_DUR * personnesCoupees;
     }
     const dpi = Math.round(info.px.l / (c.l / 25.4));
+    /* CG-28 (02/12) : sans visage qui dise où est le sujet, retirer plus que `retraitMaxSansSujet` de la photo est une faute (v2.1 seulement) */
+    const juge = this.trame.recadrage ? { px: info.px, part: coupe.part, win, lue: info.lue, toutLeCadre: this.trame.recadrage.toutLeCadre.includes(info.id), connu: sujetConnu(info.visages.length, info.proteges) } : null;
+    const aveugle = !!juge && !info.vueLarge && estAveugle(juge), serre = !aveugle && !!juge && estSerre(juge);
     return {
       cout,
-      bilan: { recadrage: { zoom: r2(c.zoom), dx: r2(c.dx), dy: r2(c.dy) }, coupe, zone_perdue: r3(zonePerdue), zone_cachee: r3(zoneCachee), visages: info.visages.length, visages_coupes: coupes, visages_au_bord: bord, visages_hors_secondaires: horsSec, visages_hors: hors, visages_pli: pli, visages_sous_texte: sousTexte, visages_sous_photo: sousPhoto, corps_pli: corpsPli, dpi, personnes_coupees: personnesCoupees },
+      bilan: { recadrage: { zoom: r2(c.zoom), dx: r2(c.dx), dy: r2(c.dy) }, coupe, zone_perdue: r3(zonePerdue), zone_cachee: r3(zoneCachee), visages: info.visages.length, visages_coupes: coupes, visages_au_bord: bord, visages_hors_secondaires: horsSec, visages_hors: hors, visages_pli: pli, visages_sous_texte: sousTexte, visages_sous_photo: sousPhoto, corps_pli: corpsPli, dpi, personnes_coupees: personnesCoupees, ...(aveugle ? { recadrage_aveugle: 1 as const } : {}), ...(serre ? { recadrage_serre: 1 as const } : {}) },
     };
+  }
+
+  /** La fenêtre (fractions de la photo) que montre le recadrage `r` dans le cadre `F`. */
+  private fenetre(info: InfoPhoto, F: Rect, r: Recadrage): Rect {
+    const c = this.M.rec.cadrer(info.px, F, r);
+    return { x: -c.x / c.l, y: -c.y / c.h, l: F.l / c.l, h: F.h / c.h };
   }
 
   /** P-14 : le recadrage de l'éditeur (`recadrageParContenu`, zone au centre) d'abord ; s'il coupe un visage, en met un dans le pli ou
    *  sous un texte, on cherche le glissement (puis le zoom, jusqu'à 1,5) qui l'évite en perdant le moins de la zone. */
   meilleurRecadrage(info: InfoPhoto, F: Rect, ctx: Ctx): { cout: number; bilan: ReturnType<Poseur["evaluer"]>["bilan"]; editeur: Recadrage } {
-    let r0 = this.M.rec.recadrageParContenu(info.px, F, info.zone);
+    const rc0 = this.trame.recadrage;
+    /* CG-28 (a, 02/12) : en v2.1, la coupe verticale se prend surtout en bas, la zone (avec son air) toujours entière ; avant, la zone au
+       centre retirait le haut (têtes, sommets, horizon) parce que la chaleur, qui ignore le ciel, la mettait bas */
+    let r0: Recadrage = this.M.rec.recadrageParContenu(info.px, F, info.zone);
+    const lue = info.lue;
+    /* seconde passe : seulement quand le recadrage centré ENTAME la zone lue (hors du bas) d'une photo au sujet inconnu ; un cadrage qui
+       la tenait déjà entière ne bouge pas (le phare à fond perdu) */
+    if (rc0 && lue && !sujetConnu(info.visages.length, info.proteges) && zoneLueEntamee(this.fenetre(info, F, r0), lue) > LUE_ENTAMEE_TOLERANCE + 1e-9) {
+      const air = boiteEnRect(rc0.air?.[info.id]) ?? info.zone;
+      r0 = recadrageSujetLu(info.px, F, air, lue);
+    }
     /* v2.1 (N-58) : quand le sujet tient peu de place, le resserrement qui le met en avant est PROPOSÉ (mode normal ou franc), centré sur
        la zone ; gardé seulement s'il ne coûte pas plus (aucun visage, aucune zone, aucune définition perdus) */
     const rc = this.trame.recadrage;
@@ -1213,14 +1250,16 @@ export class Poseur {
   /* ───── le second tour : la disposition entière ───── */
 
   private construire(partie: Partie, cand: Candidat): Construit {
-    const { g, perm, aplat } = cand;
+    const { g, aplat } = cand;
     const n = partie.photos.length;
     const infos = partie.photos.map((p) => this.infos.get(p.id)!);
     const ids = partie.photos.map((p) => p.id);
+    const ecarts: string[] = [];
+    /* CG-28 (c) : une photo que son cadre recadre à l'aveugle, sans déformation possible, prend un autre cadre de la double qui lui va */
+    const perm = this.trame.recadrage ? this.echangerPourLeSujet(g, cand.perm, infos, ids, ecarts) : cand.perm;
     const inv = new Array(n).fill(0);
     perm.forEach((j, i) => { inv[j] = i; });
     const pli = partie.cible === "double";
-    const ecarts: string[] = [];
     const cadresIci = partie.photos.map((_, i) => g.photos[perm[i]]);
 
     /* 1. recadrages sans texte */
@@ -1517,10 +1556,137 @@ export class Poseur {
       else if (b.dpi < this.M.outils.SEUIL_DPI) ecarts.push(`${b.id} : ${b.dpi} dpi à cette taille, sous le seuil de l'éditeur (${this.M.outils.SEUIL_DPI})`);
       if ((b.cadre.l * b.cadre.h) / 100 < REGLAGES_POSE.AIRE_MIN_CM2) ecarts.push(`${b.id} : imprimée en vignette (${Math.round((b.cadre.l * b.cadre.h) / 100)} cm², moins de ${REGLAGES_POSE.AIRE_MIN_CM2})`);
     }
+    /* CG-28 (b) : pour chaque photo au recadrage aveugle, le cadre déformé qui la garderait (posé après le choix de la forme, `poserPartie`) :
+       grandi dans le blanc, ou sur la place que le voisin de sa rangée lui cède ; jamais rétréci */
+    let souples: Construit["souples"];
+    if (this.trame.recadrage && bilansP.some((b) => b.recadrage_aveugle || b.recadrage_serre)) {
+      souples = new Map();
+      const textesPosees: Rect[] = [...g.textes.filter((tg) => contenus.has(tg.index)).map((tg) => tg.rect), ...vivants.map((a) => a.rect)];
+      partie.photos.forEach((p, i) => {
+        if (!bilansP[i].recadrage_aveugle && !bilansP[i].recadrage_serre) return;
+        const F = g.photos[perm[i]];
+        const autres = [...g.photos.filter((_, j) => j !== perm[i]), ...textesPosees].filter((o) => inter(o, F) <= 0);
+        /* les voisins qui peuvent céder : chacun garde sa borne (un sujet inconnu) ou ce qu'il perd déjà (des visages) */
+        const ids2: string[] = [];
+        const voisins: VoisinCadre[] = [];
+        partie.photos.forEach((q, k) => {
+          if (k === i) return;
+          const bq = bilansP[k], iq = infos[k];
+          const connu = sujetConnu(iq.visages.length, iq.proteges);
+          ids2.push(q.id);
+          voisins.push({ rect: g.photos[perm[k]], px: iq.px, retraitMax: connu || bq.recadrage_aveugle ? bq.coupe.part : Math.max(bq.coupe.part, retraitMaxSansSujet(iq.px)) });
+        });
+        const sp = cadreSouple(F, infos[i].px, autres, this.limiteDe(g, F), voisins);
+        if (!sp) { souples!.set(p.id, null); return; }
+        const cedes = sp.voisins.map((v) => ({ id: ids2[v.index], rect: v.rect }));
+        /* un voisin qui cède ne doit pas laisser de trou blanc (DA-5) ni couper un visage : sinon, pas de réparation ici */
+        if (cedes.length) {
+          const parCadre = new Map(cedes.map((c) => [perm[ids.indexOf(c.id)], c.rect]));
+          const rects = g.photos.map((r, j) => (j === perm[i] ? sp.rect : parCadre.get(j) ?? r));
+          const trou = !partie.respiration && pagesDe(partie.cible).some((pg) => { const t = trouEnveloppe(rects, COUPES[pg]); return !!t && t.h >= REGLAGES_POSE.TROU_H && t.l >= REGLAGES_POSE.TROU_L; });
+          const blesse = cedes.some((c) => {
+            const e = this.meilleurRecadrage(this.infos.get(c.id)!, c.rect, { pli: partie.cible === "double" && c.rect.x < 205 && c.rect.x + c.rect.l > 215, textes: textesPosees, dessus: [] }).bilan;
+            return e.visages_coupes + e.visages_hors + e.personnes_coupees > 0 || !!e.recadrage_aveugle;
+          });
+          if (trou || blesse) { souples!.set(p.id, null); return; }
+        }
+        souples!.set(p.id, { rect: sp.rect, grandi: sp.grandi, voisins: cedes });
+      });
+    }
     return {
       disposition, ...(pagesD ? { pages: pagesD } : {}), score, photos: bilansP, textes: bilansT, mode, aplatDe: surAplat ? aplat!.base.id : undefined,
-      ajoutes: vivants, ecarts, couverturePages: pi.pages,
+      ajoutes: vivants, ecarts, couverturePages: pi.pages, ...(souples ? { souples } : {}),
     };
+  }
+
+  /** CG-28 (c) : l'échange de cadres, avant tout le reste de la pose. Seulement pour une photo au recadrage aveugle que (b) ne répare pas ;
+   *  l'échange est gardé s'il ne rend aucune des deux photos aveugle et ne coupe pas davantage une photo à visages ; le moins coûteux gagne. */
+  private echangerPourLeSujet(g: InfoGabarit, perm0: readonly number[], infos: readonly InfoPhoto[], ids: readonly string[], ecarts: string[]): number[] {
+    const perm = [...perm0];
+    const connu = (i: number) => sujetConnu(infos[i].visages.length, infos[i].proteges);
+    const retrait = (i: number, j: number) => partRetiree(infos[i].px, g.photos[j].l / g.photos[j].h);
+    /* le recadrage que (a) poserait dans ce cadre, jugé comme au bilan : zone lue entamée hors du bas, ou tout le cadre compte */
+    const rc = this.trame.recadrage!;
+    const aveugle = (i: number, j: number) => {
+      const info = infos[i], F = g.photos[j], lue = info.lue;
+      if (connu(i) || retrait(i, j) <= retraitMaxSansSujet(info.px) + 1e-9) return false;
+      const air = boiteEnRect(rc.air?.[info.id]) ?? info.zone;
+      const win = this.fenetre(info, F, recadrageSujetLu(info.px, F, air, lue));
+      return !info.vueLarge && estAveugle({ px: info.px, part: retrait(i, j), win, lue, toutLeCadre: rc.toutLeCadre.includes(info.id), connu: false });
+    };
+    const textes = g.textes.map((t) => t.rect);
+    const reparable = (i: number, j: number) => {
+      const F = g.photos[j];
+      return !!cadreSouple(F, infos[i].px, [...g.photos.filter((_, q) => q !== j), ...textes].filter((o) => inter(o, F) <= 0), this.limiteDe(g, F));
+    };
+    const sain = (i: number, j: number) => {
+      const F = g.photos[j], avant = this.dpiDans(infos[i], g.photos[perm0[i]]);
+      const b = this.meilleurRecadrage(infos[i], F, { pli: F.x < 205 && F.x + F.l > 215, textes, dessus: [] }).bilan;
+      return b.visages_coupes + b.visages_hors + b.personnes_coupees === 0 && b.zone_perdue <= REGLAGES_CHOIX.ZONE_ENTAMEE_MAX + 1e-9
+        && (b.dpi >= 150 || b.dpi >= avant - 1);
+    };
+    for (let i = 0; i < perm.length; i++) {
+      if (!aveugle(i, perm[i]) || reparable(i, perm[i])) continue;
+      let best = -1, cout = Infinity;
+      for (let k = 0; k < perm.length; k++) {
+        if (k === i || aveugle(i, perm[k]) || aveugle(k, perm[i])) continue;
+        if (connu(k) && retrait(k, perm[i]) > Math.max(retrait(k, perm[k]), retraitMaxSansSujet(infos[k].px)) + 1e-9) continue;
+        /* seconde passe : l'échange ne doit rien abîmer d'autre (visage, personne, cœur de la zone, définition), pour l'une ni l'autre */
+        if (!sain(i, perm[k]) || !sain(k, perm[i])) continue;
+        const c = retrait(i, perm[k]) + retrait(k, perm[i]);
+        if (c < cout - 1e-9) { cout = c; best = k; }
+      }
+      if (best < 0) continue;
+      const avant = retrait(i, perm[i]);
+      [perm[i], perm[best]] = [perm[best], perm[i]];
+      ecarts.push(`${ids[i]} : son cadre la recadrait de ${Math.round(avant * 100)} % sans sujet connu ; échangée avec ${ids[best]} (CG-28)`);
+    }
+    return perm;
+  }
+
+  /** CG-28 (b) : la place où un cadre peut grandir : sa page (la double s'il est à cheval sur le pli), moins les marges que le gabarit
+   *  tient déjà de ce côté (la plus petite distance au bord d'un cadre qui ne va pas au fond perdu ; à défaut, `MARGES` de la géométrie). */
+  private limiteDe(g: InfoGabarit, F: Rect): Rect {
+    const aCheval = F.x < 209 && F.x + F.l > 211;
+    const page: "gauche" | "droite" | null = aCheval ? null : F.x + F.l / 2 < 210 ? "gauche" : "droite";
+    const x0 = page === "droite" ? 210 : 0, x1 = page === "gauche" ? 210 : 420;
+    const ici = [...g.photos, ...g.textes.map((t) => t.rect)].filter((r) => r.x < x1 && r.x + r.l > x0);
+    const marge = (d: number[], defaut: number) => { const v = d.filter((x) => x > 0.5); return v.length ? Math.min(...v) : defaut; };
+    const haut = marge(ici.map((r) => r.y), MARGES_PAGE.haut), bas = marge(ici.map((r) => 297 - r.y - r.h), MARGES_PAGE.bas);
+    const gauche = marge(ici.map((r) => r.x - x0), page === "droite" ? MARGES_PAGE.interieure : MARGES_PAGE.exterieure);
+    const droite = marge(ici.map((r) => x1 - r.x - r.l), page === "gauche" ? MARGES_PAGE.interieure : MARGES_PAGE.exterieure);
+    return { x: x0 + gauche, y: haut, l: x1 - x0 - gauche - droite, h: 297 - haut - bas };
+  }
+
+  /** CG-28 (b) : pose le cadre déformé de la photo `b` dans la disposition (cadres copiés, repère du gabarit), et son recadrage refait. */
+  private deformerCadre(k: Construit, b: BilanPhoto, R: Rect, cible: Cible): boolean {
+    const info = this.infos.get(b.id);
+    if (!info) return false;
+    const disps: [Disposition, Cible][] = k.pages ? [[k.pages.gauche, "gauche"], [k.pages.droite, "droite"]] : k.disposition ? [[k.disposition, cible]] : [];
+    for (const [d, c] of disps) {
+      const j = d.photos.findIndex((a) => a.photoId === b.id);
+      if (j < 0) continue;
+      const base = d.cadres ?? templateParId(d.templateId)?.cadres;
+      if (!base) return false;
+      const textes = k.textes.filter((t) => t.place !== "sans-cadre" && t.cadre).map((t) => t.cadre as Rect);
+      const r = this.meilleurRecadrage(info, R, { pli: c === "double" && R.x < 205 && R.x + R.l > 215, textes, dessus: [] });
+      let vu = -1;
+      d.cadres = base.map((x) => {
+        if (x.role !== "photo") return { ...x };
+        vu++;
+        if (vu !== j) return { ...x };
+        const n = this.M.mag.versGabarit({ ...x, ...R }, c, false);
+        return { ...x, x: n.x, y: n.y, l: n.l, h: n.h, ...(x.orientation ? { orientation: orientationDe(n.l, n.h) } : {}) };
+      });
+      d.photos[j] = { ...d.photos[j], recadrage: r.bilan.recadrage };
+      const aireRel = b.cadre.aire_rel * (R.l * R.h) / Math.max(1e-9, b.cadre.l * b.cadre.h);
+      const { recadrage_aveugle: _a, recadrage_serre: _s, ...reste } = b;
+      void _a; void _s;
+      Object.keys(b).forEach((cle) => { delete (b as Record<string, unknown>)[cle]; });
+      Object.assign(b, reste, r.bilan, { cadre: { ...rect(R), aire_rel: r2(aireRel) } });
+      return true;
+    }
+    return false;
   }
 
   /** M-31 : le cadre de la photo `b` devient celui de la photo (son rapport, centré dans la case), recadrage neutre ; la disposition est
@@ -1563,6 +1729,7 @@ export class Poseur {
       b.recadrage = { zoom: 1, dx: 0, dy: 0 };
       b.coupe = { haut: 0, bas: 0, gauche: 0, droite: 0, part: 0 };
       b.zone_perdue = 0; b.visages_coupes = 0; b.visages_hors = 0; b.visages_hors_secondaires = 0; b.personnes_coupees = 0;
+      delete b.recadrage_aveugle; delete b.recadrage_serre;
       b.dpi = Math.round(info.px.l / (nc.l / 25.4));
       return true;
     }
@@ -1799,6 +1966,7 @@ export class Poseur {
       if (b.sujet_cache !== undefined) f.push(`${b.id} : ${b.sujet_cache}`);
       if (b.visages_sous_photo > 0) f.push(`${b.id} : visage sous une photo`);
       if (b.zone_perdue > REGLAGES_CHOIX.ZONE_ENTAMEE_MAX) f.push(`${b.id} : zone importante entamée de ${Math.round(b.zone_perdue * 100)} %`);
+      if (b.recadrage_aveugle && !k.souples?.get(b.id)) f.push(`${b.id} : recadrage de ${Math.round(b.coupe.part * 100)} % sans sujet connu (CG-28)`);
       if ((this.infos.get(b.id)?.personnes ?? 0) >= 1 && (Math.min(b.cadre.l, b.cadre.h) < REGLAGES_POSE.PERSONNES_COTE_MIN || b.cadre.l * b.cadre.h < REGLAGES_POSE.PERSONNES_AIRE_MIN)) f.push(`${b.id} : personnes en vignette`);
     }
     if (this.trame.recadrage && !pageDeTitre) for (const pg of k.couverturePages) {
@@ -1902,19 +2070,31 @@ export class Poseur {
     const ch = this.trame.choix;
     /* CG-04 (sous `niveauGraphique`) : un trou blanc dans le bloc de photos d'une page (DA-5, faute dure du contrôle, hors respiration et
        page de titre) est aussi dur qu'un visage coupé : la pose essaie les formes suivantes au lieu de le laisser au contrôle */
+    /* CG-28 (seconde passe) : la forme se juge APRÈS l'ajustement M-31 qu'elle subira (cadre plié à la photo quand une personne y serait
+       coupée) : le trou blanc qu'il ouvre compte au choix, pas seulement au contrôle */
+    const apresM31 = (k: Construit): Rect[] => k.photos.map((b) => {
+      const info = this.infos.get(b.id);
+      if (!this.trame.recadrage || !info || b.personnes_coupees + b.visages_coupes + b.visages_hors === 0) return b.cadre;
+      const rp = info.px.l / info.px.h, c = b.cadre;
+      if (c.l / c.h > rp) { const l = c.h * rp; return { ...c, x: c.x + (c.l - l) / 2, l }; }
+      const h = c.l / rp; return { ...c, y: c.y + (c.h - h) / 2, h };
+    });
     const trouBlanc = (k: Construit) => !partie.respiration && !pageDeTitre && pagesDe(p2.cible).some((pg) => {
-      const t = trouEnveloppe(k.photos.map((b) => b.cadre), COUPES[pg]);
+      const t = trouEnveloppe(apresM31(k), COUPES[pg]);
       return !!t && t.h >= REGLAGES_POSE.TROU_H && t.l >= REGLAGES_POSE.TROU_L;
     });
     /* CG-05, CG-06, CG-07 (sous `niveauGraphique`) : un sujet caché ou entamé est aussi dur qu'un visage coupé */
+    /* CG-28 (v2.1) : un recadrage aveugle que le cadre déformé ne répare pas est une faute dure ; réparable, il compte un quart (départage) */
+    const aveugles = (k: Construit) => k.photos.reduce((s2, b) => s2 + (b.recadrage_aveugle ? (k.souples?.get(b.id) ? POIDS_AVEUGLE_REPARABLE : 1) : 0), 0);
     const dur = (k: Construit) => k.photos.some((b) => b.visages_coupes > 0 || b.visages_hors > 0 || b.personnes_coupees > 0
+      || (!!b.recadrage_aveugle && !k.souples?.get(b.id))
       || (!!ch && (b.sujet_cache !== undefined || b.visages_sous_photo > 0 || b.zone_perdue > REGLAGES_CHOIX.ZONE_ENTAMEE_MAX))) || pageVide(k)
       || (!!ch && trouBlanc(k));
     /* sous le réglage, une forme sans faute dure passe toujours devant une forme fautive, quelle que soit la note */
     /* sous le réglage, on compte les fautes dures : moins de fautes passe devant, puis la note */
     const nDur = (k: Construit) => k.photos.filter((b) => b.visages_coupes > 0 || b.visages_hors > 0 || b.personnes_coupees > 0
       || b.sujet_cache !== undefined || b.visages_sous_photo > 0 || b.zone_perdue > REGLAGES_CHOIX.ZONE_ENTAMEE_MAX).length
-      + (pageVide(k) ? 1 : 0) + (trouBlanc(k) ? 1 : 0)
+      + (pageVide(k) ? 1 : 0) + (trouBlanc(k) ? 1 : 0) + aveugles(k)
       /* CG-16 (03/12, sous le réglage `gout`) : une page en blanc mort compte comme un QUART de faute dure : elle départage deux formes
          également fautives, elle ne fait jamais choisir une forme qui coupe davantage (au banc, compter un point entier ajoutait trois fautes
          du contrôle sur un voyage) */
@@ -1922,7 +2102,20 @@ export class Poseur {
       /* M-08 : une photo de personnes trop petite est une faute dure du contrôle */
       + k.photos.filter((b) => (this.infos.get(b.id)?.personnes ?? 0) >= 1
         && (Math.min(b.cadre.l, b.cadre.h) < REGLAGES_POSE.PERSONNES_COTE_MIN || b.cadre.l * b.cadre.h < REGLAGES_POSE.PERSONNES_AIRE_MIN)).length;
-    const mieux = (k: Construit, m: Construit) => (ch && nDur(k) !== nDur(m) ? nDur(k) < nDur(m) : k.score < m.score - 1e-9);
+    /* CG-28 (d, seconde passe) : un recadrage aveugle de moins ne fait passer une forme devant que si elle n'imprime aucune page moins que
+       l'autre (`COUVERTURE_CEDEE_MAX`) : jamais un sujet gardé au prix d'un bloc rétréci et de blanc */
+    const nDurSans = (k: Construit) => nDur(k) - aveugles(k);
+    const couvreAutant = (k: Construit, m: Construit) => k.couverturePages.every((pg) => pg.part >= (m.couverturePages.find((x) => x.page === pg.page)?.part ?? 0) - COUVERTURE_CEDEE_MAX);
+    const mieux = (k: Construit, m: Construit) => {
+      if (!ch) return k.score < m.score - 1e-9;
+      if (Math.abs(nDurSans(k) - nDurSans(m)) > 1e-9) return nDurSans(k) < nDurSans(m);
+      /* un recadrage serré (sans faute) que rien ne répare pèse moins qu'un aveugle, mais départage aussi, au même prix de place */
+      const souci = (x: Construit) => aveugles(x) + POIDS_SERRE * x.photos.filter((b) => b.recadrage_serre && !x.souples?.get(b.id)).length;
+      const ak = souci(k), am = souci(m);
+      if (ak < am - 1e-9 && couvreAutant(k, m)) return true;
+      if (am < ak - 1e-9 && couvreAutant(m, k)) return false;
+      return k.score < m.score - 1e-9;
+    };
     /* P3-00 : tant que la meilleure forme coupe un visage (ou sort un visage principal), on pose les suivantes, par paquets, jusqu'à 96 */
     /* CG-15 : un gabarit qui laisse une faute dure fait poser son MIROIR tout de suite, avant un autre gabarit (l'autre coin pour CG-07) */
     const ouvertParId = new Map(ouverts.map((c) => [c.g.t.id, c]));
@@ -1984,6 +2177,26 @@ export class Poseur {
     /* M-31 (N-60) : si AUCUNE forme ne garde une personne entière, le cadre se plie à la photo (dans sa case, centré) : un peu de blanc,
        jamais une personne coupée (« dans le doute, on ne coupe pas ») */
     if (this.trame.recadrage) for (const b of k.photos) if (b.personnes_coupees + b.visages_coupes + b.visages_hors > 0 && this.ajusterAuxPersonnes(k, b)) ecarts.push(`${b.id} : aucune forme ne la gardait entière : cadre ajusté à la photo, personne n'est coupé (M-31)`);
+    /* CG-28 (b) : le gabarit est gardé, le cadre se déforme pour garder le sujet (grandi dans le blanc, ou sur la place que son voisin cède ;
+       jamais rétréci) */
+    if (this.trame.recadrage) for (const b of k.photos) {
+      /* une photo que M-31 a déjà rendue entière (cadre plié à la photo) n'a plus de recadrage aveugle */
+      const sp = b.recadrage_aveugle || b.recadrage_serre ? k.souples?.get(b.id) : null;
+      if (!sp) continue;
+      const avant = b.coupe.part;
+      if (this.deformerCadre(k, b, sp.rect, p2.cible)) {
+        for (const v of sp.voisins) {
+          const bv = k.photos.find((x) => x.id === v.id);
+          if (bv) this.deformerCadre(k, bv, v.rect, p2.cible);
+        }
+        const cede = sp.voisins.length ? `, ${sp.voisins.map((v) => v.id).join(", ")} lui cède sa place` : "";
+        b.cadre_souple = `cadre ${sp.grandi ? `agrandi de ${Math.round(sp.grandi * 100)} %` : "déformé"}${cede}`;
+        ecarts.push(`${b.id} : ${b.cadre_souple} pour garder le sujet : la photo perd ${Math.round(b.coupe.part * 100)} % au lieu de ${Math.round(avant * 100)} % (CG-28)`);
+        /* la page imprimée suit le cadre déformé (le contrôle lit cette part) */
+        const encres = k.textes.filter((t) => t.place !== "sans-cadre" && t.cadre).map((t) => t.cadre as Rect);
+        k.couverturePages = this.pagesImprimees(p2.cible, k.photos.map((x) => x.cadre), encres, p2.serie).pages;
+      }
+    }
     let couleurPosee: string | null = null, comment = R ? `couleur ${R} non posée` : "pas d'aplat demandé";
     if (R && c.aplat) {
       couleurPosee = R;
