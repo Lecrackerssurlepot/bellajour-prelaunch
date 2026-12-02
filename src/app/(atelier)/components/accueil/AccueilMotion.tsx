@@ -670,9 +670,30 @@ export default function AccueilMotion({ photos }: Props) {
         const livre = $('.livre')
         if (!livre) return
         g.set($$('.feuille'), { transformPerspective: 2400 })
-        const s0 = () => (mobile() ? 1.28 : 1)
+        /* Téléphone (02/12, Mathias : « la barre du bas coupe un peu le livre ») : la couverture se
+           loge ENTRE les boutons et le bas de l'ouverture, au lieu d'être posée à 15 % sous le centre
+           à l'échelle fixe 1,28. Mesuré en WebKit : barres de Safari ouvertes (393 × 659), le bas du
+           livre tombait à 680 px, hors de l'écran ; sur un petit iPhone (375 × 548), il remontait
+           sous les boutons. L'ouverture fait 100svh, la hauteur avec les barres ouvertes : ce qui
+           tient dedans n'est jamais caché par elles. Échelle plafonnée à 1,28 (la valeur validée). */
+        const MARGE_BAS = 20
+        const ESPACE_BOUTONS = 20
+        const placeMobile = () => {
+          const ouv = $('#ouv')
+          const texte = $('#ouv .texte')
+          const scene = $('.scene-livre')
+          const h = livre.offsetHeight
+          if (!ouv || !texte || !scene || !h) return { s: 1.28, y: innerHeight * 0.15 }
+          const haut = texte.offsetTop + texte.offsetHeight + ESPACE_BOUTONS
+          const bas = ouv.offsetHeight - MARGE_BAS
+          const s = Math.max(0.6, Math.min(1.28, (bas - haut) / h))
+          /* Le centre de la scène est son offsetTop (translate -50 %) : on centre la couverture
+             dans la place libre. */
+          return { s, y: (haut + bas) / 2 - scene.offsetTop }
+        }
+        const s0 = () => (mobile() ? placeMobile().s : 1)
         const x0 = () => (mobile() ? innerWidth / 2 : innerWidth * 0.71) - innerWidth / 2 - (s0() * livre.offsetWidth) / 4
-        const y0 = () => (mobile() ? innerHeight * 0.15 : 0)
+        const y0 = () => (mobile() ? placeMobile().y : 0)
         /* 01/12 (Louis, connexion lente : « les informations pas dans le bon ordre ») : le CSS tient
            l'ouverture invisible jusqu'à `data-pret`, puis la montre seul au bout de 2,5 s. Si ce script
            arrive après, l'ouverture est déjà là : la refaire apparaître serait un second clignotement. */
