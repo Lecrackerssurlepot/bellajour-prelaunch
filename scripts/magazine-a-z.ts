@@ -10,7 +10,9 @@
  * `MAGAZINE.jpg` (planche contact, 4 par ligne), `POURQUOI.md`, `MANQUES.md`, `magazine.json` (le magazine et la trace).
  * Lit les bancs hors git (`banc-accords-mesures.ts`) ; ni base, ni réseau, AUCUN appel d'IA (les lectures déjà payées seulement).
  * Ce que le client a écrit dans /composer pour ce voyage (occasion, histoire) est recopié ici tel que Mathias l'a donné le 03/12 : le
- * dossier n'est pas lu en base. Son TITRE n'est pas connu (le nom du projet du banc n'est pas forcément le sien) : il n'est pas passé.
+ * dossier n'est pas lu en base. Son TITRE (« Voyage Madère 2026 ») est celui du projet du banc, confirmé par l'aperçu de Mathias (v2, 03/12).
+ * v2 (03/12) : + `couvertures`, `titresVrais`, `budgetCouleur`, `typoProfil` (C29, CG-42 à CG-59), sortie dans `…/v2/`, et
+ * `COUVERTURES.jpg` : les couvertures de la machine au-dessus des trois de Mathias.
  */
 
 import fs from "node:fs";
@@ -30,11 +32,14 @@ import { completerChaleur, entreeDuBanc, luminancesDuBanc, ouvrirBanc } from "./
 import { gabaritVu, mesuresPlanche } from "./banc-ab-mesures";
 import { rendrePageJpeg } from "./banc-ab-rendu";
 
-const SORTIE_DEFAUT = "/Users/mathiasdurand/bellajour-prelaunch/design-explorations/magazine-a-z-2026-12-03";
+const SORTIE_DEFAUT = "/Users/mathiasdurand/bellajour-prelaunch/design-explorations/magazine-a-z-2026-12-03/v2";
+/** Les trois couvertures faites à la main par Mathias pour ce voyage (02/12), posées sous celles de la machine dans `COUVERTURES.jpg`. */
+const COUVERTURES_MATHIAS = "/Users/mathiasdurand/bellajour-prelaunch/design-explorations/regles-2026-12-02/apercu-madere";
 /** Ce que le client a écrit (03/12, donné par Mathias) : occasion (les cases cochées) et histoire. */
 const DOSSIER_MADERE = {
   occasion: "Un road trip · Un voyage · Un été · Voyage en amoureux",
   histoire: "Voyage à Madère. 10 jours en amoureux. Randonnées, balades, paysages, baignades.",
+  titre: "Voyage Madère 2026",
 };
 /** Le goût du banc A/B au dernier tour (`tour-2-final`) : CG-16 (pas de blanc mort), CG-20 (fond profond), CG-21. */
 const GOUT_BANC = ["CG-16", "CG-20", "CG-21"] as const;
@@ -46,6 +51,7 @@ const option = (nom: string): string | null => { const i = process.argv.indexOf(
 export const REGLAGES_A_Z: ReglagesV2 = {
   ...REGLAGES_V2_DEFAUT, ...REGLAGES_BANC,
   recadrage: "normal", place: true, geometrie: true, dossierClient: true, niveauGraphique: 2,
+  couvertures: true, titresVrais: true, budgetCouleur: true, typoProfil: true,
   gout: [...GOUT_BANC], accords: VARIANTES.tous,
 };
 
@@ -210,6 +216,10 @@ async function main(): Promise<void> {
   const entames = [...r.controle.fautes, ...r.controle.signaux].filter((f) => ENTAMES.has(f.faute));
   const lu = lireDossierClient(fiche);
   const paire = style ? paireParId(style.paire) : null;
+  const codesCouleur = new Map<string, number>();
+  for (const d of r.decisions) if (/^[FB]-[A-Z]+$/.test(d.ou)) codesCouleur.set(d.ou, (codesCouleur.get(d.ou) ?? 0) + 1);
+  const titresVrais = r.decisions.filter((d) => d.ou === "titre vrai" && !/^aucun lieu sûr/.test(d.detail) && !/refusé : le nom annonce|titre déjà un chapitre/.test(d.detail)).map((d) => (/^« ([^»]+) »/.exec(d.detail)?.[1] ?? "?").trim());
+  const titresRefuses = r.decisions.filter((d) => /refusé : le nom annonce/.test(d.detail)).map((d) => /^« ([^»]+) »/.exec(d.detail)?.[1] ?? d.detail.slice(0, 40));
   const clientDit = r.decisions.filter((d) => d.regles.some((x) => /^CG-(3[7-9]|4[01])$/.test(x)));
   const bilan = [
     "# Madère de A à Z : pourquoi chaque chose", "",
@@ -217,6 +227,9 @@ async function main(): Promise<void> {
     "## Bilan", "",
     `- ${n - 2} doubles intérieures, page 1 et dernière page, ${couvertures.length} couverture(s) (${r.pages} pages), profil **${r.profil}**${r.sobre ? ", sobre" : ""}.`,
     `- Pages intérieures et pages seules (${pagesTotal}) : ${pagesBlanches} sur fond blanc non pleines (${Math.round((100 * pagesBlanches) / pagesTotal)} %), ${pagesColorees} à fond coloré (${Math.round((100 * pagesColorees) / pagesTotal)} %), ${pagesPleines} pleines pages imprimées à 90 % (${Math.round((100 * pagesPleines) / pagesTotal)} %).`,
+    `- Codes de couleur (CG-53 à CG-57) : ${[...codesCouleur].map(([c, k]) => `${c} × ${k}`).join(", ") || "aucun (réglage éteint)"}.`,
+    `- Titres : ${titresVrais.length} lieu(x) nommé(s) posé(s) (${titresVrais.join(", ") || "aucun"}) ; ${titresRefuses.length} nom(s) lu(s) refusé(s) (${titresRefuses.join(" ; ") || "aucun"}).`,
+    `- Typo : ${r.decisions.find((d) => d.regles.includes("CG-58"))?.detail ?? "paire du profil d'avant"} ; ${r.decisions.filter((d) => d.regles.includes("CG-59")).length} texte(s) relevé(s) à 9 pt.`,
     `- Fonds posés : ${[...fondsHex].map(([h, k]) => `${h} × ${k}`).join(", ") || "aucun"}. Accord retenu : ${r.accords?.retenu ?? "aucun"}.`,
     `- Style : paire ${style?.paire ?? "aucune"}${paire ? ` (${paire.titre} pour les titres, ${paire.texte} pour le texte)` : ""}. Polices imprimées : ${[...policesVues].map(([p, k]) => `${p} (${k} textes)`).join(", ") || "aucune"}. Corps distincts : ${corpsVus.size}.`,
     `- Fautes dures : ${r.controle.fautes.length}${r.controle.fautes.length ? ` (${r.controle.fautes.map((x) => `${x.faute} ${x.ou}`).join(" ; ")})` : ""}. Sujets entamés (fautes et signaux) : ${entames.length}${entames.length ? ` (${entames.map((x) => `${x.faute} ${x.ou}`).join(" ; ")})` : ""}.`,
@@ -232,14 +245,14 @@ async function main(): Promise<void> {
   if (sansRaisonGabarit) manques.push(`${sansRaisonGabarit} partie(s) de planche sans raison de gabarit (page 1, dernière page, gabarit imposé) : la trace C24 n'est écrite que pour les doubles choisies en liste ordonnée.`);
   if (sansRaisonFond) manques.push(`${sansRaisonFond} fond(s) posé(s) sans raison rendue par les accords ni par la trame.`);
   if (!r.accords?.retenu) manques.push("Aucun accord de couleur retenu (CG-25).");
-  manques.push("Les 137 accords de la PR 419 (`src/lib/mise-en-page/accords.ts`, C26) sont DISPONIBLES mais aucune clé du compositeur ne les fait jouer : le compositeur choisit dans sa propre copie (`accordsCatalogue.ts`, 111 accords, C25, sous `accords.nuancier`), les 137 ne servent qu'aux combos du panneau Style de l'éditeur. Les 26 accords ajoutés (V112 à V137) ne sont donc jamais choisis par la machine.");
-  manques.push("Les 21 doubles style de la PR 419 (C27) ne sont jamais posées par le compositeur (`horsCompositeur`, à la fusion : « jamais proposées d'office ») : aucune règle ne sait quand une double à motif conviendrait.");
-  if (policesVues.size <= 2) manques.push(`La typographie ne varie pas : ${policesVues.size} police(s) pour tout le magazine (${[...policesVues.keys()].join(", ")}), la paire du profil (\`PAIRE_DU_PROFIL\` : T-13 pour TOUS les profils). Aucune règle ne choisit une paire d'après les photos, le goût ou l'occasion.`);
+  if (!codesCouleur.size) manques.push("Le budget de couleur (CG-53 à CG-57) n'a laissé aucun code : réglage éteint ou niveau graphique absent.");
+  manques.push("Les 28 doubles style et motifs (C27) ne sont jamais posées par le compositeur (`horsCompositeur`) : aucune règle ne sait quand une double à motif conviendrait. Le budget de couleur ne pose que des fonds unis tirés des 157 accords.");
+  if (policesVues.size <= 1) manques.push(`La typographie ne varie pas : ${policesVues.size} police(s) pour tout le magazine (${[...policesVues.keys()].join(", ")}).`);
+  manques.push("La paire de polices se choisit par profil et niveau (CG-58), d'après une table de l'atelier : ni les photos, ni le goût, ni l'occasion ne la font varier dans un même profil.");
   if (sansTexte > (n - 2) / 2) manques.push(`${sansTexte} planches sur ${n} n'ont aucun texte : la machine n'écrit que des faits (lieux lus, dates) ; elle ne sait pas rédiger de légende à partir de l'histoire du client (et ne doit rien inventer).`);
   manques.push("L'histoire du client n'est lue que pour ses activités (CG-41) et le couple (CG-38) : rien n'en sort en texte imprimé, ni en titre de chapitre.");
-  manques.push("Le titre du client n'est pas connu ici (le dossier n'est pas lu en base) : le mot-titre des couvertures vient du lieu lu (V2-TXT-03 le ferait passer après le titre du client).");
   manques.push("Aucun selfie n'est connu sur ce banc (la lecture du banc ne porte pas `visages.selfie`) : la règle « un selfie à deux vaut une photo de personnes » (CG-40) n'a pas pu jouer.");
-  manques.push(`Les couvertures ne passent ni par le niveau graphique, ni par le goût, ni par les accords : ${couvertures.length} gabarit(s) CV-… dans l'ordre du banc (ou du modèle du client, C22), le mot-titre et la période ; ${Math.max(0, couvertures.length - 1)} couverture(s) proposée(s) à côté de l'active. Aucune phrase ne dit pourquoi tel gabarit de couverture plutôt qu'un autre.`);
+  manques.push(`Les couvertures (CG-42 à CG-48) : ${couvertures.length} rendue(s). Elles ne passent ni par le goût ni par les accords ; la couleur du titre et du filet vient de la seule palette de la photo. Les visages ne sont pas mesurés sur ce banc (liste vide) : « jamais sur une personne » s'appuie sur le nombre de personnes lu et la zone importante.`);
   manques.push("Le « pourquoi » d'un texte par défaut (lieu ou fait posé par `avecLieuxParDefaut` à l'export) n'est pas dans la trace du compositeur : il est reconstitué ici comme « texte par défaut du gabarit ».");
   fs.writeFileSync(path.join(dossier, "MANQUES.md"), ["# Ce que la machine n'a pas su décider ou expliquer (Madère de A à Z, 03/12)", "", ...manques.map((x) => `- ${x}`), ""].join("\n"));
   fs.writeFileSync(path.join(dossier, "magazine.json"), JSON.stringify({ reglages: REGLAGES_A_Z, magazine: m, decisions: r.decisions, doubles: r.doubles, gabarits: r.gabarits, accords: r.accords, controle: r.controle, selection: r.selection, propositionsCouverture: r.propositionsCouverture }, null, 1));
@@ -269,7 +282,33 @@ async function main(): Promise<void> {
     });
     await sharp({ create: { width: W, height: H, channels: 3, background: "#ececec" } }).composite(comp).jpeg({ quality: 80 }).toFile(path.join(dossier, "MAGAZINE.jpg"));
   }
-  console.log(`écrit dans ${dossier} : ${fichiers.length} images, POURQUOI.md, MANQUES.md, magazine.json${images ? ", MAGAZINE.jpg" : ""}`);
+  /* ── COUVERTURES.jpg : celles de la machine (en haut) au-dessus de celles de Mathias (en bas), à la même hauteur ── */
+  if (images) {
+    const H = 640, marge = 28, legende = 40;
+    const rang = async (liste: { chemin: string; titre: string }[]) => Promise.all(liste.map(async ({ chemin, titre }) => {
+      const buf = await sharp(chemin).resize({ height: H }).jpeg({ quality: 85 }).toBuffer();
+      return { buf, l: (await sharp(buf).metadata()).width ?? 0, titre };
+    }));
+    const machine = await rang(fichiers.filter((x) => x.fichier.includes("-couverture-")).map((x) => ({ chemin: path.join(dossier, x.fichier), titre: `machine : ${x.titre}` })));
+    const plats = fs.existsSync(COUVERTURES_MATHIAS) ? fs.readdirSync(COUVERTURES_MATHIAS).filter((f) => /^plat-.*\.jpg$/.test(f)).sort() : [];
+    if (!plats.length) manques.push(`COUVERTURES.jpg sans les couvertures de Mathias : aucun plat-*.jpg dans ${COUVERTURES_MATHIAS}.`);
+    const mathias = await rang(plats.map((f) => ({ chemin: path.join(COUVERTURES_MATHIAS, f), titre: `Mathias : ${f.replace(/\.jpg$/, "")}` })));
+    const largeurRang = (r: { l: number }[]) => r.reduce((s, x) => s + x.l + marge, marge);
+    const W = Math.max(largeurRang(machine), largeurRang(mathias), 400);
+    const comp: OverlayOptions[] = [];
+    [machine, mathias].forEach((r, k) => {
+      let x = marge;
+      const y = marge + k * (H + legende + marge);
+      for (const t of r) {
+        comp.push({ input: t.buf, left: x, top: y });
+        comp.push({ input: Buffer.from(`<svg width="${t.l}" height="${legende}"><text x="0" y="28" font-family="Helvetica" font-size="22" fill="#222">${t.titre.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text></svg>`), left: x, top: y + H + 4 });
+        x += t.l + marge;
+      }
+    });
+    await sharp({ create: { width: W, height: marge + 2 * (H + legende + marge), channels: 3, background: "#ececec" } }).composite(comp).jpeg({ quality: 82 }).toFile(path.join(dossier, "COUVERTURES.jpg"));
+    fs.writeFileSync(path.join(dossier, "MANQUES.md"), ["# Ce que la machine n'a pas su décider ou expliquer (Madère de A à Z, 03/12)", "", ...manques.map((x) => `- ${x}`), ""].join("\n"));
+  }
+  console.log(`écrit dans ${dossier} : ${fichiers.length} images, POURQUOI.md, MANQUES.md, magazine.json${images ? ", MAGAZINE.jpg, COUVERTURES.jpg" : ""}`);
 }
 
 if (process.argv[1]?.endsWith("magazine-a-z.ts")) void main();

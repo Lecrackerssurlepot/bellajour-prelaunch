@@ -263,6 +263,23 @@ export type ReglagesV2 = {
    *  deux personnes attendues, la dernière page aux deux ensemble, un selfie à deux vaut une photo de personnes, et les activités écrites
    *  deviennent des indices. ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts` le joue). */
   dossierClient?: boolean;
+  /** 03/12 (CG-42 à CG-48, lot 1 de « magazine de A à Z », `compositeur/couvertures.ts`) : LES COUVERTURES vues chez Mathias : le mot-titre
+   *  tiré du titre du client (sinon le lieu le plus juste) et l'année à part, trois humeurs (les personnes, le paysage en lumière, une
+   *  personne et un coucher), le côté à fond perdu qui alterne avec le côté crème, le titre dans la zone calme et à la couleur de la photo,
+   *  le filet de la même teinte, aucune photo de couverture (ni de son motif du jour) dans le corps. ABSENT = le comportement d'avant, à
+   *  l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts` le joue). */
+  couvertures?: boolean;
+  /** 03/12 (CG-49 à CG-52, lot 2) : DES TITRES VRAIS : un titre est un lieu nommé que la double MONTRE (panneau, lieu lu, ville du GPS),
+   *  un nom brut de point d'intérêt se nettoie, jamais un titre d'ambiance (M-39) ; l'ouverture au nom coupé par le pli (OUV-N01).
+   *  ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART. */
+  titresVrais?: boolean;
+  /** 03/12 (CG-53 à CG-57, lot 3) : LE BUDGET DE COULEUR du coloriste (CB-N01 à CB-N04, CB-N06) : le blanc par défaut, la couleur aux
+   *  ouvertures, au sommet et aux respirations, tirée des 157 accords (`accords.ts`) d'après la double, chaque fond et chaque page blanche
+   *  avec son code de raison. Ne joue que sous `niveauGraphique`. ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART. */
+  budgetCouleur?: boolean;
+  /** 03/12 (CG-58, CG-59, lot 4) : LA TYPO SELON LE MAGAZINE : la paire choisie d'après le profil et le niveau graphique (parmi les paires
+   *  fermées de `style.ts`), et aucun texte sous 9 pt. ABSENT = la paire du profil (`PAIRE_DU_PROFIL`, T-13), à l'octet. Allumé NULLE PART. */
+  typoProfil?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */

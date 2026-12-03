@@ -217,6 +217,26 @@ export function fondPropose(t: Template, cible: "double" | "gauche" | "droite", 
   return Object.keys(out).length ? out : null;
 }
 
+/* ─────────────────────────── 03/12 : les signatures hors proposition ─────────────────────────── */
+
+/**
+ * 03/12 (CG-52, OUV-N01, lot 2 de « magazine de A à Z ») : des doubles signature que l'éditeur ne PROPOSE jamais (ni tiroir, ni R, ni
+ * Poser, ni la pose du compositeur : elles ne sont pas dans `TEMPLATES_DESSINES`) ; seule une règle les pose, et `templateParId` les relit.
+ * SG-12 « Le nom au pli » (l'aperçu de Mathias) : une photo sur toute la double, le nom du lieu en deux mots géants blancs de part et
+ * d'autre du pli (chacun dans sa page, à 10 mm du pli), un surtitre minuscule au-dessus du premier mot. Mesures relevées sur l'aperçu, à
+ * faire valider par Mathias.
+ */
+export const SIGNATURES_HORS_PROPOSITION: readonly Template[] = [
+  sg("SG-12", "Le nom au pli", [
+    photo(PLEINE_PLANCHE),
+    legende(rect(20, 30, 180, 8), null, BLANC),
+    geant(rect(20, 40, 180, 70), BLANC),
+    geant(rect(220, 40, 180, 70), BLANC),
+  ]),
+];
+const HORS = new Map(SIGNATURES_HORS_PROPOSITION.map((t) => [t.id, t]));
+export const signatureHorsProposition = (id: string): Template | null => HORS.get(id) ?? null;
+
 /* ─────────────────────────── l'ombre douce d'un tirage (R184) ─────────────────────────── */
 
 /**

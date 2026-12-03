@@ -21,7 +21,7 @@ import { PAGE_L, PLANCHE_L } from "./geometrie";
 import { RECADRAGE_NEUTRE, ZOOM_MAX, ZOOM_MIN, avecHabillage, recadrageParContenu, type Recadrage } from "./recadrage";
 import { TEMPLATES_ANNEXE } from "./templates";
 import { EPINGLES_RETIREES, TEMPLATES_EPINGLES } from "./epingles";
-import { TEMPLATES_SIGNATURES } from "./signatures";
+import { TEMPLATES_SIGNATURES, signatureHorsProposition } from "./signatures";
 import { TEMPLATES_STYLES } from "./styles";
 import { MAX_PHOTOS_DOUBLE, MAX_PHOTOS_PAGE, grillesDouble, grillesPage, toutesLesGrilles } from "./grilles";
 import { genereParId, genereesPour } from "./genere";
@@ -171,7 +171,7 @@ export const tousLesTemplates = (): Template[] => [...index().values()];
 /** Les gabarits GÉNÉRÉS ne sont dans aucune table : l'id est leur recette. `GG1-…` (une page, lot D) ; `GD1-…` (une double : les recettes de ses deux pages, lot R). */
 /** 01/12 (C23) : la BIBLIOTHÈQUE (`PB1-…`, `OS1-…`, et leur version `+f` avec fond) se relit ici, hors du catalogue : elle n'entre ni dans
  *  `tousLesTemplates` ni dans `candidats` (seule la pose la propose, sous `niveauGraphique`). */
-export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id) ?? gabaritBibliotheque(id) ?? gabaritRegle(id);
+export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id) ?? gabaritBibliotheque(id) ?? gabaritRegle(id) ?? signatureHorsProposition(id);
 
 /** 01/12 après-midi (C23) : un gabarit RÉGLÉ (`<id de base>@R1.<réglages>`, `reglagesGabarit.ts`) : le gabarit de base relu par `templateParId`, puis
  *  `reglerGabarit` (le fond « couleur » d'une entrée de la bibliothèque prend son fond relevé). Code illisible ou base inconnue : null.

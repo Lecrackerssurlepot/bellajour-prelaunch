@@ -68,7 +68,12 @@ export function fondreChapitresMinuscules(P: ReadonlyMap<string, Ph>, cand: read
 }
 import { templateParId, type Magazine } from "../magazine";
 import type { Decision, EntreeCompo, EtatPhoto, GabaritRetenu, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
-import { gabaritDuModele } from "../couverture";
+import { gabaritDuModele, type Couverture } from "../couverture";
+import { habillerCouverture, motTitreDuClient } from "./couvertures";
+import { paireDuMagazine, releverPetitsTextes } from "./typo";
+import { budgetDeCouleur } from "./budgetCouleur";
+import { nomDeLieuPropre, nomsAuPli } from "./titres";
+import { T, dateFr } from "./selection";
 
 export * from "./types";
 export * from "./releve";
@@ -433,11 +438,17 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     );
   }
   const couleurs = accordsDeCouleur(e);
-  const style = styleDe(e, PAIRE_DU_PROFIL[profil], couleurs?.retenu ?? null);
+  /* CG-58 (réglage `typoProfil`) : la paire d'après le profil et le niveau graphique ; sinon la paire du profil (T-13), à l'octet */
+  const choixPaire = e.v2?.typoProfil ? paireDuMagazine(profil, e.v2.niveauGraphique, PAIRE_DU_PROFIL[profil]) : null;
+  if (choixPaire) journal.push({ quoi: "style", ou: "paire", detail: choixPaire.raison, regles: ["CG-58"] });
+  const style = styleDe(e, choixPaire?.paire ?? PAIRE_DU_PROFIL[profil], couleurs?.retenu ?? null);
   const parLieux = fiche.theme === "road_trip" || (!fiche.theme && e.voyage?.type === "road_trip");
   /* v2 (V2-TXT-03) : le titre du client d'abord (le seul texte qu'on n'invente pas), puis le lieu corrigé à la main (même hors v2),
      puis le lieu lu (`lieuDuVoyage` : la région unique, sinon le pays, déjà résolu dans `voyage.pays`), puis le nom du projet */
-  const motTitre = lieuDuVoyage({ titre: e.v2 ? fiche.titreClient : null, corrige: fiche.pays, pays: e.voyage?.pays }) || e.titre.trim();
+  /* CG-42 (réglage `couvertures`) : le mot-titre tiré du titre du client (ses mots génériques et son année retirés), sinon le lieu ; l'année à part */
+  const motCouv = e.v2?.couvertures ? motTitreDuClient(fiche.titreClient, lieuDuVoyage({ corrige: fiche.pays, pays: e.voyage?.pays }), [...new Set(e.photos.filter((p) => p.date && !p.ecart).map((p) => Number(p.date!.slice(0, 4))))], e.titre) : null;
+  if (motCouv) journal.push({ quoi: "couverture", ou: "mot-titre", detail: motCouv.raison, regles: ["CG-42", "CG-48"] });
+  const motTitre = motCouv?.mot || lieuDuVoyage({ titre: e.v2 ? fiche.titreClient : null, corrige: fiche.pays, pays: e.voyage?.pays }) || e.titre.trim();
   /* C22 (30/11) : le modèle de couverture préféré à la commande met son gabarit en tête de la première proposition (lecture de l'atelier,
      à confirmer par Mathias) ; inconnu, « aucune » ou absent : rien ne change */
   const gabaritModele = gabaritDuModele(e.modeleCouverture);
@@ -445,6 +456,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
   const t = construireTrame({
     P, cand, chapNom: chap.nom, chapFiche: chap.fiche, parLieux, lieux: lieux ? { chapitres: lieux.chapitres, ancre: lieux.ancre } : null,
     fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele, ...(enCouple ? { couple: true } : {}),
+    ...(motCouv ? { couvertures: { mot: motCouv.mot, annee: motCouv.annee } } : {}),
     v2: e.v2 && selV2 ? { reglages: e.v2, profil: PARAMETRES_PROFIL[profil], groupe: selV2.groupe, ordreDeSortie: selV2.ordreDeSortie, stylise: fiche.ambiance === "stylise" } : null,
   }, journal);
 
@@ -521,6 +533,8 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     const reserve = (tri.reserve ?? []).filter((id) => !garde.has(id));
     if (reserve.length) pose.magazine.tri.reserve = reserve; else delete pose.magazine.tri.reserve;
   }
+  /* « magazine de A à Z » (03/12) : ce qui se règle sur le magazine POSÉ, chacun derrière son réglage (absent = rien ne change) */
+  const apres = apresLaPose(e, pose, style, t.trame, journal);
   const jet: PremierJet = {
     format: FORMAT_PREMIER_JET, version: VERSION_PREMIER_JET, magazine: pose.magazine, photos: pose.photosTable,
     ...(Object.keys(pose.raisons).length ? { raisons: pose.raisons } : {}),
@@ -563,7 +577,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     const place: PropositionCouvertureCompo["place"] = !c.couverture ? "retiree" : c.couverture === pose.magazine.couverture ? "active" : "proposee";
     /* les photos que la pose a vraiment prises (une proposition reposée pour un gabarit neuf a pu laisser une photo de 4e) */
     const surFace = (f: string) => c.photos.filter((b) => b.role === f).map((b) => b.id);
-    const raison = [tp?.raison ?? "", c.ajustee ?? ""].filter(Boolean).join(" ; ");
+    const raison = [tp?.raison ?? "", c.ajustee ?? "", ...(c.couverture ? apres.phrasesCouverture.get(c.couverture) ?? [] : [])].filter(Boolean).join(" ; ");
     return { type: c.type, gabarit: c.gabarit, raison, place, ...(place === "proposee" && k >= 0 ? { index: k } : {}), premiere: c.couverture ? surFace("premiere") : tp?.premiere ?? [], quatrieme: c.couverture ? surFace("quatrieme") : tp?.quatrieme ?? [] };
   });
   const resultat: ResultatCompo = {
@@ -583,6 +597,67 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     } } : {}),
   };
   return { resultat, trame: t.trame };
+}
+
+/**
+ * « Magazine de A à Z » (03/12) : les passes qui se jouent sur le magazine POSÉ, dans l'ordre : CG-45/CG-46 (habiller les couvertures :
+ * couleurs du titre, de l'année et du filet), CG-52 (le nom coupé par le pli), CG-53 à CG-57 (le budget de couleur), CG-59 (aucun texte sous 9 pt). Chacune derrière son
+ * réglage ; sans aucun, le magazine n'est pas touché (même objet). Les couvertures remplacées le sont aussi dans `pose.couvertures`
+ * (l'identité sert à dire laquelle est active). Les champs du magazine de la POSE (un objet neuf, local à `composerAvecTrame`) sont
+ * remplacés ; les planches et couvertures d'entrée ne sont jamais modifiées.
+ */
+function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | null, trame: Trame, journal: Decision[]): { phrasesCouverture: Map<Couverture, string[]> } {
+  const phrasesCouverture = new Map<Couverture, string[]>();
+  const v2 = e.v2;
+  if (!v2) return { phrasesCouverture };
+  const remplacer = (avant: Couverture, apres: Couverture) => {
+    if (avant === apres) return;
+    const m = pose.magazine;
+    if (m.couverture === avant) m.couverture = apres;
+    if (m.couverturesProposees) m.couverturesProposees = m.couverturesProposees.map((c) => (c === avant ? apres : c));
+    for (const c of pose.couvertures) if (c.couverture === avant) c.couverture = apres;
+    const ph = phrasesCouverture.get(avant);
+    if (ph) { phrasesCouverture.delete(avant); phrasesCouverture.set(apres, ph); }
+  };
+  if (v2.couvertures) {
+    const photos = new Map(e.photos.map((p) => [p.id, { l: p.l, h: p.h, palette: p.palette, nom: p.nom }]));
+    const papier = style?.couleurs.papier ?? "#ffffff";
+    for (const c of [pose.magazine.couverture, ...(pose.magazine.couverturesProposees ?? [])]) {
+      if (!c) continue;
+      const h = habillerCouverture(c, photos, e.luminances, papier);
+      remplacer(c, h.couverture);
+      phrasesCouverture.set(h.couverture, h.phrases);
+      for (const ph of h.phrases) journal.push({ quoi: "couverture", ou: h.couverture.templateId, detail: ph, regles: [/^CG-4\d/.exec(ph)?.[0] ?? "CG-46", "CG-48"] });
+    }
+  }
+  /* CG-52 (réglage `titresVrais`, OUV-N01) : une double pleine au lieu de deux mots et au ciel calme porte le nom coupé par le pli */
+  if (v2.titresVrais) {
+    const P = new Map(e.photos.map((p) => [p.id, p]));
+    const r = nomsAuPli(pose.magazine, (id) => {
+      const p = P.get(id);
+      const lu = nomDeLieuPropre(p?.ia?.lieuLu, p?.ia);
+      return { nom: lu.nom ?? p?.ville ?? null, chaleur: p?.chaleur ?? null, surtitre: p?.date ? dateFr(T(p.date)) : null };
+    });
+    pose.magazine.planches = r.planches;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "nom au pli", detail: x.phrase, regles: ["CG-52"] });
+  }
+  if (v2.budgetCouleur && v2.niveauGraphique) {
+    const b = budgetDeCouleur(pose.magazine, trame, e.photos, v2.niveauGraphique);
+    pose.magazine.planches = b.planches;
+    for (const d of b.decisions) journal.push({ quoi: `planche ${d.planche}`, ou: d.code, detail: d.phrase, regles: d.regles });
+    journal.push({ quoi: "couleurs", ou: "budget", detail: b.bilan, regles: ["CG-53"] });
+  }
+  if (v2.typoProfil) {
+    const avant = { c: pose.magazine.couverture, p: [...(pose.magazine.couverturesProposees ?? [])] };
+    const r = releverPetitsTextes(pose.magazine, style);
+    if (r.magazine !== pose.magazine) {
+      pose.magazine.planches = r.magazine.planches;
+      if (avant.c && r.magazine.couverture) remplacer(avant.c, r.magazine.couverture);
+      avant.p.forEach((c, k) => { const n = r.magazine.couverturesProposees?.[k]; if (n) remplacer(c, n); });
+    }
+    for (const x of r.releves) journal.push({ quoi: "texte", ou: "corps", detail: x, regles: ["CG-59"] });
+  }
+  return { phrasesCouverture };
 }
 
 /** C23 : pour chaque partie posée, le gabarit retenu, pourquoi, et les deux suivants avec la règle qui les a écartés, en mots simples.

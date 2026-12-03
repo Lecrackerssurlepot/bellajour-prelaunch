@@ -258,6 +258,34 @@ export const REGLES_GEOMETRIE = {
 } as const satisfies Table;
 export const REGLAGES_GEOMETRIE = valeurs(REGLES_GEOMETRIE);
 
+/**
+ * 03/12 : « MAGAZINE DE A À Z » (CG-42 à CG-59), lus seulement sous leur réglage de `ReglagesV2` (`couvertures`, `titresVrais`,
+ * `budgetCouleur`, `typoProfil`), allumés NULLE PART (seul `scripts/magazine-a-z.ts` les joue). TOUS des réglages de départ, à faire
+ * valider par Mathias : lus sur l'aperçu qu'il a fait à la main et sur les fiches du coloriste et du typographe, jamais sur un projet.
+ */
+export const REGLES_MAGAZINE_AZ = {
+  /* lot 1 : les couvertures */
+  COUV_CONTRASTE_TITRE: r(3, "CG-45", "réglage de départ, à faire valider par Mathias : le mot-titre de couverture se lit à 3:1 au moins sur ce qu'il recouvre (le seuil des grands textes) ; sinon la teinte de la photo cède au blanc", "2026-12-03"),
+  COUV_TITRE_L_SOMBRE: r(32, "CG-46", "réglage de départ, à faire valider par Mathias : la teinte de la photo, posée en titre sur un fond clair (papier ou ciel), est ramenée à cette clarté (L*) en gardant sa teinte et sa saturation", "2026-12-03"),
+  COUV_TEINTE_C_MIN: r(12, "CG-46", "réglage de départ, à faire valider par Mathias : une couleur de la palette ne compte comme TEINTE qu'à partir de cette saturation (C*) ; en dessous, c'est un gris", "2026-12-03"),
+  COUV_FILET_FIN_L: r(84, "CG-46", "réglage de départ, à faire valider par Mathias : le filet fin d'une grille de dos prend la teinte claire de la photo, ramenée à cette clarté (L*)", "2026-12-03"),
+  COUV_CHALEUR_CALME_MAX: r(3.5, "CG-45", "réglage de départ, à faire valider par Mathias : une bande de la carte de chaleur (0 à 9) est calme sous cette moyenne ; le titre va dans la plus calme des deux (haut, pied), jamais là où la lecture compte une personne", "2026-12-03"),
+  COUV_GRILLE_SOEURS_POIDS: r(0.08, "CG-47", "réglage de départ, à faire valider par Mathias : au choix des photos d'une grille de dos, chaque photo du même motif le même jour (qui sortirait du corps avec elle) coûte autant de note", "2026-12-03"),
+  /* lot 3 : le budget de couleur */
+  BLANC_NIVEAU_1: r(0.9, "CG-53", "réglage de départ du coloriste (CB-N01), à faire valider par Mathias : part de pages blanches visée au niveau graphique 1", "2026-12-03"),
+  BLANC_NIVEAU_2: r(0.8, "CG-53", "réglage de départ du coloriste (CB-N01), à faire valider par Mathias : part de pages blanches visée au niveau graphique 2", "2026-12-03"),
+  BLANC_NIVEAU_3: r(0.7, "CG-53", "réglage de départ du coloriste (CB-N01), à faire valider par Mathias : part de pages blanches visée au niveau graphique 3", "2026-12-03"),
+  SIMPLES_APRES_FORTE: r(2, "CG-55", "réglage de départ du coloriste (CB-N03), à faire valider par Mathias : après une double forte, autant de doubles simples et blanches (une seule au niveau 3)", "2026-12-03"),
+  RESPIRATION_PHOTOS_MAX: r(2, "CG-54", "réglage de départ, à faire valider par Mathias : une respiration porte au plus deux photos, et vient après une double chargée", "2026-12-03"),
+  CHARGEE_PHOTOS_MIN: r(4, "CG-54", "réglage de départ, à faire valider par Mathias : une double est chargée à partir de quatre photos", "2026-12-03"),
+  PAGE_VIDE_OCCUPEE_MAX: r(0.4, "CG-57", "réglage de départ du coloriste (CB-N06), à faire valider par Mathias : une page occupée à moins de 40 % est presque vide", "2026-12-03"),
+  FOND_CLAIR_L_MAX: r(96, "CG-56", "réglage de départ, à faire valider par Mathias : un clair d'accord plus lumineux que cette clarté (L*) ne se distingue pas du papier ; il n'est pas pris pour fond (constat du 03/12 : un fond #ffffff rendait une page vide)", "2026-12-03"),
+  BONUS_BLEU_BEIGE: r(0.15, "CG-56", "réglage de départ, à faire valider par Mathias (son goût dit : le bleu avec le beige) : un accord au clair beige et au profond bleu gagne autant de note au choix du fond", "2026-12-03"),
+  /* lot 4 : la typo */
+  CORPS_INFO_MIN: r(9, "CG-59", "réglage de départ du typographe (TY-N01), à faire valider par Mathias : aucun texte imprimé sous 9 pt", "2026-12-03"),
+} as const satisfies Table;
+export const REGLAGES_MAGAZINE_AZ = valeurs(REGLES_MAGAZINE_AZ);
+
 /** DA-21 (01/12) : le gabarit d'une horizontale en dernière page : la grille de secours « Grille 1 · bandeau » (175 × 128,5 mm, rapport
  *  1,36 : une photo 4:3 n'y perd que 2 % de sa hauteur), du blanc autour. Un gabarit qui EXISTE (`grilles.ts`), aucun dessiné neuf. */
 export const GABARIT_DERNIERE_BANDEAU = "G-P1-b";

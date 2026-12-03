@@ -100,7 +100,10 @@ export type PlancheTrame = {
   /** compositeur (18/11) : ce que la trame sait de la planche, pour le contrôle et l'écran. */
   chapitre?: number; classe?: string; perdu?: boolean; regles?: string[];
 };
-export type CouvertureTrame = { type: string; premiere: string[]; quatrieme?: string[]; gabarits?: string[]; titre?: string | null; sous_titre?: string | null; raison?: string };
+export type CouvertureTrame = { type: string; premiere: string[]; quatrieme?: string[]; gabarits?: string[]; titre?: string | null; sous_titre?: string | null; raison?: string;
+  /** 03/12 (CG-44, réglage `couvertures`) : une grille de quatre VOULUE au dos : ses petites photos sans personne ne sont pas des timbres
+   *  (P2-07 vise une photo seule réduite). Absent = P2-07 comme avant. */
+  grilleVoulue?: true };
 export type Trame = {
   lot: string; taille: string; titre: string; profil?: string; pages?: number; sobre?: boolean;
   photos: Record<string, PhotoTrame>;
@@ -3023,7 +3026,7 @@ export class Poseur {
     };
     type Essai = ReturnType<Poseur["construireCouverture"]> & { g: GabaritCouverture };
     /* P2-07 (DA1-05) : une 4e sans personne (un large) n'est jamais un timbre ; le petit format de 4e est réservé aux gens */
-    const timbre = (e: Essai): boolean => e.bilans.some((b) => b.role === "quatrieme" && b.visages === 0 && b.cadre.l * b.cadre.h < 0.5 * 210 * 297);
+    const timbre = (e: Essai): boolean => !cv.grilleVoulue && e.bilans.some((b) => b.role === "quatrieme" && b.visages === 0 && b.cadre.l * b.cadre.h < 0.5 * 210 * 297);
     let choix: Essai | null = null, premierAccepte: Essai | null = null, premierTimbre: Essai | null = null;
     for (const id of proposes) {
       const x = C.gabaritCouverture(id);

@@ -209,7 +209,9 @@ export function planPdfCouverture(couverture: Couverture, dosMm: number, style?:
     void _f; void _m;
     if (cadre.role === "photo") {
       const a = couverture.photos[iP];
-      objets.push({ type: "photo", cle: `c-${iP}`, cadre, photoId: a?.photoId ?? null, recadrage: a?.recadrage ?? { zoom: 1, dx: 0, dy: 0 }, ...(sty ? { couleurBord: sty.couleurs.papier } : {}) });
+      /* 03/12 (CG-46) : un gabarit de couverture à filet teinté porte la couleur de son bord (`couleurBord`) ; sans elle, le papier, comme avant */
+      const bord = cadre.couleurBord ? { couleurBord: hexDeCouleur(cadre.couleurBord, sty) } : sty ? { couleurBord: sty.couleurs.papier } : {};
+      objets.push({ type: "photo", cle: `c-${iP}`, cadre, photoId: a?.photoId ?? null, recadrage: a?.recadrage ?? { zoom: 1, dx: 0, dy: 0 }, ...bord });
       iP++;
     } else {
       const t = couverture.textes[iT++];

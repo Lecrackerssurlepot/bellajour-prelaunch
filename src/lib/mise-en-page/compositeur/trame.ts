@@ -21,6 +21,8 @@ import { distanceEmpreinte } from "./notes";
 import { cotesProteges, recadrable, zoneV2 } from "./recadrageV2";
 import type { StyleMagazine } from "../style";
 import { cadresPhotoSurFace, gabaritCouverture, gabaritsTournes, ordreGabaritsProposes } from "../couverture";
+import { MOT_HUMEUR, horsDuCorps, troisCouvertures } from "./couvertures";
+import { nomDeLieuPropre, titreDOuverture } from "./titres";
 
 /** Le banc du tunnel donne deux photos à la 4e d'une couverture (CV-01, CV-03 et CV-04 en ont deux cadres). */
 const QUATRIEME_DU_BANC = 2;
@@ -763,6 +765,9 @@ export type Contexte = {
   gabaritModele?: string | null;
   /** 03/12 (CG-40, réglage `dossierClient`) : un couple : la dernière page montre les deux ensemble. Absent = la règle d'avant. */
   couple?: boolean;
+  /** 03/12 (CG-42 à CG-48, réglage `couvertures`) : le mot-titre et l'année des couvertures vues chez Mathias ; présent = les trois humeurs
+   *  (`couvertures.ts`) remplacent les couvertures du banc, et aucune photo de couverture ne revient dans le corps. Absent = la règle d'avant. */
+  couvertures?: { mot: string; annee: string | null } | null;
   /** v2 (absent = v1) : les réglages, les paramètres du profil, l'ordre de sortie et la taille du groupe comptée. */
   v2?: { reglages: ReglagesV2; profil: ParametresProfil; groupe: number; ordreDeSortie: (l: readonly Ph[]) => Ph[]; stylise: boolean } | null;
 };
@@ -1166,6 +1171,13 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     for (const id of [...pr, ...q]) pris.add(id);
     candidates = candidates.filter((x) => !pris.has(x.id));
   }
+  /* CG-43, CG-44 (réglage `couvertures`) : trois humeurs, le côté à fond perdu qui alterne ; la couverture choisie par l'atelier (M-10) prime */
+  if (ctx.couvertures && !props.length) {
+    const r = troisCouvertures({ cand, tous: tous_, pleinDef, exclues: new Set([page1?.id, derniere?.id].filter((x): x is string => !!x)), groupe: G, titre: ctx.couvertures.mot, annee: ctx.couvertures.annee });
+    for (const p of r.props) { props.push(p); for (const id of [...p.premiere, ...(p.quatrieme ?? [])]) pris.add(id); journal.push({ quoi: "couverture", ou: MOT_HUMEUR[p.humeur], detail: p.raison ?? "", regles: ["CG-43", "CG-44", "CG-45", "CG-48"] }); }
+    for (const ph of r.phrases) journal.push({ quoi: "couverture", ou: "humeurs", detail: ph, regles: ["CG-43", "CG-48"] });
+    candidates = [];
+  }
   for (const x of candidates) {
     if (props.length === 3) break;
     if (pris.has(x.id) || props.some((p) => P.get(p.premiere[0])?.chap === x.chap)) continue;
@@ -1184,7 +1196,9 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   /* 8. M-10 : la photo prise en couverture ne revient pas à l'intérieur : les chapitres touchés sont RECOMPOSÉS */
   const traceM10: { chapitre: number; retirees: string[]; ouverture: string | null }[] = [];
   if (props.length) {
-    const ids = new Set([...props[0].premiere, ...(props[0].quatrieme ?? [])]);
+    /* CG-47 (réglage `couvertures`) : aucune photo d'AUCUNE couverture proposée ne revient dans le corps, ni une photo du même motif le même jour */
+    const ids = ctx.couvertures ? horsDuCorps(props, tous_) : new Set([...props[0].premiere, ...(props[0].quatrieme ?? [])]);
+    if (ctx.couvertures) journal.push({ quoi: "couverture", ou: "corps", detail: `${ids.size} photo(s) gardées hors du corps : celles des ${props.length} couvertures et leurs sœurs du même motif le même jour`, regles: ["CG-47", "M-10"] });
     const poses = new Map<string, number>();
     for (const [c, [, res]] of repartition) {
       for (const [g] of res) for (const x of g) poses.set(x.id, c);
@@ -1225,9 +1239,29 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   let numero = 0;
   const faits = new Set<string>([ctx.titre, ctx.motTitre, periode, ...(nbJours ? [`${nbJours} jours`] : []), ...(ctx.fiche.lieux ?? [])].filter(Boolean));
   const datesDuChap = (c: number) => tous_.filter((x) => x.chap === c && x.date).map((x) => T(x.date!)).sort((a, b) => a.getTime() - b.getTime());
+  /* CG-49, CG-51 (réglage `titresVrais`) : le titre d'une ouverture est un lieu que SA photo montre (nom lu, sinon ville du GPS hors trajet),
+     ou ce que l'atelier a saisi, sinon rien (M-39) ; jamais le nom thématique du voyage */
+  const titresVrais = !!V2?.reglages.titresVrais;
+  const titreOuv = new Map<number, string>();
+  if (titresVrais) {
+    const jv = new Map<string, Set<string>>();
+    for (const x of tous_) if (x.ville && x.date) jv.set(x.ville, (jv.get(x.ville) ?? new Set()).add(x.date.slice(0, 10)));
+    const js = [...new Set(tous_.filter((x) => x.date).map((x) => x.date!.slice(0, 10)))].sort();
+    const deTrajet = (v: string): boolean => { const j = jv.get(v); return !!j && j.size === 1 && (j.has(js[0]) || j.has(js[js.length - 1])); };
+    for (const c of chaps) {
+      const o = ouvertures.get(c);
+      const saisi = ctx.fiche.chapitres?.[String(c)]?.trim() || ctx.chapFiche.get(c) || null;
+      if (!o) { titreOuv.set(c, saisi ?? ""); continue; }
+      /* deux chapitres dans la même ville gardent chacun leur titre vrai : le retirer laissait une page d'ouverture vide (essai du 03/12) */
+      const r = titreDOuverture(o, saisi, o.ville && !deTrajet(o.ville) ? o.ville : null);
+      titreOuv.set(c, r.titre);
+      journal.push({ quoi: `chapitre ${c}`, ou: "titre vrai", detail: `${r.raison} (au lieu de « ${titreDe.get(c)} », ${statutDe.get(c)})`, regles: ["CG-49", "CG-51", "M-39"] });
+    }
+  }
+  const titreDuChap = (c: number): string => (titresVrais ? titreOuv.get(c) ?? "" : titreDe.get(c)!);
   if (carte) {
     numero++;
-    const lignes = chaps.map((c) => { const dc = datesDuChap(c); return `${c} · ${titreDe.get(c)}${dc.length ? ` · ${plageFr(dc[0], dc[dc.length - 1])}` : ""}`; });
+    const lignes = chaps.map((c) => { const dc = datesDuChap(c); return `${c} · ${titreDuChap(c) || (dc.length ? "" : `chapitre ${c}`)}${dc.length ? `${titreDuChap(c) ? " · " : ""}${plageFr(dc[0], dc[dc.length - 1])}` : ""}`; });
     for (const l of lignes) faits.add(l);
     const teinte = teinteDe(carte);
     planches.push({
@@ -1242,7 +1276,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   const place = new Map<string, string>();
   const doubles: PourquoiDouble[] = [];
   /* v2, décision 9 : le réglage « lieux » ; les lieux déjà titrés, les jours forts (S-068, N-53) */
-  const lieuxVus = new Set<string>(chaps.map((c) => titreDe.get(c)!));
+  const lieuxVus = new Set<string>(chaps.map((c) => titreDuChap(c)).filter(Boolean));
   const parJour = new Map<string, number>();
   for (const x of tous_) if (x.date) parJour.set(x.date.slice(0, 10), (parJour.get(x.date.slice(0, 10)) ?? 0) + 1);
   const joursTries = [...parJour.values()].sort((a, b) => b - a);
@@ -1262,7 +1296,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     const [, res] = repartition.get(c)!;
     const dc = datesDuChap(c);
     const datesTxt = dc.length ? plageFr(dc[0], dc[dc.length - 1]) : "";
-    faits.add(titreDe.get(c)!);
+    if (titreDuChap(c)) faits.add(titreDuChap(c));
     if (datesTxt) faits.add(datesTxt);
     const o = ouvertures.get(c);
     if (o) {
@@ -1272,11 +1306,11 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         n: numero, type: "double", idee: "ouverture", gabarit: "SG-06", repetition_voulue: true,
         raison: "ouverture unique : pleine page, le lieu en grand, les dates (DA-1, M-05)",
         photos: [{ id: o.id, role: "pleine", poids: 1.0 }],
-        textes: [{ role: "titre", contenu: titreDe.get(c)!, lie_a: null, source: "ia-lieux", couleur: "accent" }, ...(datesTxt ? [{ role: "texte", contenu: datesTxt, lie_a: null, source: "dates", couleur: "accent" }] : [])],
+        textes: [...(titreDuChap(c) ? [{ role: "titre", contenu: titreDuChap(c), lie_a: null, source: titresVrais ? "lieu-vrai" : "ia-lieux", couleur: "accent" }] : []), ...(datesTxt ? [{ role: "texte", contenu: datesTxt, lie_a: null, source: "dates", couleur: "accent" }] : [])],
         chapitre: c, classe: "G", perdu: true, regles: ["DA-1", "M-05", "S-059", "DA-10"],
       });
       const rOuv = reglesOuverture.get(c);
-      journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: `ouverture : ${o.nom} en pleine page, « ${titreDe.get(c)} »${rOuv === "DA-20" ? " ; prise dans les premiers moments du chapitre" : rOuv === "DA-20 repli" ? " ; aucune photo forte au début : la meilleure pleine page du début" : rOuv === "DA-20 rupture" ? " ; aucune pleine page au début du chapitre : le choix d'avant, le temps est rompu" : ""}`, regles: ["DA-1", "M-05", "S-059", "DA-10", ...(rOuv ? ["DA-20"] : [])] });
+      journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: `ouverture : ${o.nom} en pleine page, « ${titreDuChap(c)} »${rOuv === "DA-20" ? " ; prise dans les premiers moments du chapitre" : rOuv === "DA-20 repli" ? " ; aucune photo forte au début : la meilleure pleine page du début" : rOuv === "DA-20 rupture" ? " ; aucune pleine page au début du chapitre : le choix d'avant, le temps est rompu" : ""}`, regles: ["DA-1", "M-05", "S-059", "DA-10", ...(rOuv ? ["DA-20"] : [])] });
       villeAvant = villeDe([o]) ?? villeAvant;
     }
     for (const [g, spec] of res) {
@@ -1293,7 +1327,9 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         for (const x of g) {
           const hit = tous_.find((y) => y.lieuSur && y.date && x.date && Math.abs(T(x.date).getTime() - T(y.date).getTime()) / 1000 <= R.LEGENDE_MINUTES * 60
             && y.chap === c && y !== x && y.lieuSur !== titreDe.get(c));
-          if (hit) { textes.push({ role: "legende", contenu: hit.lieuSur!, lie_a: x.id, source: "ia-lieux", facultatif: true }); faits.add(hit.lieuSur!); break; }
+          /* CG-50 (réglage `titresVrais`) : un nom de lieu brut se nettoie, ou ne passe pas */
+          const nomHit = hit ? (titresVrais ? nomDeLieuPropre(hit.lieuSur, hit.v2?.ia).nom : hit.lieuSur) : null;
+          if (hit && nomHit) { textes.push({ role: "legende", contenu: nomHit, lie_a: x.id, source: "ia-lieux", facultatif: true }); faits.add(nomHit); break; }
         }
       }
       const cdPose = cdV2 as CtxDensite | null;
@@ -1302,12 +1338,21 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
            double dense (V2-TXT-02 : pas de titre dans une grille), jamais deux titres sur une double */
         /* DA-15 : la ville du GPS qui change est le titre de la double (un fait, D30), avant le lieu lu et le jour fort */
         const ville = lieuNouveau ? villeDe(g) : null;
+        /* CG-49 (réglage `titresVrais`) : le nom LU sur une photo de la double (panneau, nettoyé par CG-50) passe avant la ville du GPS */
+        if (titresVrais && g.length <= 5 && V2.reglages.lieux !== "chapitres") {
+          for (const x of g) {
+            if (!x.lieuSur) continue;
+            const r = nomDeLieuPropre(x.lieuSur, x.v2?.ia);
+            if (r.nom && !lieuxVus.has(r.nom)) { lieuxVus.add(r.nom); textes.push({ role: "titre", contenu: r.nom, lie_a: null, source: "lieu-lu", facultatif: true }); faits.add(r.nom); pl.regles!.push("CG-49", "CG-50"); journal.push({ quoi: `planche ${numero}`, ou: "titre vrai", detail: `${r.raison} ; posé sur la double de ${x.nom} (CG-49)`, regles: ["CG-49", "CG-50"] }); break; }
+            if (!r.nom) journal.push({ quoi: `planche ${numero}`, ou: "titre vrai", detail: `${r.raison} : la ville garde le titre (CG-50)`, regles: ["CG-50"] });
+          }
+        }
         if (ville && ville !== villeAvant && g.length <= 5 && !textes.some((t) => t.role === "titre")) {
           textes.push({ role: "titre", contenu: ville, lie_a: null, source: "gps", facultatif: true }); faits.add(ville); pl.regles!.push("DA-15");
         }
         if (ville) villeAvant = ville;
         if (g.length <= 5 && !textes.some((t) => t.role === "titre")) {
-          const nouveau = V2.reglages.lieux === "chapitres" ? undefined : g.find((x) => x.lieuSur && !lieuxVus.has(x.lieuSur) && !textes.some((t) => t.contenu === x.lieuSur) && motsPorteurs(x.lieuSur).length >= 1);
+          const nouveau = V2.reglages.lieux === "chapitres" || titresVrais ? undefined : g.find((x) => x.lieuSur && !lieuxVus.has(x.lieuSur) && !textes.some((t) => t.contenu === x.lieuSur) && motsPorteurs(x.lieuSur).length >= 1);
           const j = g[0].date?.slice(0, 10);
           if (nouveau) { lieuxVus.add(nouveau.lieuSur!); textes.push({ role: "titre", contenu: nouveau.lieuSur!, lie_a: null, source: "ia-lieux", facultatif: true }); faits.add(nouveau.lieuSur!); pl.regles!.push("N-53", "D9"); }
           else if (j && (parJour.get(j) ?? 0) >= seuilJourFort && !joursTitres.has(j)) { joursTitres.add(j); const t = dateFr(T(`${j}T12:00:00`)); textes.push({ role: "titre", contenu: t, lie_a: null, source: "dates", facultatif: true }); faits.add(t); pl.regles!.push("N-53", "D9"); }
