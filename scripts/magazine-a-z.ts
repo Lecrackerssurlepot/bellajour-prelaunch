@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { composerAvecTrame, REGLAGES_V2_DEFAUT, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { REGLAGES_EDITEUR } from "@/lib/mise-en-page/compositeur/types";
 import { ficheAvecDossier, lireDossierClient } from "@/lib/mise-en-page/compositeur/dossierClient";
 import type { PlancheTrame, PhotoPlanche, TexteTrame } from "@/lib/mise-en-page/compositeur/pose";
 import { avecLieuxParDefaut, pagesDe } from "@/lib/mise-en-page/editeur";
@@ -30,7 +31,9 @@ import { dosDeLaCouverture } from "@/app/admin/atelier/mise-en-page/[id]/dosCouv
 import { BANCS_REJOUABLES, BASE_BANC_AB, REGLAGES_BANC, VARIANTES, mesurer } from "./banc-accords-mesures";
 import { completerChaleur, entreeDuBanc, luminancesDuBanc, ouvrirBanc } from "./compositeur-banc";
 import { gabaritVu, mesuresPlanche } from "./banc-ab-mesures";
-import { rendrePageJpeg } from "./banc-ab-rendu";
+import { magazineDUnePlanche, rendrePageJpeg, rendrePlancheJpeg } from "./banc-ab-rendu";
+import { Poseur, type VarianteDePlanche } from "@/lib/mise-en-page/compositeur/pose";
+import type { Planche } from "@/lib/mise-en-page/magazine";
 
 /** v3 (03/12 soir) : `--v3` allume aussi `couverturesV3`, `rythme`, `gestesForts` (CG-60 à CG-70) et écrit dans `…/v3/`. */
 const V3 = process.argv.includes("--v3");
@@ -58,7 +61,15 @@ export const REGLAGES_A_Z: ReglagesV2 = {
 };
 /** v3 : les mêmes, plus les trois réglages du jugement de Mathias sur la v2. */
 export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true };
-const REGLAGES = V3 ? REGLAGES_A_Z_V3 : REGLAGES_A_Z;
+/** `--editeur` (03/12, document « le processus de Madère ») : les réglages de l'éditeur EN LIGNE (`REGLAGES_EDITEUR` : recadrage v2.1 et
+ *  `place`, tout le reste éteint), pour montrer ce qu'il compose aujourd'hui sur les mêmes photos. Sans l'option, rien ne change. */
+const EDITEUR = process.argv.includes("--editeur");
+const REGLAGES = EDITEUR ? REGLAGES_EDITEUR : V3 ? REGLAGES_A_Z_V3 : REGLAGES_A_Z;
+/** `--candidats` (03/12, document « le processus de Madère ») : pour chaque double, les AUTRES formes que la pose aurait pu prendre avec
+ *  les mêmes photos (`Poseur.variantesDePlanche`, les candidats mêmes de la pose, sur un Poseur neuf : sans le contexte des doubles
+ *  voisines), rendues dans `candidats/` avec `candidats.json` (niveau, règle qui écarte, fautes dures, note du premier tour). Sans l'option,
+ *  la sortie est identique : rien n'est calculé ni écrit. */
+const CANDIDATS = process.argv.includes("--candidats");
 
 const nomPlanche = (i: number, n: number) => (i === 0 ? "page 1" : i === n - 1 ? "dernière page" : `double ${i}`);
 const fichierPlanche = (i: number, n: number) => (i === 0 ? "page-1" : i === n - 1 ? "derniere-page" : `double-${String(i).padStart(2, "0")}`);
@@ -91,7 +102,8 @@ async function main(): Promise<void> {
   const e0 = entreeDuBanc(b);
   await completerChaleur(b, e0.photos);
   const lum = await luminancesDuBanc(b, e0.photos.map((p) => p.id));
-  const fiche = ficheAvecDossier({ ...b.ficheDeBase, taille: "machine" }, DOSSIER_MADERE);
+  /* --editeur : l'éditeur en ligne ne copie pas le dossier de /composer dans la fiche (infos-client.md, 03/12) */
+  const fiche = EDITEUR ? { ...b.ficheDeBase, taille: "machine" as const } : ficheAvecDossier({ ...b.ficheDeBase, taille: "machine" }, DOSSIER_MADERE);
   const t0 = Date.now();
   const { resultat: r, trame } = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: REGLAGES, corrections: null });
   console.log(`composé en ${((Date.now() - t0) / 1000).toFixed(1)} s : ${r.pages} pages, profil ${r.profil}, ${r.controle.fautes.length} faute(s) dure(s)`);
@@ -217,6 +229,47 @@ async function main(): Promise<void> {
     process.stdout.write(".");
   }
   console.log("");
+
+  /* ── --candidats : les autres formes possibles de chaque double ── */
+  if (CANDIDATS) {
+    const poseur = new Poseur(trame, lum, e0.quand);
+    const dosC = path.join(dossier, "candidats");
+    fs.mkdirSync(dosC, { recursive: true });
+    for (const f of fs.readdirSync(dosC)) if (/\.jpg$/.test(f)) fs.rmSync(path.join(dosC, f));
+    const idsPl = (pl: Planche) => [pl.double, pl.gauche, pl.droite].map((d) => d?.templateId).filter((x): x is string => !!x).sort().join("+");
+    const plDe = (v: VarianteDePlanche, id: string): Planche => (v.pagesPosees ? { id, mode: "pages", double: null, gauche: v.pagesPosees.gauche, droite: v.pagesPosees.droite } : { id, mode: "double", double: v.disposition, gauche: null, droite: null });
+    const sortie: Record<string, unknown>[] = [];
+    for (let i = 1; i < n - 1; i++) {
+      const t = trame.planches[i];
+      if (!t) continue;
+      const vs = poseur.variantesDePlanche(t.n, { max: 40, parFamille: 1 }) ?? [];
+      const retenu = idsPl(m.planches[i]);
+      const lignes = vs.map((v, rang) => {
+        const pl = plDe(v, `cand-${i}-${rang}`);
+        return { v, pl, rang: rang + 1, estRetenu: idsPl(pl) === retenu, admis: !v.exclu && !v.fautesDures.length };
+      });
+      /* à montrer : les deux meilleures formes admises qui ne sont pas la retenue, puis la meilleure écartée (règle ou faute dure) */
+      /* une forme et son miroir (ou ses deux pages inversées) se voient pareil : une seule des deux */
+      const base = (x: (typeof lignes)[number]) => (x.v.pages ? [...x.v.pages] : [x.v.gabarit]).map((g) => g.replace("@R1.m", "")).sort().join("+");
+      const vus = new Set([retenu.split("+").map((g) => g.replace("@R1.m", "")).sort().join("+")]);
+      const uniques = lignes.filter((x) => { const b2 = base(x); if (vus.has(b2)) return false; vus.add(b2); return true; });
+      const montrer = [...uniques.filter((x) => x.admis).slice(0, 2), ...uniques.filter((x) => !x.admis).slice(0, 1)];
+      const rendus: Record<string, unknown>[] = [];
+      for (const [k, x] of montrer.entries()) {
+        const f = `${fichierPlanche(i, n)}-c${k + 1}.jpg`;
+        if (images) await rendrePlancheJpeg(magazineDUnePlanche(m, x.pl), 1, sources, Number(option("--largeur-candidats") ?? 900), path.join(dosC, f));
+        rendus.push({ image: f, gabarit: x.v.gabarit, pages: x.v.pages ?? null, nom: x.v.nom, niveau: x.v.niveau, raisonsNiveau: x.v.raisonsNiveau, rang: x.rang, exclu: x.v.exclu, fautesDures: x.v.fautesDures, s1: x.v.s1, score: x.v.score, raisons: x.v.raisons, admis: x.admis });
+      }
+      sortie.push({
+        planche: i, n: t.n, idee: t.idee ?? null, retenu, retenuParmiLesVariantes: lignes.find((x) => x.estRetenu)?.rang ?? null,
+        variantes: vs.length, admises: lignes.filter((x) => x.admis).length, ecarteesParRegle: lignes.filter((x) => !!x.v.exclu).length,
+        fautives: lignes.filter((x) => !x.v.exclu && x.v.fautesDures.length).length, montrees: rendus,
+      });
+      process.stdout.write("c");
+    }
+    console.log("");
+    fs.writeFileSync(path.join(dossier, "candidats.json"), JSON.stringify(sortie, null, 1));
+  }
 
   /* ── le bilan ── */
   const mz = mesurer(r, trame);
