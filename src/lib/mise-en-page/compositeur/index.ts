@@ -23,6 +23,7 @@ import { charger, entonnoir } from "./selection";
 import { entonnoirV2 } from "./selectionV2";
 import { PARAMETRES_PROFIL } from "./reglagesCompositeur";
 import { themeDeLOccasion } from "./fiche";
+import { activiteMontree, coupleDevine, lireDossierClient, pourquoiActivite, pourquoiCouple, pourquoiCoupleDevine, pourquoiTheme, selfieADeux } from "./dossierClient";
 import type { EntreeCompo as Entree, PhotoCompo } from "./types";
 import { ImpasseComposition, construireTrame, phraseAjustement } from "./trame";
 import { motLaissee, motPlace } from "./mots";
@@ -332,7 +333,7 @@ export function composer(e0: EntreeCompo): ResultatCompo {
 /** BANC A/B (03/12/2026) : la composition ET sa trame (ce que la pose a reçu), pour rejouer une planche sur d'autres formes
  *  (`Poseur.variantesDePlanche`). Le résultat est celui de `composer`, à l'identique. */
 export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; trame: Trame } {
-  const e = e0.v2 ? appliquerCorrections(e0) : e0;
+  let e = e0.v2 ? appliquerCorrections(e0) : e0;
   const journal: Decision[] = [];
   const devinee = devinerFiche(e.photos, e.voyage);
   const fiche0 = ficheEffective(e.fiche, devinee);
@@ -340,10 +341,29 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
   const tt = tailleACompose(fiche0.taille, e.pagesCommandees);
   const fiche = { ...fiche0, taille: tt.taille };
   /* v2 (décision 10) : l'occasion du questionnaire aide à deviner le thème quand ni la fiche ni le voyage ne le disent */
+  /* CG-37 (03/12, réglage `dossierClient`) : l'occasion se lit case par case ; la phrase dit la case du client */
+  const dossier = e.v2?.dossierClient ? lireDossierClient(fiche) : null;
+  if (dossier && !fiche.theme && dossier.theme) { fiche.theme = dossier.theme.theme; journal.push({ quoi: "fiche", ou: "thème", detail: pourquoiTheme(dossier.theme), regles: ["N-54", "CG-37"] }); }
   if (e.v2 && !fiche.theme) { const t = themeDeLOccasion(fiche.occasion); if (t) { fiche.theme = t; journal.push({ quoi: "fiche", ou: "thème", detail: `deviné par l'occasion : ${t}`, regles: ["N-54", "D10"] }); } }
+  /* CG-38 (03/12, réglage `dossierClient`) : le COUPLE. Le client a le dernier mot sur la machine ; l'atelier (fiche saisie) sur les deux */
+  let couple: "client" | "machine" | null = null;
+  if (dossier && !e.fiche.profil) {
+    if (dossier.couple) { fiche.profil = "couple"; couple = "client"; journal.push({ quoi: "fiche", ou: "profil", detail: pourquoiCouple(dossier.couple), regles: ["CG-38"] }); }
+    else if (!e.fiche.theme && profilDe(fiche, e.voyage, e.photos) !== "couple") {
+      const d = coupleDevine(e.photos);
+      if (d) { fiche.profil = "couple"; couple = "machine"; journal.push({ quoi: "fiche", ou: "profil", detail: pourquoiCoupleDevine(d.aDeux), regles: ["CG-38"] }); }
+    }
+  }
   journal.push({ quoi: "taille", ou: "magazine", detail: tt.origine === "commandee" ? `${tt.taille} pages : le nombre commandé` : tt.origine === "machine" ? "la machine propose : tout garder (M-09)" : `${tt.taille === "tout" ? "tout garder" : `${tt.taille} pages`} : choisi par l'atelier`, regles: ["M-15", "M-09"] });
   if (e.lectureDouteuse) journal.push({ quoi: "lecture", ou: "lecture IA", detail: `douteuse, non utilisée pour ${e.lectureDouteuse.photos} photos : ${e.lectureDouteuse.raison}`, regles: ["M-13"] });
   const profil = profilDe(fiche, e.voyage, e.photos);
+  /* CG-39 (réglage `dossierClient`) : un couple, c'est deux personnes attendues ; les autres visages sont des passants (DA-11) */
+  const enCouple = !!dossier && profil === "couple";
+  if (enCouple && e.v2) {
+    if (!e.fiche.personnes) fiche.personnes = 2;
+    if (!e.v2.passants) e = { ...e, v2: { ...e.v2, passants: true } };
+    journal.push({ quoi: "fiche", ou: "personnes", detail: `deux personnes attendues (${couple === "client" ? "vous voyagiez en couple" : couple === "machine" ? "couple deviné" : "profil couple"}) : les autres visages sont des passants`, regles: ["CG-39", "DA-11"] });
+  }
   const sobre = sobreDe(fiche, profil, e.voyage);
   journal.push({ quoi: "fiche", ou: "profil", detail: `${profil}${fiche.theme ? `, thème ${fiche.theme}` : ""}${e.fiche.theme ? " (saisi)" : ""}`, regles: ["PROFILS"] });
   journal.push({ quoi: "fiche", ou: "sobriété", detail: sobre ? "sobre : aucun cadre tourné, aucun timbre" : "stylisée", regles: ["M-06"] });
@@ -351,6 +371,25 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
   /* les étapes saisies recoupent le temps : les lieux de l'IA (numérotés sur les chapitres du voyage) ne valent plus */
   const lieux = chap.fiche.size ? null : e.lieux;
   const P = charger(e, lieux, chap.chapitreDe);
+  /* CG-40 (réglage `dossierClient`, couple) : un selfie à deux vaut une photo de personnes */
+  if (enCouple) {
+    const selfies = [...P.values()].filter((x) => x.sujet !== "personnes" && selfieADeux(x.v2?.ia, x.visages.length));
+    for (const x of selfies) x.sujet = "personnes";
+    if (selfies.length) journal.push({ quoi: "personnes", ou: "lot", detail: `${selfies.length} selfie(s) à deux comptés comme des photos de vous deux (${selfies.map((x) => x.nom).join(", ")})`, regles: ["CG-40"] });
+  }
+  /* CG-41 (réglage `dossierClient`) : les activités écrites deviennent des indices, seulement sur les photos qui les montrent */
+  if (dossier?.activites.length && e.v2) {
+    const ecrites = dossier.activites.map((a) => a.id);
+    const n = new Map<string, number>();
+    for (const x of P.values()) {
+      const a = activiteMontree(x.v2?.ia, ecrites);
+      if (!a || x.ecart) continue;
+      const nom = dossier.activites.find((y) => y.id === a)!.nom;
+      x.v2!.activite = nom;
+      n.set(a, (n.get(a) ?? 0) + 1);
+    }
+    for (const a of dossier.activites) journal.push({ quoi: "activité", ou: a.nom, detail: pourquoiActivite(a, n.get(a.id) ?? 0) + ((n.get(a.id) ?? 0) ? " : elles sortent en dernier si la place manque" : " : aucune photo ne la montre, rien ne change"), regles: ["CG-41"] });
+  }
   let selV2: ReturnType<typeof entonnoirV2> | null = null;
   if (e.v2) {
     const coeurs = new Set([...(e.marques?.coeurs ?? []), ...(fiche.preferees ?? [])]);
@@ -359,6 +398,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     /* DA-11, DA-12 (01/12) : seulement quand leur réglage est actif */
     selV2 = entonnoirV2(P, fiche.personnes, journal, {
       ...(e.v2.passants && profil === "couple" ? { groupeProfil: REGLAGES_V2.GROUPE_COUPLE } : {}), ...(e.v2.plancherNote ? { plancherNote: true } : {}),
+      ...(dossier?.activites.length ? { activites: true } : {}),
     });
   }
   const { cand } = selV2 ?? entonnoir(P, e.piles, journal);
@@ -404,7 +444,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
   if (gabaritModele) journal.push({ quoi: "couverture", ou: "modèle du client", detail: `« ${String(e.modeleCouverture).trim()} » : ${gabaritModele} en tête de la première proposition (lecture de l'atelier, à confirmer)`, regles: ["C22"] });
   const t = construireTrame({
     P, cand, chapNom: chap.nom, chapFiche: chap.fiche, parLieux, lieux: lieux ? { chapitres: lieux.chapitres, ancre: lieux.ancre } : null,
-    fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele,
+    fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele, ...(enCouple ? { couple: true } : {}),
     v2: e.v2 && selV2 ? { reglages: e.v2, profil: PARAMETRES_PROFIL[profil], groupe: selV2.groupe, ordreDeSortie: selV2.ordreDeSortie, stylise: fiche.ambiance === "stylise" } : null,
   }, journal);
 

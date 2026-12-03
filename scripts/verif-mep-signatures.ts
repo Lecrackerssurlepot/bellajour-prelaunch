@@ -97,7 +97,7 @@ export async function verifierMepSignatures(ok: Rapporter, titre: (t: string) =>
     ids.length === 11 && ids.every((id, i) => id === `SG-${String(i + 1).padStart(2, "0")}`) && new Set(ids).size === ids.length
       && TEMPLATES_SIGNATURES.every((t) => t.portee === "double" && t.origine === "signature" && templateParId(t.id) === t && !t.decor?.length));
   ok("catalogue : les signatures sont des gabarits DESSINÉS, à la SUITE de l'annexe et des épingles (l'ordre de `candidats` et le premier choix de `poser` ne changent pas)",
-    TEMPLATES_SIGNATURES.every((t) => TEMPLATES_DESSINES.includes(t)) && TEMPLATES_DESSINES.slice(-TEMPLATES_SIGNATURES.length).every((t, i) => t === TEMPLATES_SIGNATURES[i]));
+    TEMPLATES_SIGNATURES.every((t) => TEMPLATES_DESSINES.includes(t)) && TEMPLATES_DESSINES.filter((t) => t.origine !== "style").slice(-TEMPLATES_SIGNATURES.length).every((t, i) => t === TEMPLATES_SIGNATURES[i]));
   const fautesMarge: string[] = [];
   for (const t of TEMPLATES_SIGNATURES) for (const c of t.cadres) {
     if (c.role === "photo") continue;

@@ -673,9 +673,16 @@ export default function AccueilMotion({ photos }: Props) {
         const s0 = () => (mobile() ? 1.28 : 1)
         const x0 = () => (mobile() ? innerWidth / 2 : innerWidth * 0.71) - innerWidth / 2 - (s0() * livre.offsetWidth) / 4
         const y0 = () => (mobile() ? innerHeight * 0.15 : 0)
-        if (!reduit) {
+        /* 01/12 (Louis, connexion lente : « les informations pas dans le bon ordre ») : le CSS tient
+           l'ouverture invisible jusqu'à `data-pret`, puis la montre seul au bout de 2,5 s. Si ce script
+           arrive après, l'ouverture est déjà là : la refaire apparaître serait un second clignotement. */
+        const aLHeure = performance.now() < 2300
+        if (!reduit && aLHeure) {
           g.from($$('#ouv .texte > *'), { y: 24, opacity: 0, duration: 1, stagger: 0.1, ease: 'power3.out' })
           g.from($('.scene-livre'), { y: 60, opacity: 0, duration: 1.3, ease: 'power3.out', delay: 0.15 })
+        }
+        R.dataset.pret = '1'
+        if (!reduit) {
           construireTitre(1.1)
           g.fromTo($$('#ouv .traits path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 3.2, stagger: 0.3, ease: 'power1.inOut', delay: 0.2 })
         }
@@ -719,6 +726,9 @@ export default function AccueilMotion({ photos }: Props) {
             t1.fromTo(livre, { x: x0, y: y0, scale: s0, rotation: 0 }, { x: xc, y: yc, scale: sp, rotation: 0, duration: 0.5, ease: 'power2.inOut' }, 0)
               .to(texte, { x: -70, opacity: 0, duration: 0.22, ease: 'power1.in' }, 0)
               .fromTo(e2, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.08, ease: 'power2.out' }, 0.32)
+              /* Sur l'essai, « Choisir mes photos » suffit : la pastille « + Vos photos » de la
+                 couverture ferait redite (Mathias, 01/12). Elle revient si l'on remonte. */
+              .to('.m-banc .couv-ajout', { autoAlpha: 0, duration: 0.15 }, 0.28)
               .to(e2, { autoAlpha: 0, y: -18, duration: 0.2, stagger: 0.04 }, P - 0.13)
               .fromTo(livre, { x: xc, y: yc, scale: sp }, { x: 0, y: 0, scale: 1, duration: 1, ease: 'power2.inOut', immediateRender: false }, P)
           } else {

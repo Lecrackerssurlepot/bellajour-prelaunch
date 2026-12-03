@@ -125,6 +125,8 @@ function entreeLocale(e: EtatEditeur, fiche: Fiche, luminances: ReadonlyMap<stri
     ...(luminances ? { luminances } : {}), couverture,
     /* C22 : le modèle de couverture choisi à la commande : la première couverture proposée part de lui */
     modeleCouverture: e.projet?.dossier?.modeleCouverture ?? null,
+    /* CG-37 (03/12) : le dossier du client ; lu seulement sous le réglage `dossierClient` (éteint dans l'éditeur) */
+    dossier: e.projet?.dossier ?? null,
     marques,
     douteuse: s.suspecte ? { photos: s.douteuses, toute: s.toute, raison: s.raisons.join(", ") } : null,
     pagesCommandees: e.projet?.nbPagesCible ?? null,

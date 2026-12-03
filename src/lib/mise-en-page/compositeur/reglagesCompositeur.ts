@@ -205,6 +205,8 @@ export const REGLES_V2 = {
   PEN_LIBRE_LARGE_MELEE: r(4, "N-59", "v2.1 : trois photos au plus en gabarit libre, dont une très large qui ne se recadre pas, laissent les pages presque vides (M-07 dure) : la recette coûte comme une page rigide"),
   CHAPITRE_PHOTOS_MIN: r(4, "N-61", "un chapitre de moins de 4 photos gardées ne coûte pas une ouverture : il se fond dans son voisin (réglage de départ)"),
   /* 01/12 : la revue du directeur artistique (DA-11 à DA-18), réglages de DÉPART, lus seulement quand leur réglage nommé est actif */
+  /* 03/12 (CG-38) : ce que le client a dit, lu seulement sous le réglage `dossierClient` */
+  COUPLE_PHOTOS_A_DEUX_MIN: r(3, "CG-38", "réglage de départ, à faire valider par Mathias : la machine devine un couple quand aucune photo ne montre plus de deux personnes et qu'au moins 3 en montrent deux (le seuil de M-04 : un groupe compté trois fois)", "2026-12-03"),
   GROUPE_COUPLE: r(2, "DA-11", "H-01 : le groupe d'un profil « couple » est de deux personnes, quel que soit le compte des passants", "2026-12-01"),
   PLANCHER_PAGE_SEULE: r(0.35, "DA-12", "H-02 : sous cette note (S-001), une photo ne prend jamais une page à elle, même seule trace de son moment (réglage de départ du DA)", "2026-12-01"),
   PEN_VIGNETTE_DURE: r(100, "DA-13", "H-17 : une photo sous 35 cm² coûte comme une forme dure (la même pénalité qu'un visage coupé)", "2026-12-01"),

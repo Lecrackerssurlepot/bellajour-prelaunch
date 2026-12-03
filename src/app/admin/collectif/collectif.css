@@ -1674,6 +1674,13 @@
   padding: 0;
   list-style: none;
 }
+/* Six étapes quand l'édition fait la proposition de style (lot 2, 01/12) : au-dessus de 1080 px, six colonnes ; en dessous, les
+   trois puis deux colonnes des règles de largeur suivent (3 et 2 rangées pleines). (0,3,0) pour passer devant `.eca-etapes`. */
+@media (min-width: 1081px) {
+  .eca-root .eca-etapes.eca-etapes--six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
 .eca-root .eca-etape {
   display: flex;
   align-items: center;
@@ -3210,4 +3217,41 @@
   .eca-root .eca-ac-ligne .eca-bouton {
     grid-column: 3;
   }
+}
+
+/* « Ouvrir le Style » dans le menu des gestes, et « Les goûts du client » (lot 2, 01/12). */
+.eca-root .eca-geste-style {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-2);
+  padding-top: var(--m-espace-3);
+  border-top: 1px solid var(--m-couleur-papier-ligne);
+}
+.eca-root .eca-geste-style-etat {
+  margin: 0;
+}
+.eca-root .eca-gouts-carte {
+  grid-column: 1 / -1;
+}
+.eca-root .eca-gouts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--m-espace-2);
+}
+.eca-root .eca-gouts-ligne {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--m-espace-2) var(--m-espace-3);
+  border-radius: var(--m-rayon-champ);
+  background: var(--m-couleur-papier-survol);
+  font-size: var(--m-taille-petit);
+}
+.eca-root .eca-gouts-ligne--sans strong {
+  font-weight: 400;
+  color: var(--m-couleur-papier-texte-doux);
 }

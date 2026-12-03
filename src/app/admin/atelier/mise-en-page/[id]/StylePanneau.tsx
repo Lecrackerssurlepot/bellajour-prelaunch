@@ -134,10 +134,13 @@ export function StylePanneau() {
                 <Fragment key={c.id}>
                   {/* lot F : les combos de la lecture IA chargée viennent après ceux des photos, sous leur titre */}
                   {c.origine === "lecture" && combos[i - 1]?.origine !== "lecture" ? <span className="ed-sty-combos-ia">Lecture IA</span> : null}
+                  {/* 02/12 : les accords du catalogue en tête (sobre, éditorial, affirmé), les combos tirés des photos dessous */}
+                  {c.origine === "catalogue" && i === 0 ? <span className="ed-sty-combos-ia">Accords</span> : null}
+                  {c.origine === "photos" && combos[i - 1]?.origine === "catalogue" ? <span className="ed-sty-combos-ia">Des photos</span> : null}
                   <button type="button" className="ed-sty-combo" aria-pressed={applique?.id === c.id} disabled={ro} onClick={() => appliquerCombo(c)}
                     title={c.roles.map((r) => `${NOM_ROLE[r]} ${c.couleurs[r]}`).join(" · ")}>
                     <span className="ed-sty-mini" aria-hidden="true">{c.roles.slice(0, 3).map((r) => <i key={r} style={{ background: c.couleurs[r] }} />)}</span>
-                    <span className="ed-sty-combo-t"><b>{c.nom}</b><small>{c.raison}</small></span>
+                    <span className="ed-sty-combo-t"><b>{c.nom}</b><small>{c.niveau ? `${c.niveau.charAt(0).toUpperCase()}${c.niveau.slice(1)} · ${c.raison}` : c.raison}</small></span>
                   </button>
                 </Fragment>
               ))}

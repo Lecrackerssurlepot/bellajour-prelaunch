@@ -761,6 +761,8 @@ export type Contexte = {
   couverture: { premiere: string[]; quatrieme: string[] } | null;
   /** C22 (30/11) : le gabarit du MODÈLE de couverture préféré par le client (`gabaritDuModele`), ou absent : l'ordre du banc. */
   gabaritModele?: string | null;
+  /** 03/12 (CG-40, réglage `dossierClient`) : un couple : la dernière page montre les deux ensemble. Absent = la règle d'avant. */
+  couple?: boolean;
   /** v2 (absent = v1) : les réglages, les paramètres du profil, l'ordre de sortie et la taille du groupe comptée. */
   v2?: { reglages: ReglagesV2; profil: ParametresProfil; groupe: number; ordreDeSortie: (l: readonly Ph[]) => Ph[]; stylise: boolean } | null;
 };
@@ -840,6 +842,17 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         derniereRegle = "le dernier moment fort du dernier jour";
         if (derniere.reserve) { derniereRegle += ` (mesurée floue, lue forte par l'IA : intérêt ${(derniere.v2?.ia?.interet ?? 0).toFixed(2)}, force ${(derniere.v2?.ia?.forceImage ?? 0).toFixed(2)})`; derniere.reserve = null; }
       }
+    }
+  }
+  /* CG-40 (réglage `dossierClient`) : un couple ferme sur les deux ensemble (un selfie à deux compte), la plus forte du dernier tiers ;
+     la photo du dernier moment (DA-17) reste si elle les montre déjà */
+  let derniereCouple = false;
+  if (ctx.couple) {
+    const aDeux = (x: Ph): boolean => (x.nbPers === 2 || x.visages.length === 2) && !!x.date && !!seuil && x.date >= seuil && x !== page1 && !x.msg && !x.ecart;
+    if (derniere && aDeux(derniere)) { derniereRegle += " ; elle vous montre tous les deux"; derniereCouple = true; }
+    else {
+      const ensemble = maxPar(cand.filter(aDeux), (x) => x.s + (pleinDef(x) ? 0.3 : 0));
+      if (ensemble) { derniere = ensemble; derniereRegle = "vous deux ensemble, la plus forte du dernier tiers (couple)"; derniereCouple = true; }
     }
   }
   const cartes = tous_.filter((x) => x.sujet === "objet" && x.lieuSur && !x.ecart && x.forme === "U")
@@ -1350,7 +1363,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} est horizontale : posée en bandeau (${GABARIT_DERNIERE_BANDEAU}), jamais recadrée en pleine page`, regles: ["DA-21"] });
   }
   if (page1) journal.push({ quoi: "page 1", ou: "page 1", detail: `${page1.nom} : la plus forte des premiers moments`, regles: ["S-049", "S-050"] });
-  if (derniere) journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} : ${derniereRegle}`, regles: derniereRegle.startsWith("le dernier") ? ["DA-17"] : ["S-055", "N-09"] });
+  if (derniere) journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} : ${derniereRegle}`, regles: [...(derniereRegle.startsWith("le dernier") ? ["DA-17"] : ["S-055", "N-09"]), ...(derniereCouple ? ["CG-40"] : [])] });
   /* DA-19 : ce que le réglage `motifs` a tenu, ou pas (un chapitre trop étroit garde le découpage d'avant), dit au journal */
   if (V2?.reglages.motifs) {
     const ou = new Map<string, { noms: string[]; planches: Set<number> }>();

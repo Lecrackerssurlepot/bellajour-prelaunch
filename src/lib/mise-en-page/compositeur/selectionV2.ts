@@ -55,7 +55,7 @@ export function groupeDuLot(P: Iterable<Ph>, fiche: number | undefined, groupePr
 }
 
 /** 01/12 : ce que la revue du DA ajoute à la sélection, chacun derrière son réglage (absent = la sélection d'avant). */
-export type OptionsRevue = { groupeProfil?: number; plancherNote?: boolean };
+export type OptionsRevue = { groupeProfil?: number; plancherNote?: boolean; activites?: boolean };
 
 export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined, journal: Decision[], revue: OptionsRevue = {}): ResultatSelectionV2 {
   const tous = [...P.values()];
@@ -163,8 +163,10 @@ export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined,
   /* V2-NOT-05 : le dixième le plus fort du lot en note « image » ne sort jamais pour la taille */
   const images = cand.map((x) => x.v2!.notes!.image.valeur).sort((a, b) => b - a);
   const seuilTop = images.length ? images[Math.max(0, Math.ceil(images.length * R.PART_TOP_IMAGE) - 1)] : Infinity;
+  /* CG-41 (03/12, réglage `dossierClient`) : une photo qui montre une activité écrite par le client sort après les autres (avant les gens, M-08) */
+  const act = (x: Ph): number => (revue.activites && x.v2!.activite ? 1 : 0);
   const ordreDeSortie = (l: readonly Ph[]): Ph[] => l.filter((x) => !x.gardee && !x.v2!.coeur && !x.v2!.seuleTrace && x.v2!.notes!.image.valeur < seuilTop)
-    .sort((a, b) => Number(a.nbPers > 0) - Number(b.nbPers > 0) || Number(a.v2!.notes!.image.cran === "forte") - Number(b.v2!.notes!.image.cran === "forte") || a.v2!.notes!.unicite.valeur - b.v2!.notes!.unicite.valeur || a.v2!.notes!.histoire.valeur - b.v2!.notes!.histoire.valeur || a.v2!.notes!.image.valeur - b.v2!.notes!.image.valeur || a.ordre - b.ordre);
+    .sort((a, b) => Number(a.nbPers > 0) - Number(b.nbPers > 0) || act(a) - act(b) || Number(a.v2!.notes!.image.cran === "forte") - Number(b.v2!.notes!.image.cran === "forte") || a.v2!.notes!.unicite.valeur - b.v2!.notes!.unicite.valeur || a.v2!.notes!.histoire.valeur - b.v2!.notes!.histoire.valeur || a.v2!.notes!.image.valeur - b.v2!.notes!.image.valeur || a.ordre - b.ordre);
   return { cand, groupe, ordreDeSortie };
 }
 

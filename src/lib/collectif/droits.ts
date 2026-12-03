@@ -64,6 +64,21 @@ export const DROITS = {
   se_presenter: ["participant"],
   voir_album: ["participant"],
   supprimer_ses_photos: ["participant"],
+  /**
+   * Lot 2 (01/12) : « Vos goûts », les huit questions (gouts.ts). Le responsable SEUL : jamais le
+   * lien d'équipe, jamais le participant. L'atelier ne répond pas à la place du client ; il OUVRE
+   * le Style d'une édition par la route admin de l'édition (auth admin, pas un droit de token).
+   */
+  dire_gouts: ["responsable"],
+  /**
+   * Lot 2, tranche 3 (01/12) : la proposition de style d'un magazine (propositionStyle.ts).
+   * PUBLIER (et remettre en brouillon) : l'atelier seul, par la route admin (son cookie), jamais
+   * par un token. VALIDER, et tous les gestes du client sur la proposition (ambiance, couverture,
+   * titre, note, « Autre style ») : le responsable SEUL, par `POST /api/collectif/proposition-style`
+   * (tranche 4) ; jamais le lien d'équipe, jamais un appareil inconnu, jamais l'atelier connecté.
+   */
+  publier_proposition_style: ["atelier"],
+  valider_proposition_style: ["responsable"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Action = keyof typeof DROITS;

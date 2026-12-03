@@ -49,7 +49,7 @@ Les repères sur les vignettes : floue, doublon, rafale, nombre de visages (jama
 | Bouton | Ce qu'il fait |
 |---|---|
 | **Échanger** | puis clic sur un autre cadre : les deux photos changent de place |
-| **Recadrer** (ou double-clic, ou `Entrée`) | on glisse l'image dans le cadre ; la molette zoome ; `Échap` valide |
+| **Recadrer** (ou `Entrée`, ou double-clic sur un cadre pas encore sélectionné) | on glisse l'image dans le cadre ; la molette zoome ; `Échap` valide |
 | **Ajuster** | le cadre prend le format de la photo |
 | **Position** | devant `⌥⌘]`, avancer `⌘]`, reculer `⌘[`, derrière `⌥⌘[` |
 | Déplacer le cadre | glisser sa poignée, ou `⌥` + glisser |
@@ -94,6 +94,11 @@ Une photo devenue illisible ne bloque pas l'export : elle est listée, son cadre
 - **Les gabarits générés** n'ont pas de zone de texte ; ceux dessinés à la main, si.
 - **Les cadres de couverture** sont fixes : on change de gabarit, on ne les redessine pas.
 - **« Garder cette page comme gabarit »** n'a jamais été essayé en vrai : à tester une fois.
+- **Double-clic au centre d'un cadre déjà sélectionné** : il attrape la poignée de déplacement et
+  n'ouvre pas le recadrage. Utiliser le bouton « Recadrer » (constaté le 01/12).
+
+Vérifié le 01/12 sur un dossier de test : poser, échanger, recadrer, enregistrement automatique,
+tout est relu après rechargement.
 
 Un défaut constaté se signale à Mathias avec : le dossier, la double page, ce qu'on a fait,
 ce qu'on attendait. Il devient un ticket.

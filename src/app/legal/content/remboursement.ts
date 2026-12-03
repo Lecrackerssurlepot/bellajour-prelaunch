@@ -25,7 +25,7 @@ export const REMBOURSEMENT: LocalizedDoc = {
       {
         heading: `2. Droit de libre résolution : pourquoi il ne s'applique pas`,
         blocks: [
-          { kind: 'p', value: `Conformément à l'article 17.º, n.º 1, alinéa c), du DL 24/2014 (transposant la directive 2011/83/UE), le droit de libre résolution de 14 jours ne s'applique pas aux albums Bellajour, qui sont des biens manifestement personnalisés, créés à partir de vos photos et d'une couverture générée pour vous seul.` },
+          { kind: 'p', value: `Conformément à l'article 17.º, n.º 1, alinéa c), du DL 24/2014 (transposant la directive 2011/83/UE), le droit de libre résolution de 14 jours ne s'applique pas aux albums Bellajour, qui sont des biens manifestement personnalisés, créés à partir de vos photos et d'une couverture composée pour vous seul.` },
           { kind: 'p', value: `Votre commande devient définitive et non résiliable au moment précis de la validation de la maquette (case à cocher dédiée + horodatage). Vous êtes informé de cette exception, de façon claire et lisible, avant le versement de l'acompte et avant la validation de la maquette.` },
         ],
       },
@@ -92,7 +92,7 @@ export const REMBOURSEMENT: LocalizedDoc = {
       {
         heading: `7. Bonus acquis, crédits et cas où nous ne pouvons pas produire`,
         blocks: [
-          { kind: 'p', value: `7.1 Éléments toujours acquis. Même en cas de litige ou d'annulation portant sur l'album physique, restent définitivement acquis : les Instants crédités, l'illustration de couverture déjà livrée et le fichier digital HD déjà livré (inclus dans toutes les commandes). Seul l'album physique non produit peut faire l'objet d'un remboursement.` },
+          { kind: 'p', value: `7.1 Éléments toujours acquis. Même en cas de litige ou d'annulation portant sur l'album physique, restent définitivement acquis : les Instants crédités, la composition de couverture déjà livrée et le fichier digital HD déjà livré (inclus dans toutes les commandes). Seul l'album physique non produit peut faire l'objet d'un remboursement.` },
           { kind: 'p', value: `7.2 Crédits de pages (parrainage). Les pages offertes par parrainage sont non remboursables en espèces ; elles sont utilisables sur les commandes futures dans les conditions du programme. Elles sont annulées si l'acompte associé est remboursé (CGV art. 5.6).` },
           { kind: 'p', value: `7.3 Impossibilité de produire ou livrer. Si Bellajour ne peut produire ou livrer (défaillance interne, défaillance de l'imprimeur partenaire, force majeure, cessation d'activité), toute somme versée est intégralement remboursée en numéraire, sans condition.` },
         ],
@@ -127,7 +127,7 @@ export const REMBOURSEMENT: LocalizedDoc = {
       {
         heading: `2. Direito de livre resolução: porque não se aplica`,
         blocks: [
-          { kind: 'p', value: `Nos termos do artigo 17.º, n.º 1, alínea c), do DL 24/2014 (que transpõe a Diretiva 2011/83/UE), o direito de livre resolução de 14 dias não se aplica aos álbuns Bellajour, que são bens manifestamente personalizados, criados a partir das suas fotografias e de uma capa gerada apenas para si.` },
+          { kind: 'p', value: `Nos termos do artigo 17.º, n.º 1, alínea c), do DL 24/2014 (que transpõe a Diretiva 2011/83/UE), o direito de livre resolução de 14 dias não se aplica aos álbuns Bellajour, que são bens manifestamente personalizados, criados a partir das suas fotografias e de uma capa composta apenas para si.` },
           { kind: 'p', value: `A sua encomenda torna-se definitiva e não resolúvel no momento exato da validação da maquete (caixa de seleção dedicada + registo de data e hora). O cliente é informado desta exceção, de forma clara e legível, antes do pagamento do adiantamento e antes da validação da maquete.` },
         ],
       },
@@ -194,7 +194,7 @@ export const REMBOURSEMENT: LocalizedDoc = {
       {
         heading: `7. Bónus adquiridos, créditos e impossibilidade de produzir`,
         blocks: [
-          { kind: 'p', value: `7.1 Elementos sempre adquiridos. Mesmo em caso de litígio ou anulação relativa ao álbum físico, mantêm-se definitivamente adquiridos: os Instants creditados, a ilustração de capa já entregue e o ficheiro digital HD já entregue (incluído em todas as encomendas). Apenas o álbum físico não produzido pode ser objeto de reembolso.` },
+          { kind: 'p', value: `7.1 Elementos sempre adquiridos. Mesmo em caso de litígio ou anulação relativa ao álbum físico, mantêm-se definitivamente adquiridos: os Instants creditados, a composição da capa já entregue e o ficheiro digital HD já entregue (incluído em todas as encomendas). Apenas o álbum físico não produzido pode ser objeto de reembolso.` },
           { kind: 'p', value: `7.2 Páginas de indicação (apadrinhamento). As páginas oferecidas por indicação não são reembolsáveis em dinheiro; são utilizáveis em encomendas futuras nas condições do programa. São anuladas se o adiantamento associado for reembolsado (CGV art. 5.6).` },
           { kind: 'p', value: `7.3 Impossibilidade de produzir ou entregar. Se a Bellajour não puder produzir ou entregar (falha interna, falha do impressor parceiro, força maior, cessação de atividade), qualquer montante pago é integralmente reembolsado em numerário, sem condição.` },
         ],
@@ -229,7 +229,7 @@ export const REMBOURSEMENT: LocalizedDoc = {
       {
         heading: `2. Right of withdrawal: why it does not apply`,
         blocks: [
-          { kind: 'p', value: `In accordance with Article 17(1)(c) of DL 24/2014 (transposing Directive 2011/83/EU), the 14-day right of withdrawal (direito de livre resolução) does not apply to Bellajour albums, which are clearly personalised goods, created from your photos and a cover generated for you alone.` },
+          { kind: 'p', value: `In accordance with Article 17(1)(c) of DL 24/2014 (transposing Directive 2011/83/EU), the 14-day right of withdrawal (direito de livre resolução) does not apply to Bellajour albums, which are clearly personalised goods, created from your photos and a cover composed for you alone.` },
           { kind: 'p', value: `Your order becomes definitive and non-cancellable at the precise moment the proof is validated (dedicated checkbox + timestamp). You are informed of this exception, clearly and legibly, before paying the deposit and before validating the proof.` },
         ],
       },
@@ -296,7 +296,7 @@ export const REMBOURSEMENT: LocalizedDoc = {
       {
         heading: `7. Earned bonuses, credits, and cases where we cannot produce`,
         blocks: [
-          { kind: 'p', value: `7.1 Items always earned. Even in the event of a dispute or cancellation concerning the physical album, the following remain definitively earned: the credited Instants, the cover illustration already delivered, and the HD digital file already delivered (included with every order). Only the unproduced physical album may be refunded.` },
+          { kind: 'p', value: `7.1 Items always earned. Even in the event of a dispute or cancellation concerning the physical album, the following remain definitively earned: the credited Instants, the cover design already delivered, and the HD digital file already delivered (included with every order). Only the unproduced physical album may be refunded.` },
           { kind: 'p', value: `7.2 Referral pages. Pages granted through referral are not refundable in cash; they may be used on future orders under the conditions of the programme. They are cancelled if the associated deposit is refunded (T&Cs Art. 5.6).` },
           { kind: 'p', value: `7.3 Impossibility of producing or delivering. If Bellajour cannot produce or deliver (internal failure, failure of the partner printer, force majeure, cessation of business), any amount paid is refunded in full, in cash, without condition.` },
         ],

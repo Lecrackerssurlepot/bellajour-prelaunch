@@ -17,3 +17,4 @@ export { ACCORDS_03_12, ORDRE_ACCORDS } from "./accords0312";
 export { RECADRAGE_02_12 } from "./recadrage0212";
 export { PLACE_02_12 } from "./place0212";
 export { GEOMETRIE_02_12 } from "./geometrie0212";
+export { DOSSIER_CLIENT_03_12 } from "./dossierClient0312";

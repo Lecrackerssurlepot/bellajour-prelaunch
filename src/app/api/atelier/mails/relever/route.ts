@@ -46,6 +46,11 @@
  *    « une part des dossiers payés dort indéfiniment et la production ne se
  *    ferme jamais ». C'est la seule ÉCRITURE d'état de cette route.
  *
+ * (Après sa réponse, en `after()`, passent aussi des tâches quotidiennes qui
+ * ne sont pas des mails : rattrapages et fins de conservation des éditions,
+ * et depuis le 01/12 la rétention des particuliers, coupée sans
+ * ATELIER_RETENTION_AUTO. Voir les commentaires plus bas.)
+ *
  * ⚠️ ELLE DOIT DONC TOURNER TOUS LES JOURS. Sans cron, M2, M2b, M3b, M8 et
  * l'auto-validation ne partent jamais — et M3b est le mail qui rapporte le
  * plus de tout le système. Un cron Vercel quotidien suffit (plan Hobby).
@@ -166,6 +171,12 @@ async function relever(request: Request) {
      COLLECTIF_RETENTION_AUTO ouvert (et COLLECTIF_OUVERT), elle rend sans même lire la base. Ne
      lève jamais, au plus deux éditions par passage, ne touche à aucune table des particuliers. */
   after(() => import("@/lib/collectif/retentionServeur").then((m) => m.retentionQuotidienne(makeSupabase(), debut + ECHEANCE_RELEVE_MS)));
+  /* 01/12 — la même chose pour les PARTICULIERS, même passage, même échéance, aucun cron de plus :
+     les photos des dossiers livrés depuis 90 jours (politique §7), puis les dossiers jamais payés
+     refermés à 90 jours, préavis M10 parti depuis 7 jours (CGV 4bis.2). ⚠️ COUPÉE PAR DÉFAUT : sans
+     ATELIER_RETENTION_AUTO ouvert, elle rend sans lire la base. Sans la colonne d'une moitié, cette
+     moitié refuse et le dit dans le journal. Ne lève jamais. */
+  after(() => import("@/lib/atelier/retentionServeur").then((m) => m.retentionQuotidienneAtelier(makeSupabase(), debut + ECHEANCE_RELEVE_MS)));
   /* Noël 2026 (lot 3) — les cartes cadeau PROGRAMMÉES dont le jour est venu : GC2 à la personne
      qui la reçoit, GC2b à l'acheteur. La relève passe à 7 h UTC (8 h à Paris) : « le matin du jour
      choisi ». Sans gabarit GC2, rien ne part ni n'est marqué (réessayé le lendemain). Ne lève jamais. */

@@ -48,6 +48,8 @@ export type PhV2 = {
   passants?: number;
   notes?: CinqNotes; cause?: CauseEcart; placement?: string; belle?: boolean; seuleTrace?: boolean;
   serie?: { id: string; type: string; elue: boolean };
+  /** 03/12 (CG-41, réglage `dossierClient`) : l'activité écrite par le client que la photo montre (« randonnée ») ; absente sinon. */
+  activite?: string;
   /** v2.1 : la carte de chaleur, le conseil de recadrage du regard fin, la zone importante v2.1, et « recadrable ». */
   chaleur?: string | null; conseil?: string | null; zone21?: import("./recadrageV2").ZoneV2; recadrable?: boolean;
   /** M-31 : les côtés protégés (des personnes peut-être au bord, non détectées) : aucun recadrage ne les entame. */

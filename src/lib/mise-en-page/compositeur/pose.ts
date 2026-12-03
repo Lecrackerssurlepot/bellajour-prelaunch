@@ -59,6 +59,10 @@ type Moteur = typeof MOTEUR;
 
 /* ─────────────────────────── La trame (CONTRAT-TRAME.md) ─────────────────────────── */
 
+/** Fusion du 03/12 (C27) : un gabarit que le compositeur ne pose JAMAIS de lui-même (les doubles style, « jamais proposées d'office ») :
+ *  ni candidat d'une double, ni base d'un aplat (P-17). L'atelier les pose à la main. */
+export const horsCompositeur = (t: Template): boolean => t.origine === "style";
+
 export type Boite = [number, number, number, number];
 export type PhotoTrame = {
   fichier: string; l: number; h: number; visages?: Boite[] | null; zone?: Boite | null; date?: string | null; corps?: Boite[] | null; personnes?: number; teinte?: string | null; teinteProfonde?: string | null;
@@ -371,7 +375,8 @@ export class Poseur {
     if (trame.style && !this.style) this.ecartsGlobaux.push(`style refusé par l'éditeur (paire ${trame.style.paire} ou couleurs hors format) : le magazine part sans style`);
     /* les gabarits DESSINÉS qui portent un aplat, par rôle de teinte : la base d'une double « sur aplat » (P-17) */
     for (const t of this.M.mag.TEMPLATES_DESSINES) {
-      if (t.portee !== "double" || !t.decor?.length) continue;
+      /* fusion du 03/12 : les doubles STYLE (C27, `ST-…`) ne sont « jamais proposées d'office » : ni base d'aplat ici, ni candidates plus bas */
+      if (t.portee !== "double" || !t.decor?.length || horsCompositeur(t)) continue;
       for (const a of t.decor) {
         const role = this.M.style.roleDeTeinte(a.teinte);
         const deja = this.aplatsParRole.get(role);
@@ -2187,7 +2192,7 @@ export class Poseur {
   /** Les FORMES candidates d'une partie et leur premier tour (03/12 : sorti de `poserPartie` tel quel, pour que le banc A/B
    *  `variantesDePlanche` lise exactement les mêmes candidats que la pose). Pousse ses écarts dans `ecarts`. */
   private candidatsDe(partie: Partie, p2: Partie, photos: PhotoPlanche[], refs: PhotoRef[], precedent: string | null, ecarts: string[]): { cands: Candidat[]; infosG: InfoGabarit[]; nEditeur: number; R: string | null; avecDecor: (t: Template) => boolean; extrasPlace: ReadonlySet<InfoGabarit> } {
-    let classes = this.M.ops.gabaritsClasses(p2.portee, refs, precedent);
+    let classes = this.M.ops.gabaritsClasses(p2.portee, refs, precedent).filter((c) => !horsCompositeur(c.template));
     /* M-06 (Mathias, 17/11) : un profil sobre (voyage en famille) ne pose jamais de cadre tourné (tirages jetés, photomaton) */
     if (this.trame.sobre) classes = classes.filter((c) => !c.template.cadres.some((k) => !!k.rotation));
     /* compositeur, règle DA 1 : la forme d'ouverture unique (la trame nomme le gabarit) */

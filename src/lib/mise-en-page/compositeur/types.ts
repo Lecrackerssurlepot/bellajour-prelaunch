@@ -131,6 +131,8 @@ export type Fiche = {
   occasion?: string;
   /** Le titre donné par le client (écran 3 de /composer) : le seul texte qu'on n'invente pas (couverture, page 1). */
   titreClient?: string;
+  /** 03/12 (CG-37) : l'histoire écrite par le client (écran 2 de /composer), lue seulement sous le réglage `dossierClient` ; jamais imprimée. */
+  histoire?: string;
   /* ── la page Analyse (18/11 soir, M-34) : chaque mot de la ligne du projet se corrige d'un clic ; la correction prime ── */
   /** « Où » corrigé (le pays ou la région) : il passe avant le pays lu par le voyage pour le mot-titre. */
   pays?: string;
@@ -256,6 +258,11 @@ export type ReglagesV2 = {
    *  résiduelle. Lu seulement avec `place` ET le recadrage v2.1. ABSENT = la pose d'avant, à l'octet. Allumé NULLE PART (seul le banc le
    *  joue : `scripts/banc-geometrie.ts`). */
   geometrie?: boolean;
+  /** 03/12 (CG-37 à CG-41, `compositeur/dossierClient.ts`) : CE QUE LE CLIENT A DIT : le dossier de /composer remplit la fiche (occasion,
+   *  titre, histoire ; `entreeDepuisEditeur`), l'occasion se lit case par case, le COUPLE écrit par le client (sinon deviné) fixe le profil,
+   *  deux personnes attendues, la dernière page aux deux ensemble, un selfie à deux vaut une photo de personnes, et les activités écrites
+   *  deviennent des indices. ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts` le joue). */
+  dossierClient?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */

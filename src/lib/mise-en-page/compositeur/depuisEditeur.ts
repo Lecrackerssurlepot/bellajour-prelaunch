@@ -13,6 +13,7 @@ import { decoupage } from "../editeur/moments";
 import type { Boite } from "../editeur/saillance";
 import { REGLAGES_EDITEUR, type CorrectionsAtelier, type EntreeCompo, type Fiche, type LieuxChapitres, type Luminance, type PhotoCompo, type ReglagesV2, type Voyage } from "./types";
 import type { StyleMagazine } from "../style";
+import { ficheAvecDossier, type DossierClient } from "./dossierClient";
 
 /** La bande la plus calme pour un titre, lue sur la carte de chaleur 16 × 16 (le banc y ajoutait la texture des pixels, que l'éditeur ne
  *  garde pas : APPROXIMATION, une bande est calme si sa chaleur moyenne reste sous 2 sur 9, sans chevaucher la zone importante). */
@@ -60,6 +61,9 @@ export type DonneesEditeur = {
   reglages?: ReglagesV2;
   /** D12 / M-27 : les corrections de l'atelier faites dans l'Analyse (tags, marques, réponses), gardées à part ; elles priment. */
   corrections?: CorrectionsAtelier | null;
+  /** 03/12 (CG-37) : ce que le client a écrit dans /composer (`Projet.dossier` : occasion, histoire, titre). Lu seulement sous le réglage
+   *  `dossierClient` : la fiche en est remplie, ce que l'atelier y a saisi primant. Absent ou réglage éteint : la fiche telle quelle. */
+  dossier?: DossierClient | null;
 };
 
 export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
@@ -151,7 +155,7 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
       };
     });
   return {
-    photos, voyage, lieux, fiche: d.fiche, titre: d.titre, piles: d.lecture.piles.length, quand: d.quand,
+    photos, voyage, lieux, fiche: d.version !== 1 && (d.reglages ?? REGLAGES_EDITEUR).dossierClient ? ficheAvecDossier(d.fiche, d.dossier) : d.fiche, titre: d.titre, piles: d.lecture.piles.length, quand: d.quand,
     ...(d.luminances ? { luminances: d.luminances } : {}), ...(d.couverture !== undefined ? { couverture: d.couverture } : {}), ...(d.style !== undefined ? { style: d.style } : {}),
     ...(d.modeleCouverture ? { modeleCouverture: d.modeleCouverture } : {}),
     ...(d.marques ? { marques: d.marques } : {}),

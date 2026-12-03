@@ -366,6 +366,35 @@ export async function chargerTableau(edition: EditionLigne, origine = ""): Promi
   };
 }
 
+/** Les pages de « Vos goûts » se dessinent sur quelques photos de l'édition (vignettes). */
+const VIGNETTES_GOUTS = 8;
+
+/**
+ * Les vignettes dont « Vos goûts » habille ses pages d'exemple : les dernières
+ * arrivées, hors corbeille, huit au plus. Un décor : jamais une raison de faire
+ * tomber la page (une lecture qui échoue donne zéro vignette, les pages
+ * se dessinent alors en aplats).
+ */
+export async function chargerVignettesGouts(editionId: string): Promise<string[]> {
+  try {
+    const supabase = makeSupabase();
+    const lue = await lireHorsCorbeille((avec) => {
+      const q = supabase.from("collectif_photos").select("vignette_key").eq("edition_id", editionId).not("confirmee_le", "is", null);
+      return (avec ? q.is("supprimee_le", null) : q)
+        .not("vignette_key", "is", null)
+        .order("confirmee_le", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(VIGNETTES_GOUTS)
+        .returns<{ vignette_key: string }[]>();
+    });
+    if (lue.error) return [];
+    const urls = await Promise.all((lue.data ?? []).map((l) => signerVignetteOuRien(l.vignette_key)));
+    return urls.filter((u): u is string => Boolean(u));
+  } catch {
+    return [];
+  }
+}
+
 /* ───────────────────────────── les documents ───────────────────────────── */
 
 export type DocumentDossier = {

@@ -9,6 +9,7 @@ import Parcours from "./Parcours";
 import Carnet from "./Carnet";
 import Impression, { type FichierImpression } from "./Impression";
 import { SLOTS_IMPRESSION } from "@/lib/atelier/impression";
+import { RETENTION_LIVRE_JOURS } from "@/lib/atelier/retention";
 import type { EvenementVue, Fiche as FicheVue } from "../types";
 import Loupe, { type VueLoupe } from "@/app/components/Loupe";
 import EnCharge from "./EnCharge";
@@ -1212,7 +1213,7 @@ export default function Fiche({
               <h2 className="ate-carte-titre">
                 Les photos <span className="ate-compte">{fiche.photos.length}</span>
               </h2>
-              {fiche.photos.length ? (
+              {fiche.photos.length && !fiche.photosSupprimeesLe ? (
                 <div className="ate-carte-outils">
                   {/* T-123 — l'ordre du temps, quand au moins une photo est
                       datée. Un état d'écran : rien n'est écrit. */}
@@ -1466,7 +1467,14 @@ export default function Fiche({
               </p>
             ) : null}
 
-            {fiche.photos.length === 0 ? (
+            {fiche.photosSupprimeesLe ? (
+              /* T-203 — les photos sont parties du coffre : une ligne, pas des vignettes cassées. */
+              <p className="ate-faint">
+                Photos effacées le{" "}
+                {new Date(fiche.photosSupprimeesLe).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })}{" "}
+                ({RETENTION_LIVRE_JOURS} jours après la livraison)
+              </p>
+            ) : fiche.photos.length === 0 ? (
               <p className="ate-faint">Aucune photo déposée.</p>
             ) : (
               <div className="ate-photos">
@@ -1575,7 +1583,7 @@ export default function Fiche({
               </div>
             )}
 
-            {fiche.photos.length > VIGNETTES_VISIBLES ? (
+            {fiche.photos.length > VIGNETTES_VISIBLES && !fiche.photosSupprimeesLe ? (
               <button
                 type="button"
                 className="ate-photos-plus"

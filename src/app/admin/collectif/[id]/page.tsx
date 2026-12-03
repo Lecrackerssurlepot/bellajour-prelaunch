@@ -17,12 +17,22 @@ import { libelleCreneau } from "@/lib/collectif/creneaux";
 import { MIGRATION_COLLECTIF, MIGRATION_RDV } from "@/lib/collectif/migration";
 import { clesAgendaPret, lireInterlocuteurs, lireRendezVous } from "@/lib/collectif/rendezvous";
 import { etapesEdition, prochaineEtape } from "@/lib/collectif/prochaine";
+import {
+  detailEtapeProposition,
+  editionAvecProposition,
+  etapesAvecProposition,
+  etatProposition,
+  prochaineProposition,
+  type EtatProposition,
+} from "@/lib/collectif/propositionStyle";
+import { lirePropositions } from "@/lib/collectif/propositionStyleServeur";
 import { plafondLienMax } from "@/lib/collectif/plafonds";
 import { quandRdv } from "@/lib/collectif/boite";
 import { PARTS_TEXTE } from "@/lib/collectif/brief";
+import { TEXTES_GOUTS, avancementGouts, etiquetteAtelier, lignesGoutsAtelier, lireGouts, rienDit, styleOuvertPour } from "@/lib/collectif/gouts";
 import { premierNouveau } from "@/lib/collectif/nouveaux";
 import { depotOuvert, quandOuvre } from "@/lib/collectif/ouverture";
-import { etiquetteMagazine, ETAPES_EDITION, rangEtape, type CleEtape } from "@/lib/collectif/saisie";
+import { etiquetteMagazine, libelleMagazine, ETAPES_EDITION, rangEtape, type CleEtape } from "@/lib/collectif/saisie";
 import { phrasePhotosEffacees } from "@/lib/collectif/retention";
 import BarreAtelier, { liensEditions } from "../../BarreAtelier";
 import { chargerEdition, compterConversationsEnAttente, compterNonLus } from "../donnees";
@@ -36,6 +46,7 @@ import PanneauDocuments from "./PanneauDocuments";
 import PanneauGestes from "./PanneauGestes";
 import PanneauMessages from "./PanneauMessages";
 import PanneauRendezVous from "./PanneauRendezVous";
+import PropositionsStyle from "./PropositionsStyle";
 import PanneauLiens from "./PanneauLiens";
 import PanneauProvenances from "./PanneauProvenances";
 import LienResponsable from "./LienResponsable";
@@ -128,6 +139,9 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
   const { edition: e, etat, magazines, journal, documents, messages, collecte, contenus } = lu.fiche;
   /* T-159 : une édition dont les photos sont effacées (30 jours après la livraison) le DIT, ici et dans l'onglet Photos. */
   const effacees = phrasePhotosEffacees(e.photos_supprimees_le);
+  /* Les goûts du client (lot 2) : le jsonb ne se croit jamais, toujours relu par `lireGouts` ; absents avant la migration. */
+  const goutsClient = lireGouts(e.gouts);
+  const goutsAtelier = { complet: avancementGouts(goutsClient).complet, commence: avancementGouts(goutsClient).faits > 0 };
   /* T-194 : les photos arrivées au coffre sans confirmation, retrouvées après la réponse (sans ralentir la fiche).
      Le module (sharp, libheif, le coffre) ne se charge qu'à ce moment-là : jamais sur le chemin de la page. */
   after(() => import("@/lib/collectif/rattrapageServeur").then((m) => m.rattraperEdition(makeSupabase(), e.id, { declencheur: "fiche" })));
@@ -135,7 +149,14 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
   const h = await headers();
   const origine = origineDepuis(h.get("x-forwarded-host") ?? h.get("host"), h.get("x-forwarded-proto"));
   const liens = liensEdition(origine, e);
-  const prochaine = prochaineEtape(etat, e.cloture_le);
+  /* Lot 2, tranche 3 : la proposition de style de chaque magazine, seulement pour sa PLACE dans la bande des étapes et dans
+     « Prochaine étape ». Une lecture qui échoue ou une table absente = « rien commencé » : la fiche tient, la carte du
+     panneau Magazines dit elle-même ce qui ne va pas. Une édition sans Style ouvert ni proposition garde sa bande d'avant. */
+  const lueProps = await lirePropositions(makeSupabase(), e.id);
+  const parMagazineProp = new Map((lueProps.statut === "ok" ? lueProps.valeur : []).map((l) => [l.magazine_id, l]));
+  const etatsProposition: EtatProposition[] = magazines.map((m) => etatProposition(parMagazineProp.get(m.id) ?? null));
+  const avecProposition = editionAvecProposition(styleOuvertPour(e), etatsProposition);
+  const prochaine = (avecProposition ? prochaineProposition(etat, etatsProposition) : null) ?? prochaineEtape(etat, e.cloture_le);
   /* L'état de la collecte, en tête de la fiche (21/10, retour de Mathias) : ouverte jusqu'au …, ou terminée le … par …, avec « Rouvrir » dans le bloc. */
   const collecteBloc = blocCollecte({ etat, clotureLe: e.cloture_le, archivee: Boolean(e.archive_le), geste: lu.fiche.gesteCollecte });
 
@@ -194,6 +215,7 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
     composition: `${briefs} sur ${magazines.length} brief${magazines.length > 1 ? "s" : ""} validé${briefs > 1 ? "s" : ""}`,
     bat: batValides ? `${batValides} sur ${magazines.length} validé${batValides > 1 ? "s" : ""}` : tours ? `${tours} tour${tours > 1 ? "s" : ""} publié${tours > 1 ? "s" : ""}` : "après la composition",
     impression: e.tirage ? `${e.tirage} exemplaires` : "tirage à fixer",
+    proposition: detailEtapeProposition(etat, etatsProposition),
     livraison: e.livraison?.livree_le
       ? `livrée le ${formaterJourParis(e.livraison.livree_le)}`
       : e.livraison?.expediee_le
@@ -235,10 +257,11 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
   const pluriel = (n: number, mot: string) => `${n.toLocaleString("fr-FR")} ${mot}${n > 1 ? "s" : ""}`;
   const couverturesAimees = (n: number) => (n === 0 ? "aucune couverture aimée" : `${n} couverture${n > 1 ? "s" : ""} aimée${n > 1 ? "s" : ""}`);
 
+  const etapesDeLaBande = avecProposition ? etapesAvecProposition(etapesEdition(etat), etat, etatsProposition) : etapesEdition(etat);
   const apercu = (
     <>
-      <ol className="eca-etapes">
-        {etapesEdition(etat).map((et, i) => (
+      <ol className={avecProposition ? "eca-etapes eca-etapes--six" : "eca-etapes"}>
+        {etapesDeLaBande.map((et, i) => (
           <li key={et.cle} className={`eca-etape eca-etape--${et.statut}`}>
             <span className="eca-etape-signe" aria-hidden="true">
               {et.statut === "fait" ? COCHE : i + 1}
@@ -417,7 +440,7 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
           <strong>{prochaine.texte}</strong>
         </div>
         <span className="eca-fiche-actions">
-          <PanneauGestes id={e.id} etat={etat} archivee={Boolean(e.archive_le)} menu />
+          <PanneauGestes id={e.id} etat={etat} archivee={Boolean(e.archive_le)} style={{ ouvertLe: e.style_ouvert_le }} menu />
           <Link href={`/admin/collectif/messages?e=${e.id}`} className={nonLusEdition ? "eca-pilule eca-pilule--action" : "eca-pilule eca-pilule--claire"}>
             {nonLusEdition ? (
               <>
@@ -471,7 +494,38 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
              (palette, typographies, doubles pages, couvertures aimées) au lieu d'une liste de mots. */
           magazines: (
             <div className="eca-cartes eca-cartes--deux">
-              {magazines.map((m) => {
+            {/* Lot 2 (01/12), tranche 2 : ce que le client a dit de ses goûts, en lecture. */}
+            <section className="eca-carte eca-gouts-carte">
+              <span className="eca-carte-tete">
+                <h2 className="eca-carte-titre">{TEXTES_GOUTS.atelierTitre}</h2>
+                <span className={`eca-puce eca-puce--${goutsAtelier.complet ? "vert" : goutsAtelier.commence ? "ambre" : "gris"}`}>{etiquetteAtelier(goutsClient)}</span>
+              </span>
+              {rienDit(goutsClient) ? (
+                <p className="eca-vide">{TEXTES_GOUTS.atelierRien}</p>
+              ) : (
+                <>
+                  <ul className="eca-gouts">
+                    {lignesGoutsAtelier(goutsClient).map((l) => (
+                      <li key={l.nom} className={l.sansAvis ? "eca-gouts-ligne eca-gouts-ligne--sans" : "eca-gouts-ligne"}>
+                        <strong>{l.choix}</strong>
+                        <span className="eca-sous">{l.nom}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {goutsClient.mur.length ? <span className="eca-sous">{pluriel(goutsClient.mur.length, "page")} {goutsClient.mur.length > 1 ? "aimées" : "aimée"}</span> : null}
+                </>
+              )}
+              <span className="eca-carte-pied">
+                {styleOuvertPour(e) ? `Style ouvert le ${formaterJourParis(e.style_ouvert_le)}` : "Style fermé"}
+                {e.gouts_maj_le ? ` · dernier geste le ${formaterInstantParis(e.gouts_maj_le)}` : ""}
+              </span>
+            </section>
+              {/* Lot 2 (01/12), tranche 3 : la proposition de style, une carte par magazine, que l'atelier prépare et publie. */}
+              <PropositionsStyle id={e.id} paginationPrevue={e.pagination_prevue ?? null} />
+              {/* Tranche 4 : quand le Style est ouvert ou qu'une proposition existe, le client ne passe plus par le mur : la carte du brief
+                  (pastille « Brief à faire », « Lui écrire », « Bon à tirer → ») ne sert plus à ce parcours. « Messages » et la page du bon à
+                  tirer (son sélecteur de magazine) restent dans les onglets. */}
+              {avecProposition ? null : magazines.map((m) => {
                 const p = pastilleMag(m);
                 const couverture = m.brief.aimees.find((a) => a.url)?.url ?? null;
                 const vide = m.brief.styles.length === 0 && m.brief.aimees.length === 0;
@@ -484,7 +538,7 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
                   <section key={m.id} className="eca-carte">
                     <span className="eca-carte-tete">
                       <h2 className="eca-carte-titre">
-                        Magazine {m.rang} · {m.nom}
+                        {libelleMagazine(m.rang, m.nom)}
                       </h2>
                       <span className={`eca-puce eca-puce--${p.ton}`}>{p.texte}</span>
                     </span>
