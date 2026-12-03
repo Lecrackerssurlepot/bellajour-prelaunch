@@ -21,6 +21,8 @@ import type { ChoixDeTitreCompo, Controle, ResultatAccords } from "./types";
 import { enMotsSimples } from "./choixGabarit";
 import { charger, entonnoir } from "./selection";
 import { entonnoirV2 } from "./selectionV2";
+import { appliquerNotesJustes } from "./notesJustes";
+import { boitesQuiProtegent, textesSurLeSujet } from "./coupesSures";
 import { PARAMETRES_PROFIL } from "./reglagesCompositeur";
 import { themeDeLOccasion } from "./fiche";
 import { activiteMontree, coupleDevine, lireDossierClient, pourquoiActivite, pourquoiCouple, pourquoiCoupleDevine, pourquoiTheme, selfieADeux } from "./dossierClient";
@@ -454,10 +456,15 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     const coeurs = new Set([...(e.marques?.coeurs ?? []), ...(fiche.preferees ?? [])]);
     const sorties = new Set(e.corrections?.marques?.sorties ?? []);
     for (const x of P.values()) { if (coeurs.has(x.id)) x.v2!.coeur = true; if (sorties.has(x.id)) x.v2!.sortie = true; }
+    /* CG-94, CG-96, CG-105 (réglages `notesJustes`, `coupesSures`) : la netteté du sujet, les défauts non enlevables */
+    if (e.v2.notesJustes || e.v2.coupesSures) {
+      const mesures = new Map(e.photos.filter((p) => typeof p.netteteSujetMesuree === "number").map((p) => [p.id, { valeur: p.netteteSujetMesuree!, source: p.netteteSujetSource ?? null }]));
+      appliquerNotesJustes(P, mesures, journal, { notes: !!e.v2.notesJustes, coupes: !!e.v2.coupesSures });
+    }
     /* DA-11, DA-12 (01/12) : seulement quand leur réglage est actif */
     selV2 = entonnoirV2(P, fiche.personnes, journal, {
       ...(e.v2.passants && profil === "couple" ? { groupeProfil: REGLAGES_V2.GROUPE_COUPLE } : {}), ...(e.v2.plancherNote ? { plancherNote: true } : {}),
-      ...(dossier?.activites.length ? { activites: true } : {}),
+      ...(dossier?.activites.length ? { activites: true } : {}), ...(e.v2.notesJustes ? { notesJustes: true } : {}),
     });
   }
   const { cand } = selV2 ?? entonnoir(P, e.piles, journal);
@@ -746,12 +753,23 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
     titresChanges = r.changes;
     for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "titre", detail: x.phrase, regles: ["CG-91"] });
   }
+  /* CG-106 (réglage `coupesSures`, R-C5) : chaque texte écrit sur une photo se relit sur la photo VRAIMENT dessous ; s'il gêne, il va sur
+     le papier (avant le budget de couleur, qui re-teinte les textes sur leur fond définitif) */
+  if (v2.coupesSures) {
+    const P = new Map(e.photos.map((p) => [p.id, p]));
+    const r = textesSurLeSujet(pose.magazine, (id) => {
+      const p = P.get(id);
+      return p ? { nom: p.nom, l: p.l, h: p.h, visages: p.visages, chaleur: p.chaleur ?? null, garder: p.ia?.garder ? boitesQuiProtegent(p.ia.garder).map((g) => ({ boite: g.boite, rang: g.rang })) : null } : null;
+    });
+    pose.magazine.planches = r.planches;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "texte", detail: x.phrase, regles: ["CG-106"] });
+  }
   /* CG-68, CG-69 (réglages `gestesForts` et `couverturesV3`) : les géants des gestes forts dans la capitale display du mot-titre */
   if (v2.gestesForts && v2.couverturesV3) pose.magazine.planches = policeDesGestes(pose.magazine, POLICE_MOT_TITRE_V3);
   if (v2.budgetCouleur && v2.niveauGraphique) {
     /* CG-74 (réglage `couleurUnique`) : le budget prend ses fonds dans l'accord RETENU (ses rôles), plus jamais dans un autre accord */
     const cu = trame.couleurUnique && trame.accords?.couleur ? trame.accords.couleur : null;
-    const b = budgetDeCouleur(pose.magazine, trame, e.photos, v2.niveauGraphique, cu ? { id: cu.id, nom: cu.nom, clair: cu.clair, profond: cu.profond } : null, !!v2.pasDePageVide);
+    const b = budgetDeCouleur(pose.magazine, trame, e.photos, v2.niveauGraphique, cu ? { id: cu.id, nom: cu.nom, clair: cu.clair, profond: cu.profond } : null, !!v2.pasDePageVide, !!v2.agrandirAvantFond);
     pose.magazine.planches = b.planches;
     for (const d of b.decisions) journal.push({ quoi: `planche ${d.planche}`, ou: d.code, detail: d.phrase, regles: d.regles });
     journal.push({ quoi: "couleurs", ou: "budget", detail: b.bilan, regles: ["CG-53"] });

@@ -128,7 +128,8 @@ export function soeursDuJour(x: Ph, tous: readonly Ph[]): Ph[] {
 export function troisCouvertures(c: ContexteCouvertures): { props: (CouvertureTrame & { humeur: HumeurCouverture })[]; phrases: string[] } {
   const pris = new Set<string>();
   const phrases: string[] = [];
-  const libre = (x: Ph) => !pris.has(x.id) && !c.exclues.has(x.id) && !x.ecart;
+  /* CG-96, CG-105 : une photo plafonnée (défaut non enlevable, posé seulement sous `notesJustes` ou `coupesSures`) ne va jamais en couverture */
+  const libre = (x: Ph) => !pris.has(x.id) && !c.exclues.has(x.id) && !x.ecart && !x.v2?.plafonne;
   const parNote = (a: Ph, b: Ph) => b.s - a.s || (a.id < b.id ? -1 : 1);
   const prendre = (...xs: Ph[]) => { for (const x of xs) for (const y of soeursDuJour(x, c.tous)) pris.add(y.id); };
   const props: (CouvertureTrame & { humeur: HumeurCouverture })[] = [];

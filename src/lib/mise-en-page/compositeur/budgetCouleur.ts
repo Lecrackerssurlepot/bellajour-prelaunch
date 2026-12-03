@@ -189,7 +189,7 @@ export function reteinterTextes(m: Magazine, style: StyleMagazine | null): { pla
  * remplacé), une décision par page intérieure (code et phrase) et le bilan. La page 1 et la dernière page ne sont pas comptées (CB-N01 :
  * pages intérieures) et ne changent pas.
  */
-export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly PhotoCompo[], niveau: 1 | 2 | 3, accord: AccordDuMagazine | null = null, lesDeuxCotes = false): { planches: Planche[]; decisions: DecisionCouleur[]; bilan: string } {
+export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly PhotoCompo[], niveau: 1 | 2 | 3, accord: AccordDuMagazine | null = null, lesDeuxCotes = false, jamaisDerrierePetites = false): { planches: Planche[]; decisions: DecisionCouleur[]; bilan: string } {
   const n = m.planches.length;
   const tP = [...(trame.planches ?? [])].sort((a, b) => a.n - b.n);
   const sommet = (trame as { sommet?: string | null }).sommet ?? null;
@@ -221,7 +221,8 @@ export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly Phot
       voeux.push({ i: x.i, cote: c, code: "F-VIDE", prio: -1 });
       /* CG-78 (réglage `pasDePageVide`, coloriste c) : les DEUX pages d'une double peuvent être presque vides ; chacune garde son fond */
       const o = c === "gauche" ? "droite" : "gauche";
-      if (lesDeuxCotes && x.occ[o] < R.PAGE_VIDE_OCCUPEE_MAX && !(accord && porteUnTexte(m.planches[x.i], o))) autreCote.set(x.i, { i: x.i, cote: o, code: "F-VIDE", prio: -1 });
+      /* CG-108 (réglage `agrandirAvantFond`) : jamais un fond sur les deux pages d'une double derrière de petites photos */
+      if (lesDeuxCotes && x.occ[o] < R.PAGE_VIDE_OCCUPEE_MAX && !(accord && porteUnTexte(m.planches[x.i], o)) && !(jamaisDerrierePetites && x.occ[o] > 0 && x.occ[c] > 0)) autreCote.set(x.i, { i: x.i, cote: o, code: "F-VIDE", prio: -1 });
     } else if (x.sommet) voeux.push({ i: x.i, cote: c, code: "F-SOM", prio: 0 });
     else if (x.ouverture) voeux.push({ i: x.i, cote: c, code: "F-OUV", prio: 1 });
     else if (x.ids.length <= R.RESPIRATION_PHOTOS_MAX && infos[k - 1]?.chargee) voeux.push({ i: x.i, cote: c, code: "F-RESP", prio: 2 });

@@ -20,6 +20,8 @@ export const BASE_BANC_AB = "/Users/mathiasdurand/bellajour-prelaunch/design-exp
 export const BANCS_REJOUABLES = [
   { nom: "madere", banc: "../madere-2026-12-01/rejeu/banc-2", projet: "madere", type: "voyage nature, couple" },
   { nom: "joelle", banc: "../tunnel-2026-11-17", projet: "joelle", type: "long voyage en famille" },
+  /* 03/12 nuit (refonte lot C) : un second voyage SANS dossier client (la fiche « la machine propose ») ; lecture v7 « v3-garder » */
+  { nom: "martinique", banc: "../tunnel-2026-11-17", projet: "martinique", type: "séjour en famille, île" },
 ] as const;
 export const REGLAGES_BANC: Partial<ReglagesV2> = { ...REGLAGES_REVUE_DA, densite: "serree", lieux: "nouveaux", entorses: "normal", dpiDouble150: true, recadrage: "normal", niveauGraphique: 2 };
 

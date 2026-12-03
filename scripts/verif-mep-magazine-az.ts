@@ -26,6 +26,8 @@ import { pageSansPhoto, refusDoubleEntiere, sansPageVide, type Recette } from "@
 import { signatureHorsProposition } from "@/lib/mise-en-page/signatures";
 import { corpsDe, paireParId } from "@/lib/mise-en-page/style";
 import { regleParId } from "@/lib/mise-en-page/regles";
+import { netteteDuSujet, estFlore, brasLu, defautsNonEnlevables, personnesDuVoyage, estRepliDeNettete } from "@/lib/mise-en-page/compositeur/notesJustes";
+import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
 
 type Ok = (nom: string, cond: boolean) => void;
 
@@ -40,6 +42,9 @@ const IDS_A = Array.from({ length: 7 }, (_, k) => `CG-${71 + k}`);
 /** refonte du moteur, lot B (03/12 nuit, CG-78 à CG-93) */
 const CLES_B = ["pasDePageVide", "couverturesDabord", "recit", "titresJustes"] as const;
 const IDS_B = Array.from({ length: 16 }, (_, k) => `CG-${78 + k}`);
+/** refonte du moteur, lot C (03/12 nuit, CG-94 à CG-108) */
+const CLES_C = ["notesJustes", "coupesSures", "couvertureRetenueSeule", "agrandirAvantFond"] as const;
+const IDS_C = Array.from({ length: 15 }, (_, k) => `CG-${94 + k}`);
 
 /** CG-78 : les pages intérieures sans photo ET sans texte écrit (« double 4 droite »…) ; page 1 et dernière page à part. */
 export function pagesSansRien(m: Magazine): string[] {
@@ -467,6 +472,96 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   ok("CG-90 : jamais deux fois le même titre", new Set(poses).size === poses.length);
   ok("CG-93 : deux doubles titrées ne se suivent pas (hors ouvertures)", titresT.filter((t) => t.ou.startsWith("planche") && t.titre).every((t) => !titresT.some((u) => u.titre && u.planche === (t.planche ?? -9) - 1)));
 
+
+  /* ───────── refonte du moteur, lot C (03/12 nuit, CG-94 à CG-108, réglages `notesJustes`, `coupesSures`, `couvertureRetenueSeule`, `agrandirAvantFond`) ───────── */
+  titre("— mise en page, refonte du moteur lot C (03/12 nuit, CG-94 à CG-108, réglages `notesJustes`, `coupesSures`, `couvertureRetenueSeule`, `agrandirAvantFond`) —");
+  ok("Lot C : CG-94 à CG-108 au registre, codées, chacune avec son contrôle", IDS_C.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Lot C : aucun des quatre réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_C.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  ok("Lot C : les seuils sont nommés (flou 0,2, IA 0,3, image ≤ technique + 0,4, boîte « tout » 0,8, principal 98 %, 200 dpi)",
+    REGLAGES_MAGAZINE_AZ.NOTES_FLOU_SUJET_REL === 0.2 && REGLAGES_MAGAZINE_AZ.NOTES_INTERET_MAX === 0.3 && REGLAGES_MAGAZINE_AZ.NOTES_IMAGE_SUR_TECHNIQUE === 0.4
+      && REGLAGES_MAGAZINE_AZ.COUPE_SAILLANCE_TOUT === 0.8 && REGLAGES_MAGAZINE_AZ.COUPE_GARDER_PRINCIPAL === 0.98 && REGLAGES_MAGAZINE_AZ.AGRANDIR_DPI_MIN === 200);
+  /* la base : la v3 entière avec les lots A et B allumés */
+  const vC0 = { ...vB0, pasDePageVide: true, couverturesDabord: true, recit: true, titresJustes: true } as ReglagesV2;
+  /* un lot qui porte la lecture v7 et la netteté du sujet : rien de tout cela ne doit compter sans les réglages */
+  const lotV7 = (): PhotoCompo[] => {
+    const ps = lot();
+    ps.forEach((p, i) => {
+      p.netteteSujetMesuree = 3000 + 40 * i; p.netteteSujetSource = "le visage ou la zone de l'éditeur";
+      if (p.ia) {
+        p.ia.garder = [{ quoi: "sujet_principal", boite: [0.3, 0.4, 0.4, 0.45], rang: "principal" }];
+        p.ia.personnesVoyage = p.ia.personnesNombre ?? 0; p.ia.deDos = 0; p.ia.roleNarratif = i === 0 ? "depart" : i === 53 ? "retour" : "visite";
+        if (i === 6 || i === 12) p.ia.defauts = [{ type: "vitre_sale", boite: null, enlevable: false }];
+        if (i === 9) p.ia.defauts = [{ type: "poteau", boite: [0.9, 0, 0.1, 0.3], enlevable: true }];
+      }
+    });
+    ps[3].netteteRel = 0.1; ps[3].ecart = { raison: "floue", regle: "S-023" };
+    return ps;
+  };
+  const photosC = lotV7();
+  const baseC = composer(entree(photosC, vC0));
+  const eC = empreinte(baseC);
+  const sansV7 = lotV7().map((p) => {
+    const q = { ...p, ia: p.ia ? { ...p.ia } : p.ia };
+    delete q.netteteSujetMesuree; delete q.netteteSujetSource;
+    if (q.ia) for (const c of ["garder", "defauts", "recadragePropose", "roleNarratif", "personnesVoyage", "deDos", "taillePersonne", "lumiere", "flore", "activite"] as const) delete q.ia[c];
+    return q;
+  });
+  ok("Lot C : la lecture v7 et la netteté du sujet, sans les réglages, ne changent rien (sortie à l'octet de la même photo sans elles)", eC === empreinte(composer(entree(sansV7, vC0))));
+  for (const k of CLES_C) {
+    ok(`Lot C : \`${k}\` à false ou undefined = la v3 du lot B, à l'octet ; et l'éditeur, à l'octet`,
+      eC === empreinte(composer(entree(photosC, { ...vC0, [k]: false }))) && eC === empreinte(composer(entree(photosC, { ...vC0, [k]: undefined })))
+        && empreinte(composer(entree(photosC, REGLAGES_EDITEUR))) === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+  }
+
+  /* CG-94 : la netteté du sujet, pure */
+  const L0 = 160, H0 = 120, img = new Uint8Array(L0 * H0).fill(180);
+  for (let y = 70; y < 110; y++) for (let x = 100; x < 150; x++) img[y * L0 + x] = (x + y) % 2 ? 20 : 235;
+  const nT = netteteDuSujet(img, L0, H0, null), nB = netteteDuSujet(img, L0, H0, [[100 / L0, 70 / H0, 50 / L0, 40 / H0]]), nC = netteteDuSujet(img, L0, H0, [[0, 0, 0.3, 0.3]]);
+  ok(`CG-94 : un ciel lisse et un sujet net : le meilleur dixième voit le sujet (${Math.round(nT.valeur)}), la boîte aussi (${Math.round(nB.valeur)}), le ciel seul est lisse (${Math.round(nC.valeur)})`,
+    nT.valeur > 1000 && nB.valeur > 1000 && nC.valeur === 0 && /boîtes/.test(nC.source) && /dixième/.test(nT.source) && /boîtes/.test(nB.source) && estRepliDeNettete(nT.source) && !estRepliDeNettete(nB.source));
+  /* CG-94, CG-96 : composé */
+  const avecN = composer(entree(photosC, { ...vC0, notesJustes: true }));
+  const dN = avecN.decisions.find((d) => d.regles.includes("CG-94"))?.detail ?? "";
+  ok(`CG-94 : la photo dite floue par l'image mais au sujet net cesse de l'être, et la phrase le dit (${dN.slice(0, 120)}…)`, /Z_0003\.JPG n'était floue que par le fond/.test(dN));
+  const dD = avecN.decisions.find((d) => d.regles.includes("CG-96"))?.detail ?? "";
+  const couvN = new Set(avecN.selection.photos.filter((p) => p.etat === "couverture").map((p) => p.id));
+  ok(`CG-96 : les deux photos à défaut non enlevable sont plafonnées : nommées, jamais en couverture (${dD.slice(0, 110)}…)`, /2 photo\(s\) à défaut non enlevable/.test(dD) && !couvN.has("z6") && !couvN.has("z12") && avecN.controle.fautes.length <= baseC.controle.fautes.length);
+  const nz = (id: string) => avecN.selection.photos.find((p) => p.id === id)?.notes;
+  ok(`CG-95, CG-97 : l'histoire dit ses parts (${nz("z0")?.histoire.phrase}) ; l'image d'une photo à défaut le dit (${nz("z6")?.image.phrase})`,
+    /départ|depart|ouvre/.test(nz("z0")?.histoire.phrase ?? "") && /compté/.test(nz("z0")?.histoire.phrase ?? "") && (nz("z6")?.image.valeur ?? 1) <= (nz("z6")?.technique.valeur ?? 0) + 0.4 + 1e-9);
+  ok("CG-98 à CG-100 : bras lu, défauts non enlevables, personnes du voyage, flore (lecture v7, sinon le motif)",
+    brasLu({ defauts: [{ type: "bras_premier_plan", boite: null, enlevable: false }] } as IAPhoto) && !brasLu({} as IAPhoto)
+      && defautsNonEnlevables({ defauts: [{ type: "a", boite: null, enlevable: true }, { type: "b", boite: null, enlevable: false }] } as IAPhoto).join() === "b"
+      && personnesDuVoyage({ nbPers: 3, v2: { ia: { personnesVoyage: 1 } } } as unknown as Ph).n === 1 && personnesDuVoyage({ nbPers: 3, v2: {} } as unknown as Ph).n === 3
+      && estFlore({ flore: true } as IAPhoto).oui && estFlore({ motif: "fleur" } as IAPhoto).oui && !estFlore({ motif: "fleuve" } as IAPhoto).oui && !estFlore({ flore: false, motif: "fleur" } as IAPhoto).oui);
+
+  /* CG-102 à CG-106 : les coupes sûres */
+  ok("CG-102 : une boîte à garder qui couvre toute la photo ne protège rien ; les autres restent",
+    boitesQuiProtegent([{ boite: [0, 0, 1, 1] as const }, { boite: [0.6, 0.1, 0.2, 0.3] as const }]).length === 1);
+  const pS: PhotoSousTexte = { nom: "p", l: 4000, h: 3000, visages: [{ x: 0.1, y: 0.6, l: 0.1, h: 0.1 }], chaleur: "0".repeat(128) + "9".repeat(128), garder: [{ boite: [0.5, 0.5, 0.3, 0.3], rang: "principal" }, { boite: [0.0, 0.0, 0.2, 0.2], rang: "secondaire" }] };
+  ok("CG-106 : un texte gêne sur un visage, sur une boîte « principal », sur plus de 5 % d'une secondaire ; pas sur le ciel libre ; sans boîtes, sur une zone chaude",
+    /visage/.test(texteGene({ x: 0.1, y: 0.6, l: 0.2, h: 0.05 }, pS) ?? "") && /principal/.test(texteGene({ x: 0.55, y: 0.55, l: 0.1, h: 0.05 }, pS) ?? "")
+      && /secondaire/.test(texteGene({ x: 0.1, y: 0.1, l: 0.2, h: 0.05 }, pS) ?? "") && texteGene({ x: 0.4, y: 0.05, l: 0.3, h: 0.05 }, pS) === null
+      && texteGene({ x: 0.4, y: 0.8, l: 0.3, h: 0.05 }, { ...pS, garder: null, visages: [] }) !== null && texteGene({ x: 0.4, y: 0.1, l: 0.3, h: 0.05 }, { ...pS, garder: null, visages: [] }) === null);
+  const mB = baseC.jet.magazine, avantB = JSON.stringify(mB);
+  const rT = textesSurLeSujet(mB, (id) => ({ nom: id, l: 4000, h: 3000, visages: [{ x: 0, y: 0, l: 1, h: 1 }], chaleur: null, garder: null }));
+  const ecrits = (m: Magazine) => m.planches.flatMap((pl) => [pl.double, pl.gauche, pl.droite]).flatMap((d) => d?.textes ?? []).filter((t) => !!t.contenu?.trim()).length;
+  ok(`CG-106 : sur des photos toutes « visage », chaque texte posé sur une photo part sur le papier ou se vide (${rT.phrases.length} phrase(s) CG-106) ; l'entrée n'est pas modifiée`,
+    rT.phrases.length > 0 && rT.phrases.every((x) => /CG-106/.test(x.phrase)) && JSON.stringify(mB) === avantB && ecrits({ ...mB, planches: rT.planches }) <= ecrits(mB));
+  const avecCS = composer(entree(photosC, { ...vC0, coupesSures: true }));
+  ok(`CG-102 à CG-105 : composé avec les boîtes à garder, aucun sujet à garder coupé (${avecCS.controle.fautes.map((f) => `${f.faute} ${f.ou}`).join(" ; ") || "0 faute dure"})`,
+    !avecCS.controle.fautes.some((f) => f.regle === "CG-102") && avecCS.controle.fautes.length <= baseC.controle.fautes.length && avecCS.decisions.some((d) => d.regles.includes("CG-105")));
+
+  /* CG-107, CG-108 */
+  const avecCR = composer(entree(photosC, { ...vC0, couvertureRetenueSeule: true }));
+  const hors = (r: ResultatCompo) => r.selection.photos.filter((p) => p.etat === "couverture").length;
+  ok(`CG-107 : seule la couverture retenue garde ses photos hors du corps (${hors(baseC)} → ${hors(avecCR)}), la phrase le dit, pas de faute dure de plus`,
+    hors(avecCR) <= hors(baseC) && avecCR.decisions.some((d) => d.regles.includes("CG-107")) && avecCR.controle.fautes.length <= baseC.controle.fautes.length);
+  const avecAF = composer(entree(photosC, { ...vC0, agrandirAvantFond: true }));
+  const fondDerrierePetites = (m: Magazine) => m.planches.filter((pl) => pl.fond?.gauche && pl.fond?.droite && pl.mode !== "double" && (pl.gauche?.photos.length ?? 0) > 0 && (pl.droite?.photos.length ?? 0) > 0).length;
+  ok(`CG-108 : jamais un fond sur les deux pages d'une double dont les deux pages portent des photos (${fondDerrierePetites(avecAF.jet.magazine)}) ; pas de faute dure de plus, aucune page vide`,
+    fondDerrierePetites(avecAF.jet.magazine) === 0 && avecAF.controle.fautes.length <= baseC.controle.fautes.length && pagesSansRien(avecAF.jet.magazine).length === 0);
+
   /* le tout sur le vrai lot de vacances du banc (hors git) : aucune page sans photo et sans texte */
   const maz = await import("./magazine-a-z");
   if (maz.bancMadereLa()) {
@@ -476,6 +571,11 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     ok(`Lot B sur le banc de Madère : récit en étoile, base probable, trajets à part (${r.recit?.forme}, ${r.recit?.base?.nom ?? "aucune"} ${r.recit?.base?.preuve ?? ""}, ${r.recit?.trajets.length ?? 0} trajet(s))`,
       r.recit?.forme === "etoile" && r.recit.base?.preuve === "probable" && (r.recit.trajets.length ?? 0) > 0);
   } else ok("Lot B : le banc de Madère (hors git) n'est pas sur cette machine : test SAUTÉ", true);
+  if (maz.bancLa("martinique")) {
+    const { r } = await maz.composerBanc("martinique", maz.REGLAGES_A_Z_V3);
+    const vides = pagesSansRien(r.jet.magazine);
+    ok(`Lot C sur le second banc (sans dossier client, lecture v7) : aucune page sans photo et sans texte (${vides.join(", ") || "aucune"}), ${r.controle.fautes.length} faute(s) dure(s), ${r.pages} pages`, vides.length === 0 && r.controle.fautes.length === 0);
+  } else ok("Lot C : le second banc (hors git) n'est pas sur cette machine : test SAUTÉ", true);
 }
 
 if (process.argv[1]?.endsWith("verif-mep-magazine-az.ts")) {

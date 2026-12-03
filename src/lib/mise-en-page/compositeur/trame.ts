@@ -15,6 +15,7 @@ import type { ChapitreCompo, ChoixDeTitreCompo, Decision, Fiche, PourquoiDouble,
 import { estNature, jourFr, type ChoixTitre, type PhotoRecit } from "./recit";
 import { GABARIT_DERNIERE_BANDEAU, REGLAGES_MAGAZINE_AZ, REGLAGES_PLACE, REGLAGES_V2, type ParametresProfil } from "./reglagesCompositeur";
 import { pageSansCadreVertical } from "./place";
+import { boitesQuiProtegent } from "./coupesSures";
 import { nombreVoulu, phraseDouble, type CtxDensite } from "./densite";
 import { PHRASE_PLEIN_ECRAN, REGLAGES_ACCORDS, choisirPleinEcran, tagsDe, typeDuMagazine, type CausePleinEcran, type TagsAccord } from "./accords";
 import { belle, ecartPalettes } from "./selectionV2";
@@ -39,9 +40,19 @@ export const versRecit = (x: Ph): PhotoRecit => ({
 /* ─────────────────────────── les tests de forme ─────────────────────────── */
 
 /** S-004 : la photo tient-elle une pleine page (≥ 200 dpi, verticale, pas une image de messagerie) ? */
-export const pleinDef = (x: Ph): boolean => x.dpi.pleine >= REGLAGES_COMPO.PLEINE_MIN_DPI && (x.forme === "H" || x.forme === "P") && !x.msg;
+/** CG-96, CG-105 : une photo plafonnée (défaut non enlevable lu, `x.v2.plafonne`, posé seulement sous `notesJustes` ou `coupesSures`) ne tient
+ *  jamais une pleine page, une couverture ni une ouverture. */
+/** CG-102 (réglage `coupesSures`) : les boîtes « à garder » lues d'une photo (toutes, ou d'un rang), valides et non vides. */
+export const garderDe = (x: Ph, rang: "principal" | "secondaire" | null): Boite4[] =>
+  boitesQuiProtegent(x.v2?.ia?.garder).filter((b) => (!rang || b.rang === rang) && Array.isArray(b.boite) && b.boite.length === 4 && b.boite.every(Number.isFinite) && b.boite[2] > 0 && b.boite[3] > 0)
+    .map((b) => [Math.max(0, b.boite[0]), Math.max(0, b.boite[1]), Math.min(1 - Math.max(0, b.boite[0]), b.boite[2]), Math.min(1 - Math.max(0, b.boite[1]), b.boite[3])] as Boite4);
+const unionB = (a: Boite4, b: Boite4): Boite4 => {
+  const x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), x1 = Math.max(a[0] + a[2], b[0] + b[2]), y1 = Math.max(a[1] + a[3], b[1] + b[3]);
+  return [x0, y0, x1 - x0, y1 - y0];
+};
+export const pleinDef = (x: Ph): boolean => x.dpi.pleine >= REGLAGES_COMPO.PLEINE_MIN_DPI && (x.forme === "H" || x.forme === "P") && !x.msg && !x.v2?.plafonne;
 /** S-105 : couchée très large, 150 dpi au moins en double, pas une image de messagerie. */
-export const tientDouble = (x: Ph): boolean => x.forme === "U" && x.dpi.double >= REGLAGES_COMPO.DOUBLE_MIN_DPI && !x.msg;
+export const tientDouble = (x: Ph): boolean => x.forme === "U" && x.dpi.double >= REGLAGES_COMPO.DOUBLE_MIN_DPI && !x.msg && !x.v2?.plafonne;
 /** Une 21:9 dans une bande de 390 × 173 mm : 150 dpi au moins sur 173 mm de haut. */
 const tientBande = (x: Ph): boolean => x.forme === "U" && x.h / (173 / 25.4) >= REGLAGES_COMPO.BANDE_MIN_DPI;
 
@@ -179,7 +190,7 @@ function recettesRepli(g: Ph[]): Recette[] {
   const n = g.length;
   if (n === 1) {
     const x = g[0];
-    if ((x.forme === "L" || x.forme === "C") && x.dpi.double >= REGLAGES_COMPO.DOUBLE_MIN_DPI && !x.msg && x.nbPers === 0 && !x.corps.length) {
+    if ((x.forme === "L" || x.forme === "C") && x.dpi.double >= REGLAGES_COMPO.DOUBLE_MIN_DPI && !x.msg && x.nbPers === 0 && !x.corps.length && !x.v2?.plafonne) {
       out.push([0.9, { idee: "double_paysage", classe: "G", perdu: true, type: "double", photos: [{ id: x.id, role: "double", poids: 1.0, fond_perdu: true }], regles: ["N-36", "S-109", "DA-3"], pourquoi: "une photo paysage seule, à fond perdu sur la double" }]);
     }
     const cote: Spec = { idee: "seule", classe: "G", perdu: pleinDef(x), type: "pages", regles: ["N-36", "M-07"], pourquoi: "une photo seule sur sa page, la page d'en face habillée (M-07)" };
@@ -430,6 +441,8 @@ function recettesV2(g: Ph[], sommetId: string | null, dpiDouble150: boolean, mod
  *  entière à la pose : l'orientation, la définition, une personne au pli, une image de messagerie). */
 export function refusDoubleEntiere(x: Ph): string | null {
   if (x.msg) return "une image de messagerie";
+  /* CG-96, CG-105 (sous `notesJustes` ou `coupesSures` seulement : `plafonne` n'est posé que là) : jamais en grand */
+  if (x.v2?.plafonne) return `${x.v2.plafonne} : jamais en grand (CG-96)`;
   if (!x.couchee) return `${x.forme === "C" ? "carrée" : "verticale"} : elle ne traverse pas la double sans perdre la moitié de l'image`;
   if (x.dpi.double < REGLAGES_COMPO.DOUBLE_MIN_DPI) return `${Math.round(x.dpi.double)} dpi en double, moins de ${REGLAGES_COMPO.DOUBLE_MIN_DPI}`;
   if (!pliLibre([...x.visages, ...x.corps], x.nbPers)) return "une personne serait coupée par le pli";
@@ -956,7 +969,11 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   };
   const couverturesDabord = !!ctx.v2?.reglages.couverturesDabord;
   const couvAvant = couverturesDabord ? choisirCouvertures(null) : null;
-  const horsAvant: ReadonlySet<string> = couvAvant?.props.length ? (ctx.couvertures ? horsDuCorps(couvAvant.props, tous_) : new Set([...couvAvant.props[0].premiere, ...(couvAvant.props[0].quatrieme ?? [])])) : new Set<string>();
+  /* CG-107 (réglage `couvertureRetenueSeule`) : seule la couverture RETENUE (la première proposition) garde ses photos hors du corps ; les
+     autres sont des variantes, leurs photos restent disponibles */
+  const retenueSeule = !!ctx.v2?.reglages.couvertureRetenueSeule;
+  const horsDesCouvertures = (props: readonly CouvertureTrame[]): Set<string> => (ctx.couvertures ? horsDuCorps(retenueSeule ? props.slice(0, 1) : props, tous_) : new Set([...props[0].premiere, ...(props[0].quatrieme ?? [])]));
+  const horsAvant: ReadonlySet<string> = couvAvant?.props.length ? horsDesCouvertures(couvAvant.props) : new Set<string>();
   if (couvAvant) journal.push({ quoi: "couverture", ou: "ordre", detail: `CG-81 : les ${couvAvant.props.length} couvertures choisies avant la dernière page et la taille ; ${horsAvant.size} photo(s) gardées hors du corps avant de compter les pages`, regles: ["CG-81"] });
   const tous = cand.filter((x) => x.date).sort(chrono);
   const seuil = tous.length ? tous[Math.trunc(tous.length * R.DERNIER_TIERS)].date! : null;
@@ -1118,7 +1135,8 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   const modeRec = V2?.reglages.recadrage ?? "aucun";
   if (V2 && modeRec !== "aucun") for (const x of tous_) {
     if (!x.v2) continue;
-    x.v2.zone21 = zoneV2(x, x.v2.chaleur, modeRec);
+    /* CG-102 (réglage `coupesSures`) : les boîtes « principal » de la lecture v7 font la zone ; sans elles, la chaleur comme avant */
+    x.v2.zone21 = V2.reglages.coupesSures ? zoneV2(x, x.v2.chaleur, modeRec, garderDe(x, "principal")) : zoneV2(x, x.v2.chaleur, modeRec);
     x.v2.recadrable = recadrable(x, x.v2.zone21);
     /* M-31 (N-60) : dans le doute, on ne coupe pas une personne */
     const p = cotesProteges(x, x.v2.zone21);
@@ -1308,8 +1326,10 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   const traceM10: { chapitre: number; retirees: string[]; ouverture: string | null }[] = [];
   if (props.length) {
     /* CG-47 (réglage `couvertures`) : aucune photo d'AUCUNE couverture proposée ne revient dans le corps, ni une photo du même motif le même jour */
-    const ids = ctx.couvertures ? horsDuCorps(props, tous_) : new Set([...props[0].premiere, ...(props[0].quatrieme ?? [])]);
-    if (ctx.couvertures) journal.push({ quoi: "couverture", ou: "corps", detail: `${ids.size} photo(s) gardées hors du corps : celles des ${props.length} couvertures et leurs sœurs du même motif le même jour`, regles: ["CG-47", "M-10"] });
+    const ids = horsDesCouvertures(props);
+    if (ctx.couvertures) journal.push({ quoi: "couverture", ou: "corps", detail: retenueSeule
+      ? `${ids.size} photo(s) gardées hors du corps : celles de la couverture retenue et leurs sœurs du même motif le même jour ; les ${props.length - 1} autre(s) proposition(s) sont des variantes, leurs photos restent au corps (CG-107)`
+      : `${ids.size} photo(s) gardées hors du corps : celles des ${props.length} couvertures et leurs sœurs du même motif le même jour`, regles: retenueSeule ? ["CG-47", "M-10", "CG-107"] : ["CG-47", "M-10"] });
     const poses = new Map<string, number>();
     for (const [c, [, res]] of repartition) {
       for (const [g] of res) for (const x of g) poses.set(x.id, c);
@@ -1505,7 +1525,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         if (ge?.sorte === "incrustation") { poses.add(ge.droite); poses.add(ge.tirage); }
         for (const [g] of repartition.get(c)![1]) for (const x of g) poses.add(x.id);
       }
-      const horsCorps = props.length ? (ctx.couvertures ? horsDuCorps(props, tous_) : new Set([...props[0].premiere, ...(props[0].quatrieme ?? [])])) : new Set<string>();
+      const horsCorps = props.length ? horsDesCouvertures(props) : new Set<string>();
       const reserveOk = (y: Ph): boolean => !y.reserve || y.reserve[1].startsWith("taille") || y.reserve[1] === "M-10";
       for (const c of chaps) {
         const res = repartition.get(c)![1];
@@ -1793,6 +1813,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   /* 02/12 nuit (CG-33 à CG-36) : la géométrie ne joue qu'avec la place */
   const geometrieV2 = placeV2 && !!V2?.reglages.geometrie;
   const photosT: Trame["photos"] = {};
+  const coupes = !!V2?.reglages.coupesSures;
   for (const x of tous_) {
     photosT[x.id] = {
       fichier: x.nom, l: x.l, h: x.h, visages: x.visages.length ? x.visages : null, zone: (x.v2?.zone21?.coeur ?? x.zone) as Boite4 | null, corps: x.corps.length ? x.corps : null,
@@ -1801,9 +1822,20 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       /* 01/12 (CG-07) : la carte de chaleur, pour qu'une photo posée par-dessus ne cache jamais un sujet */
       ...(x.v2?.chaleur ? { chaleur: x.v2.chaleur } : {}),
       /* 02/12 (CG-28 a) : la zone lue par l'éditeur, quand la zone de la pose est celle de la chaleur (v2.1) : le haut du sujet qu'elle garde */
-      ...(V2 && modeRec !== "aucun" && x.zone && x.v2?.zone21?.coeur ? { zoneLue: [...x.zone] as Boite4 } : {}),
+      ...(V2 && modeRec !== "aucun" && !coupes && x.zone && x.v2?.zone21?.coeur ? { zoneLue: [...x.zone] as Boite4 } : {}),
       /* seconde passe : sans zone lue, la zone de la pose vient de la seule chaleur ; elle ne dit pas où est le sujet */
-      ...(V2 && modeRec !== "aucun" && !x.zone && x.v2?.zone21?.coeur ? { zoneDeChaleur: true as const } : {}),
+      ...(V2 && modeRec !== "aucun" && !coupes && !x.zone && x.v2?.zone21?.coeur ? { zoneDeChaleur: true as const } : {}),
+      /* CG-102 (réglage `coupesSures`, R-C1) : la zone LUE = l'union des boîtes à garder ; sans elles, la saillance de l'éditeur seulement si
+         elle ne couvre pas presque toute la photo (une zone qui couvre tout ne protège rien) */
+      ...(coupes && modeRec !== "aucun" && x.v2?.zone21?.coeur ? (() => {
+        const g = garderDe(x, null);
+        const lue = g.length ? g.slice(1).reduce((a, b) => unionB(a, b), [...g[0]] as Boite4) : x.zone && x.zone[2] * x.zone[3] < REGLAGES_MAGAZINE_AZ.COUPE_SAILLANCE_TOUT ? ([...x.zone] as Boite4) : null;
+        return lue ? { zoneLue: lue } : { zoneDeChaleur: true as const };
+      })() : {}),
+      /* CG-102 à CG-104 (réglage `coupesSures`) : les boîtes à garder, les défauts enlevables et le recadrage proposé, pour la pose */
+      ...(coupes && boitesQuiProtegent(x.v2?.ia?.garder).length ? { garder: boitesQuiProtegent(x.v2?.ia?.garder).map((b) => ({ boite: [...b.boite] as Boite4, rang: b.rang })) } : {}),
+      ...(coupes && x.v2?.ia?.defauts?.some((d) => d.enlevable && d.boite) ? { defautsEnlevables: x.v2.ia.defauts.filter((d) => d.enlevable && d.boite).map((d) => ({ type: d.type, boite: [...d.boite!] as Boite4 })) } : {}),
+      ...(coupes && x.v2?.ia?.recadragePropose?.boite ? { recadragePropose: [...x.v2.ia.recadragePropose.boite] as Boite4 } : {}),
       /* 02/12 (CG-28, seconde passe) : un paysage en plan large, sans personne, n'a pas de sujet qu'un recadrage couperait (lecture IA) */
       ...(V2 && modeRec !== "aucun" && x.sujet === "paysage" && x.plan === "large" && x.nbPers === 0 ? { vueLarge: true as const } : {}),
       /* 02/12 soir (CG-30, réglage `place`) : un paysage ou un lieu en plan large ne va pas dans le plus petit cadre ; une photo que la lecture
@@ -1835,6 +1867,8 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     ...(V2?.reglages.rythme ? { rythme: true as const } : {}),
     /* refonte lot A (03/12 nuit) : CG-71, CG-72, CG-74, chacun sous son réglage */
     ...(V2?.reglages.doubleEntiere ? { doubleEntiere: true as const } : {}),
+    ...(V2?.reglages.coupesSures ? { coupesSures: true as const } : {}),
+    ...(V2?.reglages.agrandirAvantFond ? { agrandirAvantFond: true as const } : {}),
     ...(V2?.reglages.heros ? { heros: true as const } : {}),
     ...(couleurUniqueV2 ? { couleurUnique: { budget: !!V2!.reglages.budgetCouleur } } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),

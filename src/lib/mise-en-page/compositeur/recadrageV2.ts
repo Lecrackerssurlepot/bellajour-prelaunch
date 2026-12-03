@@ -84,13 +84,19 @@ const union = (a: Boite4, b: Boite4): Boite4 => {
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /** La zone importante v2.1 d'une photo : chaleur + visages + corps + air (et l'air du regard). */
-export function zoneV2(x: Ph, chaleur: string | null | undefined, mode: Exclude<ModeRecadrage, "aucun">): ZoneV2 {
+export function zoneV2(x: Ph, chaleur: string | null | undefined, mode: Exclude<ModeRecadrage, "aucun">, garder: readonly Boite4[] | null = null): ZoneV2 {
   const R = REGLES_RECADRAGE[mode];
   let z: Boite4 | null = null;
   let source = "zone de l'éditeur";
   let etalee = false;
   let touche: Cotes = { gauche: false, droite: false, haut: false, bas: false };
-  if (chaleur && /^[0-9]{256}$/.test(chaleur)) {
+  if (garder?.length) {
+    /* CG-102 (réglage `coupesSures`, R-C1) : la zone à ne pas couper = l'union des boîtes « principal » lues (et, plus bas, les visages et
+       les corps) ; la chaleur ne fait plus la zone */
+    z = garder.slice(1).reduce((a, b) => union(a, b), [...garder[0]] as Boite4);
+    touche = { gauche: z[0] <= 0.01, droite: z[0] + z[2] >= 0.99, haut: z[1] <= 0.01, bas: z[1] + z[3] >= 0.99 };
+    source = `boîtes à garder de la lecture (${garder.length})`;
+  } else if (chaleur && /^[0-9]{256}$/.test(chaleur)) {
     /* la chaleur AU-DESSUS de la médiane de la photo : le fond uniforme (ciel, mer) ne vote pas pour rester */
     const brut = [...chaleur].map(Number);
     const med = [...brut].sort((a, b) => a - b)[128];

@@ -65,7 +65,33 @@ export type IAPhoto = {
   typeEndroit?: string | null;
   /** 03/12 nuit (lecture v7, GEO-06, lu seulement sous `recit`) : l'id d'une AUTRE photo qui montre la même vue depuis le même point. */
   memeEndroitQue?: string | null;
+  /* ── 03/12 nuit, refonte lot C (lecture v7 « v3-garder », regard fin) : lus SEULEMENT sous `notesJustes` et `coupesSures`. Absent = pas lu
+     (jamais faux ni zéro) ; le compositeur prend alors un repli mesuré, et le dit. ── */
+  /** Les boîtes à ne pas couper (sujet principal, personne, animal, texte, monument, objet), en fractions [x, y, l, h]. */
+  garder?: BoiteAGarder[] | null;
+  /** Les défauts lus (bras au premier plan, passant, poteau, reflet de vitre…) et s'ils s'enlèvent par recadrage. */
+  defauts?: DefautLu[] | null;
+  /** Le recadrage proposé par le regard fin (une boîte en fractions) et le défaut qu'il enlève. */
+  recadragePropose?: { boite: [number, number, number, number]; raison: string } | null;
+  /** Le rôle dans le récit (depart, arrivee, trajet, hebergement, repas, activite, visite, retour, aucun). */
+  roleNarratif?: string | null;
+  /** Les personnes du voyage au premier plan, visages visibles ; `deDos` : celles vues de dos. */
+  personnesVoyage?: number | null;
+  deDos?: number | null;
+  /** La hauteur du plus grand corps, en fraction de la photo (repli quand aucun visage n'est mesuré). */
+  taillePersonne?: number | null;
+  /** La lumière (douce, doree, dure, contre_jour, couvert, nuit, interieur). */
+  lumiere?: string | null;
+  /** La flore est le sujet (fleur, plante). */
+  flore?: boolean | null;
+  /** L'activité lue (baignade, repas, randonnée…). */
+  activite?: string | null;
 };
+
+/** 03/12 nuit (lecture v7) : une boîte « à garder ». */
+export type BoiteAGarder = { quoi: string; boite: [number, number, number, number]; rang: "principal" | "secondaire" };
+/** 03/12 nuit (lecture v7) : un défaut lu, sa boîte, et s'il s'enlève par recadrage. */
+export type DefautLu = { type: string; boite: [number, number, number, number] | null; enlevable: boolean };
 
 /** Une photo, telle que le compositeur la lit. `id` est l'identifiant de l'éditeur ; `nom` le nom de fichier (le premier jet s'y relie). */
 export type PhotoCompo = {
@@ -110,6 +136,10 @@ export type PhotoCompo = {
   gps?: { lat: number; lon: number } | null;
   /** 03/12 nuit (GEO-01) : le décalage horaire de l'appareil (« -04:00 ») ; absent = inconnu. Lu seulement sous `recit`. */
   decalage?: string | null;
+  /** 03/12 nuit (N1, réglage `notesJustes`) : la netteté BRUTE du sujet (variance du laplacien dans le visage ou la zone de l'éditeur, sinon
+   *  dans les boîtes « à garder », sinon dans le meilleur dixième des cases 8 × 8), et d'où elle vient. Absente = inconnue. */
+  netteteSujetMesuree?: number | null;
+  netteteSujetSource?: string | null;
 };
 
 export const THEMES = ["road_trip", "ville", "plage", "fete", "evenement", "annee", "autre"] as const;
@@ -327,6 +357,22 @@ export type ReglagesV2 = {
   /** 03/12 nuit (CG-88 à CG-93, TI-01 à TI-12, CH-01 à CH-05) : des titres justes : jamais une commune sur la nature, plusieurs lieux
    *  sur une double, jamais deux fois le même titre, le texte contrôlé sur la photo dessous, et les choix offerts à l'atelier. ABSENT = à l'octet. */
   titresJustes?: boolean;
+  /** 03/12 nuit (CG-94 à CG-101, refonte lot C, N1 à N8 de l'iconographe) : des NOTES JUSTES : la netteté mesurée sur le sujet (le ciel lisse
+   *  n'est pas du flou), l'histoire bâtie sur des faits (l'avis de l'IA y pèse `NOTES_INTERET_MAX` au plus), un défaut non enlevable qui
+   *  plafonne l'image, l'image jamais à plus de `NOTES_IMAGE_SUR_TECHNIQUE` au-dessus de la technique, les gens qui tiennent compte de la
+   *  taille, du dos et du bras, le bonus « personnes » pour les seuls gens du voyage, la flore et l'animal hors de S-010, l'ordre de sortie
+   *  qui lit l'image d'abord. Chaque point lit la lecture v7 si elle est là, sinon un repli mesuré, dit. ABSENT = à l'octet. */
+  notesJustes?: boolean;
+  /** 03/12 nuit (CG-102 à CG-106, R-C1 à R-C5) : des COUPES SÛRES : la zone à ne pas couper = les boîtes « à garder » et les visages (jamais
+   *  une saillance qui couvre toute la photo), pas de demi-objet au bord, un défaut enlevable s'enlève, un défaut non enlevable plafonne la
+   *  taille, un texte posé se contrôle sur la photo VRAIMENT dessous (sinon il va sur le papier, sinon il est retiré). ABSENT = à l'octet. */
+  coupesSures?: boolean;
+  /** 03/12 nuit (CG-107) : seule la couverture RETENUE retire ses photos du corps ; les couvertures proposées en plus sont des variantes,
+   *  leurs photos restent au corps. ABSENT = à l'octet. */
+  couvertureRetenueSeule?: boolean;
+  /** 03/12 nuit (CG-108, règle c du coloriste) : une page qui porte des photos et qui est peu remplie fait d'abord GRANDIR ses photos ; un
+   *  fond n'y est posé que si l'on ne peut pas agrandir, et jamais sur les deux pages d'une double derrière de petites photos. ABSENT = à l'octet. */
+  agrandirAvantFond?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */

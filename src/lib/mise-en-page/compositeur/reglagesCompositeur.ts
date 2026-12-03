@@ -324,6 +324,27 @@ export const REGLES_MAGAZINE_AZ = {
   TITRE_PART_LIEU: r(0.67, "CG-89", "réglage de départ du DA (TI-06) : un lieu qui porte les deux tiers des photos d'une double (ou d'un chapitre) donne son nom seul ; à faire valider par Mathias", "2026-12-03"),
   TITRE_MOTS_MAX: r(2, "CG-89", "réglage de départ du DA (TI-06) : « De A à B » seulement si chaque nom a deux mots au plus ; à faire valider par Mathias", "2026-12-03"),
   TITRE_CHOIX_MAX: r(4, "CG-92", "réglage de départ du DA (CH-01) : jamais plus de quatre choix par titre, plus « aucun » ; à faire valider par Mathias", "2026-12-03"),
+  /* refonte lot C (03/12 nuit) : des notes justes (réglage `notesJustes`, N1 à N8 de l'iconographe) ; tous des réglages de départ */
+  NOTES_FLOU_SUJET_REL: r(0.2, "CG-94", "réglage de départ (le `flou_relatif` de l'éditeur, R73) : une photo n'est floue que si son SUJET passe sous 20 % de la médiane des sujets du lot ; un ciel lisse ne compte plus ; à faire valider par Mathias", "2026-12-03"),
+  NOTES_DIXIEME_CASES: r(8, "CG-94", "réglage de départ de l'iconographe (N1) : sans boîte à garder, la netteté du sujet se lit sur le meilleur dixième des cases 8 × 8 de la vignette ; à faire valider par Mathias", "2026-12-03"),
+  NOTES_INTERET_MAX: r(0.3, "CG-95", "réglage de départ de l'iconographe (N2) : l'intérêt lu par l'IA pèse 0,3 au plus dans la note « histoire », qui se bâtit sur des faits ; à faire valider par Mathias", "2026-12-03"),
+  NOTES_HISTOIRE_BASE: r(0.3, "CG-95", "réglage de départ : la part neutre de la note « histoire » avant les faits (rôle, lieu lu, geste, seule trace, gens du voyage) ; à faire valider par Mathias", "2026-12-03"),
+  NOTES_ROLE_FORT: r(0.2, "CG-95", "réglage de départ (IC-N14) : départ, arrivée, retour comptent 0,2 de plus dans le récit ; à faire valider par Mathias", "2026-12-03"),
+  NOTES_ROLE_MOMENT: r(0.08, "CG-95", "réglage de départ : un repas, un hébergement, une activité, une visite, un trajet comptent 0,08 de plus ; à faire valider par Mathias", "2026-12-03"),
+  NOTES_SEULE_TRACE: r(0.1, "CG-95", "réglage de départ : la seule photo d'un moment compte 0,1 de plus dans le récit ; à faire valider par Mathias", "2026-12-03"),
+  NOTES_DEFAUT_IMAGE: r(0.2, "CG-96", "réglage de départ de l'iconographe (N3) : un défaut NON enlevable par recadrage retire 0,2 à la note « image » ; à faire valider par Mathias", "2026-12-03"),
+  NOTES_IMAGE_SUR_TECHNIQUE: r(0.4, "CG-97", "réglage de départ de l'iconographe (N4) : la note « image » ne dépasse pas la note technique de plus de 0,4 ; à faire valider par Mathias", "2026-12-03"),
+  NOTES_PERSONNE_MIN: r(0.08, "CG-98", "réglage de départ de l'iconographe (N5, REVUE §6) : sans visage mesuré, un corps sous 8 % de la hauteur est minuscule ; à faire valider par Mathias", "2026-12-03"),
+  /* des coupes sûres (réglage `coupesSures`, R-C1 à R-C5) */
+  COUPE_SAILLANCE_TOUT: r(0.8, "CG-102", "réglage de départ de l'iconographe (R-C1 : une saillance de 98 % de la largeur ne protège rien) : une zone de saillance qui couvre 80 % de la photo ou plus ne fait plus la zone à garder ; à faire valider par Mathias", "2026-12-03"),
+  COUPE_GARDER_PRINCIPAL: r(0.98, "CG-102", "réglage de départ de l'iconographe (R-C1) : une boîte « principal » reste visible à 98 % au moins ; à faire valider par Mathias", "2026-12-03"),
+  COUPE_DEMI_OBJET: r(0.9, "CG-103", "réglage de départ de l'iconographe (R-C2) : une boîte qui croise le bord du cadre est dedans à 90 % au moins ou dehors à 90 % au moins ; à faire valider par Mathias", "2026-12-03"),
+  COUPE_DEFAUT_VISIBLE: r(0.1, "CG-104", "réglage de départ de l'iconographe (R-C3) : d'un défaut enlevable, 10 % au plus reste visible ; à faire valider par Mathias", "2026-12-03"),
+  COUPE_TEXTE_SECONDAIRE: r(0.05, "CG-106", "réglage de départ de l'iconographe (R-C5) : un texte couvre 0 % des boîtes « principal » et des visages, 5 % au plus d'une boîte « secondaire » ; à faire valider par Mathias", "2026-12-03"),
+  COUPE_TEXTE_CHALEUR_MAX: r(4, "CG-106", "réglage de départ (le `texte_chaleur_max` de l'éditeur, R159) : sans boîte lue, un texte ne se pose que là où la chaleur moyenne de la photo dessous est au plus 4 (sur 9) ; à faire valider par Mathias", "2026-12-03"),
+  /* agrandir avant de colorer (réglage `agrandirAvantFond`, règle c du coloriste) */
+  AGRANDIR_DPI_MIN: r(200, "CG-108", "la photo agrandie tient encore la définition d'une pleine page (S-004, 200 dpi) ; sinon elle ne grandit pas", "2026-12-03"),
+  AGRANDIR_GAIN_MIN: r(1.05, "CG-108", "réglage de départ : un agrandissement de moins de 5 % ne vaut pas la retouche ; à faire valider par Mathias", "2026-12-03"),
   /* lot 4 : la typo */
   CORPS_INFO_MIN: r(9, "CG-59", "réglage de départ du typographe (TY-N01), à faire valider par Mathias : aucun texte imprimé sous 9 pt", "2026-12-03"),
 } as const satisfies Table;

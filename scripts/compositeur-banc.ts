@@ -17,6 +17,7 @@ import { lieuDuVoyage } from "@/lib/mise-en-page/compositeur/fiche";
 import type { EntreeCompo, LieuxChapitres, Luminance, PhotoCompo, Voyage, Fiche } from "@/lib/mise-en-page/compositeur";
 import type { StyleMagazine } from "@/lib/mise-en-page/style";
 import { carteSaillance, chaleurCompacte } from "@/lib/mise-en-page/editeur/saillance";
+import { netteteDuSujet } from "@/lib/mise-en-page/compositeur/notesJustes";
 
 type J = Record<string, unknown>;
 const lire = (f: string): J => JSON.parse(fs.readFileSync(f, "utf8")) as J;
@@ -112,6 +113,9 @@ export function entreeDuBanc(b: Banc, passe = "passe-10"): Omit<EntreeCompo, "fi
         /* 03/12 nuit (lecture v7, lue seulement sous `recit` et `titresJustes`) : le type d'endroit et la même vue, quand la lecture les porte */
         ...(chaine(pl.type_endroit ?? k.type_endroit) ? { typeEndroit: chaine(pl.type_endroit ?? k.type_endroit) } : {}),
         ...(chaine(pl.meme_endroit_que ?? k.meme_endroit_que) ? { memeEndroitQue: idDe(chaine(pl.meme_endroit_que ?? k.meme_endroit_que)!) } : {}),
+        /* 03/12 nuit (lecture v7 « v3-garder », lue seulement sous `notesJustes` et `coupesSures`) : un numéro de photo vaut son id (« 008 ») */
+        ...(nombre(pl.meme_endroit_que) !== null ? { memeEndroitQue: String(nombre(pl.meme_endroit_que)).padStart(3, "0") } : {}),
+        ...lectureV7(pl, rg),
       } : null,
       chapitre: null,
       ...(chaine(c1.ville) ? { ville: chaine(c1.ville) } : {}),
@@ -119,6 +123,9 @@ export function entreeDuBanc(b: Banc, passe = "passe-10"): Omit<EntreeCompo, "fi
       ...(nombre(objet(c1.gps).lat) !== null && nombre(objet(c1.gps).lon) !== null ? { gps: { lat: nombre(objet(c1.gps).lat)!, lon: nombre(objet(c1.gps).lon)! } } : {}),
       ...(chaine(c1.decalage) ? { decalage: chaine(c1.decalage) } : {}),
       empreinte: chaine(c2.dhash), numeroGalerie: nombre(c1.numeroGalerie), chaleur: chaine(c2.chaleur), recadrageConseil: chaine(rg.recadrage) || null,
+      /* 03/12 nuit (CG-94, lue seulement sous `notesJustes`) : la netteté du sujet que l'éditeur a mesurée (visage ou zone) ; sans elle,
+         `completerNetteteSujet` la mesure sur la vignette */
+      ...(nombre(c2.netteteSujet) ? { netteteSujetMesuree: nombre(c2.netteteSujet), netteteSujetSource: "le visage ou la zone de l'éditeur" } : {}),
     };
   });
   const voyage: Voyage = {
@@ -145,6 +152,42 @@ export function entreeDuBanc(b: Banc, passe = "passe-10"): Omit<EntreeCompo, "fi
     ...(proj && chaine(proj.modeleCouverture) ? { modeleCouverture: chaine(proj.modeleCouverture) } : {}),
     quand: "2026-11-18T00:00:00.000Z",
   };
+}
+
+type B4 = [number, number, number, number];
+const boite4 = (v: unknown): B4 | null => (Array.isArray(v) && v.length === 4 && v.every((x) => typeof x === "number" && Number.isFinite(x)) ? (v as B4) : null);
+/** 03/12 nuit (lecture v7 « v3-garder ») : les champs de la planche et du regard fin, tels quels, seulement quand ils sont lus (absents sinon). */
+function lectureV7(pl: J, rg: J): Partial<NonNullable<PhotoCompo["ia"]>> {
+  const out: Partial<NonNullable<PhotoCompo["ia"]>> = {};
+  if (chaine(pl.role_narratif)) out.roleNarratif = chaine(pl.role_narratif);
+  if (nombre(pl.personnes_voyage) !== null) out.personnesVoyage = nombre(pl.personnes_voyage);
+  if (nombre(pl.de_dos) !== null) out.deDos = nombre(pl.de_dos);
+  if (chaine(pl.lumiere)) out.lumiere = chaine(pl.lumiere);
+  if (typeof pl.flore === "boolean") out.flore = pl.flore;
+  if (chaine(pl.activite)) out.activite = chaine(pl.activite);
+  if (nombre(rg.taille_personne) !== null) out.taillePersonne = nombre(rg.taille_personne);
+  if (Array.isArray(rg.garder)) out.garder = liste(rg.garder).map((g) => ({ quoi: String(g.quoi ?? "objet"), boite: boite4(g.boite), rang: g.rang === "principal" ? "principal" as const : "secondaire" as const })).filter((g): g is { quoi: string; boite: B4; rang: "principal" | "secondaire" } => !!g.boite);
+  if (Array.isArray(rg.defauts)) out.defauts = liste(rg.defauts).map((d) => ({ type: String(d.type ?? "defaut"), boite: boite4(d.boite), enlevable: d.enlevable === true }));
+  if (rg.recadrage_propose && boite4(objet(rg.recadrage_propose).boite)) out.recadragePropose = { boite: boite4(objet(rg.recadrage_propose).boite)!, raison: String(objet(rg.recadrage_propose).raison ?? "") };
+  return out;
+}
+
+/** CG-94 (N1) : la netteté du SUJET des photos qui n'en ont pas (vignette de 1024 px en gris) : dans les boîtes « principal » à garder,
+ *  sinon dans le meilleur dixième des cases 8 × 8 (`netteteDuSujet`). Rend le nombre de photos mesurées. */
+export async function completerNetteteSujet(b: Banc, photos: readonly PhotoCompo[]): Promise<number> {
+  let n = 0;
+  for (const p of photos) {
+    if (typeof p.netteteSujetMesuree === "number") continue;
+    const f = path.join(b.v1024, b.fichierDe.get(p.id) ?? "");
+    if (!fs.existsSync(f)) continue;
+    const { data, info } = await sharp(f).rotate().greyscale().raw().toBuffer({ resolveWithObject: true });
+    const boites = (p.ia?.garder ?? []).filter((g) => g.rang === "principal").map((g) => g.boite);
+    const m = netteteDuSujet(data, info.width, info.height, boites.length ? boites : null);
+    p.netteteSujetMesuree = m.valeur;
+    p.netteteSujetSource = m.source;
+    n++;
+  }
+  return n;
 }
 
 /** P2-05 : la luminance des photos du banc (64 × 64, images intégrales), comme `chargerLuminances` du poseur. */

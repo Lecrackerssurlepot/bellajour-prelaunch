@@ -29,7 +29,7 @@ import { paireParId } from "@/lib/mise-en-page/style";
 import type { Couverture } from "@/lib/mise-en-page/couverture";
 import { dosDeLaCouverture } from "@/app/admin/atelier/mise-en-page/[id]/dosCouverture";
 import { BANCS_REJOUABLES, BASE_BANC_AB, REGLAGES_BANC, VARIANTES, mesurer } from "./banc-accords-mesures";
-import { completerChaleur, entreeDuBanc, luminancesDuBanc, ouvrirBanc } from "./compositeur-banc";
+import { completerChaleur, completerNetteteSujet, entreeDuBanc, luminancesDuBanc, ouvrirBanc } from "./compositeur-banc";
 import { gabaritVu, mesuresPlanche } from "./banc-ab-mesures";
 import { magazineDUnePlanche, rendrePageJpeg, rendrePlancheJpeg } from "./banc-ab-rendu";
 import { Poseur, type VarianteDePlanche } from "@/lib/mise-en-page/compositeur/pose";
@@ -37,7 +37,12 @@ import type { Planche } from "@/lib/mise-en-page/magazine";
 
 /** v3 (03/12 soir) : `--v3` allume aussi `couverturesV3`, `rythme`, `gestesForts` (CG-60 à CG-70) et écrit dans `…/v3/`. */
 const V3 = process.argv.includes("--v3");
-const SORTIE_DEFAUT = `/Users/mathiasdurand/bellajour-prelaunch/design-explorations/magazine-a-z-2026-12-03/${V3 ? "v3" : "v2"}`;
+/** 03/12 nuit (refonte lot C) : `--banc martinique` compose un AUTRE banc rejouable, SANS dossier client (la fiche du banc, « la machine
+ *  propose ») et sans les couvertures de Mathias. Sans l'option : Madère, comme avant. */
+const BANC = (() => { const i = process.argv.indexOf("--banc"); return i > 0 ? process.argv[i + 1] ?? "madere" : "madere"; })();
+const MADERE = BANC === "madere";
+const NOM_BANC = MADERE ? "Madère" : BANC.charAt(0).toUpperCase() + BANC.slice(1);
+const SORTIE_DEFAUT = `/Users/mathiasdurand/bellajour-prelaunch/design-explorations/magazine-a-z-2026-12-03/${V3 ? "v3" : "v2"}${MADERE ? "" : `-${BANC}`}`;
 /** Les trois couvertures faites à la main par Mathias pour ce voyage (02/12), posées sous celles de la machine dans `COUVERTURES.jpg`. */
 const COUVERTURES_MATHIAS = "/Users/mathiasdurand/bellajour-prelaunch/design-explorations/regles-2026-12-02/apercu-madere";
 /** Ce que le client a écrit (03/12, donné par Mathias) : occasion (les cases cochées) et histoire. */
@@ -63,7 +68,9 @@ export const REGLAGES_A_Z: ReglagesV2 = {
 /** v3 : les mêmes, plus les trois réglages du jugement de Mathias sur la v2, et (03/12 nuit, refonte lot A) `doubleEntiere`, `heros`,
  *  `couleurUnique` (CG-71 à CG-77). */
 /** (03/12 nuit, refonte lot B) + `pasDePageVide`, `couverturesDabord`, `recit`, `titresJustes` (CG-78 à CG-93). */
-export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true, doubleEntiere: true, heros: true, couleurUnique: true, pasDePageVide: true, couverturesDabord: true, recit: true, titresJustes: true };
+export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true, doubleEntiere: true, heros: true, couleurUnique: true, pasDePageVide: true, couverturesDabord: true, recit: true, titresJustes: true,
+  /* (03/12 nuit, refonte lot C) CG-94 à CG-108 */
+  notesJustes: true, coupesSures: true, couvertureRetenueSeule: true, agrandirAvantFond: true };
 /** `--editeur` (03/12, document « le processus de Madère ») : les réglages de l'éditeur EN LIGNE (`REGLAGES_EDITEUR` : recadrage v2.1 et
  *  `place`, tout le reste éteint), pour montrer ce qu'il compose aujourd'hui sur les mêmes photos. Sans l'option, rien ne change. */
 const EDITEUR = process.argv.includes("--editeur");
@@ -94,15 +101,26 @@ const police = (id: string) => id;
 /** Le banc de Madère est-il sur cette machine (hors git) ? Le harnais saute son test sinon. */
 export const bancMadereLa = (): boolean => fs.existsSync(path.resolve(BASE_BANC_AB, BANCS_REJOUABLES.find((x) => x.nom === "madere")!.banc));
 
+/** Un banc rejouable est-il sur cette machine (hors git) ? */
+export const bancLa = (nom: string): boolean => { const cb = BANCS_REJOUABLES.find((x) => x.nom === nom); return !!cb && fs.existsSync(path.resolve(BASE_BANC_AB, cb.banc, "sorties", cb.projet)); };
+
 /** Madère composé avec ces réglages, comme `main` (lot B : partagé avec le harnais, qui y contrôle « aucune page sans photo et sans texte »). */
 export async function composerMadere(reglages: ReglagesV2, editeur = false) {
-  const cb = BANCS_REJOUABLES.find((x) => x.nom === "madere")!;
+  return composerBanc("madere", reglages, editeur);
+}
+/** Un banc rejouable composé avec ces réglages. Le dossier client n'existe que pour Madère : tout autre banc garde la fiche du banc.
+ *  La netteté du sujet (CG-94) n'est mesurée que sous `notesJustes` ou `coupesSures` : sans eux, les entrées sont celles d'avant. */
+export async function composerBanc(nom: string, reglages: ReglagesV2, editeur = false) {
+  const cb = BANCS_REJOUABLES.find((x) => x.nom === nom);
+  if (!cb) throw new Error(`banc inconnu : ${nom} (connus : ${BANCS_REJOUABLES.map((x) => x.nom).join(", ")})`);
   const b = ouvrirBanc(path.resolve(BASE_BANC_AB, cb.banc), cb.projet);
   const e0 = entreeDuBanc(b);
   await completerChaleur(b, e0.photos);
+  if (reglages.notesJustes || reglages.coupesSures) await completerNetteteSujet(b, e0.photos);
+  else for (const p of e0.photos) { delete p.netteteSujetMesuree; delete p.netteteSujetSource; }
   const lum = await luminancesDuBanc(b, e0.photos.map((p) => p.id));
   /* --editeur : l'éditeur en ligne ne copie pas le dossier de /composer dans la fiche (infos-client.md, 03/12) */
-  const fiche = editeur ? { ...b.ficheDeBase, taille: "machine" as const } : ficheAvecDossier({ ...b.ficheDeBase, taille: "machine" }, DOSSIER_MADERE);
+  const fiche = editeur || nom !== "madere" ? { ...b.ficheDeBase, taille: "machine" as const } : ficheAvecDossier({ ...b.ficheDeBase, taille: "machine" }, DOSSIER_MADERE);
   const { resultat: r, trame } = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: reglages, corrections: null });
   return { b, e0, r, trame, lum, fiche };
 }
@@ -117,7 +135,7 @@ async function main(): Promise<void> {
   const largeur = Number(option("--largeur") ?? 1600);
 
   const t0 = Date.now();
-  const { b, e0, r, trame, lum, fiche } = await composerMadere(REGLAGES, EDITEUR);
+  const { b, e0, r, trame, lum, fiche } = await composerBanc(BANC, REGLAGES, EDITEUR);
   console.log(`composé en ${((Date.now() - t0) / 1000).toFixed(1)} s : ${r.pages} pages, profil ${r.profil}, ${r.controle.fautes.length} faute(s) dure(s)`);
 
   const m = r.jet.magazine;
@@ -294,7 +312,7 @@ async function main(): Promise<void> {
   const titresRefuses = r.decisions.filter((d) => /refusé : le nom annonce/.test(d.detail)).map((d) => /^« ([^»]+) »/.exec(d.detail)?.[1] ?? d.detail.slice(0, 40));
   const clientDit = r.decisions.filter((d) => d.regles.some((x) => /^CG-(3[7-9]|4[01])$/.test(x)));
   const bilan = [
-    "# Madère de A à Z : pourquoi chaque chose", "",
+    `# ${NOM_BANC} de A à Z : pourquoi chaque chose`, "",
     `Composé le 03/12/2026 par \`scripts/magazine-a-z.ts\` sur les lectures déjà payées du banc (aucun appel d'IA). Réglages : \`${JSON.stringify(REGLAGES)}\`.`, "",
     "## Bilan", "",
     `- ${n - 2} doubles intérieures, page 1 et dernière page, ${couvertures.length} couverture(s) (${r.pages} pages), profil **${r.profil}**${r.sobre ? ", sobre" : ""}.`,
@@ -307,7 +325,7 @@ async function main(): Promise<void> {
     `- Fautes dures : ${r.controle.fautes.length}${r.controle.fautes.length ? ` (${r.controle.fautes.map((x) => `${x.faute} ${x.ou}`).join(" ; ")})` : ""}. Sujets entamés (fautes et signaux) : ${entames.length}${entames.length ? ` (${entames.map((x) => `${x.faute} ${x.ou}`).join(" ; ")})` : ""}.`,
     `- Sélection : ${r.selection.compte.posee} posées, ${r.selection.compte.couverture} en couverture, ${r.selection.compte.reserve} en réserve, ${r.selection.compte.ecartee} écartées. Blancs morts : ${mz.blancsMorts}. Pages presque vides : ${mz.presqueVides}. Doubles sans aucun texte : ${sansTexte} sur ${n}.`,
     "", "## Ce que le client a dit (CG-37 à CG-41)", "",
-    `- Occasion : « ${DOSSIER_MADERE.occasion} » (${lu.cases.length} cases). Histoire : « ${DOSSIER_MADERE.histoire} ».`,
+    MADERE ? `- Occasion : « ${DOSSIER_MADERE.occasion} » (${lu.cases.length} cases). Histoire : « ${DOSSIER_MADERE.histoire} ».` : "- Aucun dossier client : la fiche du banc seule (« la machine propose »).",
     ...clientDit.map((d) => `- ${d.detail} (${d.regles.join(", ")})`),
     ...(r.recit ? [
       "", "## Le récit du voyage (CG-83 à CG-87, réglage `recit`)", "",
@@ -337,8 +355,8 @@ async function main(): Promise<void> {
     manques.push(`Texte derrière le sujet (CG-70) : le détourage ne se calcule que dans le navigateur (MediaPipe, \`[id]/detourageClient.ts\`) ; la machine ne le fait pas hors éditeur. ${detourer} ouverture(s) le demandent à l'atelier (« à détourer dans l'éditeur »), le titre y reste devant le sujet.`);
     manques.push("Le nom coupé par le pli (SG-12) : les deux mots prennent chacun le corps qui remplit leur cadre ; un mot court (« SÃO ») sort plus grand qu'un mot long (« VICENTE »), là où Mathias les pose au même corps. À régler (un corps commun) avant de proposer le geste.");
     manques.push("Les gabarits de la bibliothèque au niveau 3 ne sont pas posés aux temps forts : le niveau graphique reste 2 sur ce banc et seules les signatures SG-12 et SG-13 portent les gestes forts (CG-67 à CG-69).");
-    manques.push("Le nombre de photos par double reste près de 2 (45 photos pour 21 doubles) : plus de variété (CG-65) fait des doubles d'une seule photo, posées en pleine page face à une page unie ; une photo seule qui ne tient pas la double n'a pas encore de meilleure forme.");
-    manques.push("Deux chapitres portent le même titre « Porto Moniz » (la ville du GPS de leur ouverture) : CG-49 garde le titre vrai de chacun ; la machine ne sait pas encore nommer autrement le chapitre de la côte nord.");
+    if (MADERE) manques.push("Le nombre de photos par double reste près de 2 (45 photos pour 21 doubles) : plus de variété (CG-65) fait des doubles d'une seule photo, posées en pleine page face à une page unie ; une photo seule qui ne tient pas la double n'a pas encore de meilleure forme.");
+    if (MADERE) manques.push("Deux chapitres portent le même titre « Porto Moniz » (la ville du GPS de leur ouverture) : CG-49 garde le titre vrai de chacun ; la machine ne sait pas encore nommer autrement le chapitre de la côte nord.");
   }
   manques.push("Les 28 doubles style et motifs (C27) ne sont jamais posées par le compositeur (`horsCompositeur`) : aucune règle ne sait quand une double à motif conviendrait. Le budget de couleur ne pose que des fonds unis tirés des 157 accords.");
   if (policesVues.size <= 1) manques.push(`La typographie ne varie pas : ${policesVues.size} police(s) pour tout le magazine (${[...policesVues.keys()].join(", ")}).`);
@@ -348,7 +366,7 @@ async function main(): Promise<void> {
   manques.push("Aucun selfie n'est connu sur ce banc (la lecture du banc ne porte pas `visages.selfie`) : la règle « un selfie à deux vaut une photo de personnes » (CG-40) n'a pas pu jouer.");
   manques.push(`Les couvertures (CG-42 à CG-48) : ${couvertures.length} rendue(s). Elles ne passent ni par le goût ni par les accords ; la couleur du titre et du filet vient de la seule palette de la photo. Les visages ne sont pas mesurés sur ce banc (liste vide) : « jamais sur une personne » s'appuie sur le nombre de personnes lu et la zone importante.`);
   manques.push("Le « pourquoi » d'un texte par défaut (lieu ou fait posé par `avecLieuxParDefaut` à l'export) n'est pas dans la trace du compositeur : il est reconstitué ici comme « texte par défaut du gabarit ».");
-  fs.writeFileSync(path.join(dossier, "MANQUES.md"), ["# Ce que la machine n'a pas su décider ou expliquer (Madère de A à Z, 03/12)", "", ...manques.map((x) => `- ${x}`), ""].join("\n"));
+  fs.writeFileSync(path.join(dossier, "MANQUES.md"), [`# Ce que la machine n'a pas su décider ou expliquer (${NOM_BANC} de A à Z, 03/12)`, "", ...manques.map((x) => `- ${x}`), ""].join("\n"));
   fs.writeFileSync(path.join(dossier, "magazine.json"), JSON.stringify({ reglages: REGLAGES, magazine: m, decisions: r.decisions, doubles: r.doubles, gabarits: r.gabarits, accords: r.accords, controle: r.controle, selection: r.selection, propositionsCouverture: r.propositionsCouverture, ...(r.recit ? { recit: r.recit } : {}), ...(r.titres ? { titres: r.titres } : {}) }, null, 1));
 
   /* ── la planche contact : 4 par ligne ── */
@@ -384,8 +402,8 @@ async function main(): Promise<void> {
       return { buf, l: (await sharp(buf).metadata()).width ?? 0, titre };
     }));
     const machine = await rang(fichiers.filter((x) => x.fichier.includes("-couverture-")).map((x) => ({ chemin: path.join(dossier, x.fichier), titre: `machine : ${x.titre}` })));
-    const plats = fs.existsSync(COUVERTURES_MATHIAS) ? fs.readdirSync(COUVERTURES_MATHIAS).filter((f) => /^plat-.*\.jpg$/.test(f)).sort() : [];
-    if (!plats.length) manques.push(`COUVERTURES.jpg sans les couvertures de Mathias : aucun plat-*.jpg dans ${COUVERTURES_MATHIAS}.`);
+    const plats = MADERE && fs.existsSync(COUVERTURES_MATHIAS) ? fs.readdirSync(COUVERTURES_MATHIAS).filter((f) => /^plat-.*\.jpg$/.test(f)).sort() : [];
+    if (!plats.length && MADERE) manques.push(`COUVERTURES.jpg sans les couvertures de Mathias : aucun plat-*.jpg dans ${COUVERTURES_MATHIAS}.`);
     const mathias = await rang(plats.map((f) => ({ chemin: path.join(COUVERTURES_MATHIAS, f), titre: `Mathias : ${f.replace(/\.jpg$/, "")}` })));
     const largeurRang = (r: { l: number }[]) => r.reduce((s, x) => s + x.l + marge, marge);
     const W = Math.max(largeurRang(machine), largeurRang(mathias), 400);
@@ -400,7 +418,7 @@ async function main(): Promise<void> {
       }
     });
     await sharp({ create: { width: W, height: marge + 2 * (H + legende + marge), channels: 3, background: "#ececec" } }).composite(comp).jpeg({ quality: 82 }).toFile(path.join(dossier, "COUVERTURES.jpg"));
-    fs.writeFileSync(path.join(dossier, "MANQUES.md"), ["# Ce que la machine n'a pas su décider ou expliquer (Madère de A à Z, 03/12)", "", ...manques.map((x) => `- ${x}`), ""].join("\n"));
+    fs.writeFileSync(path.join(dossier, "MANQUES.md"), [`# Ce que la machine n'a pas su décider ou expliquer (${NOM_BANC} de A à Z, 03/12)`, "", ...manques.map((x) => `- ${x}`), ""].join("\n"));
   }
   console.log(`écrit dans ${dossier} : ${fichiers.length} images, POURQUOI.md, MANQUES.md, magazine.json${images ? ", MAGAZINE.jpg, COUVERTURES.jpg" : ""}`);
 }

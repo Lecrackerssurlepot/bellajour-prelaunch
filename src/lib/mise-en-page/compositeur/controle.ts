@@ -10,7 +10,7 @@
  */
 
 import type { Magazine } from "../magazine";
-import { REGLAGES_POSE } from "./reglagesCompositeur";
+import { REGLAGES_MAGAZINE_AZ, REGLAGES_POSE } from "./reglagesCompositeur";
 import { CARTE_ABSENTE } from "./choixGabarit";
 import { trouEnveloppe, type PlancheTrame, type Resultat, type Trame } from "./pose";
 import { REGLAGES_GEOMETRIE } from "./reglagesCompositeur";
@@ -64,6 +64,11 @@ export function controler(trame: Trame & { faits: string[] }, pose: Resultat, ma
         /* M-31 (N-60) : jamais une personne coupée (corps détecté coupé en largeur, ou côté protégé entamé : dans le doute, on ne coupe pas) */
         if ((b.personnes_coupees ?? 0) > 0) dur("personne coupée", ou, `${nom(b.id)} : ${b.personnes_coupees} côté(s) ou corps entamé(s)`, "M-31");
         if (b.corps_pli > 0) dur("personne sur le pli", ou, nom(b.id), "DA-3");
+        /* CG-102 à CG-104 (réglage `coupesSures`) : une boîte « principal » lue coupée est une faute ; un demi-objet au bord et un défaut
+           enlevable resté visible sont des signaux (la pose les a évités quand une forme le permettait) */
+        if ((b.garder_coupes ?? 0) > 0) dur("sujet à garder coupé", ou, `${nom(b.id)} : ${b.garder_coupes} boîte(s) « principal » visible(s) à moins de ${Math.round(REGLAGES_MAGAZINE_AZ.COUPE_GARDER_PRINCIPAL * 100)} %`, "CG-102");
+        if ((b.demi_objets ?? 0) > 0) signal("demi-objet au bord", ou, `${nom(b.id)} : ${b.demi_objets} objet(s) coupé(s) à moitié par le cadre`, "CG-103");
+        if ((b.defauts_visibles ?? 0) > 0) signal("défaut enlevable resté visible", ou, `${nom(b.id)} : ${b.defauts_visibles} défaut(s) visibles à plus de ${Math.round(REGLAGES_MAGAZINE_AZ.COUPE_DEFAUT_VISIBLE * 100)} %`, "CG-104");
         if ((trame.photos[b.id]?.personnes ?? 0) >= 1 && (Math.min(b.cadre.l, b.cadre.h) < REGLAGES_POSE.PERSONNES_COTE_MIN || b.cadre.l * b.cadre.h < REGLAGES_POSE.PERSONNES_AIRE_MIN))
           dur("photo de personnes trop petite", ou, `${nom(b.id)} dans ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm`, "M-08");
         if (b.visages_sous_texte + b.visages_sous_photo > 0) dur("visage caché", ou, `${nom(b.id)} sous un texte ou une photo`, "P-16");
