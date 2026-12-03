@@ -1,6 +1,6 @@
 /**
  * Le harnais des ACCORDS DU CATALOGUE (02/12, accords.ts), appelé par verif-atelier.ts.
- *   1. le catalogue : 137 variantes, ids stables et uniques, un clair (L ≥ 80), un profond (L ≤ 37), les trois niveaux calculés ;
+ *   1. le catalogue : 157 variantes, ids stables et uniques, un clair (L ≥ 80), un profond (L ≤ 37), les trois niveaux calculés ;
  *   2. les rôles : contrastes tenus (texte 7:1 dans les deux sens, titre 3:1 sur le clair, le profond et le papier), l'inversion
  *      tient pour TOUTES les variantes, seule la clarté est réparée, les six rôles du nuancier sont des hexas lisibles ;
  *   3. le REJEU du banc Python sur trois lots réels (`fixtures/accords-rejeu.json` : palettes et clartés de Madère, du Japon et d'un lot
@@ -33,17 +33,17 @@ export async function verifierMepAccords(ok: Rapporter, titre: (t: string) => vo
 
   /* 1. le catalogue */
   const ids = VARIANTES.map((v) => v.id);
-  ok("accords : 137 variantes, ids `V001` à `V137` dans l'ordre, tous différents, treize familles nommées",
-    VARIANTES.length === 137 && ids.every((id, i) => id === `V${String(i + 1).padStart(3, "0")}`) && new Set(ids).size === 137
+  ok("accords : 157 variantes, ids `V001` à `V157` dans l'ordre, tous différents, treize familles nommées",
+    VARIANTES.length === 157 && ids.every((id, i) => id === `V${String(i + 1).padStart(3, "0")}`) && new Set(ids).size === 157
       && Object.keys(FAMILLES_ACCORDS).length === 13 && VARIANTES.every((v) => v.famille in FAMILLES_ACCORDS));
   ok("accords : trois couleurs jamais répétées d'une variante à l'autre, des hexas, un nom lisible",
-    new Set(VARIANTES.map((v) => `${v.clair.hex}${v.profond.hex}${v.accent.hex}`)).size === 137
+    new Set(VARIANTES.map((v) => `${v.clair.hex}${v.profond.hex}${v.accent.hex}`)).size === 157
       && VARIANTES.every((v) => estHex(v.clair.hex) && estHex(v.profond.hex) && estHex(v.accent.hex) && v.nom.includes(" et ") && !v.nom.includes("—")));
   ok("accords (E-01) : la clarté d'abord, un clair à L ≥ 80 et un profond à L ≤ 37 dans chaque variante",
     VARIANTES.every((v) => lchDeHex(v.clair.hex).L >= 80 && lchDeHex(v.profond.hex).L <= 37));
   const parNiveau = (n: string) => VARIANTES.filter((v) => v.niveau === n).length;
-  ok("accords : le niveau est CALCULÉ (38 sobres, 62 éditoriaux, 37 affirmés), 101 variantes viennent des épingles ou des mots de Mathias",
-    parNiveau("sobre") === 38 && parNiveau("éditorial") === 62 && parNiveau("affirmé") === 37 && VARIANTES.filter((v) => v.deMathias).length === 101
+  ok("accords : le niveau est CALCULÉ (38 sobres, 76 éditoriaux, 43 affirmés), 121 variantes viennent des épingles ou des mots de Mathias",
+    parNiveau("sobre") === 38 && parNiveau("éditorial") === 76 && parNiveau("affirmé") === 43 && VARIANTES.filter((v) => v.deMathias).length === 121
       && VARIANTES.every((v) => v.niveau === niveauDe(v.clair.hex, v.profond.hex, v.accent.hex)));
   ok("accords : un sobre a un clair neutre ou chaud et un profond tenu ; le zaffre et la pervenche sont affirmés",
     VARIANTES.filter((v) => v.niveau === "sobre").every((v) => lchDeHex(v.clair.hex).C <= 13 && lchDeHex(v.profond.hex).C <= 23 && lchDeHex(v.accent.hex).C <= 45)
@@ -53,14 +53,15 @@ export async function verifierMepAccords(ok: Rapporter, titre: (t: string) => vo
   ok("accords : la couverture « Côte d'Azur » de Mathias est au catalogue (V112, blanc cassé et bleu marine), ajoutée en FIN de liste : aucun id d'avant n'a bougé",
     azur?.clair.hex === "#fffef2" && azur.profond.hex === "#041861" && azur.deMathias && azur.famille === "F04" && VARIANTES[110].id === "V111" && VARIANTES[110].profond.nom === "noir" && VARIANTES[22].nom === "Crème, orage et camel");
 
-  const prune = VARIANTES.find((v) => v.id === "V116"), derniere = VARIANTES[136];
-  ok("accords : les onze épingles ajoutées le 02/12 sont au catalogue (V113 à V137, famille F13 « Prunes et roses pâles » comprise), en FIN de liste : V112 n'a pas bougé",
+  const prune = VARIANTES.find((v) => v.id === "V116"), derniere = VARIANTES[136], motifs = VARIANTES.slice(137);
+  ok("accords : les onze épingles du 02/12 (V113 à V137, famille F13 comprise) puis les dix-huit épingles de motifs du 03/12 (V138 à V157) sont au catalogue, en FIN de liste : V112 n'a pas bougé",
     prune?.clair.hex === "#fff3e6" && prune.profond.hex === "#381932" && prune.famille === "F13" && prune.deMathias && derniere.id === "V137" && derniere.profond.nom === "olive brune"
-      && VARIANTES[111].id === "V112" && VARIANTES.filter((v) => v.famille === "F13").length === 12);
+      && VARIANTES[111].id === "V112" && VARIANTES.filter((v) => v.famille === "F13").length === 12
+      && motifs.length === 20 && motifs[0].id === "V138" && motifs.every((v) => v.deMathias && /pin (3[3-9]|4\d|50)/.test(v.source)) && VARIANTES.find((v) => v.id === "V157")?.clair.hex === "#c6d8ea");
 
   /* 2. les rôles et l'inversion */
   const tous = VARIANTES.map((v) => ({ v, r: rolesDeLAccord({ clair: v.clair.hex, profond: v.profond.hex, accent: v.accent.hex }) }));
-  ok("accords (E-08) : l'inversion tient pour les 137 variantes (texte 7:1 dans les deux sens, accent éclairci 3:1, profond L ≤ 34)",
+  ok("accords (E-08) : l'inversion tient pour les 157 variantes (texte 7:1 dans les deux sens, accent éclairci 3:1, profond L ≤ 34)",
     tous.every(({ r }) => r.inversionTient && r.contrastes.texteNormal >= REGLAGES_ACCORDS.TEXTE_INVERSE && r.contrastes.texteInverse >= REGLAGES_ACCORDS.TEXTE_INVERSE));
   ok("accords : l'accent se lit à 3:1 sur le clair, sur le profond et sur le papier ; l'encre à 9:1 au moins sur le papier, jamais 0/0/0",
     tous.every(({ r }) => contraste(r.roles.accentSurClair, r.roles.clair) >= 3 && contraste(r.roles.accentSurProfond, r.roles.profond) >= 3
