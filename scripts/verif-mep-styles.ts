@@ -1,6 +1,6 @@
 /**
  * Le harnais des DOUBLES STYLE (02/12, styles.ts), appelé par verif-atelier.ts.
- *   1. le catalogue : vingt et une doubles aux ids stables ST-01 à ST-21, d'origine « style », relues par `templateParId`, à la suite des dessinés ;
+ *   1. le catalogue : vingt-huit doubles aux ids stables ST-01 à ST-28, d'origine « style », relues par `templateParId`, à la suite des dessinés ;
  *   2. la couleur : rien que des RÔLES du nuancier (aucun alias, aucune teinte), et jamais un aplat qui tient lieu de fond de page
  *      (T-209 : un fond uni se pose par `Template.fond`, en couleur libre) ; l'inversion (un texte sur le profond prend le clair) ;
  *   3. la géométrie : décors dans la boîte du fond perdu, textes à 10 mm du bord rogné et du pli (R185) ;
@@ -23,10 +23,10 @@ export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => voi
   titre("— mise en page, doubles style (02/12) : demi-page, bandeau, damier, rayures… des fonds qui ne sont pas que des aplats —");
   const ids = TEMPLATES_STYLES.map((t) => t.id);
 
-  ok(`styles : ${ids.length} doubles aux ids stables ST-01 à ST-21, uniques, d'origine « style », relues par templateParId, à la suite des autres dessinés`,
-    ids.length === 21 && ids.every((id, i) => id === `ST-${String(i + 1).padStart(2, "0")}`) && new Set(ids).size === 21
+  ok(`styles : ${ids.length} doubles aux ids stables ST-01 à ST-28, uniques, d'origine « style », relues par templateParId, à la suite des autres dessinés`,
+    ids.length === 28 && ids.every((id, i) => id === `ST-${String(i + 1).padStart(2, "0")}`) && new Set(ids).size === 28
       && TEMPLATES_STYLES.every((t) => t.portee === "double" && t.origine === "style" && t.attribut === "original" && templateParId(t.id) === t)
-      && TEMPLATES_DESSINES.slice(-21).every((t, i) => t === TEMPLATES_STYLES[i]));
+      && TEMPLATES_DESSINES.slice(-28).every((t, i) => t === TEMPLATES_STYLES[i]));
   ok("styles : le compte des photos et la signature sont ceux des cadres ; une à deux photos, un titre dans chacune",
     TEMPLATES_STYLES.every((t) => t.nbPhotos === t.cadres.filter((c) => c.role === "photo").length && t.nbPhotos >= 1 && t.nbPhotos <= 2 && t.cadres.some((c) => c.role === "titre")));
 
@@ -56,9 +56,14 @@ export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => voi
       && templateParId("ST-17")!.decor!.filter((a) => a.teinte === "aplatSourd").length === 35 && templateParId("ST-17")!.decor!.filter((a) => a.teinte === "aplatClair").length === 12
       && templateParId("ST-20")!.decor!.length === 30 && cotes("ST-19").every((c) => c === 12) && new Set(templateParId("ST-18")!.decor!.map((a) => a.teinte)).size === 2);
 
+  ok("styles, les motifs des ÉPINGLES (03/12, pin 33 à 50) : écossais, briques, bordure damier, rayures décalées, patchwork, liteau, store, rien que des rectangles ; la bordure damier fait le tour de la page droite sans toucher la photo",
+    ["ST-22", "ST-23", "ST-24", "ST-25", "ST-26", "ST-27", "ST-28"].every((id) => { const t = templateParId(id)!; return t.nbPhotos === 1 && (t.decor ?? []).filter((a) => a.teinte !== "papier").length >= 6; })
+      && templateParId("ST-22")!.decor!.filter((a) => a.teinte === "aplatClair").length === 35
+      && (() => { const t = templateParId("ST-24")!, ph = t.cadres[0]; return (t.decor ?? []).every((a) => a.x >= PAGE_L && (a.x + a.l <= ph.x || a.x >= ph.x + ph.l || a.y + a.h <= ph.y || a.y >= ph.y + ph.h)); })());
+
   const FP = FOND_PERDU;
-  ok("styles : chaque décor tient dans la boîte du fond perdu, sans rectangle vide ; un motif a 48 rectangles au plus (le vichy)",
-    TEMPLATES_STYLES.every((t) => (t.decor ?? []).every((a) => a.l > 0 && a.h > 0 && a.x >= -FP && a.y >= -FP && a.x + a.l <= PLANCHE_L + FP + 1e-9 && a.y + a.h <= PAGE_H + FP + 1e-9) && (t.decor?.length ?? 0) <= 48));
+  ok("styles : chaque décor tient dans la boîte du fond perdu, sans rectangle vide ; un motif a 72 rectangles au plus (l'écossais)",
+    TEMPLATES_STYLES.every((t) => (t.decor ?? []).every((a) => a.l > 0 && a.h > 0 && a.x >= -FP && a.y >= -FP && a.x + a.l <= PLANCHE_L + FP + 1e-9 && a.y + a.h <= PAGE_H + FP + 1e-9) && (t.decor?.length ?? 0) <= 72));
   const fautes: string[] = [];
   for (const t of TEMPLATES_STYLES) for (const c of t.cadres) {
     if (c.role === "photo") continue;

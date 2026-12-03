@@ -2,7 +2,7 @@
  * Les doubles STYLE (02/12) : des fonds qui ne sont pas (que) des aplats unis. Demi-page, bandeau, bloc décalé, damier, rayures,
  * marinière, ruban, affiche : chacun n'est fait que de RECTANGLES et de textes, ce que l'export sait déjà rendre (D28 : aplats et
  * fonds de page relus fidèlement par Affinity). Recherche d'origine et planche : `design-explorations/couleurs-2026-12-02/`
- * (`STYLES-HORS-APLATS.md`, styles S02, S04, S05, S08 à S10, S18, S20 ; le 02/12 au soir, les FORMES : S03, S06, S07, S16, S21 et le médaillon ; le 03/12, les MOTIFS : quadrillage, vichy, barres, carrés, croix, escalier). Fiche : `docs/moteur/couches/C24-doubles-style.md`.
+ * (`STYLES-HORS-APLATS.md`, styles S02, S04, S05, S08 à S10, S18, S20 ; le 02/12 au soir, les FORMES : S03, S06, S07, S16, S21 et le médaillon ; le 03/12, les MOTIFS : quadrillage, vichy, barres, carrés, croix, escalier, puis ceux des épingles de motifs du tableau « Couleurs »). Fiche : `docs/moteur/couches/C24-doubles-style.md`.
  *
  * Un style ne connaît que des RÔLES du nuancier (jamais une teinte) : appliqué sous un accord du catalogue (accords.ts), l'aplat clair
  * est le CLAIR de l'accord et l'aplat sourd son PROFOND ; il change donc de couleurs avec lui, et un texte posé sur l'un prend la couleur
@@ -97,6 +97,43 @@ const CROIX: Aplat[] = suite(3).flatMap((l) => suite(5).flatMap((c) => {
 }));
 /* ST-21 · l'escalier : cinq marches de 42 mm qui montent vers le pli */
 const ESCALIER: Aplat[] = suite(5).map((i) => aplat(rect(i === 0 ? -FP : i * 42, PAGE_H - (i + 1) * 42, i === 0 ? 42 + FP : 42, (i + 1) * 42 + FP), "aplatSourd"));
+
+/* ─── Les MOTIFS DU TABLEAU « Couleurs » (03/12) : les épingles de motifs de Mathias (pin 33 à 50), seulement celles qui se font en
+   rectangles. Les ronds (pois, demi-cercles), les vagues, les zébrures, les losanges et les diagonales attendent un essai Affinity. ─── */
+/* ST-22 · l'écossais (pin 33, 34, 41) : sur le profond, des bandes d'accent de 10 mm tous les 42 mm, un carré du clair à chaque croisement */
+const PAS_ECOSSAIS = 42, BANDE_ECOSSAIS = 10, DEBUT_ECOSSAIS = 16;
+const ECOSSAIS: Aplat[] = [
+  ...suite(5).map((c) => aplat(rect(DEBUT_ECOSSAIS + c * PAS_ECOSSAIS, HAUT, BANDE_ECOSSAIS, TOUTE_H), "accent")),
+  ...suite(7).map((l) => aplat(rect(-FP, DEBUT_ECOSSAIS + l * PAS_ECOSSAIS, PAGE_L + FP, BANDE_ECOSSAIS), "accent")),
+  ...suite(7).flatMap((l) => suite(5).map((c) => aplat(rect(DEBUT_ECOSSAIS + c * PAS_ECOSSAIS, DEBUT_ECOSSAIS + l * PAS_ECOSSAIS, BANDE_ECOSSAIS, BANDE_ECOSSAIS), "aplatClair"))),
+];
+/* ST-23 · les briques (pin 35, 36) : six rangs de 30 mm au bas de la page, des briques de 28 mm tous les 42 mm, chaque rang décalé d'un
+   tiers (14 mm) sur le précédent : un décalage d'une demi-brique ferait un damier */
+const BRIQUES: Aplat[] = suite(6).flatMap((l) => suite(7).map((c) => {
+  const x = c * 42 - 42 + ((l * 14) % 42) + 8, y = 120 + l * 30;
+  const x0 = Math.max(x, -FP), x1 = Math.min(x + 28, PAGE_L);
+  return aplat(rect(x0, y, x1 - x0, l === 5 ? 30 + FP - 3 : 27), "aplatSourd");
+})).filter((a) => a.l > 0);
+/* ST-24 · la bordure damier (pin 40) : un rang de carrés de 10 mm, un sur deux, autour de la page droite */
+const CASE_BORD = 10, BORD_X = 220, BORD_Y = 13.5, BORD_COLS = 19, BORD_RANGS = 27;
+const BORDURE: Aplat[] = [
+  ...suite(BORD_COLS).filter((c) => c % 2 === 0).flatMap((c) => [0, BORD_RANGS - 1].map((l) => aplat(rect(BORD_X + c * CASE_BORD, BORD_Y + l * CASE_BORD, CASE_BORD, CASE_BORD), "aplatSourd"))),
+  ...suite(BORD_RANGS).filter((l) => l % 2 === 0 && l > 0 && l < BORD_RANGS - 1).flatMap((l) => [0, BORD_COLS - 1].map((c) => aplat(rect(BORD_X + c * CASE_BORD, BORD_Y + l * CASE_BORD, CASE_BORD, CASE_BORD), "aplatSourd"))),
+];
+/* ST-25 · les rayures décalées (pin 42) : trois rangs de 50 mm au bas de la page, des traits de 8 mm tous les 21 mm, un rang sur deux décalé */
+const DECALEES: Aplat[] = suite(3).flatMap((l) => suite(10).map((c) => {
+  const x = c * 21 + (l % 2 === 0 ? 4 : 14.5), y = 148.5 + l * 50;
+  return aplat(rect(x, y, Math.min(8, PAGE_L - x), l === 2 ? PAGE_H + FP - y : 50), "aplatSourd");
+})).filter((a) => a.l > 0);
+/* ST-26 · le patchwork (pin 44) : sur le profond, des colonnes du clair de 15 mm tous les 30 mm, des bandes d'accent de 10 mm tous les 45 mm */
+const PATCHWORK: Aplat[] = [
+  ...suite(7).map((c) => aplat(rect(c * 30 + 7.5, HAUT, 15, TOUTE_H), "aplatClair")),
+  ...suite(7).map((l) => aplat(rect(-FP, l * 45 + 10, PAGE_L + FP, 10), "accent")),
+];
+/* ST-27 · le liteau (pin 48) : deux groupes de trois filets (2, 1 et 2 mm) le long des bords de la page gauche, comme un torchon */
+const LITEAU: Aplat[] = [14, 186].flatMap((x) => [aplat(rect(x, HAUT, 2, TOUTE_H), "aplatSourd"), aplat(rect(x + 4.5, HAUT, 1, TOUTE_H), "aplatSourd"), aplat(rect(x + 8, HAUT, 2, TOUTE_H), "aplatSourd")]);
+/* ST-28 · le store (pin 39, 46) : de larges rayures de 20 mm tous les 40 mm en haut de toute la double, comme un store de café */
+const STORE: Aplat[] = suite(11).map((i) => aplat(rect(i === 0 ? -FP : i * 40, HAUT, i === 0 ? 20 + FP : 20, 64 + FP), "aplatSourd"));
 
 export const TEMPLATES_STYLES: readonly Template[] = [
   /* La demi-page : le profond à gauche, le clair à droite, la photo à cheval sur les deux ; chaque texte dans la couleur d'en face. */
@@ -243,4 +280,51 @@ export const TEMPLATES_STYLES: readonly Template[] = [
     titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
     texte(rect(20, 84, 100, 50), 11),
   ], { decor: ESCALIER }),
+
+  /* L'écossais : la page gauche en tartan sur le profond, le titre dans un cartouche papier. */
+  st("ST-22", "Écossais", [
+    photo(PLEINE_D),
+    titre(rect(36, 125, 138, 32), 34, SUR_CLAIR),
+  ], { fond: { gauche: "aplatSourd" }, decor: [...ECOSSAIS, aplat(rect(26, 110, 158, 62), "papier")] }),
+
+  /* Les briques : le titre en haut, six rangs de briques décalées au bas de la page. */
+  st("ST-23", "Briques", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 100, 26), 11),
+  ], { decor: BRIQUES }),
+
+  /* La bordure damier : la photo dans un cadre de carrés sur le clair, le titre et le texte en face sur le papier. */
+  st("ST-24", "Bordure damier", [
+    photo(rect(235, 28.5, 160, 240)),
+    titre(rect(20, 100, 170, 40), 38, SUR_CLAIR),
+    texte(rect(20, 156, 150, 60), 11),
+  ], { fond: { droite: "aplatClair" }, decor: BORDURE }),
+
+  /* Les rayures décalées : le titre sur le clair en haut, trois rangs de traits décalés au bas de la page. */
+  st("ST-25", "Rayures décalées", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 100, 50), 11, SUR_CLAIR),
+  ], { fond: { gauche: "aplatClair" }, decor: DECALEES }),
+
+  /* Le patchwork : la page gauche en carreaux de trois couleurs, le titre dans un cartouche papier. */
+  st("ST-26", "Patchwork", [
+    photo(PLEINE_D),
+    titre(rect(32, 130, 146, 32), 34, SUR_CLAIR),
+  ], { fond: { gauche: "aplatSourd" }, decor: [...PATCHWORK, aplat(rect(22, 115, 166, 62), "papier")] }),
+
+  /* Le liteau : la page gauche sur le clair, bordée de filets de torchon, le titre au milieu. */
+  st("ST-27", "Liteau", [
+    photo(PLEINE_D),
+    titre(rect(34, 110, 142, 40), 38, SUR_CLAIR),
+    texte(rect(34, 162, 142, 50), 11, SUR_CLAIR),
+  ], { fond: { gauche: "aplatClair" }, decor: LITEAU }),
+
+  /* Le store : des rayures larges en haut de toute la double, le titre à gauche, la photo à droite sous le store. */
+  st("ST-28", "Store", [
+    photo(rect(225, 78, 185, 209)),
+    titre(rect(20, 100, 170, 40), 38, SUR_CLAIR),
+    texte(rect(20, 156, 150, 60), 11),
+  ], { decor: STORE }),
 ];
