@@ -1,6 +1,6 @@
-# C24 : les doubles style (des fonds qui ne sont pas que des aplats)
+# C27 : les doubles style (des fonds qui ne sont pas que des aplats)
 
-**Statut** : sur branche (`feat/mise-en-page-styles-de-fond`, 02/12), PAS en prod. Suit C23 (les accords du catalogue).
+**Statut** : sur branche (`feat/mise-en-page-styles-de-fond`, 02/12), PAS en prod. Suit C26 (les accords du catalogue).
 Recherche d'origine : `design-explorations/couleurs-2026-12-02/STYLES-HORS-APLATS.md` (21 styles dessinés, 9 portés ici).
 
 ## Ce qu'elle fait
@@ -8,7 +8,7 @@ Recherche d'origine : `design-explorations/couleurs-2026-12-02/STYLES-HORS-APLAT
   Bloc décalé, Damier, Rayures, Marinière, Ruban, Affiche. Une ou deux photos, un titre GÉANT (`Cadre.geant`), parfois un texte.
 - Chacune n'est faite que de **rectangles** (`Template.decor`), d'un **fond proposé** par côté (`Template.fond`) et de textes : rien
   que l'export ne sache déjà rendre (D28).
-- Elle ne connaît que des **rôles** du nuancier : sous un accord du catalogue (C23), l'aplat clair est le clair de l'accord, l'aplat
+- Elle ne connaît que des **rôles** du nuancier : sous un accord du catalogue (C26), l'aplat clair est le clair de l'accord, l'aplat
   sourd son profond. Un texte posé sur le profond prend le clair, et l'inverse (l'inversion, E-08).
 - Elle ne se propose **jamais d'office** (`MALUS_STYLE`, outils.ts) : derrière tous les autres dessinés, au tiroir et sous R. Mathias,
   02/12 : « ça peut être sympa des fois, dans des trucs un peu stratégiques ».

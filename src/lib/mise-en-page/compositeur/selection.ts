@@ -27,6 +27,8 @@ export type Ph = {
   /** M-13 : gardée par l'atelier (coup de cœur ou gardée) : sa marque prime sur la machine. */
   gardee: boolean;
   s: number; regles: string[]; ancre: string | null;
+  /** 01/12 (DA-15, DA-18) : la ville du GPS (un fait), lue seulement par les réglages de la revue du DA. */
+  ville?: string | null;
   /** v2 seulement (absent en v1 : le témoin reste à l'identique). */
   v2?: PhV2;
 };
@@ -42,8 +44,12 @@ export type PhV2 = {
   sortie: boolean;
   /** La photo ne compte pas de lecture du nombre de personnes : le compte vient des visages (absence n'est pas zéro). */
   personnesDeduites: boolean;
+  /** DA-11 : le nombre de personnes LU que le réglage `passants` a ramené à zéro (des passants) ; absent sinon. */
+  passants?: number;
   notes?: CinqNotes; cause?: CauseEcart; placement?: string; belle?: boolean; seuleTrace?: boolean;
   serie?: { id: string; type: string; elue: boolean };
+  /** 03/12 (CG-41, réglage `dossierClient`) : l'activité écrite par le client que la photo montre (« randonnée ») ; absente sinon. */
+  activite?: string;
   /** v2.1 : la carte de chaleur, le conseil de recadrage du regard fin, la zone importante v2.1, et « recadrable ». */
   chaleur?: string | null; conseil?: string | null; zone21?: import("./recadrageV2").ZoneV2; recadrable?: boolean;
   /** M-31 : les côtés protégés (des personnes peut-être au bord, non détectées) : aucun recadrage ne les entame. */
@@ -93,6 +99,11 @@ const CADRES_DPI = { double: { l: 420, h: 297 }, pleine: { l: 210, h: 297 }, dem
 /** Le même calcul que le banc (`fichier.ts`) et l'éditeur : 25,4 / échelle du cadrage neutre. */
 const dpiDe = (l: number, h: number, c: { l: number; h: number }): number => Math.round(25.4 / cadrer({ l, h }, c, RECADRAGE_NEUTRE).echelle);
 
+/** DA-11 (H-01) : les personnes lues sont des PASSANTS (ou des silhouettes lointaines) : aucun visage mesuré, plan large, et un sujet
+ *  qui n'est pas « personnes ». Une personne ne compte que si elle est assez grande (plan moyen ou serré, sujet « personnes ») ou si un
+ *  visage est mesuré. On compte, on ne reconnaît jamais (D29). */
+export const estPassants = (p: Pick<PhotoCompo, "visages" | "ia">): boolean => !p.visages.length && p.ia?.plan === "large" && p.ia.sujet !== "personnes";
+
 /* ─────────────────────────── 0. lire les photos (charger) ─────────────────────────── */
 
 export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe: ReadonlyMap<string, number>): Map<string, Ph> {
@@ -108,9 +119,13 @@ export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe
     /* v2 (18/11, définition v2 1.4 n° 11) : une lecture SANS le champ personnes n'est pas « 0 personne » : le compte vient des visages ;
        et le nombre EXACT lu remplace « groupe = 3 ». La v1 (le témoin) garde son calcul à l'identique. */
     const exact = e.v2 && typeof ia?.personnesNombre === "number" && ia.personnesNombre >= 0 ? Math.round(ia.personnesNombre) : null;
-    const nbPers = e.v2
+    const nbLu = e.v2
       ? (exact ?? (pers === "groupe" ? Math.max(3, p.visages.length) : pers && /^\d+$/.test(pers) ? Number(pers) : p.visages.length))
       : ia ? (pers === "groupe" ? 3 : pers && /^\d+$/.test(pers) ? Number(pers) : 0) : Math.min(3, p.visages.length);
+    /* DA-11 (H-01, réglage `passants`) : des PASSANTS ne sont pas des personnes du voyage. Sans visage mesuré, une photo en plan large dont
+       le sujet n'est pas « personnes » montre des silhouettes trop petites pour compter : 0 personne (ni groupe, ni note « gens »). */
+    const passants = !!e.v2?.passants && nbLu > 0 && estPassants(p);
+    const nbPers = passants ? 0 : nbLu;
     const lieu = (ia?.lieuLu ?? "").trim();
     const sorte = lieu && lieux ? lieux.sorte[lieu.toUpperCase()] : undefined;
     const visages: Boite4[] = p.visages.map((v) => [rond(v.x, 4), rond(v.y, 4), rond(v.l, 4), rond(v.h, 4)]);
@@ -129,10 +144,11 @@ export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe
       chap: chapitreDe.get(p.id) ?? null, chapSource: !p.date ? "IA (couche 7)" : "date de prise",
       /* M-13 : une photo gardée par l'atelier n'est jamais écartée par une mesure de la machine (floue, rafale, doublon) */
       ecart: p.ecart && !(p.gardee && p.ecart.regle !== "atelier") ? [p.ecart.raison, p.ecart.regle] : null, reserve: null,
-      oeuvre: false, douteuse: false, gardee: !!p.gardee, s: 0, regles: [], ancre: null,
+      oeuvre: false, douteuse: false, gardee: !!p.gardee, s: 0, regles: [], ancre: null, ...(p.ville ? { ville: p.ville } : {}),
       ...(e.v2 ? { v2: {
         ia, empreinte: p.empreinte ?? null, galerie: p.numeroGalerie ?? null, coeur: false, floue: p.ecart?.regle === "S-023", sortie: false,
         personnesDeduites: exact === null && !(pers && (pers === "groupe" || /^\d+$/.test(pers))),
+        ...(passants ? { passants: nbLu } : {}),
         chaleur: p.chaleur ?? null, conseil: p.recadrageConseil ?? null,
       } } : {}),
     };

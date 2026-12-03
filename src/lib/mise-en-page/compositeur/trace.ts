@@ -21,6 +21,7 @@ import { versionReglages } from "../editeur/reglages";
 import { devinerFiche, ficheEffective, lireFiche } from "./fiche";
 import { appliquerCorrections } from "./index";
 import { REGLAGES_COMPO, REGLAGES_POSE, REGLAGES_V2 } from "./reglagesCompositeur";
+import { SENS_CLASSES } from "./choixGabarit";
 import {
   NOMS_NOTES,
   type Ajustement, type ChapitreCompo, type Controle, type Cran, type Decision, type EntreeCompo, type EtatPhoto, type Faute, type Fiche,
@@ -87,6 +88,25 @@ export type PhotoTrace = {
   date: string | null;
   place?: PlaceTrace;
   tags?: TagsTrace;
+  /* 01/12 (volet « Pourquoi ») : ce que la lecture IA dit de la photo, en mots ; absent = pas lu, jamais deviné */
+  /** Le sujet lu par l'IA (« deux enfants sur un ponton »). */
+  sujet?: string;
+  /** Le motif (DA-19, « jardin japonais »), normalisé. */
+  motif?: string;
+  /** La ville du GPS (Geoapify), un fait. */
+  ville?: string;
+};
+/**
+ * 01/12 (C23, volet « Pourquoi ») : LA raison d'une double, en UN format (fiche `docs/moteur/couches/C24-trace-des-doubles.md`).
+ * `planche` = l'index dans le magazine proposé (0 = page 1). `pourquoi` = la phrase de la trame (`PourquoiDouble.phrase`, v2 seulement),
+ * `regles` ses règles. `gabarits` : une entrée par partie posée (une double ; deux pour une double en deux pages), le retenu, sa raison,
+ * son niveau (sous `niveauGraphique`) et les DEUX suivants écartés avec la règle qui les a écartés, en mots simples.
+ */
+export type DoubleTrace = {
+  planche: number;
+  pourquoi?: string;
+  regles?: string[];
+  gabarits: { cote: "double" | "gauche" | "droite"; retenu: string; raison: string; niveau?: number; ecartes: { id: string; raison: string }[] }[];
 };
 /** Une couverture proposée : ses photos, sa raison, ses règles ; le type et la place (« active », « proposee », « retiree ») quand le
  *  compositeur les dit (`propositionsCouverture`, C22). */
@@ -121,6 +141,10 @@ export type TraceAnalyse = {
   couverture: { premiere: string[]; quatrieme: string[] } | null;
   couverturesProposees: CouvertureTrace[];
   lectureDouteuse: { photos: number; raison: string } | null;
+  /** 01/12 (C23) : la raison de chaque double et de son gabarit (facultatif : une trace d'avant ne l'a pas). */
+  doubles?: DoubleTrace[];
+  /** 01/12 : le sens des classes de forme G, M, D citées dans les décisions de la trame (« pleine_et_libre (M, fond perdu) »). */
+  classes?: Record<"G" | "M" | "D", string>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -239,6 +263,7 @@ export function traceDe(r: ResultatCompo, entree: EntreeCompo, o: OptionsTrace):
         ...(lireSerie(c.serie) ? { serie: lireSerie(c.serie) } : {}),
         ...(place && (c.etat === "posee" || c.etat === "couverture") ? { place: { ...place, ...(c.place ? { mots: court(c.place, COURT_MAX) } : {}) } } : {}),
         tags: tagsDe(p, o.mesures?.[p.id]?.lumi),
+        ...luDe(p),
       }
       /* jamais vu : la composition n'a pas lu la photo (ne devrait pas arriver : `charger` lit toutes les photos de l'entrée) */
       : { id: p.id, nom: court(p.nom, 200), etat: "ecartee", raison: "Hors composition", detail: "absente de la sélection du compositeur", regles: ["M-02"], note: 0, chapitre: p.chapitre, date: p.date, tags: tagsDe(p, o.mesures?.[p.id]?.lumi) };
@@ -252,6 +277,7 @@ export function traceDe(r: ResultatCompo, entree: EntreeCompo, o: OptionsTrace):
   const decisions = r.decisions.slice(0, TRACE_DECISIONS_MAX).map((d) => ({ quoi: court(d.quoi, 200), ou: court(d.ou, 200), detail: court(d.detail), regles: d.regles.slice(0, 20).map((x) => court(x, COURT_MAX)) }));
   const faute = (f: Faute): Faute => ({ faute: court(f.faute, 200), ou: court(f.ou, 200), detail: court(f.detail), regle: court(f.regle, COURT_MAX) });
   const c = entree.corrections;
+  const doubles = doublesDe(r);
   return {
     format: FORMAT_TRACE, version: VERSION_TRACE, quand: o.quand,
     versionRegles: court(o.versionRegles, COURT_MAX), versionReglages: versionReglages(),
@@ -269,7 +295,36 @@ export function traceDe(r: ResultatCompo, entree: EntreeCompo, o: OptionsTrace):
     couverturesProposees: propositions.length ? propositions
       : r.couverture ? [{ premiere: [...r.couverture.premiere], quatrieme: [...r.couverture.quatrieme], raison: "La couverture posée par la machine", regles: ["M-03", "M-04"] }] : [],
     lectureDouteuse: entree.lectureDouteuse ? { photos: entree.lectureDouteuse.photos, raison: court(entree.lectureDouteuse.raison) } : null,
+    ...(doubles.length ? { doubles } : {}),
+    classes: { ...SENS_CLASSES },
   };
+}
+
+/** Le sujet, le motif et la ville d'une photo, quand ils sont connus (jamais une chaîne vide). */
+function luDe(p: PhotoCompo): Pick<PhotoTrace, "sujet" | "motif" | "ville"> {
+  const v = (x: string | null | undefined): string | null => (typeof x === "string" && x.trim() ? court(x.trim(), COURT_MAX) : null);
+  const sujet = v(p.ia?.sujet), motif = v(p.ia?.motif), ville = v(p.ville);
+  return { ...(sujet ? { sujet } : {}), ...(motif ? { motif } : {}), ...(ville ? { ville } : {}) };
+}
+
+/** Les doubles de la trace (C23) : la phrase de la trame et la raison des gabarits, rangées par planche. */
+function doublesDe(r: ResultatCompo): DoubleTrace[] {
+  const parPlanche = new Map<number, DoubleTrace>();
+  const de = (n: number): DoubleTrace => {
+    let d = parPlanche.get(n);
+    if (!d) { d = { planche: n, gabarits: [] }; parPlanche.set(n, d); }
+    return d;
+  };
+  for (const x of r.doubles ?? []) {
+    const d = de(x.planche);
+    if (x.phrase) d.pourquoi = court(x.phrase);
+    if (x.regles.length) d.regles = x.regles.slice(0, 20).map((y) => court(y, COURT_MAX));
+  }
+  for (const g of r.gabarits ?? []) de(g.planche).gabarits.push({
+    cote: g.cote, retenu: court(g.retenu, COURT_MAX), raison: court(g.raison), ...(typeof g.niveau === "number" ? { niveau: g.niveau } : {}),
+    ecartes: g.ecartes.slice(0, 2).map((e) => ({ id: court(e.id, COURT_MAX), raison: court(e.raison) })),
+  });
+  return [...parPlanche.values()].sort((a, b) => a.planche - b.planche).slice(0, 400);
 }
 
 /* ─────────────────────────── relire (jamais cru du navigateur ni de la base) ─────────────────────────── */
@@ -303,8 +358,18 @@ function photoValide(p: unknown): p is PhotoTrace {
     }
   }
   for (const k of ["cause", "placement"] as const) if (p[k] !== undefined && !chaine(p[k])) return false;
+  for (const k of ["sujet", "motif", "ville"] as const) if (p[k] !== undefined && !(chaine(p[k], COURT_MAX) && p[k] !== "")) return false;
   return true;
 }
+const COTES_DOUBLE = ["double", "gauche", "droite"];
+const doubleValide = (d: unknown): boolean => estObjet(d) && nombre(d.planche) && Number.isInteger(d.planche) && d.planche >= 0
+  && (d.pourquoi === undefined || chaine(d.pourquoi)) && (d.regles === undefined || chaines(d.regles, 20))
+  && Object.keys(d).every((k) => ["planche", "pourquoi", "regles", "gabarits"].includes(k))
+  && Array.isArray(d.gabarits) && d.gabarits.length <= 2 && d.gabarits.every((g) => estObjet(g)
+    && Object.keys(g).every((k) => ["cote", "retenu", "raison", "niveau", "ecartes"].includes(k))
+    && COTES_DOUBLE.includes(g.cote as string) && chaine(g.retenu, COURT_MAX) && chaine(g.raison)
+    && (g.niveau === undefined || (g.niveau === 1 || g.niveau === 2 || g.niveau === 3))
+    && Array.isArray(g.ecartes) && g.ecartes.length <= 2 && g.ecartes.every((e) => estObjet(e) && Object.keys(e).length === 2 && chaine(e.id, COURT_MAX) && chaine(e.raison)));
 const decisionValide = (d: unknown): boolean => estObjet(d) && chaine(d.quoi, 200) && chaine(d.ou, 200) && chaine(d.detail) && chaines(d.regles, 20);
 const fauteValide = (f: unknown): boolean => estObjet(f) && chaine(f.faute, 200) && chaine(f.ou, 200) && chaine(f.detail) && chaine(f.regle, COURT_MAX);
 
@@ -319,7 +384,7 @@ export function lireTrace(x: unknown): LectureTrace {
   if (!estObjet(x)) return { ok: false, raison: "pas_un_objet" };
   if (x.format !== FORMAT_TRACE) return { ok: false, raison: "format" };
   if (x.version !== VERSION_TRACE) return { ok: false, raison: "version" };
-  const connues = new Set(["format", "version", "quand", "versionRegles", "versionReglages", "versionCompositeur", "reglagesV2", "dollars", "fiche", "corrections", "taille", "profil", "sobre", "chapitres", "compte", "photos", "decisions", "decisionsTronquees", "controle", "couverture", "couverturesProposees", "lectureDouteuse"]);
+  const connues = new Set(["format", "version", "quand", "versionRegles", "versionReglages", "versionCompositeur", "reglagesV2", "dollars", "fiche", "corrections", "taille", "profil", "sobre", "chapitres", "compte", "photos", "decisions", "decisionsTronquees", "controle", "couverture", "couverturesProposees", "lectureDouteuse", "doubles", "classes"]);
   if (Object.keys(x).some((k) => !connues.has(k))) return { ok: false, raison: "cle_inconnue" };
   if (!chaine(x.quand, 40) || !Number.isFinite(Date.parse(x.quand))) return { ok: false, raison: "quand" };
   if (!chaine(x.versionRegles, COURT_MAX) || !chaine(x.versionReglages, COURT_MAX)) return { ok: false, raison: "versions" };
@@ -344,6 +409,8 @@ export function lireTrace(x: unknown): LectureTrace {
   if (!(x.couverture === null || (estObjet(x.couverture) && chaines(x.couverture.premiere, 12) && chaines(x.couverture.quatrieme, 12)))) return { ok: false, raison: "couverture" };
   if (!Array.isArray(x.couverturesProposees) || x.couverturesProposees.length > 12 || !x.couverturesProposees.every((c) => estObjet(c) && chaines(c.premiere, 12) && chaines(c.quatrieme, 12) && chaine(c.raison) && chaines(c.regles, 50) && (c.gabarit === undefined || chaine(c.gabarit, COURT_MAX)) && (c.type === undefined || chaine(c.type, COURT_MAX)) && (c.place === undefined || chaine(c.place, COURT_MAX)))) return { ok: false, raison: "couvertures" };
   if (!(x.lectureDouteuse === null || (estObjet(x.lectureDouteuse) && nombre(x.lectureDouteuse.photos) && chaine(x.lectureDouteuse.raison)))) return { ok: false, raison: "lecture" };
+  if (x.doubles !== undefined && !(Array.isArray(x.doubles) && x.doubles.length <= 400 && x.doubles.every(doubleValide))) return { ok: false, raison: "doubles" };
+  if (x.classes !== undefined && !(estObjet(x.classes) && Object.keys(x.classes).length === 3 && ["G", "M", "D"].every((k) => chaine((x.classes as Record<string, unknown>)[k], COURT_MAX)))) return { ok: false, raison: "classes" };
   return { ok: true, trace: x as unknown as TraceAnalyse };
 }
 

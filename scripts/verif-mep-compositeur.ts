@@ -167,10 +167,10 @@ export async function verifierMepCompositeur(ok: (nom: string, reussi: boolean) 
     lieux: { chapitres: [{ numero: 1, lieu: "Lisbonne", preuve: "panneau", detail: "C1-1 panneau" }], noms: [{ nom: "CAFE X", sorte: "enseigne" }], sansDate: [], reperes: [] },
   };
   const relu = O.lireLectureIA(JSON.parse(JSON.stringify(v3)) as unknown);
-  ok("lecture IA v3 : tags de planche, voyage et lieux relus ; une identité refusée ; un compte de personnes hors énumération refusé ; la v6 refusée",
+  ok("lecture IA v3 : tags de planche, voyage et lieux relus ; une identité refusée ; un compte de personnes hors énumération refusé ; la v7 refusée (la v6 existe depuis le 01/12)",
     relu.ok && relu.lecture.voyage?.chapitres[0].photos[0] === "A.JPG" && relu.lecture.lieux?.noms[0].sorte === "enseigne"
       && !O.lireLectureIA({ ...v3, photos: { "A.JPG": { personnes: "Marie" } } }).ok && !O.lireLectureIA({ ...v3, photos: { "A.JPG": { qui: "x" } } }).ok
-      && !O.lireLectureIA({ ...v3, version: 6 }).ok && !O.lireLectureIA({ ...v3, version: 2 }).ok);
+      && !O.lireLectureIA({ ...v3, version: 7 }).ok && !O.lireLectureIA({ ...v3, version: 2 }).ok);
   const b5 = O.lireReponsePlanche5({ photos: [{ numero: 1, role: "heros", sujet: "personnes", candidate: "aucune", interet: 0.7, texte_lisible: false, plan: "moyen", moment_journee: "jour", ambiance: "vivant", personnes: "2" }] }, 1, 1);
   ok("planche B5 : les quatre tags relus ; un tag hors énumération refusé ; le schéma ne porte qu'un COMPTE de personnes (D29)",
     b5.ok && b5.valeur.photos[0].personnes === "2" && !O.lireReponsePlanche5({ photos: [{ numero: 1, role: "heros", sujet: "personnes", candidate: "aucune", interet: 0.7, texte_lisible: false, plan: "moyen", moment_journee: "jour", ambiance: "vivant", personnes: "Paul" }] }, 1, 1).ok

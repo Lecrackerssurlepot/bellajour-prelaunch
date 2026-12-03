@@ -14,11 +14,15 @@
  */
 
 import { VISEES_MAX, templateParId, type Affectation, type Disposition, type Magazine, type Planche, type TexteCadre } from "./magazine";
-import { ZOOM_MAX, ZOOM_MIN } from "./recadrage";
+import { FLOU_MAX_MM, FLOU_MIN_MM, ZOOM_MAX, ZOOM_MIN } from "./recadrage";
+import { controleDoublons } from "./doublons";
+import { detourageValide } from "./detourage";
+import type { Cadre } from "./types";
 import { ROLES_COULEUR } from "./nuancier";
 import { styleValide } from "./style";
 import { PAGES_MAX_SAISIE, PROPOSITIONS_COUVERTURE_MAX, dosSaisiValide, nombresDuGabarit, type Couverture } from "./couverture";
 import { couleurLibreValide, fondValide } from "./couleursLibres";
+import { formeValide, policeTexteValide } from "./formeTexte";
 import { SORTES_FAIT } from "./types";
 
 /* ─────────────────────────── la migration, vue du code ─────────────────────────── */
@@ -91,9 +95,15 @@ const estId = (v: unknown): v is string => typeof v === "string" && v.length > 0
 const estFini = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const estDate = (v: unknown): v is string => typeof v === "string" && v.length <= 64 && !Number.isNaN(Date.parse(v));
 
-/* Les mêmes bornes que `recadrer` et `cadrer` : zoom dans [1, 8], décalages finis. */
+/* Les mêmes bornes que `recadrer` et `cadrer` : zoom dans [1, 8], décalages finis. Habillage (01/12 soir) : `quart` (1, 2 ou 3), `miroir`
+   (seulement `true`) et `flou` (mm, de FLOU_MIN_MM à FLOU_MAX_MM), facultatifs, jamais `undefined` : un recadrage d'avant se relit tel quel. */
+const CLES_FACULTATIVES_RECADRAGE: readonly CleFacultative[] = [
+  { cle: "quart", valide: (v) => v === 1 || v === 2 || v === 3 },
+  { cle: "miroir", valide: (v) => v === true },
+  { cle: "flou", valide: (v) => estFini(v) && v >= FLOU_MIN_MM && v <= FLOU_MAX_MM },
+];
 const recadrageValide = (r: unknown): boolean =>
-  estObjet(r) && clesExactes(r, ["zoom", "dx", "dy"]) && estFini(r.zoom) && r.zoom >= ZOOM_MIN && r.zoom <= ZOOM_MAX && estFini(r.dx) && estFini(r.dy);
+  estObjet(r) && clesAdmises(r, ["zoom", "dx", "dy"], CLES_FACULTATIVES_RECADRAGE) && estFini(r.zoom) && r.zoom >= ZOOM_MIN && r.zoom <= ZOOM_MAX && estFini(r.dx) && estFini(r.dy);
 
 /** L'hésitation (lot 3) : facultative, jamais sur un cadre vide, jamais la photo de devant elle-même. */
 function hesitationValide(h: unknown, devant: string): boolean {
@@ -107,10 +117,23 @@ function hesitationValide(h: unknown, devant: string): boolean {
 function affectationValide(v: unknown): v is Affectation {
   if (!estObjet(v)) return false;
   const hes = Object.prototype.hasOwnProperty.call(v, "hesitation");
-  if (!clesExactes(v, hes ? ["photoId", "recadrage", "hesitation"] : ["photoId", "recadrage"])) return false;
+  /* habillage (01/12 soir) : `doublon`, seulement `true`, jamais sur un cadre vide ni avec une hésitation (D2, doublons.ts) */
+  const dbl = Object.prototype.hasOwnProperty.call(v, "doublon");
+  /* détourage (01/12 nuit) : le masque d'une photo posée (detourage.ts), jamais sur un cadre vide ; il doit se relire (PNG gris dans les bornes) */
+  const det = Object.prototype.hasOwnProperty.call(v, "detourage");
+  if (!clesExactes(v, ["photoId", "recadrage", ...(hes ? ["hesitation"] : []), ...(dbl ? ["doublon"] : []), ...(det ? ["detourage"] : [])])) return false;
   if (v.photoId !== null && !estId(v.photoId)) return false;
   if (hes && (v.photoId === null || !hesitationValide(v.hesitation, v.photoId))) return false;
+  if (dbl && (v.doublon !== true || v.photoId === null || hes)) return false;
+  if (det && (v.photoId === null || !detourageValide(v.detourage))) return false;
   return recadrageValide(v.recadrage);
+}
+
+/** Habillage (01/12 soir) : le contour d'un texte, épaisseur bornée (`CONTOUR_TEXTE_MAX_MM`), une couleur libre, `reserve` seulement `true`. */
+export const CONTOUR_TEXTE_MAX_MM = 3;
+function contourValide(v: unknown): boolean {
+  if (!estObjet(v) || !clesAdmises(v, ["mm", "couleur"], [{ cle: "reserve", valide: (x) => x === true }])) return false;
+  return estFini(v.mm) && v.mm > 0 && v.mm <= CONTOUR_TEXTE_MAX_MM && couleurLibreValide(v.couleur);
 }
 
 /**
@@ -118,7 +141,10 @@ function affectationValide(v: unknown): v is Affectation {
  * = la couleur choisie pour ce texte, un rôle du nuancier ou `#rrggbb` minuscule (`couleurLibreValide`), rien d'autre ; elle vaut
  * pour les textes de l'intérieur ET de la couverture.
  */
-const CLES_FACULTATIVES_TEXTE: readonly CleFacultative[] = [{ cle: "couleur", valide: couleurLibreValide }];
+/* 02/12 : la forme (formeTexte.ts, relue exactement : bornes, pas, jamais neutre) et la police d'un texte (une facette du catalogue fermé) */
+const CLES_FACULTATIVES_TEXTE: readonly CleFacultative[] = [
+  { cle: "couleur", valide: couleurLibreValide }, { cle: "contour", valide: contourValide }, { cle: "forme", valide: formeValide }, { cle: "police", valide: policeTexteValide },
+];
 
 function texteValide(v: unknown): v is TexteCadre {
   if (!estObjet(v) || !clesAdmises(v, ["contenu", "taille", "gras"], CLES_FACULTATIVES_TEXTE)) return false;
@@ -129,7 +155,8 @@ function texteValide(v: unknown): v is TexteCadre {
 const CADRES_MAX = 40;
 const ROLES = ["photo", "titre", "texte", "legende"];
 /* lot Signatures (16/11) : `geant`, `fait`, `ombre` suivent un cadre retouché ou enregistré (sinon la sauvegarde serait refusée, 400) */
-const CLES_CADRE = ["x", "y", "l", "h", "role", "orientation", "taille", "gras", "rotation", "groupe", "bord", "rayon", "couleur", "geant", "fait", "ombre"];
+/* habillage (01/12 soir) : `couleurBord`, la couleur du bord d'une photo (un rôle ou un hexa) */
+const CLES_CADRE = ["x", "y", "l", "h", "role", "orientation", "taille", "gras", "rotation", "groupe", "bord", "rayon", "couleur", "geant", "fait", "ombre", "couleurBord"];
 
 /** Un cadre retouché (lot 4) : la forme de `Cadre` (types.ts), mesures finies et positives, rien d'autre. */
 export function cadreValide(v: unknown): boolean {
@@ -146,6 +173,7 @@ export function cadreValide(v: unknown): boolean {
   if (v.geant !== undefined && (v.geant !== true || v.role === "photo")) return false;
   if (v.fait !== undefined && (v.role === "photo" || !(SORTES_FAIT as readonly unknown[]).includes(v.fait))) return false;
   if (v.ombre !== undefined && (v.ombre !== true || v.role !== "photo")) return false;
+  if (v.couleurBord !== undefined && (v.role !== "photo" || !couleurLibreValide(v.couleurBord))) return false;
   return true;
 }
 
@@ -176,8 +204,9 @@ function dispositionValide(v: unknown, portee: "page" | "double"): v is Disposit
   if (!Array.isArray(v.photos) || !Array.isArray(v.textes)) return false;
   const nbPhotos = cadres.filter((c) => c.role === "photo").length;
   const nbTextes = cadres.length - nbPhotos;
-  return v.photos.length === nbPhotos && v.textes.length === nbTextes
-    && v.photos.every(affectationValide) && v.textes.every(texteValide);
+  if (!(v.photos.length === nbPhotos && v.textes.length === nbTextes && v.photos.every(affectationValide) && v.textes.every(texteValide))) return false;
+  /* habillage (01/12 soir) : les doublons voulus et les fenêtres tiennent D1 à D3 (doublons.ts) */
+  return controleDoublons(v.photos as Affectation[], (cadres as Cadre[]).filter((c) => c.role === "photo"), aCadres) === null;
 }
 
 /**
@@ -254,7 +283,9 @@ function couvertureValide(v: unknown): boolean {
   if (!n || !Array.isArray(v.photos) || !Array.isArray(v.textes)) return false;
   if (v.photos.length !== n.photos || v.textes.length !== n.textes) return false;
   if (aPages && !(Number.isInteger(v.pages) && (v.pages as number) >= 2 && (v.pages as number) <= PAGES_MAX_SAISIE)) return false;
-  return v.photos.every(affectationValide) && v.textes.every(texteValide);
+  /* habillage (01/12 soir) : aucun doublon voulu sur la couverture (D1 : la règle « pas de photo de couverture répétée » ne bouge pas) */
+  /* détourage (01/12 nuit) : pas encore sur la couverture (ni son écran ni ses exports ne le dessinent) : refusé plutôt que perdu */
+  return v.photos.every((a) => affectationValide(a) && a.doublon === undefined && a.detourage === undefined) && v.textes.every(texteValide);
 }
 
 /* ─────────────────────────── C22 : les couvertures proposées ─────────────────────────── */

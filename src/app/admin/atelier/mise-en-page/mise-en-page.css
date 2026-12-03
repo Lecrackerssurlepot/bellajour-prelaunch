@@ -656,7 +656,7 @@
   --bas-h: 128px;
   position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) 66px 62px;
+  grid-template-rows: minmax(0, 1fr) auto 66px 62px;
   min-width: 0;
   min-height: 0;
   background: var(--m-couleur-papier-ligne);
@@ -938,6 +938,8 @@
 .mep-editeur .ed-cote-vide { position: absolute; inset: 0; display: grid; place-items: center; color: var(--m-couleur-papier-texte-doux); font-size: 1.35cqw; text-align: center; pointer-events: none; }
 .mep-editeur .ed-cadre { position: absolute; z-index: 2; overflow: hidden; background: var(--m-couleur-papier-survol); cursor: grab; touch-action: none; }
 .mep-editeur .ed-cadre img { position: absolute; display: block; max-width: none; pointer-events: none; }
+/* détourage (01/12 nuit) : sous le sujet détouré, la page (ou le texte, ou la photo entière) doit se voir : pas de fond de cadre */
+.mep-editeur .ed-cadre.ed-cadre--detoure { background: transparent; }
 /* Aplats et bords des gabarits d'épingles (D28) : mêmes valeurs que les nuances de l'IDML (idml.ts : « Aplat » = la
    terracotta de la marque, le noir CMJN 0/0/0/100, le papier). Le rouge de l'aplat change dans Affinity, pas ici. */
 .mep-editeur { --mep-aplat: #bc977d; --mep-noir: #231f20; --mep-papier: #fff; }
@@ -2299,7 +2301,7 @@
 }
 
 /* ── C22 (30/11) : les trois couvertures, une rangée sous la couverture ── */
-.mep-editeur .ed-centre--couv { grid-template-rows: minmax(0, 1fr) auto 66px 62px; }
+.mep-editeur .ed-centre--couv { grid-template-rows: minmax(0, 1fr) auto auto 66px 62px; }
 .mep-editeur .ed-mc { display: flex; align-items: center; gap: var(--m-espace-3); min-width: 0; padding: var(--m-espace-2) var(--m-espace-3); border-top: 1px solid var(--m-couleur-papier-survol); background: var(--m-couleur-papier-fond); }
 .mep-editeur .ed-mc-liste { display: flex; flex: 0 1 auto; align-items: center; gap: var(--m-espace-2); min-width: 0; margin: 0; padding: var(--m-espace-2); list-style: none; overflow-x: auto; scrollbar-width: thin; }
 .mep-editeur .ed-mc-item { position: relative; flex: none; }
@@ -2323,3 +2325,253 @@
 .mep-editeur .ed-mc-modele { flex: 0 1 auto; min-width: 0; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-petit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mep-editeur .ed-mc-modele b { color: var(--m-couleur-papier-texte); font-weight: 600; }
 @media (max-width: 760px) { .mep-editeur .ed-mc { gap: var(--m-espace-2); padding-inline: var(--m-espace-2); } .mep-editeur .ed-mc-nom { display: none; } }
+
+/* ── le volet « Pourquoi » (01/12) : la trace de la composition, sous la planche, repliable, en lecture seule ──
+   Fermé : une ligne. Ouvert : la double à gauche (rôle, ensemble, gabarit, contrôle), les photos à droite, les voisines du même moment dessous.
+   Un conteneur (`container-type: inline-size`) décide de la mise en colonnes : le centre varie avec le panneau Photos et la palette. */
+.mep-editeur .ed-pq { container-type: inline-size; min-width: 0; overflow: hidden; border-top: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-fond); font-family: var(--m-police-texte-famille); }
+.mep-editeur .ed-pq-tete {
+  display: flex; align-items: center; gap: var(--m-espace-2); width: 100%; min-height: 32px; padding: 0 var(--m-espace-3); border: 0; background: transparent;
+  color: var(--m-couleur-papier-texte); font: inherit; font-size: var(--m-taille-petit); text-align: left; cursor: pointer;
+}
+.mep-editeur .ed-pq-tete:hover { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-pq-tete b { font-weight: 600; }
+.mep-editeur .ed-pq-chev { display: inline-flex; color: var(--m-couleur-papier-texte-doux); transform: rotate(180deg); transition: transform 0.15s; }
+.mep-editeur .ed-pq-chev--ouvert { transform: none; }
+.mep-editeur .ed-pq-sous { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--m-couleur-papier-texte-doux); text-overflow: ellipsis; white-space: nowrap; }
+.mep-editeur .ed-pq-etat { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px var(--m-espace-2); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-ligne); color: var(--m-couleur-papier-texte); font-size: var(--m-taille-etiquette); font-weight: 600; }
+.mep-editeur .ed-pq-quand { flex: none; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-pq-corps {
+  display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr); grid-template-areas: "d p" "d l"; align-items: start; gap: var(--m-espace-3) var(--m-espace-4);
+  max-height: min(34vh, 300px); padding: var(--m-espace-2) var(--m-espace-3) var(--m-espace-3); overflow: auto; user-select: text; -webkit-user-select: text;
+  border-top: 1px solid var(--m-couleur-papier-survol);
+}
+.mep-editeur .ed-pq-vide { grid-column: 1 / -1; margin: 0; padding: var(--m-espace-3) 0; color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-pq-double { grid-area: d; display: flex; flex-direction: column; gap: var(--m-espace-3); min-width: 0; }
+.mep-editeur .ed-pq-photos { grid-area: p; display: flex; gap: var(--m-espace-2); min-width: 0; overflow-x: auto; padding-bottom: var(--m-espace-1); }
+.mep-editeur .ed-pq-laissees { grid-area: l; min-width: 0; }
+.mep-editeur .ed-pq h3 { margin: 0 0 var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-family: var(--m-police-texte-famille); font-style: normal; font-size: var(--m-taille-etiquette); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.mep-editeur .ed-pq-role { display: flex; flex-direction: column; }
+.mep-editeur .ed-pq-role b { font-size: var(--m-taille-base); font-weight: 600; }
+.mep-editeur .ed-pq-role span, .mep-editeur .ed-pq-chap { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-pq-lignes, .mep-editeur .ed-pq-fautes, .mep-editeur .ed-pq-laissees ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.mep-editeur .ed-pq-lignes li { display: flex; flex-wrap: wrap; gap: 0 var(--m-espace-2); }
+.mep-editeur .ed-pq-lignes li span { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-pq-rg p { margin: 2px 0 0; }
+.mep-editeur .ed-pq-fautes li { display: flex; flex-direction: column; padding: var(--m-espace-1) var(--m-espace-2); border-left: 3px solid var(--m-couleur-accent); background: var(--m-couleur-papier-survol); border-radius: 0 var(--m-rayon-champ) var(--m-rayon-champ) 0; }
+.mep-editeur .ed-pq-fautes .ed-pq-signal { border-left-color: var(--m-couleur-papier-pointille); }
+.mep-editeur .ed-pq-fautes li span { color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-pq-regles { display: flex; flex-wrap: wrap; gap: 2px var(--m-espace-2); margin-top: var(--m-espace-1); }
+.mep-editeur .ed-pq-regle { color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); cursor: default; }
+.mep-editeur .ed-pq-regle code { padding: 0 3px; border-radius: 3px; background: var(--m-couleur-papier-ligne); font-family: inherit; font-size: 10px; letter-spacing: 0.02em; }
+.mep-editeur .ed-pq-carte { flex: 0 0 172px; display: flex; flex-direction: column; gap: var(--m-espace-1); min-width: 0; padding: var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-pq-carte--hors { border-style: dashed; }
+.mep-editeur .ed-pq-vign { display: block; width: 100%; height: 96px; padding: 0; border: 0; border-radius: var(--m-rayon-image); background: var(--m-couleur-papier-ligne); overflow: hidden; cursor: zoom-in; }
+.mep-editeur .ed-pq-vign img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mep-editeur .ed-pq-nom { overflow: hidden; color: var(--m-couleur-papier-texte-doux); text-overflow: ellipsis; white-space: nowrap; }
+.mep-editeur .ed-pq-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--m-espace-2); }
+.mep-editeur .ed-pq-mot { font-size: var(--m-taille-petit); font-weight: 700; }
+.mep-editeur .ed-pq-mot--forte { color: var(--m-couleur-accent); }
+.mep-editeur .ed-pq-mot--faible, .mep-editeur .ed-pq-mot--hors { color: var(--m-couleur-papier-texte-doux); font-weight: 600; }
+.mep-editeur .ed-pq-porte { color: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-pq-notes { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.mep-editeur .ed-pq-notes li { display: flex; align-items: center; justify-content: space-between; gap: var(--m-espace-2); color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-pq-notes i { flex: none; width: 44px; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--m-couleur-papier-texte) var(--c, 25%), var(--m-couleur-papier-ligne) var(--c, 25%)); }
+.mep-editeur .ed-pq-n--faible { --c: 25%; }
+.mep-editeur .ed-pq-n--correcte { --c: 50%; }
+.mep-editeur .ed-pq-n--bonne { --c: 75%; }
+.mep-editeur .ed-pq-n--forte { --c: 100%; }
+.mep-editeur .ed-pq-lu small, .mep-editeur .ed-pq-place small { display: block; color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-pq-lu { line-height: 1.35; }
+.mep-editeur .ed-pq-sujet { color: var(--m-couleur-papier-texte); font-weight: 600; }
+.mep-editeur .ed-pq-phrase p { margin: 0; color: var(--m-couleur-papier-texte); font-style: italic; }
+.mep-editeur .ed-pq-serie { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-pq-laissees ul { flex-direction: row; flex-wrap: wrap; gap: var(--m-espace-2); }
+.mep-editeur .ed-pq-lai { display: flex; gap: var(--m-espace-2); width: 230px; padding: var(--m-espace-1); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-pq-lai img { flex: none; width: 44px; height: 44px; border-radius: var(--m-rayon-image); object-fit: cover; background: var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-pq-lai-t { display: flex; flex-direction: column; min-width: 0; }
+.mep-editeur .ed-pq-lai-t small { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-pq-lien { align-self: flex-start; padding: 0; border: 0; background: transparent; color: var(--m-couleur-accent); font: inherit; font-weight: 700; cursor: pointer; }
+@container (max-width: 520px) {
+  .mep-editeur .ed-pq-tete { flex-wrap: wrap; padding-block: var(--m-espace-1); }
+  .mep-editeur .ed-pq-sous { flex-basis: 100%; order: 9; }
+  .mep-editeur .ed-pq-quand { display: none; }
+}
+@container (max-width: 700px) {
+  .mep-editeur .ed-pq-corps { grid-template-columns: minmax(0, 1fr); grid-template-areas: "d" "p" "l"; }
+  .mep-editeur .ed-pq-lai { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .mep-editeur .ed-pq-chev { transition: none; } }
+
+/* ── le panneau « Gabarits » (01/12) : PETIT. Les filtres sur une ligne, une rangée de vignettes qui défile, rien d'autre ; ouvert, il pèse
+   ≈ 150 px (la planche reste grande). La fiche du gabarit posé est dans l'en-tête (une ligne) et à l'infobulle. ── */
+.mep-editeur .ed-volets { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.mep-editeur .ed-gbp-corps { display: flex; flex-direction: column; gap: var(--m-espace-1); padding: var(--m-espace-1) var(--m-espace-3) var(--m-espace-2); border-top: 1px solid var(--m-couleur-papier-survol); user-select: text; -webkit-user-select: text; }
+.mep-editeur .ed-gbp-cote { align-self: flex-start; }
+.mep-editeur .ed-gb-corps { display: flex; flex-direction: column; gap: var(--m-espace-1); min-width: 0; font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-gb-filtres { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--m-espace-2); min-width: 0; padding-bottom: 2px; overflow-x: auto; scrollbar-width: none; }
+.mep-editeur .ed-gb-filtres::-webkit-scrollbar { display: none; }
+.mep-editeur .ed-gb-filtres > * { flex: none; }
+.mep-editeur .ed-gb-filtres select { height: 26px; max-width: 100%; padding: 0 var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); font: inherit; font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-gb-filtres .ed-bt { min-height: 26px; }
+.mep-editeur .ed-gb-filtres .ed-bt[aria-pressed="true"] { border-color: var(--m-couleur-accent); color: var(--m-couleur-accent); font-weight: 600; }
+.mep-editeur .ed-gb-origine { margin-left: auto; }
+.mep-editeur .ed-gb-rail { display: flex; align-items: center; gap: var(--m-espace-2); min-width: 0; padding: 2px 0 var(--m-espace-1); overflow-x: auto; overscroll-behavior-x: contain; }
+.mep-editeur .ed-gb-item { display: inline-flex; flex: none; align-items: center; gap: var(--m-espace-1); }
+.mep-editeur .ed-gb-v { appearance: none; position: relative; display: flex; flex: none; justify-content: center; padding: 3px; border: 0; border-radius: var(--m-rayon-champ); background: none; cursor: pointer; }
+.mep-editeur .ed-gb-v:hover, .mep-editeur .ed-gb-v:focus-visible { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-gb-v--pose .ed-gab-dessin { box-shadow: 0 0 0 2px var(--m-couleur-accent); }
+.mep-editeur .ed-gb-v--non { opacity: 0.45; }
+.mep-editeur .ed-gb-v--petit { padding: 2px; }
+.mep-editeur .ed-gb-vars { display: inline-flex; flex: none; align-items: center; gap: 1px; margin-left: var(--m-espace-1); padding-left: var(--m-espace-2); border-left: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-gb-niv { position: absolute; left: 5px; bottom: 1px; color: var(--m-couleur-papier-texte-doux); font-size: 9px; line-height: 1; letter-spacing: -1px; }
+.mep-editeur .ed-gb-plus { flex: none; }
+.mep-editeur .ed-gb-plus b { margin-left: var(--m-espace-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-gb-aucun { flex: none; color: var(--m-couleur-papier-texte-doux); }
+@container (max-width: 520px) {
+  .mep-editeur .ed-gbp .ed-pq-tete { flex-wrap: wrap; padding-block: var(--m-espace-1); }
+  .mep-editeur .ed-gbp .ed-pq-sous { flex-basis: 100%; order: 9; }
+}
+
+/* ── 01/12 : le fond sur le bord de la page, la barre du texte, l'alerte « sujet » ── */
+/* Pourquoi, ouvert : le même gabarit que « Gabarits » (≈ 150 px), le reste défile dedans */
+.mep-editeur .ed-pq--ouvert .ed-pq-corps { max-height: 150px; }
+
+/* le fond de la page : une pastille verticale à cheval sur le bord EXTÉRIEUR, au tiers haut (le centre est aux flèches de navigation) */
+.mep-editeur .ed-fondbord {
+  position: absolute;
+  top: 14%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--m-couleur-papier-fond);
+  box-shadow: 0 1px 4px var(--m-couleur-papier-pointille);
+  opacity: 0;
+  transition: opacity 160ms;
+}
+.mep-editeur .ed-fondbord--g { left: -13px; }
+.mep-editeur .ed-fondbord--d { right: -13px; }
+.mep-editeur .ed-planche:hover .ed-fondbord, .mep-editeur .ed-fondbord:focus-within { opacity: 1; }
+@media (hover: none) { .mep-editeur .ed-fondbord { opacity: 0.85; } }
+.mep-editeur .ed-fondbord button { appearance: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--m-couleur-papier-texte-doux); cursor: pointer; }
+.mep-editeur .ed-fondbord button:hover { background: var(--m-couleur-papier-survol); color: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-fondbord button[aria-pressed="true"] { background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); }
+
+/* la barre du texte sélectionné, au-dessus de lui */
+.mep-editeur .ed-txt-reg {
+  position: absolute;
+  z-index: 31;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-espace-1);
+  max-width: 100%;
+  padding: 2px;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--m-couleur-papier-fond);
+  box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne), 0 2px 8px var(--m-couleur-papier-pointille);
+  font-family: var(--m-police-texte-famille);
+  font-size: var(--m-taille-etiquette);
+  white-space: nowrap;
+}
+.mep-editeur .ed-txt-reg button, .mep-editeur .ed-txt-reg-main { appearance: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 var(--m-espace-2); border: 0; border-radius: var(--m-rayon-pilule); background: none; color: var(--m-couleur-papier-texte); font: inherit; cursor: pointer; }
+.mep-editeur .ed-txt-reg button:hover:not(:disabled), .mep-editeur .ed-txt-reg-main:hover { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-txt-reg button:disabled { opacity: 0.35; cursor: default; }
+.mep-editeur .ed-txt-reg button[aria-pressed="true"] { background: var(--m-couleur-papier-survol); color: var(--m-couleur-accent); font-weight: 600; }
+.mep-editeur .ed-txt-reg-main { padding: 0; cursor: grab; touch-action: none; }
+.mep-editeur .ed-txt-reg-taille, .mep-editeur .ed-txt-reg-duo { display: inline-flex; align-items: center; }
+.mep-editeur .ed-txt-reg-taille output { min-width: 40px; color: var(--m-couleur-papier-texte); text-align: center; font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-txt-reg-non { padding: 0 var(--m-espace-2); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-survol); color: var(--m-couleur-accent); font-style: normal; font-weight: 600; cursor: help; }
+
+/* l'alerte « sujet caché » : même famille que « Basse déf. », en orange (une remarque, rien n'est bloqué) */
+.mep-editeur .ed-rep--sujet { background: var(--ate-orange); pointer-events: auto; cursor: help; }
+
+/* ── 01/12 : le volet « Aperçu client » de la feuille d'export ── */
+.mep-editeur .ed-feuille-ex--apercu { width: min(1040px, 100%); }
+.mep-editeur .ed-ap { display: flex; flex-direction: column; gap: var(--m-espace-4); }
+.mep-editeur .ed-ap-bloc { display: flex; flex-direction: column; gap: var(--m-espace-2); }
+.mep-editeur .ed-ap-tete { display: flex; align-items: center; gap: var(--m-espace-3); }
+.mep-editeur .ed-ap-tete h3, .mep-editeur .ed-ap-pages h3 { margin: 0; font-family: var(--m-police-texte-famille); font-style: normal; font-size: var(--m-taille-petit); font-weight: 600; }
+.mep-editeur .ed-ap-tete .ed-bt { margin-left: auto; }
+.mep-editeur .ed-ap-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--m-espace-3); margin: 0; padding: 0; list-style: none; }
+.mep-editeur .ed-ap-carte { display: flex; flex-direction: column; gap: var(--m-espace-2); padding: var(--m-espace-2); border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-survol); min-width: 0; }
+.mep-editeur .ed-ap-carte--coche { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-ap-case { display: flex; align-items: center; gap: var(--m-espace-2); font-size: var(--m-taille-petit); min-width: 0; }
+.mep-editeur .ed-ap-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mep-editeur .ed-ap-origine { color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-ap-image { display: grid; place-items: center; width: 100%; aspect-ratio: 426 / 303; overflow: hidden; border-radius: var(--m-rayon-image); background: var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-ap-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mep-editeur .ed-ap-alerte { margin: 0; color: var(--ate-rouge); font-size: var(--m-taille-petit); }
+.mep-editeur .ed-ap-gestes { display: flex; gap: var(--m-espace-1); }
+.mep-editeur .ed-ap-pages { display: flex; align-items: center; flex-wrap: wrap; gap: var(--m-espace-3); }
+.mep-editeur .ed-ap-nb { width: 88px; }
+.mep-editeur .ed-ap-ok { margin: 0; font-size: var(--m-taille-petit); }
+.mep-editeur .ed-ap-voile { z-index: 120; }
+.mep-editeur .ed-ap-pdf { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--m-espace-2); margin: 0; padding: 0; list-style: none; overflow: auto; }
+.mep-editeur .ed-ap-pdfcase { display: flex; flex-direction: column; gap: var(--m-espace-1); padding: var(--m-espace-1); border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); font-size: var(--m-taille-etiquette); cursor: pointer; }
+.mep-editeur .ed-ap-pdfcase--on { border-color: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-ap-pdfcase img { width: 100%; height: auto; display: block; }
+
+/* habillage (01/12 soir) : le volet du bord, de l'image et des doublons sous la barre du cadre ; le contour sous le texte qu'on écrit */
+.mep-editeur .ed-hab {
+  position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 2px; min-width: 240px; max-width: min(340px, calc(100vw - 16px)); padding: var(--m-espace-1);
+  border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne), 0 6px 24px rgb(0 0 0 / 0.12);
+}
+.mep-editeur .ed-hab-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.mep-editeur .ed-hab-ligne em { min-width: 52px; padding: 0 var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); font-style: normal; }
+.mep-editeur .ed-hab-ligne button { appearance: none; padding: var(--m-espace-1) var(--m-espace-2); border: 0; border-radius: var(--m-rayon-pilule); background: none; color: var(--m-couleur-papier-texte); font-family: var(--m-police-texte-famille); font-size: var(--m-taille-etiquette); white-space: nowrap; cursor: pointer; }
+.mep-editeur .ed-hab-ligne button:hover { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-hab-ligne button[aria-pressed="true"] { background: var(--m-couleur-papier-survol); box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
+.mep-editeur .ed-hab-ligne button:disabled { opacity: 0.35; cursor: default; }
+.mep-editeur .ed-hab-contour { margin-top: var(--m-espace-1); }
+/* le sélecteur de couleur de la barre du texte tient sur une ligne ; dans le volet de la photo il passe à la ligne plutôt que de dépasser */
+.mep-editeur .ed-hab-nuances { max-width: 100%; }
+.mep-editeur .ed-hab .ed-nuances--compact { flex-wrap: wrap; max-width: 100%; border-radius: var(--m-rayon-champ); }
+
+/* ─── la forme d'un texte (02/12, FormeTexteBarre.tsx) : dispositions en vignettes et volet « Déformer », sous le texte choisi ─── */
+.mep-editeur .ed-tforme {
+  display: flex; flex-direction: column; gap: 2px; max-width: min(420px, calc(100vw - 16px)); padding: var(--m-espace-1);
+  border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne), 0 6px 24px rgb(0 0 0 / 0.12);
+  font-family: var(--m-police-texte-famille); font-size: var(--m-taille-etiquette); color: var(--m-couleur-papier-texte);
+}
+.mep-editeur .ed-tforme-vignettes { display: flex; flex-wrap: wrap; gap: var(--m-espace-1); max-width: 100%; max-height: 236px; overflow-y: auto; padding-bottom: 2px; }
+.mep-editeur .ed-tforme-vignettes > em { padding: var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-style: normal; }
+.mep-editeur .ed-tforme-vig {
+  appearance: none; flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 76px; padding: 3px; border: 0;
+  border-radius: var(--m-rayon-champ); background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.mep-editeur .ed-tforme-vig:hover { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-tforme-vig[aria-selected="true"] { background: var(--m-couleur-papier-survol); box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
+.mep-editeur .ed-tforme-vig small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; text-align: center; }
+.mep-editeur .ed-tforme-vig-scene { position: relative; display: grid; place-items: center; height: 46px; overflow: hidden; border-radius: 3px; background: var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-tforme-vig-scene b { position: relative; z-index: 1; display: block; font-weight: 600; transform-origin: center; }
+.mep-editeur .ed-tforme-vig-scene i { position: absolute; right: 0; top: 18%; width: 46%; height: 64%; background: #8a96a3; }
+.mep-editeur .ed-tforme-vig-scene--derriere i { z-index: 2; }
+.mep-editeur .ed-tforme-vig-scene--devant i { z-index: 0; }
+.mep-editeur .ed-tforme-volet { display: flex; flex-direction: column; gap: 2px; }
+.mep-editeur .ed-tforme-ligne output { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-tforme select { max-width: 200px; padding: 2px var(--m-espace-1); border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); color: inherit; font: inherit; }
+/* les pastilles de lisibilité d'un texte déformé : jamais un blocage, un mot sur le coin du cadre */
+.mep-editeur .ed-txt-alertes { position: absolute; z-index: 29; display: flex; gap: 2px; transform: translateY(-100%); pointer-events: none; }
+.mep-editeur .ed-txt-alertes em { padding: 1px 6px; border-radius: var(--m-rayon-pilule); background: var(--ate-rouge); color: #fff; font: 600 10px/14px var(--m-police-texte-famille); font-style: normal; white-space: nowrap; }
+
+/* ─── détourage (01/12 nuit) : la photo en grand, on clique le sujet ; le voile assombrit ce qui part ─── */
+.mep-editeur .ed-hab-sujet:empty { display: none; }
+.mep-editeur .ed-detour { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--m-espace-3); padding: var(--m-espace-6); background: color-mix(in srgb, var(--m-couleur-papier-texte) 86%, transparent); animation: ed-fondu 160ms; }
+.mep-editeur .ed-detour-scene { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 0; flex: 1 1 auto; }
+.mep-editeur .ed-detour-photo { position: relative; width: min(92vw, calc((100vh - 170px) * var(--format, 1.333))); aspect-ratio: var(--format, 1.333); cursor: crosshair; user-select: none; }
+.mep-editeur .ed-detour-photo--retirer { cursor: cell; }
+.mep-editeur .ed-detour-photo--calcul { cursor: progress; }
+.mep-editeur .ed-detour-photo img, .mep-editeur .ed-detour-photo canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.mep-editeur .ed-detour-photo { touch-action: none; }
+.mep-editeur .ed-detour-photo svg.ed-detour-trait { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mep-editeur .ed-detour-trait polyline { fill: none; stroke: var(--m-couleur-accent); stroke-opacity: 0.5; stroke-linecap: round; stroke-linejoin: round; }
+.mep-editeur .ed-detour-trait--retirer polyline { stroke: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-detour-point { position: absolute; display: grid; place-items: center; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); box-shadow: 0 0 0 2px var(--m-couleur-accent); font: 600 12px/1 var(--m-police-texte-famille); pointer-events: none; }
+.mep-editeur .ed-detour-point--retirer { box-shadow: 0 0 0 2px var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-detour-barre { flex: 0 0 auto; padding: var(--m-espace-2) var(--m-espace-3); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-detour-dit { min-width: 150px; padding: 0 var(--m-espace-2); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-detour-barre .ed-detour-ok { background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); }

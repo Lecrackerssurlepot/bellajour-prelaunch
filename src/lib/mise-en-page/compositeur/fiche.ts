@@ -13,6 +13,26 @@ export const MOT_AMBIANCE: Readonly<Record<AmbianceFiche, string>> = { sobre: "S
 export const TAILLES_PROPOSEES = [24, 32, 40, 48, 60, 80] as const;
 export const LIEUX_MAX = 12;
 
+/**
+ * LE LIEU DU VOYAGE (01/12/2026), le mot qui nomme le voyage (mot-titre de la couverture, « Où » de la ligne du projet). Dans l'ordre :
+ *   1. un TITRE saisi par le client gagne toujours ;
+ *   2. le « où » CORRIGÉ à la main par l'atelier (page Analyse, `Fiche.pays`) ;
+ *   3. la lecture : UNE SEULE région lue (toutes les photos dans la même, « Madère ») → la région ; plusieurs ou aucune → le pays.
+ * Une île, un archipel ou une région se nomme par elle-même : « Portugal » pour un voyage tout entier à Madère est un mot faux.
+ * Rend null quand rien n'est connu (l'appelant retombe sur le nom du projet). Pur.
+ */
+export function lieuDuVoyage(o: { titre?: string | null; corrige?: string | null; regions?: readonly string[] | null; pays?: string | null }): string | null {
+  const net = (x: string | null | undefined): string => (typeof x === "string" ? x.replace(/\s+/g, " ").trim() : "");
+  const titre = net(o.titre), corrige = net(o.corrige);
+  if (titre) return titre;
+  if (corrige) return corrige;
+  const cle = (x: string): string => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const regions = new Map<string, string>();
+  for (const r of o.regions ?? []) { const n = net(r); if (n && !regions.has(cle(n))) regions.set(cle(n), n); }
+  if (regions.size === 1) return [...regions.values()][0];
+  return net(o.pays) || null;
+}
+
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 /** Relit une fiche gardée (navigateur) : rien d'inconnu ne passe ; un champ invalide est oublié, jamais deviné. */
 export function lireFiche(x: unknown): Fiche {
@@ -27,6 +47,8 @@ export function lireFiche(x: unknown): Fiche {
   if (Array.isArray(x.preferees)) { const l = x.preferees.filter((v): v is string => typeof v === "string" && v.length <= 80).slice(0, 10); if (l.length) f.preferees = l; }
   if (typeof x.occasion === "string" && x.occasion.trim()) f.occasion = x.occasion.replace(/\s+/g, " ").trim().slice(0, 200);
   if (typeof x.titreClient === "string" && x.titreClient.trim()) f.titreClient = x.titreClient.replace(/\s+/g, " ").trim().slice(0, 80);
+  /* 03/12 (CG-37) : l'histoire du dossier, sous le réglage `dossierClient` */
+  if (typeof x.histoire === "string" && x.histoire.trim()) f.histoire = x.histoire.replace(/\s+/g, " ").trim().slice(0, 4000);
   /* la page Analyse (M-34) : le « où » et le profil corrigés, les chapitres renommés */
   if (typeof x.pays === "string" && x.pays.trim()) f.pays = x.pays.replace(/\s+/g, " ").trim().slice(0, 60);
   if (typeof x.profil === "string" && (PROFILS as readonly string[]).includes(x.profil)) f.profil = x.profil as Profil;

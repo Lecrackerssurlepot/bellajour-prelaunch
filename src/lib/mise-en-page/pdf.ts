@@ -22,6 +22,8 @@ import fontkit from "@pdf-lib/fontkit";
 import {
   BlendMode,
   PDFDocument,
+  PDFName,
+  PDFRawStream,
   StandardFonts,
   appendBezierCurve,
   clip,
@@ -36,7 +38,9 @@ import {
   setCharacterSpacing,
   setLineWidth,
   setStrokingRgbColor,
+  setTextRenderingMode,
   stroke,
+  TextRenderingMode,
   type PDFFont,
   type PDFOperator,
   type PDFPage,
@@ -44,15 +48,18 @@ import {
 } from "pdf-lib";
 import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L, PT_PAR_MM, boiteCouverture, type Rect } from "./geometrie";
 import { INTERLIGNE_COUVERTURE, cadresCouverture, contenuImprime, decorCouverture, type Couverture } from "./couverture";
-import { cadrer, type Recadrage } from "./recadrage";
+import { FLOU_MARGE_SIGMAS, cadrer, dimsOrientees, flouDe, matriceOrientation, type Recadrage } from "./recadrage";
+import { cadrageDuCadre, unionsDesGroupes } from "./doublons";
 import { segments, type Chemin } from "./formes";
-import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposition, type Magazine, type Planche } from "./magazine";
+import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposition, type Magazine, type Planche, type TexteCadre } from "./magazine";
 import type { Aplat, Cadre, Teinte } from "./types";
-import { AVANCE_FINE_EM, paireParId, policeParId, premiereBase, roleDeTeinte, teinteAncienne, texteSousStyle, texteStyle, type StyleMagazine } from "./style";
+import { AVANCE_FINE_EM, paireParId, policeParId, premiereBase, roleDeTeinte, teinteAncienne, texteSousStyle, texteStyle, texteTypo, type StyleMagazine } from "./style";
 import { hexVersRgb } from "./nuancier";
+import { masquePose, type Detourage } from "./detourage";
 import { OMBRE_DOUCE } from "./signatures";
 import { hexDeCouleur, piecesDuFond, type CouleurLibre } from "./couleursLibres";
 import { FINE } from "./francais";
+import { contenuForme, miseDuTexte, posesDesLignes, rotationTexte, texteStyleDuTexte, type MiseDuTexte } from "./formeTexte";
 
 const K = PT_PAR_MM;
 
@@ -74,12 +81,19 @@ export type ObjetPdf =
   | { type: "fond"; rect: Rect; couleur: string; teinte: CouleurLibre }
   /** `couleur` : la couleur du RÔLE sous un style (absente : la teinte d'avant). */
   | { type: "aplat"; rect: Rect; teinte: Teinte; couleur?: string; chemin?: Chemin }
-  /** `couleurBord` : le papier du style, pour le bord intérieur (absente : blanc). */
-  | { type: "photo"; cle: string; cadre: Cadre; photoId: string | null; recadrage: Recadrage; couleurBord?: string }
+  /** `couleurBord` : la couleur du bord intérieur, en hexa : celle CHOISIE pour ce cadre (habillage, `Cadre.couleurBord`), sinon le papier du
+   *  style (absente : blanc). `groupe` (habillage) : le rectangle commun des fenêtres d'un groupe (doublons.ts), même repère que le cadre. */
+  | { type: "photo"; cle: string; cadre: Cadre; photoId: string | null; recadrage: Recadrage; couleurBord?: string; groupe?: Rect;
+      /** Détourage (01/12 nuit) : le masque posé sur la photo droite (detourage.ts) ; le PDF le porte en masque doux (SMask). */
+      detourage?: Detourage }
   /** `interligne` (lot B) : celui de la couverture (120 %, comme Affinity) ; absent = celui de l'écran (`INTERLIGNE`). `style` (lot C) : sous un style, le contenu est déjà celui qu'on écrit (typographie française, capitales). */
   | { type: "texte"; cadre: Cadre; contenu: string; taille: number; gras: boolean; interligne?: number; style?: StyleTextePdf;
       /** Lot G, sans style : la couleur CHOISIE pour ce texte, en hexa (absente : le noir, ou le blanc du gabarit). Sous un style, elle est dans `style.couleur`. */
-      couleur?: string };
+      couleur?: string;
+      /** Habillage (01/12 soir) : le contour des lettres (mm, hexa) ; `reserve` : les lettres vides, seul le contour est tracé. */
+      contour?: { mm: number; couleur: string; reserve: boolean };
+      /** 02/12 (formeTexte.ts) : la MISE d'un texte déformé (échelles, alignement, calage, approche et interligne effectifs). Absente : l'écriture d'avant. */
+      mise?: MiseDuTexte };
 
 /** Une page du PDF : sa boîte en mm repère planche (fond perdu compris) et ce qu'elle porte. `fond` : le papier teinté du style (absent : blanc). */
 export type PagePdf = { boite: Rect; objets: ObjetPdf[]; fond?: string };
@@ -124,23 +138,53 @@ export function planPdf(magazine: Magazine): PagePdf[] {
     let n = 0;
     for (const { d, cible } of parts) {
       let iP = 0, iT = 0;
-      for (const cadre of cadresDe(d, cible)) {
+      const tous = cadresDe(d, cible);
+      /* habillage : les fenêtres d'un groupe (doublons.ts) se découpent dans leur rectangle commun */
+      const unions = unionsDesGroupes(tous.filter((c) => c.role === "photo"));
+      for (const cadre of tous) {
         if (cadre.role === "photo") {
           const a = d.photos[iP++];
-          objets.push({ type: "photo", cle: `${i}-${n++}`, cadre, photoId: a?.photoId ?? null, recadrage: a?.recadrage ?? { zoom: 1, dx: 0, dy: 0 }, ...(sty ? { couleurBord: sty.couleurs.papier } : {}) });
+          const u = cadre.groupe ? unions.get(cadre.groupe) : undefined;
+          const bord = cadre.couleurBord ? { couleurBord: hexDeCouleur(cadre.couleurBord, sty) } : sty ? { couleurBord: sty.couleurs.papier } : {};
+          objets.push({ type: "photo", cle: `${i}-${n++}`, cadre, photoId: a?.photoId ?? null, recadrage: a?.recadrage ?? { zoom: 1, dx: 0, dy: 0 }, ...bord, ...(u ? { groupe: u } : {}), ...(a?.detourage ? { detourage: a.detourage } : {}) });
         } else {
           const t = d.textes[iT++];
           const contenu = t?.contenu ?? "", taille = t?.taille ?? cadre.taille ?? 10, gras = t?.gras ?? cadre.gras ?? false;
           if (!contenu.trim()) continue; /* lot R (D2) : un cadre de texte vide n'est jamais exporté (le mot-repère reste à l'écran) */
+          /* 02/12 : un texte qui porte une forme ou une police prend son propre chemin ; sans elles, celui d'avant, octet pour octet */
+          if (t && (t.forme || t.police)) { objets.push(objetTexteForme(sty, cadre, t, contenu, taille, gras)); continue; }
           const ts = sty ? texteStyle(sty, cadre.role, taille, t?.couleur ?? cadre.couleur, { contenu, l: cadre.l, h: cadre.h }) : null;
+          /* habillage : le contour d'un texte, sa couleur en hexa (le rôle lu dans le style, ou dans les couleurs d'origine) */
+          const contour = t?.contour ? { contour: { mm: t.contour.mm, couleur: hexDeCouleur(t.contour.couleur, sty), reserve: t.contour.reserve === true } } : {};
           objets.push(ts
-            ? { type: "texte", cadre, contenu: texteSousStyle(contenu, ts), taille, gras, style: { police: ts.police.id, graisse: ts.graisse, corps: ts.corps, interligne: ts.interligne, capitales: ts.capitales, approche: ts.approche, couleur: ts.couleur } }
-            : { type: "texte", cadre, contenu, taille, gras, ...(t?.couleur ? { couleur: hexDeCouleur(t.couleur, null) } : {}) });
+            ? { type: "texte", cadre, contenu: texteSousStyle(contenu, ts), taille, gras, style: { police: ts.police.id, graisse: ts.graisse, corps: ts.corps, interligne: ts.interligne, capitales: ts.capitales, approche: ts.approche, couleur: ts.couleur }, ...contour }
+            : { type: "texte", cadre, contenu, taille, gras, ...(t?.couleur ? { couleur: hexDeCouleur(t.couleur, null) } : {}), ...contour });
         }
       }
     }
     return { boite: seul === "droite" ? BOITE_PAGE_SEULE : seul === "gauche" ? BOITE_DERNIERE_PAGE : BOITE_DOUBLE, objets, ...(sty && sty.couleurs.papier !== "#ffffff" ? { fond: sty.couleurs.papier } : {}) };
   });
+}
+
+/**
+ * 02/12 : l'objet d'un texte qui porte une forme (formeTexte.ts) ou une police : le style du texte (`texteStyleDuTexte` : police, approche,
+ * interligne, capitales, corps ajusté dans la boîte virtuelle), le texte tel qu'il s'écrit (`contenuForme`), la rotation augmentée du biais,
+ * et la mise. Sans style ni police, le chemin Helvetica, avec la mise.
+ */
+function objetTexteForme(sty: StyleMagazine | null, cadre: Cadre, t: TexteCadre, contenu: string, taille: number, gras: boolean): Extract<ObjetPdf, { type: "texte" }> {
+  const forme = t.forme ?? null;
+  const role = cadre.role === "photo" ? "texte" : cadre.role;
+  const ts = texteStyleDuTexte(sty, role, taille, t.couleur ?? cadre.couleur, t, cadre, contenu, true);
+  const rotation = rotationTexte(cadre.rotation, forme);
+  const c: Cadre = rotation !== (cadre.rotation || 0) ? { ...cadre, rotation } : cadre;
+  const contour = t.contour ? { contour: { mm: t.contour.mm, couleur: hexDeCouleur(t.contour.couleur, sty), reserve: t.contour.reserve === true } } : {};
+  const mise = miseDuTexte(forme, ts);
+  if (ts) {
+    return { type: "texte", cadre: c, contenu: contenuForme(sty ? texteTypo(contenu) : contenu, forme, ts.capitales), taille, gras,
+      style: { police: ts.police.id, graisse: ts.graisse, corps: ts.corps, interligne: ts.interligne, capitales: ts.capitales, approche: ts.approche, couleur: ts.couleur },
+      ...contour, ...(mise ? { mise } : {}) };
+  }
+  return { type: "texte", cadre: c, contenu: contenuForme(contenu, forme, false), taille, gras, ...(t.couleur ? { couleur: hexDeCouleur(t.couleur, null) } : {}), ...contour, ...(mise ? { mise } : {}) };
 }
 
 /** Les polices que le plan demande (une par famille et graisse) : ce que le navigateur doit lire pour que le PDF les embarque. */
@@ -166,12 +210,17 @@ export function planPdfCouverture(couverture: Couverture, dosMm: number, style?:
     void _f; void _m;
     if (cadre.role === "photo") {
       const a = couverture.photos[iP];
-      objets.push({ type: "photo", cle: `c-${iP}`, cadre, photoId: a?.photoId ?? null, recadrage: a?.recadrage ?? { zoom: 1, dx: 0, dy: 0 }, ...(sty ? { couleurBord: sty.couleurs.papier } : {}) });
+      /* 03/12 (CG-46) : un gabarit de couverture à filet teinté porte la couleur de son bord (`couleurBord`) ; sans elle, le papier, comme avant */
+      const bord = cadre.couleurBord ? { couleurBord: hexDeCouleur(cadre.couleurBord, sty) } : sty ? { couleurBord: sty.couleurs.papier } : {};
+      objets.push({ type: "photo", cle: `c-${iP}`, cadre, photoId: a?.photoId ?? null, recadrage: a?.recadrage ?? { zoom: 1, dx: 0, dy: 0 }, ...bord });
       iP++;
     } else {
       const t = couverture.textes[iT++];
       const contenu = contenuImprime(t?.contenu ?? "", { repeter }), taille = t?.taille ?? cadre.taille ?? 10, gras = t?.gras ?? cadre.gras ?? false;
       if (!contenu.trim()) continue; /* lot R (D2) : un cadre de texte vide n'est jamais exporté (la couverture non plus) */
+      /* 03/12 v3 (CG-60, réglage `couverturesV3`) : un texte de couverture qui porte une forme ou une police (le mot-titre centré dans sa
+         police display) prend le chemin des textes déformés de l'intérieur ; sans elles, celui d'avant, octet pour octet */
+      if (t && (t.forme || t.police)) { objets.push({ ...objetTexteForme(sty, cadre, t, contenu, taille, gras), interligne: INTERLIGNE_COUVERTURE }); continue; }
       const ts = sty ? texteStyle(sty, cadre.role, taille, t?.couleur ?? cadre.couleur) : null;
       objets.push(ts
         ? { type: "texte", cadre, contenu: texteSousStyle(contenu, ts), taille, gras, interligne: INTERLIGNE_COUVERTURE, style: { police: ts.police.id, graisse: ts.graisse, corps: ts.corps, interligne: ts.interligne, capitales: ts.capitales, approche: ts.approche, couleur: ts.couleur } }
@@ -192,12 +241,81 @@ export function photosDuPlan(pages: PagePdf[]): Map<string, Extract<ObjetPdf, { 
  * Ce qu'on découpe dans la photo DROITE (px) pour remplir le cadre, et la taille du JPEG rendu : le recadrage de
  * l'écran (`cadrer`), ramené à `DPI_PDF` au plus (jamais agrandi au-delà des pixels de l'original).
  */
-export function decoupe(photoPx: { l: number; h: number }, cadre: { l: number; h: number }, r: Recadrage, dpi = DPI_PDF): { sx: number; sy: number; sl: number; sh: number; l: number; h: number } {
-  const c = cadrer(photoPx, cadre, r);
+export function decoupe(photoPx: { l: number; h: number }, cadre: { l: number; h: number; x?: number; y?: number }, r: Recadrage, dpi = DPI_PDF, groupe?: Rect): { sx: number; sy: number; sl: number; sh: number; l: number; h: number } {
+  /* habillage : une fenêtre se découpe dans le rectangle de son groupe (le même calcul que l'écran et l'IDML, doublons.ts) ; les
+     coordonnées (sx, sy, sl, sh) sont celles de l'image VUE (tournée, retournée : `dessinDecoupe` mène l'image droite jusqu'à elle) */
+  const c = groupe && cadre.x !== undefined && cadre.y !== undefined
+    ? cadrageDuCadre(photoPx, { x: cadre.x, y: cadre.y, l: cadre.l, h: cadre.h, groupe: "g" }, r, new Map([["g", groupe]]))
+    : cadrer(photoPx, cadre, r);
   const sl = cadre.l / c.echelle;
   const sh = cadre.h / c.echelle;
   const k = Math.min(1, ((cadre.l / 25.4) * dpi) / sl);
   return { sx: -c.x / c.echelle, sy: -c.y / c.echelle, sl, sh, l: Math.max(1, Math.round(sl * k)), h: Math.max(1, Math.round(sh * k)) };
+}
+
+/** La découpe d'une photo du plan (fenêtre comprise) : ce que le navigateur dessine pour cet objet. */
+export const decoupeObjet = (photoPx: { l: number; h: number }, o: Extract<ObjetPdf, { type: "photo" }>, dpi = DPI_PDF) =>
+  decoupe(photoPx, o.cadre, o.recadrage, dpi, o.groupe);
+
+/**
+ * Habillage (01/12 soir) : comment DESSINER une découpe quand l'image est tournée ou retournée dans son cadre. La matrice de canvas
+ * `[a, b, c, d, e, f]` (x' = a·x + c·y + e, y' = b·x + d·y + f) qui mène l'image DROITE (`photoPx`, celle que le navigateur décode, EXIF
+ * appliqué) dans la sortie de `decoupe` décalée de `marge` px : `drawImage(image, 0, 0)` sous cette matrice rend la découpe. Sans quart
+ * ni miroir, c'est une mise à l'échelle et une translation (le `drawImage(image, sx, sy, sl, sh, …)` d'avant).
+ * `flouPx` : l'écart type du flou dans la SORTIE (px), 0 sans flou ; `marge` : ce qu'il faut dessiner autour pour que le flou ne lise
+ * que de l'image (3 σ, arrondi au-dessus ; `cadrer` garantit que l'image les couvre).
+ */
+export function dessinDecoupe(photoPx: { l: number; h: number }, o: Extract<ObjetPdf, { type: "photo" }>, d: ReturnType<typeof decoupe>): { matrice: [number, number, number, number, number, number]; flouPx: number; marge: number } {
+  const k = d.l / d.sl;
+  const flouPx = flouDe(o.recadrage) * (d.l / o.cadre.l);
+  const marge = flouPx > 0 ? Math.ceil(FLOU_MARGE_SIGMAS * flouPx) : 0;
+  const [a, b, c, dd] = matriceOrientation(o.recadrage);
+  const vue = dimsOrientees(photoPx, o.recadrage);
+  /* droite (X, Y) → vue : M · ((X, Y) − centre droit) + centre vu ; puis sortie : k · (vue − (sx, sy)) + marge */
+  const cx = photoPx.l / 2, cy = photoPx.h / 2;
+  const tx = -(a * cx + c * cy) + vue.l / 2 - d.sx;
+  const ty = -(b * cx + dd * cy) + vue.h / 2 - d.sy;
+  return { matrice: [k * a, k * b, k * c, k * dd, k * tx + marge, k * ty + marge], flouPx, marge };
+}
+
+/** Un masque de découpe, en niveaux de gris (0 = transparent), aux mesures du JPEG de la découpe : le masque doux (SMask) du PDF. */
+export type MasqueDecoupe = { l: number; h: number; octets: Uint8Array };
+
+/**
+ * Détourage (01/12 nuit) : le MASQUE de la découpe d'une photo détourée, aux mesures exactes du JPEG (`decoupe`), par la MÊME matrice que
+ * l'image (`dessinDecoupe` : fenêtre, quart de tour, miroir) : chaque pixel de sortie relit le masque posé (detourage.ts, bord net ou doux)
+ * au point de la photo droite qu'il montre, en interpolation bilinéaire (celle du navigateur qui agrandit le masque à l'écran). Pur : le
+ * harnais le rejoue sans canvas. null sans détourage ou si le masque ne se relit pas (la photo part alors entière, et l'export le dit).
+ */
+export function masqueDeLaDecoupe(photoPx: { l: number; h: number }, o: Extract<ObjetPdf, { type: "photo" }>, d: ReturnType<typeof decoupe>): MasqueDecoupe | null {
+  if (!o.detourage) return null;
+  const mq = masquePose(o.detourage);
+  if (!mq) return null;
+  const { matrice, marge } = dessinDecoupe(photoPx, o, d);
+  const [a, b, c, dd, e0, f0] = matrice;
+  const e = e0 - marge, f = f0 - marge;
+  const det = a * dd - b * c;
+  if (!det) return null;
+  /* l'inverse : sortie (u, v) → photo droite (X, Y) */
+  const ia = dd / det, ib = -b / det, ic = -c / det, id = a / det;
+  const sx = mq.l / Math.max(1, photoPx.l), sy = mq.h / Math.max(1, photoPx.h);
+  const out = new Uint8Array(d.l * d.h);
+  const L = mq.l, H = mq.h, px = mq.px;
+  for (let v = 0; v < d.h; v++) {
+    for (let u = 0; u < d.l; u++) {
+      const pu = u + 0.5 - e, pv = v + 0.5 - f;
+      const X = ia * pu + ic * pv, Y = ib * pu + id * pv;
+      let mx = X * sx - 0.5, my = Y * sy - 0.5;
+      mx = mx < 0 ? 0 : mx > L - 1 ? L - 1 : mx;
+      my = my < 0 ? 0 : my > H - 1 ? H - 1 : my;
+      const x0 = Math.floor(mx), y0 = Math.floor(my), x1 = Math.min(L - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1);
+      const tx = mx - x0, ty = my - y0;
+      const haut = px[y0 * L + x0] * (1 - tx) + px[y0 * L + x1] * tx;
+      const bas = px[y1 * L + x0] * (1 - tx) + px[y1 * L + x1] * tx;
+      out[v * d.l + u] = Math.round(haut * (1 - ty) + bas * ty);
+    }
+  }
+  return { l: d.l, h: d.h, octets: out };
 }
 
 /* ─────────────────────────── Le texte ─────────────────────────── */
@@ -326,6 +444,17 @@ function ombrePdf(page: PDFPage, l: number, h: number): void {
   }
 }
 
+/**
+ * Habillage (01/12 soir) : le CONTOUR d'un texte, dans l'état graphique ouvert par `ouvrir` (refermé par son `Q`) : mode de rendu « remplir
+ * puis tracer » (ou « tracer » seul pour le texte en réserve), trait centré sur le dessin des lettres, comme `-webkit-text-stroke` à l'écran.
+ * Sans contour, rien n'est écrit : le PDF d'avant ne change pas d'un octet.
+ */
+function contourPdf(page: PDFPage, c: { mm: number; couleur: string; reserve: boolean } | undefined): void {
+  if (!c || !(c.mm > 0)) return;
+  const k = rgbDeHex(c.couleur);
+  page.pushOperators(setTextRenderingMode(c.reserve ? TextRenderingMode.Outline : TextRenderingMode.FillAndOutline), setLineWidth(c.mm * K), setStrokingRgbColor(k.red, k.green, k.blue));
+}
+
 /** Une couleur hexa en couleur pdf-lib. */
 const rgbDeHex = (hex: string): RGB => { const [r, g, b] = hexVersRgb(hex); return rgb(r / 255, g / 255, b / 255); };
 
@@ -354,6 +483,33 @@ function ecrireTexteStyle(page: PDFPage, boite: { l: number; h: number }, texte:
   if (st.approche) page.pushOperators(setCharacterSpacing(0));
 }
 
+/**
+ * 02/12 : écrit un texte DÉFORMÉ (formeTexte.ts). Le repère d'`ouvrir` (origine au centre, y vers le haut) est mené au coin haut gauche du
+ * cadre puis mis à l'échelle (sx, sy) : on compose alors dans la boîte VIRTUELLE (l / sx × h / sy), lignes coupées à sa largeur, alignées et
+ * calées comme à l'écran (`posesDesLignes`), approche en Tc, espaces fines en fines avances. Le contour posé avant suit l'échelle, comme à l'écran.
+ */
+function ecrireTexteMis(page: PDFPage, boite: { l: number; h: number }, texte: string, corps: number, base: number, font: PDFFont, couleur: RGB, mise: MiseDuTexte): void {
+  const { sx, sy, approche, interligne } = mise;
+  const virt = { l: boite.l / sx, h: boite.h / sy };
+  const retrait = RETRAIT_TEXTE * K;
+  const mesure = (s: string) => font.widthOfTextAtSize(s, corps);
+  const largeur = (s: string) => largeurLigne(s, corps, approche, mesure);
+  const lignes = couperLignes(texte, virt.l - 2 * retrait, largeur);
+  const poses = posesDesLignes(lignes.map(largeur), virt, corps, interligne, base, retrait, mise.aligne, mise.calage);
+  page.pushOperators(concatTransformationMatrix(sx, 0, 0, sy, -boite.l / 2, boite.h / 2));
+  if (approche) page.pushOperators(setCharacterSpacing(approche * corps));
+  lignes.forEach((ligne, k) => {
+    let x = poses[k].x;
+    ligne.split(FINE).forEach((m, j) => {
+      if (j > 0) x += FINE_EM * corps;
+      if (!m) return;
+      page.drawText(m, { x, y: -poses[k].y, size: corps, font, color: couleur });
+      x += mesure(m) + [...m].length * approche * corps;
+    });
+  });
+  if (approche) page.pushOperators(setCharacterSpacing(0));
+}
+
 export type ResultatPdf = {
   octets: Uint8Array; pages: number; photosPosees: number; cadresVides: number;
   /** Lot C : les polices embarquées (« Archivo 900 »), et ce qui n'a pas pu l'être (la police absente est remplacée par Helvetica : à dire). */
@@ -364,7 +520,9 @@ export type ResultatPdf = {
  * Écrit le PDF. `images` : le JPEG recadré de chaque photo posée, par `cle` (absent = cadre vide, gris clair,
  * comme le cadre vide de l'IDML reste visible dans Affinity). `lieux` déjà appliqués au magazine par l'appelant.
  */
-export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Uint8Array>, titre: string, octetsPolices?: ReadonlyMap<string, Uint8Array>): Promise<ResultatPdf> {
+export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Uint8Array>, titre: string, octetsPolices?: ReadonlyMap<string, Uint8Array>,
+  /** Détourage (01/12 nuit) : le masque de chaque découpe détourée, par `cle` (`masqueDeLaDecoupe`) ; absent = la photo entière. */
+  masques?: ReadonlyMap<string, MasqueDecoupe>): Promise<ResultatPdf> {
   const doc = await PDFDocument.create({ updateMetadata: false });
   doc.setTitle(titre || "Magazine");
   doc.setCreator("Bellajour · mise en page");
@@ -424,7 +582,18 @@ export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Ui
         if (r > 0) page.pushOperators(...chemin(-l / 2, -h / 2, l, h, r), clip(), endPath());
         const jpeg = images.get(o.cle);
         if (jpeg) {
-          page.drawImage(await doc.embedJpg(jpeg), { x: -l / 2, y: -h / 2, width: l, height: h });
+          const img = await doc.embedJpg(jpeg);
+          /* détourage : le masque doux (SMask, gris 8 bits, Flate) aux mesures du JPEG ; sans masque, rien n'est écrit (le PDF d'avant) */
+          const mq = masques?.get(o.cle);
+          if (mq && mq.l === img.width && mq.h === img.height && mq.octets.length === mq.l * mq.h) {
+            await img.embed();
+            const flux = doc.context.lookup(img.ref);
+            if (flux instanceof PDFRawStream) {
+              const smask = doc.context.flateStream(mq.octets, { Type: "XObject", Subtype: "Image", Width: mq.l, Height: mq.h, ColorSpace: "DeviceGray", BitsPerComponent: 8 });
+              flux.dict.set(PDFName.of("SMask"), doc.context.register(smask));
+            }
+          }
+          page.drawImage(img, { x: -l / 2, y: -h / 2, width: l, height: h });
           photosPosees += 1;
         } else {
           page.drawRectangle({ x: -l / 2, y: -h / 2, width: l, height: h, color: VIDE, borderWidth: 0 });
@@ -446,7 +615,10 @@ export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Ui
         if (!contenuS.trim()) continue;
         const pol = policeParId(o.style.police);
         const { l, h } = ouvrir(page, pg.boite, c, c.rotation);
-        ecrireTexteStyle(page, { l, h }, contenuS, o.style, font, pol ? premiereBase(pol, o.style.interligne) : PREMIERE_BASE);
+        contourPdf(page, o.contour);
+        const base = pol ? premiereBase(pol, o.style.interligne) : PREMIERE_BASE;
+        if (o.mise) ecrireTexteMis(page, { l, h }, contenuS, o.style.corps, base, font, rgbDeHex(o.style.couleur), o.mise);
+        else ecrireTexteStyle(page, { l, h }, contenuS, o.style, font, base);
         page.pushOperators(popGraphicsState());
         continue;
       }
@@ -455,6 +627,14 @@ export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Ui
       if (!contenu.trim()) continue;
       const police = polices[cle];
       const { l, h } = ouvrir(page, pg.boite, c, c.rotation);
+      contourPdf(page, o.contour);
+      if (o.mise) {
+        /* 02/12 : le texte déformé sans style (Helvetica) ; la première ligne de base suit l'interligne (demi-interlignage, le modèle de l'écran) */
+        ecrireTexteMis(page, { l, h }, contenu, o.taille, PREMIERE_BASE + (o.mise.interligne - INTERLIGNE) / 2, police,
+          o.couleur ? rgbDeHex(o.couleur) : c.couleur === "blanc" ? TEINTES.blanc : TEINTES.noir, o.mise);
+        page.pushOperators(popGraphicsState());
+        continue;
+      }
       const retrait = RETRAIT_TEXTE * K;
       const lignes = couperLignes(contenu, l - 2 * retrait, (s) => police.widthOfTextAtSize(s, o.taille));
       page.drawText(lignes.join("\n"), {

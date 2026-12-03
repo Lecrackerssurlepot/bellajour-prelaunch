@@ -15,11 +15,15 @@ import { MAX_PHOTOS_DOUBLE, MAX_PHOTOS_PAGE } from "../grilles";
 import { partEnRupture, partVide } from "../genere";
 import { genereesDoublesPour } from "../genereDouble";
 import { rangerParTypes, typeContenant } from "../typesGabarits";
-import { ZOOM_MIN, cadrer, recadrageParContenu, type Recadrage } from "../recadrage";
+import { ZOOM_MIN, avecHabillage, cadrer, fractionVersVue, recadrageParContenu, type Recadrage } from "../recadrage";
+import { apresRetrait, reborneGroupes, unionsDesGroupes } from "../doublons";
+import type { Detourage } from "../detourage";
 import { PAGE_L, type Rect } from "../geometrie";
 import type { Template } from "../types";
 import { REGLAGES } from "./reglages";
 import { convientSignature, fondPropose } from "../signatures";
+import { baseDeId, idRegle, reglagesDeId, reglagesPropres, type ReglagesGabarit } from "../reglagesGabarit";
+import type { CouleurLibre } from "../couleursLibres";
 import {
   BONUS_ORIGINE, CIBLES, LIBELLE, MALUS_RUPTURE, MALUS_SIGNATURE_HORS, MALUS_STYLE, MALUS_VIDE, PENALITE_PLI, PENALITE_REPETITION, POIDS_GRANDE_COUPE, TOLERANCE_RAPPORT,
   affectation, borner, cadresPhoto, cadresPhotoDe, cadresTexte, cadresTexteDe, dimsCadre, dimsDeRef, egal, estCouverture, estEntier, estNeutre, idsDispo, idsMagazine, idsPlanche,
@@ -56,8 +60,10 @@ export function partDansLePliPose(photo: Dims, cadre: Rect, r: Recadrage, zone: 
   const pli = REGLAGES.pli_mm.valeur;
   if (cadre.x + cadre.l <= PAGE_L - pli || cadre.x >= PAGE_L + pli) return 0;
   const c = cadrer(photo, cadre, r);
+  /* habillage : la zone est lue sur la photo droite ; une image tournée ou retournée la montre ailleurs */
+  const z = fractionVersVue(zone, r);
   /* la zone en mm, repère planche */
-  const zx0 = cadre.x + c.x + zone.x * c.l, zx1 = zx0 + zone.l * c.l;
+  const zx0 = cadre.x + c.x + z.x * c.l, zx1 = zx0 + z.l * c.l;
   const a = Math.max(zx0, PAGE_L - pli), b = Math.min(zx1, PAGE_L + pli);
   if (b <= a || zx1 <= zx0) return 0;
   return (b - a) / (zx1 - zx0);
@@ -136,11 +142,12 @@ export function gabaritsClasses(portee: "page" | "double", photos: readonly Phot
 
 /** T23 : rapport à moins de 15 % = zoom gardé, décalages à l'échelle, rebornés ; sinon neutre. */
 export function reporterRecadrage(r: Recadrage | null, photo: Dims, ancien: Dims | null, nouveau: Dims | null): Recadrage {
-  if (!r || !ancien || !nouveau || estNeutre(r)) return neutre();
+  /* habillage : le quart de tour, le miroir et le flou suivent l'image d'un cadre à l'autre, même quand le cadrage repart du neutre */
+  if (!r || !ancien || !nouveau || estNeutre(r)) return r ? avecHabillage(neutre(), r) : neutre();
   const q = rapport(nouveau) / rapport(ancien);
-  if (q < 1 / TOLERANCE_RAPPORT || q > TOLERANCE_RAPPORT) return neutre();
-  const c = cadrer(photo, nouveau, { zoom: r.zoom, dx: r.dx * (nouveau.l / ancien.l), dy: r.dy * (nouveau.h / ancien.h) });
-  return { zoom: c.zoom, dx: c.dx, dy: c.dy };
+  if (q < 1 / TOLERANCE_RAPPORT || q > TOLERANCE_RAPPORT) return avecHabillage(neutre(), r);
+  const c = cadrer(photo, nouveau, { ...r, dx: r.dx * (nouveau.l / ancien.l), dy: r.dy * (nouveau.h / ancien.h) });
+  return avecHabillage(c, r);
 }
 
 /** T24 : textes saisis reportés par rôle et par rang (1er titre → 1er titre) ; sans place = perdu. */
@@ -169,7 +176,11 @@ export function reporterTextes(anciens: readonly TexteCadre[], tA: Template | nu
 
 /* ─────────────────────────── 8. Le cœur : composer ─────────────────────────── */
 
-type SourcePhoto = { r: Recadrage | null; cadre: Dims | null; hes?: Hesitation };
+type SourcePhoto = { r: Recadrage | null; cadre: Dims | null; hes?: Hesitation; det?: Detourage };
+
+/** Le détourage (01/12 nuit) suit sa photo : le masque est posé sur la photo, pas sur le cadre (detourage.ts). Écrit seulement s'il existe. */
+export const avecDetourage = <A extends Disposition["photos"][number]>(aff: A, det: Detourage | undefined): A =>
+  det && aff.photoId ? { ...aff, detourage: det } : aff;
 
 /** L'hésitation suit sa photo (lot 3) ; changée de cadre, la photo de derrière repart d'un recadrage neutre. */
 export const avecHesitation = <A extends Disposition["photos"][number]>(aff: A, h: Hesitation | undefined): A =>
@@ -182,7 +193,7 @@ function sourcesDe(p: Planche): Map<string, SourcePhoto> {
     if (!x.photoId) continue;
     const d = dispositionDe(p, x.ref.cible);
     if (!d) continue;
-    s.set(x.photoId, { r: d.photos[x.ref.index].recadrage, cadre: dimsCadre(d, x.ref.index), hes: d.photos[x.ref.index].hesitation });
+    s.set(x.photoId, { r: d.photos[x.ref.index].recadrage, cadre: dimsCadre(d, x.ref.index), hes: d.photos[x.ref.index].hesitation, det: d.photos[x.ref.index].detourage });
   }
   return s;
 }
@@ -211,7 +222,7 @@ export function composerDisposition(
   const cs = cadresPhoto(t);
   const photos = ids.map((id, i) => {
     const src = sources.get(id);
-    return avecHesitation({ photoId: id, recadrage: src ? reporterRecadrage(src.r, refs[i], src.cadre, { l: cs[i].l, h: cs[i].h }) : recadrageParContenu(refs[i], cs[i], refs[i].zone) }, src?.hes);
+    return avecDetourage(avecHesitation({ photoId: id, recadrage: src ? reporterRecadrage(src.r, refs[i], src.cadre, { l: cs[i].l, h: cs[i].h }) : recadrageParContenu(refs[i], cs[i], refs[i].zone) }, src?.hes), src?.det);
   });
   const { textes, perdus } = reporterTextes(anciens, tA, t);
   /* un gabarit enregistré par l'atelier (lot 4) : la disposition garde ses cadres, elle se relit sans lui */
@@ -347,7 +358,10 @@ export function retirer(m: Magazine, ref: RefCadre, cat: CatalogueRef): Issue {
     const cadres = d.cadres.filter((c) => c.role !== "photo" || ++k !== ref.index);
     const photos = d.photos.filter((_, j) => j !== ref.index);
     const i = indexPlanche(m, ref.plancheId);
-    return issue(remplacerPlanche(m, i, avecDispo(m.planches[i], ref.cible, { ...d, photos, cadres })), null, { retiree: a.photoId });
+    /* habillage (doublons.ts) : un doublon qui perd son origine la remplace, un groupe d'une fenêtre perd son nom, les fenêtres restantes se rebornent */
+    const nd = reborneGroupes(apresRetrait({ ...d, photos, cadres }), (id) => refPour(cat, id));
+    const reste = nd.photos.some((x) => x.photoId === a.photoId);
+    return issue(remplacerPlanche(m, i, avecDispo(m.planches[i], ref.cible, nd)), null, reste ? {} : { retiree: a.photoId });
   }
   const r = composer(m, ref.plancheId, ref.cible, liste, cat);
   return issue(r.magazine, null, { textesPerdus: r.textesPerdus, retiree: a.photoId });
@@ -377,8 +391,8 @@ export function echangerIssue(m: Magazine, a: RefCadre, b: RefCadre, cat: Catalo
   }
   const ca = dimsDeRef(m, a);
   const cb = dimsDeRef(m, b);
-  const nA = avecHesitation({ photoId: fb.photoId, recadrage: reporterRecadrage(fb.recadrage, refPour(cat, fb.photoId), cb, ca) }, fb.hesitation);
-  const nB = avecHesitation({ photoId: fa.photoId, recadrage: reporterRecadrage(fa.recadrage, refPour(cat, fa.photoId), ca, cb) }, fa.hesitation);
+  const nA = avecDetourage(avecHesitation({ photoId: fb.photoId, recadrage: reporterRecadrage(fb.recadrage, refPour(cat, fb.photoId), cb, ca) }, fb.hesitation), fb.detourage);
+  const nB = avecDetourage(avecHesitation({ photoId: fa.photoId, recadrage: reporterRecadrage(fa.recadrage, refPour(cat, fa.photoId), ca, cb) }, fa.hesitation), fa.detourage);
   return issue(poserAffectation(poserAffectation(m, a, nA), b, nB), null);
 }
 export const echanger = (m: Magazine, a: RefCadre, b: RefCadre, cat: CatalogueRef): Magazine => echangerIssue(m, a, b, cat).magazine;
@@ -415,7 +429,7 @@ export function reordonner(m: Magazine, plancheId: string, cible: Cible, de: num
   const photos = ordre.map(({ a, k }, j) => {
     const r = a.photoId ? reporterRecadrage(a.recadrage, refPour(cat, a.photoId), cs[k], cs[j]) : neutre();
     /* une photo restée à sa place garde son hésitation telle quelle */
-    return k === j && a.hesitation ? { photoId: a.photoId, recadrage: r, hesitation: a.hesitation } : avecHesitation({ photoId: a.photoId, recadrage: r }, a.hesitation);
+    return avecDetourage(k === j && a.hesitation ? { photoId: a.photoId, recadrage: r, hesitation: a.hesitation } : avecHesitation({ photoId: a.photoId, recadrage: r }, a.hesitation), a.detourage);
   });
   return remplacerPlanche(m, i, avecDispo(p, cible, { ...d, photos }));
 }
@@ -445,7 +459,7 @@ export function deplacerPhoto(
   }
   const photoId = a.photoId;
   const pd = plancheDe(m, de.plancheId);
-  const src = new Map<string, SourcePhoto>([[photoId, { r: a.recadrage, cadre: pd ? dimsCadre(dispositionDe(pd, de.cible), de.index) : null, hes: a.hesitation }]]);
+  const src = new Map<string, SourcePhoto>([[photoId, { r: a.recadrage, cadre: pd ? dimsCadre(dispositionDe(pd, de.cible), de.index) : null, hes: a.hesitation, det: a.detourage }]]);
   const r1 = retirer(m, de, cat);
   const r2 = ajouter(r1.magazine, vers.plancheId, c, [photoId], cat, vers.position, { sources: src, autorises: new Set([photoId]) });
   if (r2.refus || r2.posees.length === 0) return issue(m, r2.refus ?? "pleine");
@@ -494,6 +508,60 @@ export function autreGabarit(m: Magazine, plancheId: string, cible: Cible, sens:
     suivant = k < 0 ? types[0].tete.template : types[(k + s + types.length) % types.length].tete.template;
   }
   return choisirGabarit(m, plancheId, cible, suivant.id, cat);
+}
+
+/**
+ * 16 bis (01/12 après-midi, C23). RÉGLER LE GABARIT d'une disposition (« un gabarit = une ossature + des réglages ») : miroir, fond par côté, textes
+ * par zone (`reglagesGabarit.ts`). L'id posé devient `<id de base>@R1.<réglages>` (`idRegle`) ; `null` ou des réglages neutres rendent le
+ * gabarit de base. Les photos, leur ordre et leurs recadrages restent (`composer` avec le gabarit voulu) ; un texte écrit dans une zone
+ * rendue absente est perdu ET compté (I18). Le FOND de la planche suit le réglage du côté : `aucun` retire le fond de ce côté (même posé
+ * à la main), `couleur` / `inverse` posent le rôle du gabarit réglé ; un côté sans réglage n'est pas touché. Refus (rien) : planche ou
+ * disposition absente, disposition RETOUCHÉE (ses cadres ne suivent plus un gabarit), id illisible, réglages déjà posés.
+ */
+export function reglerGabaritPlanche(m: Magazine, plancheId: string, cible: Cible, reglages: ReglagesGabarit | null, cat: CatalogueRef): Issue {
+  const i = indexPlanche(m, plancheId);
+  if (i < 0 || !CIBLES.includes(cible)) return issue(m, "rien");
+  const p = m.planches[i];
+  const d = dispositionDe(p, cible);
+  if (!d || d.cadres || !d.photos.length) return issue(m, "rien");
+  const id = idRegle(baseDeId(d.templateId), reglages);
+  if (id === d.templateId) return issue(m, "rien");
+  const t = templateParId(id);
+  const ids = idsDispo(d);
+  if (!t || t.portee !== porteeDe(cible) || t.nbPhotos !== ids.length) return issue(m, "rien");
+  const r = composer(m, plancheId, cible, ids, cat, { templateId: id });
+  /* le fond de la planche, côté par côté, selon le réglage (repère du gabarit → côtés de la planche) */
+  const voulu = reglagesPropres(reglages).fond;
+  let m2 = r.magazine;
+  if (voulu) {
+    const pl = m2.planches[i];
+    const seul = coteSeul(m2, i);
+    type Cote = "gauche" | "droite";
+    const autre = (c: Cote): Cote => (c === "gauche" ? "droite" : "gauche");
+    /* une page : son seul réglage (`droite`, ou `gauche` à défaut) vaut pour la page posée ; une double retournée échange ses côtés */
+    const vp = voulu.droite ?? voulu.gauche;
+    const paires: [Cote, NonNullable<typeof vp>][] = t.portee === "page"
+      ? (vp && cible !== "double" ? [[seul ?? cible, vp]] : [])
+      : (["gauche", "droite"] as const).flatMap((c): [Cote, NonNullable<typeof vp>][] => { const v = voulu[c]; return v ? [[d.miroir ? autre(c) : c, v]] : []; });
+    const propose = fondPropose(t, cible, !!d.miroir) ?? {};
+    const fond: Partial<Record<Cote, CouleurLibre>> = { ...(pl.fond ?? {}) };
+    for (const [cp, v] of paires) {
+      if (v === "aucun") delete fond[cp];
+      else if (propose[cp]) fond[cp] = propose[cp]!;
+    }
+    const { fond: _f, ...reste } = pl;
+    void _f;
+    const neuve: Planche = fond.gauche || fond.droite ? { ...reste, fond: { ...(fond.gauche ? { gauche: fond.gauche } : {}), ...(fond.droite ? { droite: fond.droite } : {}) } } : reste;
+    m2 = remplacerPlanche(m2, i, neuve);
+  }
+  return issue(m2, m2 === m ? "rien" : null, { textesPerdus: r.textesPerdus });
+}
+
+/** Les réglages du gabarit posé sur une disposition ({} sans réglage ; null sans disposition, retouchée, ou id illisible). */
+export function reglagesDeDisposition(m: Magazine, plancheId: string, cible: Cible): ReglagesGabarit | null {
+  const i = indexPlanche(m, plancheId);
+  const d = i < 0 ? null : dispositionDe(m.planches[i], cible);
+  return d && !d.cadres ? reglagesDeId(d.templateId) : null;
 }
 
 /** 17. Pages → double, gauche puis droite. Jamais de surplus (6 + 6 = 12). */
@@ -632,11 +700,25 @@ export function recadrerCadre(m: Magazine, ref: RefCadre, r: Recadrage | null | 
   if (!a || !a.photoId || !r) return m;
   const cadre = dimsDeRef(m, ref) ?? { l: 1, h: 1 };
   const c = cadrer(refPour(cat, a.photoId), cadre, {
-    zoom: Number.isFinite(r.zoom) ? r.zoom : ZOOM_MIN, dx: Number.isFinite(r.dx) ? r.dx : 0, dy: Number.isFinite(r.dy) ? r.dy : 0,
+    ...r, zoom: Number.isFinite(r.zoom) ? r.zoom : ZOOM_MIN, dx: Number.isFinite(r.dx) ? r.dx : 0, dy: Number.isFinite(r.dy) ? r.dy : 0,
   });
-  const b = { zoom: c.zoom, dx: c.dx, dy: c.dy };
+  /* habillage : le quart, le miroir et le flou viennent du recadrage DEMANDÉ (le geste qui pivote ou floute les pose ici) */
+  const b = avecHabillage(c, r);
   if (egal(b, a.recadrage)) return m;
-  return recadrerMagazine(m, ref, b);
+  /* une fenêtre (doublons.ts) : toutes celles de son groupe prennent le même recadrage, l'image reste continue */
+  return pourLeGroupe(m, ref, (x) => recadrerMagazine(x.m, x.ref, b));
+}
+
+/** Applique `f` au cadre visé et, s'il est une fenêtre d'un groupe, à chacune des autres fenêtres du groupe (une seule image). */
+export function pourLeGroupe(m: Magazine, ref: RefCadre, f: (x: { m: Magazine; ref: RefCadre }) => Magazine): Magazine {
+  const d = dispositionDe(plancheDe(m, ref.plancheId) ?? { id: "", mode: "pages", double: null, gauche: null, droite: null }, ref.cible);
+  const cadres = cadresPhotoDe(d);
+  const g = cadres[ref.index]?.groupe;
+  const unions = g ? unionsDesGroupes(cadres) : null;
+  if (!g || !unions?.has(g)) return f({ m, ref });
+  let x = m;
+  cadres.forEach((c, k) => { if (c.groupe === g) x = f({ m: x, ref: { ...ref, index: k } }); });
+  return x;
 }
 
 /** Écrire un texte ; vide = le libellé revient (T29). */

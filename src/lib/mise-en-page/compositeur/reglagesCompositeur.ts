@@ -204,8 +204,109 @@ export const REGLES_V2 = {
   VENDABLE_MAX: r(60, "N-62", "le plus grand magazine vendu au public : la grille des prix (PAGES_MAX_PUBLIC), relue au harnais"),
   PEN_LIBRE_LARGE_MELEE: r(4, "N-59", "v2.1 : trois photos au plus en gabarit libre, dont une très large qui ne se recadre pas, laissent les pages presque vides (M-07 dure) : la recette coûte comme une page rigide"),
   CHAPITRE_PHOTOS_MIN: r(4, "N-61", "un chapitre de moins de 4 photos gardées ne coûte pas une ouverture : il se fond dans son voisin (réglage de départ)"),
+  /* 01/12 : la revue du directeur artistique (DA-11 à DA-18), réglages de DÉPART, lus seulement quand leur réglage nommé est actif */
+  /* 03/12 (CG-38) : ce que le client a dit, lu seulement sous le réglage `dossierClient` */
+  COUPLE_PHOTOS_A_DEUX_MIN: r(3, "CG-38", "réglage de départ, à faire valider par Mathias : la machine devine un couple quand aucune photo ne montre plus de deux personnes et qu'au moins 3 en montrent deux (le seuil de M-04 : un groupe compté trois fois)", "2026-12-03"),
+  GROUPE_COUPLE: r(2, "DA-11", "H-01 : le groupe d'un profil « couple » est de deux personnes, quel que soit le compte des passants", "2026-12-01"),
+  PLANCHER_PAGE_SEULE: r(0.35, "DA-12", "H-02 : sous cette note (S-001), une photo ne prend jamais une page à elle, même seule trace de son moment (réglage de départ du DA)", "2026-12-01"),
+  PEN_VIGNETTE_DURE: r(100, "DA-13", "H-17 : une photo sous 35 cm² coûte comme une forme dure (la même pénalité qu'un visage coupé)", "2026-12-01"),
+  PEN_BANDE_VIDE: r(100, "DA-14", "H-04 : un cadre de texte hors photo laissé vide coûte comme une forme dure", "2026-12-01"),
+  DERNIERE_FORTE: r(0.8, "DA-17", "H-11 : la dernière page prend la photo la plus tardive du dernier jour dont la note atteint 0,8", "2026-12-01"),
+  PEN_PAIRE_PLI: r(1.2, "DA-18", "H-09 : une paire à la minute séparée par le pli (une page chacune) coûte autant qu'une paire coupée entre deux doubles (PEN_COUPE_PAIRE)", "2026-12-01"),
+  PAIRE_SECONDES: r(60, "DA-18", "H-07, H-09 : deux photos prises à une minute au plus l'une de l'autre forment une paire (si elles ne sont pas presque identiques)", "2026-12-01"),
+  /* 01/12 au soir : les retours de Mathias sur le rejeu d'un vrai voyage (DA-19 à DA-21), lus seulement quand leur réglage est actif */
+  OUVERTURE_DEBUT_PART: r(1 / 3, "DA-20", "les premiers moments d'un chapitre d'UN seul jour : son premier tiers, dans l'ordre du temps (consigne du 01/12 ; à confirmer au rejeu)", "2026-12-01"),
 } as const satisfies Table;
 export const REGLAGES_V2 = valeurs(REGLES_V2);
+/**
+ * 02/12 soir : LA PLACE DES PHOTOS (CG-29 à CG-32), retours de Mathias sur le banc A/B (paires 4, 10, 13, 14, 23, 24, 29, 30). Lus
+ * seulement sous le réglage `ReglagesV2.place` (allumé dans `REGLAGES_EDITEUR`, éteint ailleurs). TOUS à faire valider par Mathias :
+ * ce sont des réglages de départ, calés sur ce que mesurent les paires, jamais sur un projet.
+ */
+export const REGLES_PLACE = {
+  EN_PIED_RAPPORT_MAX: r(0.8, "CG-29", "à faire valider par Mathias : une photo dont la largeur fait au plus 0,8 de la hauteur est VERTICALE ; avec une personne lue (ou un visage), elle veut un cadre vertical (une 3:4 en est, une carrée non)", "2026-12-02"),
+  TRES_LARGES_PAR_PAGE: r(2, "CG-29", "à faire valider par Mathias : à partir de deux photos très larges (`FORMAT_TRES_LARGE`) sur la même page, une verticale à personnes n'y a plus de cadre vertical (banc : 433 formes de page essayées, aucune ne garde les trois sans vignette ni coupe)", "2026-12-02"),
+  PEN_PAGE_EN_PIED: r(4, "CG-29", "à faire valider par Mathias : ce que coûte au découpage une recette qui met, en face d'une PLEINE page, une verticale à personnes sur une page avec deux très larges (sans pleine en face, les autres recettes posaient les très larges en vignettes : la règle ne joue pas) (plus qu'une pleine page manquée, `PEN_PLEIN_ECRAN` 3 : une personne coupée est éliminatoire, une pleine page manquée ne l'est pas)", "2026-12-02"),
+  PART_MIN_CADRE: r(0.1, "CG-31", "à faire valider par Mathias : aucun cadre photo sous 10 % de la page (62 cm², environ 70 × 89 mm) ; paire 4 : le petit cadre (7,4 %) est « un tout petit peu » trop petit, ceux de la paire 14 (29 à 35 %) lui vont", "2026-12-02"),
+  BANDE_VIDE_MIN: r(0.1, "CG-32", "à faire valider par Mathias : une bande sans photo ni texte d'au moins 10 % de la hauteur de page (30 mm), en haut ou en bas du bloc, est de la place perdue (paires 14, 23, 24, 29, 30)", "2026-12-02"),
+  PAS_CROISSANCE_MM: r(1, "CG-32", "le pas (mm) auquel un cadre grandit dans une bande vide ; un cadre ne grandit que si sa photo n'y perd ni visage, ni personne, ni sujet, ni plus que sa borne de recadrage", "2026-12-02"),
+  POIDS_PLACE: r(0.5, "CG-30", "à faire valider par Mathias : au choix de la forme, un paysage en vignette (CG-30) ou un cadre trop petit (CG-31) pèse ce demi-point ; il départage deux formes sans faute dure de plus, et seulement si aucune page ne s'imprime moins", "2026-12-02"),
+} as const satisfies Table;
+export const REGLAGES_PLACE = valeurs(REGLES_PLACE);
+/**
+ * 02/12 nuit : LA GÉOMÉTRIE (CG-33 à CG-36), règles du maquettiste du 02/12 (MQ-N01 à MQ-N06, `design-explorations/regles-2026-12-02/`).
+ * Lus seulement sous le réglage `ReglagesV2.geometrie` (avec `place` et le recadrage v2.1), éteint partout (seul le banc le joue).
+ * TOUS des réglages de départ, à faire valider par Mathias : lus sur les paires du banc, jamais sur un projet.
+ */
+export const REGLES_GEOMETRIE = {
+  PERTE_SOUPLE: r(0.25, "CG-33", "réglage de départ, à faire valider par Mathias : une photo perd au plus 25 % de son rapport dans son cadre (1 − petit rapport / grand rapport) sans que rien ne bouge ; au-delà, le cadre du héros se cale (MQ-N01)", "2026-12-02"),
+  PERTE_DURE: r(0.45, "CG-33", "réglage de départ, à faire valider par Mathias : au-delà de 45 % de rapport perdu, le cadre est trop étroit pour sa photo (signal, et `POIDS_PLACE` au choix de la forme) (MQ-N01)", "2026-12-02"),
+  BANDEAU_RAPPORT: r(2.2, "CG-33", "réglage de départ, à faire valider par Mathias : une photo de rapport 2,2 ou plus dans un cadre de 2,2 ou plus est un bandeau voulu, sa perte ne compte pas (MQ-N01)", "2026-12-02"),
+  POIDS_PERTE: r(1, "CG-33", "réglage de départ, à faire valider par Mathias : au score d'une forme, chaque point de rapport perdu au-delà de `PERTE_SOUPLE` coûte autant (un recadrage de 20 % de trop : 0,2, le prix d'un quart de zoom)", "2026-12-02"),
+  MODULE_MIN_MM: r(25, "CG-33", "réglage de départ, à faire valider par Mathias : quand la gouttière du héros se déplace, un cadre voisin garde au moins un module de la grille (25 mm, `GRILLE.moduleL`) de côté (MQ-N02)", "2026-12-02"),
+  GAIN_MIN: r(0.03, "CG-33", "réglage de départ, à faire valider par Mathias : la gouttière ne bouge que si la perte du héros baisse d'au moins 3 points (MQ-N02)", "2026-12-02"),
+  ALIGNE_MM: r(0.6, "CG-34", "réglage de départ, à faire valider par Mathias : deux bords homologues à 0,6 mm l'un de l'autre sont alignés (MQ-N04)", "2026-12-02"),
+  PRESQUE_MM: r(12, "CG-34", "réglage de départ, à faire valider par Mathias : de 0,6 à 12 mm, deux bords homologues sont « presque alignés », une faute de l'œil ; au-delà, un décalage franc (MQ-N04)", "2026-12-02"),
+  BANDE_PIED_MIN: r(0.25, "CG-35", "réglage de départ, à faire valider par Mathias : une bande vide d'au moins 25 % de la hauteur utile (67 mm) que CG-32 n'a pas fermée a un rôle : une photo de la réserve, sinon le bloc se recentre (MQ-N03)", "2026-12-02"),
+  RECENTRE_BAS_MM: r(5, "CG-35", "réglage de départ, à faire valider par Mathias : un bloc recentré garde 5 mm de plus en bas qu'en haut (MEP-016 : la marge du bas est la plus grande ; le maquettiste écrivait l'inverse, MEP-016 est retenu)", "2026-12-02"),
+  REPRISE_RAPPORT_MIN: r(1.5, "CG-35", "réglage de départ, à faire valider par Mathias : une photo reprise de la réserve pour une bande de pied est couchée, de rapport 1,5 au moins (MQ-N03)", "2026-12-02"),
+  REPRISE_RAPPORT_MAX: r(3, "CG-35", "réglage de départ, à faire valider par Mathias : et de rapport 3 au plus (MQ-N03)", "2026-12-02"),
+  REPRISE_ESSAIS_MAX: r(3, "CG-35", "réglage de départ, à faire valider par Mathias : au plus trois photos reprises par magazine (chaque essai repose le magazine entier)", "2026-12-02"),
+  VERTICALE_RAPPORT: r(1.6, "CG-36", "réglage de départ, à faire valider par Mathias : un cadre une fois et six dixièmes plus haut que large est une grande verticale (MQ-N06)", "2026-12-02"),
+  RESIDUELLE_RAPPORT: r(1.8, "CG-36", "réglage de départ, à faire valider par Mathias : sous une grande verticale, un cadre couché de rapport 1,8 ou plus (MQ-N06)", "2026-12-02"),
+  RESIDUELLE_PART: r(0.12, "CG-36", "réglage de départ, à faire valider par Mathias : et de moins de 12 % de la page est une bande résiduelle (paire 13 : 82 × 39 mm, 5 %) (MQ-N06)", "2026-12-02"),
+} as const satisfies Table;
+export const REGLAGES_GEOMETRIE = valeurs(REGLES_GEOMETRIE);
+
+/**
+ * 03/12 : « MAGAZINE DE A À Z » (CG-42 à CG-59), lus seulement sous leur réglage de `ReglagesV2` (`couvertures`, `titresVrais`,
+ * `budgetCouleur`, `typoProfil`), allumés NULLE PART (seul `scripts/magazine-a-z.ts` les joue). TOUS des réglages de départ, à faire
+ * valider par Mathias : lus sur l'aperçu qu'il a fait à la main et sur les fiches du coloriste et du typographe, jamais sur un projet.
+ */
+export const REGLES_MAGAZINE_AZ = {
+  /* lot 1 : les couvertures */
+  COUV_CONTRASTE_TITRE: r(3, "CG-45", "réglage de départ, à faire valider par Mathias : le mot-titre de couverture se lit à 3:1 au moins sur ce qu'il recouvre (le seuil des grands textes) ; sinon la teinte de la photo cède au blanc", "2026-12-03"),
+  COUV_TITRE_L_SOMBRE: r(32, "CG-46", "réglage de départ, à faire valider par Mathias : la teinte de la photo, posée en titre sur un fond clair (papier ou ciel), est ramenée à cette clarté (L*) en gardant sa teinte et sa saturation", "2026-12-03"),
+  COUV_TEINTE_C_MIN: r(12, "CG-46", "réglage de départ, à faire valider par Mathias : une couleur de la palette ne compte comme TEINTE qu'à partir de cette saturation (C*) ; en dessous, c'est un gris", "2026-12-03"),
+  COUV_FILET_FIN_L: r(84, "CG-46", "réglage de départ, à faire valider par Mathias : le filet fin d'une grille de dos prend la teinte claire de la photo, ramenée à cette clarté (L*)", "2026-12-03"),
+  COUV_CHALEUR_CALME_MAX: r(3.5, "CG-45", "réglage de départ, à faire valider par Mathias : une bande de la carte de chaleur (0 à 9) est calme sous cette moyenne ; le titre va dans la plus calme des deux (haut, pied), jamais là où la lecture compte une personne", "2026-12-03"),
+  COUV_GRILLE_SOEURS_POIDS: r(0.08, "CG-47", "réglage de départ, à faire valider par Mathias : au choix des photos d'une grille de dos, chaque photo du même motif le même jour (qui sortirait du corps avec elle) coûte autant de note", "2026-12-03"),
+  /* lot 3 : le budget de couleur */
+  BLANC_NIVEAU_1: r(0.9, "CG-53", "réglage de départ du coloriste (CB-N01), à faire valider par Mathias : part de pages blanches visée au niveau graphique 1", "2026-12-03"),
+  BLANC_NIVEAU_2: r(0.8, "CG-53", "réglage de départ du coloriste (CB-N01), à faire valider par Mathias : part de pages blanches visée au niveau graphique 2", "2026-12-03"),
+  BLANC_NIVEAU_3: r(0.7, "CG-53", "réglage de départ du coloriste (CB-N01), à faire valider par Mathias : part de pages blanches visée au niveau graphique 3", "2026-12-03"),
+  SIMPLES_APRES_FORTE: r(2, "CG-55", "réglage de départ du coloriste (CB-N03), à faire valider par Mathias : après une double forte, autant de doubles simples et blanches (une seule au niveau 3)", "2026-12-03"),
+  RESPIRATION_PHOTOS_MAX: r(2, "CG-54", "réglage de départ, à faire valider par Mathias : une respiration porte au plus deux photos, et vient après une double chargée", "2026-12-03"),
+  CHARGEE_PHOTOS_MIN: r(4, "CG-54", "réglage de départ, à faire valider par Mathias : une double est chargée à partir de quatre photos", "2026-12-03"),
+  PAGE_VIDE_OCCUPEE_MAX: r(0.4, "CG-57", "réglage de départ du coloriste (CB-N06), à faire valider par Mathias : une page occupée à moins de 40 % est presque vide", "2026-12-03"),
+  FOND_CLAIR_L_MAX: r(96, "CG-56", "réglage de départ, à faire valider par Mathias : un clair d'accord plus lumineux que cette clarté (L*) ne se distingue pas du papier ; il n'est pas pris pour fond (constat du 03/12 : un fond #ffffff rendait une page vide)", "2026-12-03"),
+  BONUS_BLEU_BEIGE: r(0.15, "CG-56", "réglage de départ, à faire valider par Mathias (son goût dit : le bleu avec le beige) : un accord au clair beige et au profond bleu gagne autant de note au choix du fond", "2026-12-03"),
+  /* v3 (03/12 soir), lot A : les couvertures d'après le jugement de Mathias sur la v2 (réglage `couverturesV3`) */
+  COUV_RAPPORT_TITRE_ANNEE: r(2.7, "CG-61", "réglage de départ, MESURÉ sur deux couvertures de Mathias (plat-7c11c43a, plat-976e136d) : capitales du titre 60 px, chiffres de l'année 22 à 23 px, même police ; à faire valider par Mathias (sa troisième, titre blanc sur un ciel chargé, est à 1,2)", "2026-12-03"),
+  COUV_ENCRE_L: r(24, "CG-62", "réglage de départ, MESURÉ (pipette) sur ses titres bruns : #5b2d20, L* 24,3 ; la teinte de la photo, posée en titre sur un fond clair, est ramenée à cette clarté (une encre profonde, chocolat), sa teinte gardée ; à faire valider par Mathias", "2026-12-03"),
+  COUV_ENCRE_C_MAX: r(26, "CG-62", "réglage de départ, MESURÉ sur le même brun (C* 26,5) : la saturation de l'encre est plafonnée là (la v2 gardait celle de la photo, 44 à 48 : un brun orangé, un vert vif) ; à faire valider par Mathias", "2026-12-03"),
+  COUV_ECLAIRE_BAS_MIN: r(0.38, "CG-63", "réglage de départ, lu sur Madère (luminance moyenne des 60 % du bas, 0 à 1 : la montagne au soleil 0,45, les deux couchers à contre-jour 0,31 et 0,32) : un paysage dont le bas est au moins aussi clair est ÉCLAIRÉ par sa lumière et prend la pleine page ; en dessous, un contre-jour, qui va en tirage encadré sur le papier ; à faire valider par Mathias", "2026-12-03"),
+  /* v3, lot B : des doubles variées et rythmées (réglage `rythme`) */
+  COUV_CONTRE_JOUR_ECART: r(0.02, "CG-63", "réglage de départ : une photo est à contre-jour quand le haut (30 %) est plus clair que le bas (60 %) d'au moins autant ; une photo uniformément sombre n'est pas un contre-jour ; à faire valider par Mathias", "2026-12-03"),
+  FENETRE_VARIETE: r(4, "CG-64", "réglage de départ (demande de Mathias du 03/12 : « souvent la même chose ») : jamais la même famille de découpe deux fois dans une fenêtre de quatre doubles (l'ouverture, refrain voulu, n'y compte pas) ; à faire valider par Mathias", "2026-12-03"),
+  VARIETE_COUT_MAX: r(3, "CG-64", "réglage de départ : une famille qui se répète cède à une autre forme pour les MÊMES photos si celle-ci ne coûte pas plus que cela de plus au découpage (sinon la répétition reste, et la trace le dit) ; à faire valider par Mathias", "2026-12-03"),
+  PEN_DEUX_PHOTOS: r(2, "CG-65", "réglage de départ (DA-N04 : dense pour le banal, large pour l'exceptionnel) : une double de deux photos sans paire ni pic de chapitre coûte autant au découpage (la v2 en posait 13 sur 21 ; essayé sur Madère sans les gestes : 0,6 et 1,5 ne changent rien, 3 en laisse 9, 5 en laisse 8, 8 en laisse 5 mais refait des répétitions ; avec les gestes forts, 2, 3 et 5 donnent le même étalement, 2 garde le plus de types distincts et aucun blanc mort) ; à faire valider par Mathias", "2026-12-03"),
+  BONUS_PIC_SEUL: r(2.5, "CG-66", "réglage de départ (DA-N03, DA-N04) : le pic d'un chapitre (sa photo la mieux notée qui tient une pleine page ou la double) posé SEUL sur sa double gagne autant au découpage, le prix de la photo seule du banc (2,5) : la photo héros, en grand, la page d'en face en respiration ; à faire valider par Mathias", "2026-12-03"),
+  PEN_AVANT_PIC: r(1, "CG-66", "réglage de départ (DA-N03) : la double juste avant le pic d'un chapitre qui porte plus de deux photos coûte autant (elle doit être calme) ; à faire valider par Mathias", "2026-12-03"),
+  /* v3, lot C : les gestes forts (réglage `gestesForts`) */
+  GESTES_PAR_CHAPITRE: r(1, "CG-67", "réglage de départ (DA-N07 au niveau 3, demande de Mathias : « pas de prise de risque ») : au plus un geste fort par chapitre, aux temps forts seulement ; à faire valider par Mathias", "2026-12-03"),
+  OUV_PLI_RAPPORT_MIN: r(1.3, "CG-68", "réglage de départ : une photo d'ouverture traverse la double (OUV-N01) quand elle est couchée (rapport 1,3 au moins : un 4:3 en paysage) et tient la double à 150 dpi ; à faire valider par Mathias", "2026-12-03"),
+  OUV_PLI_DPI_MIN: r(150, "CG-68", "réglage de départ : la photo qui traverse la double doit la tenir à 150 dpi au moins (le seuil de la « belle » en double, `dpiDouble150`) ; à faire valider par Mathias", "2026-12-03"),
+  INCRUSTATION_SUITE_MIN: r(2, "CG-69", "réglage de départ : une ouverture ne prend deux photos de plus à son chapitre que s'il lui en reste au moins autant pour ses doubles ; à faire valider par Mathias", "2026-12-03"),
+  INCRUSTATION_CHALEUR_MAX: r(1.5, "CG-69", "réglage de départ (OUV-N02) : la petite photo encadrée de blanc ne chevauche que le haut d'une pleine page dont la bande du haut est calme (moyenne de la carte de chaleur au plus) ; à faire valider par Mathias", "2026-12-03"),
+  /* lot 4 : la typo */
+  CORPS_INFO_MIN: r(9, "CG-59", "réglage de départ du typographe (TY-N01), à faire valider par Mathias : aucun texte imprimé sous 9 pt", "2026-12-03"),
+} as const satisfies Table;
+export const REGLAGES_MAGAZINE_AZ = valeurs(REGLES_MAGAZINE_AZ);
+
+/** DA-21 (01/12) : le gabarit d'une horizontale en dernière page : la grille de secours « Grille 1 · bandeau » (175 × 128,5 mm, rapport
+ *  1,36 : une photo 4:3 n'y perd que 2 % de sa hauteur), du blanc autour. Un gabarit qui EXISTE (`grilles.ts`), aucun dessiné neuf. */
+export const GABARIT_DERNIERE_BANDEAU = "G-P1-b";
 
 /**
  * Les PARAMÈTRES PAR PROFIL (`PARAMETRES.csv` de la définition v2, portés en DONNÉES) : la densité moyenne visée, le plafond de densité

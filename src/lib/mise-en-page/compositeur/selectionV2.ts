@@ -44,15 +44,20 @@ const pxPour = (mm: number, dpi: number): number => (mm / 25.4) * dpi;
 export type ResultatSelectionV2 = { cand: Ph[]; groupe: number; ordreDeSortie: (l: readonly Ph[]) => Ph[] };
 
 /** La taille du groupe (M-04, Q1) : la fiche, sinon le plus grand nombre EXACT de personnes compté sur au moins trois photos. */
-export function groupeDuLot(P: Iterable<Ph>, fiche: number | undefined): number {
+export function groupeDuLot(P: Iterable<Ph>, fiche: number | undefined, groupeProfil?: number): number {
   if (fiche && fiche >= 1) return fiche;
+  /* DA-11 (H-01) : quand le réglage `passants` est actif, le profil dit la taille du groupe (un couple : deux) */
+  if (groupeProfil && groupeProfil >= 1) return groupeProfil;
   const l = [...P];
   let G = 0;
   for (let k = 2; k <= 7; k++) if (l.filter((x) => x.nbPers >= k).length >= 3) G = k;
   return G;
 }
 
-export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined, journal: Decision[]): ResultatSelectionV2 {
+/** 01/12 : ce que la revue du DA ajoute à la sélection, chacun derrière son réglage (absent = la sélection d'avant). */
+export type OptionsRevue = { groupeProfil?: number; plancherNote?: boolean; activites?: boolean };
+
+export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined, journal: Decision[], revue: OptionsRevue = {}): ResultatSelectionV2 {
   const tous = [...P.values()];
   for (const x of tous) { [x.s, x.regles] = score(x); x.reserve = null; x.ancre = null; }
 
@@ -73,7 +78,9 @@ export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined,
   const vivantes = tous.filter((x) => !x.ecart);
 
   /* 2. les cinq notes, crans pris dans le lot (N-40) */
-  const groupe = groupeDuLot(vivantes, groupeFiche);
+  const groupe = groupeDuLot(vivantes, groupeFiche, revue.groupeProfil);
+  const passants = vivantes.filter((x) => x.v2?.passants);
+  if (passants.length) journal.push({ quoi: "personnes", ou: "lot", detail: `${passants.length} photo(s) en plan large sans visage mesuré : les personnes lues sont des passants, elles ne comptent pas (${passants.map((x) => x.nom).join(", ")})`, regles: ["DA-11"] });
   noterCinq(vivantes, groupe);
 
   /* 3. la réserve des faibles : jamais sur un seul signal (V2-NOT-03) ; les marques de l'atelier priment (M-13, D12) */
@@ -81,6 +88,8 @@ export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined,
     const v = x.v2!, n = v.notes!;
     if (v.sortie) { x.reserve = ["sortie par l'atelier", "D12"]; continue; }
     if (x.gardee || v.coeur) continue;
+    /* DA-12 (H-02, réglage `plancherNote`) : sous le plancher, jamais une page à elle, même seule trace de son moment : en réserve */
+    if (revue.plancherNote && x.s < R.PLANCHER_PAGE_SEULE) { x.reserve = [`note ${x.s.toFixed(2)} sous le plancher ${R.PLANCHER_PAGE_SEULE.toFixed(2)} : jamais une page à elle`, "DA-12"]; continue; }
     if (v.floue) { x.reserve = ["floue, mais on y voit un sujet : à ton œil", "N-41, S-003"]; continue; }
     const rienDeBon = !auMoins(n.histoire, "bonne") && !auMoins(n.gens, "bonne") && !auMoins(n.unicite, "bonne");
     if (n.technique.cran === "faible" && rienDeBon) { x.reserve = ["faible : technique faible et rien d'autre de fort", "N-40, M-09"]; continue; }
@@ -154,8 +163,10 @@ export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined,
   /* V2-NOT-05 : le dixième le plus fort du lot en note « image » ne sort jamais pour la taille */
   const images = cand.map((x) => x.v2!.notes!.image.valeur).sort((a, b) => b - a);
   const seuilTop = images.length ? images[Math.max(0, Math.ceil(images.length * R.PART_TOP_IMAGE) - 1)] : Infinity;
+  /* CG-41 (03/12, réglage `dossierClient`) : une photo qui montre une activité écrite par le client sort après les autres (avant les gens, M-08) */
+  const act = (x: Ph): number => (revue.activites && x.v2!.activite ? 1 : 0);
   const ordreDeSortie = (l: readonly Ph[]): Ph[] => l.filter((x) => !x.gardee && !x.v2!.coeur && !x.v2!.seuleTrace && x.v2!.notes!.image.valeur < seuilTop)
-    .sort((a, b) => Number(a.nbPers > 0) - Number(b.nbPers > 0) || Number(a.v2!.notes!.image.cran === "forte") - Number(b.v2!.notes!.image.cran === "forte") || a.v2!.notes!.unicite.valeur - b.v2!.notes!.unicite.valeur || a.v2!.notes!.histoire.valeur - b.v2!.notes!.histoire.valeur || a.v2!.notes!.image.valeur - b.v2!.notes!.image.valeur || a.ordre - b.ordre);
+    .sort((a, b) => Number(a.nbPers > 0) - Number(b.nbPers > 0) || act(a) - act(b) || Number(a.v2!.notes!.image.cran === "forte") - Number(b.v2!.notes!.image.cran === "forte") || a.v2!.notes!.unicite.valeur - b.v2!.notes!.unicite.valeur || a.v2!.notes!.histoire.valeur - b.v2!.notes!.histoire.valeur || a.v2!.notes!.image.valeur - b.v2!.notes!.image.valeur || a.ordre - b.ordre);
   return { cand, groupe, ordreDeSortie };
 }
 

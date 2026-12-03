@@ -23,7 +23,9 @@ import { COLLAGE_DOS, MARGES, PAGE_H, PAGE_L, PT_PAR_MM, origineFace, rectDos, t
 import { cadrer, type Recadrage } from "./recadrage";
 import type { Affectation, PhotoRef, TexteCadre } from "./magazine";
 import type { Aplat, Cadre, RoleCadre, Teinte } from "./types";
-import { largeurEmPolice, texteSousStyle, texteStyle, type StyleMagazine } from "./style";
+import type { CouleurLibre } from "./couleursLibres";
+import { largeurEmPolice, texteSousStyle, texteStyle, texteTypo, type StyleMagazine } from "./style";
+import { contenuForme, texteStyleDuTexte } from "./formeTexte";
 
 /* ─────────────────────────── Les données ─────────────────────────── */
 
@@ -199,8 +201,124 @@ export const GABARITS_COUVERTURE: readonly GabaritCouverture[] = [
   },
 ];
 
-const PAR_ID = new Map(GABARITS_COUVERTURE.map((g) => [g.id, g]));
-export const gabaritCouverture = (id: string): GabaritCouverture | null => PAR_ID.get(id) ?? null;
+/**
+ * 03/12 (CG-44, lot 1 de « magazine de A à Z ») : les formes vues sur l'aperçu que Mathias a fait à la main : un côté à FOND PERDU (une photo
+ * pleine), l'autre sur le PAPIER (crème : le papier de l'accord, jamais un aplat), avec soit un tirage encadré d'un filet épais, soit une
+ * grille de quatre photos au filet fin ; le mot-titre en capitales et l'année dessous, sur une ligne à part (la légende : l'autre police).
+ * Deux places du titre sur une photo pleine (dans le ciel, au pied), choisies par la zone calme (CG-45). Rangées HORS de
+ * `GABARITS_COUVERTURE` : la liste d'avant (son ordre, ses essais de C22, l'écran) ne bouge pas ; elles se lisent par `gabaritCouverture`.
+ * `filetTeinte` : le filet de leurs tirages encadrés peut prendre une couleur, portée par l'id (`CV-12~8a4b2f`, `gabaritCouverture`).
+ * Les mesures sont relevées sur l'aperçu (proportions de ses trois couvertures), à faire valider par Mathias.
+ */
+const TIRAGE_4E: Rect = { x: 22, y: 38, l: 154, h: 216 };
+const TITRE_HAUT: Rect = { x: 25, y: 34, l: 160, h: 28 };
+const ANNEE_HAUT: Rect = { x: 25, y: 63, l: 160, h: 10 };
+const TITRE_PIED: Rect = { x: 25, y: 238, l: 160, h: 28 };
+const ANNEE_PIED: Rect = { x: 25, y: 267, l: 160, h: 10 };
+/** La grille de quatre du dos : deux rangs, une verticale et une large, puis une large et une verticale (aperçu de Mathias). */
+const GRILLE_4E: Rect[] = [{ x: 21, y: 61, l: 62, h: 84 }, { x: 90, y: 61, l: 99, h: 84 }, { x: 21, y: 152, l: 111, h: 83 }, { x: 138, y: 152, l: 51, h: 83 }];
+const FILET_EPAIS = 2.2, FILET_FIN = 0.9;
+export type GabaritCouvertureTeinte = GabaritCouverture & { filetTeinte?: true };
+export const GABARITS_COUVERTURE_APERCU: readonly GabaritCouvertureTeinte[] = [
+  {
+    id: "CV-12", nom: "Pleine devant, tirage au dos (titre dans le ciel)", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [photo("quatrieme", TIRAGE_4E, FILET_EPAIS), photo("premiere", PLEINE_1RE), motTitre("premiere", TITRE_HAUT, true), ligne("premiere", ANNEE_HAUT, 14, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-13", nom: "Pleine devant, tirage au dos (titre au pied)", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [photo("quatrieme", TIRAGE_4E, FILET_EPAIS), photo("premiere", PLEINE_1RE), motTitre("premiere", TITRE_PIED, true), ligne("premiere", ANNEE_PIED, 14, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-14", nom: "Pleine au dos, tirage devant sous le titre", idees: ["COUV-N01", "COUV-N02"], filetTeinte: true,
+    cadres: [photo("quatrieme", PLEINE_4E), motTitre("premiere", { x: 25, y: 16, l: 160, h: 26 }, false), ligne("premiere", { x: 25, y: 43, l: 160, h: 10 }, 14, false), photo("premiere", { x: 12, y: 59, l: 186, h: 226 }, FILET_EPAIS)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-15", nom: "Pleine devant, grille de quatre au dos (titre dans le ciel)", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [...GRILLE_4E.map((r) => photo("quatrieme", r, FILET_FIN)), photo("premiere", PLEINE_1RE), motTitre("premiere", TITRE_HAUT, true), ligne("premiere", ANNEE_HAUT, 14, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-16", nom: "Pleine devant, grille de quatre au dos (titre au pied)", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [...GRILLE_4E.map((r) => photo("quatrieme", r, FILET_FIN)), photo("premiere", PLEINE_1RE), motTitre("premiere", TITRE_PIED, true), ligne("premiere", ANNEE_PIED, 14, true)],
+    decor: [], dos: "blanc",
+  },
+];
+
+/**
+ * 03/12 v3 (CG-60, CG-61, réglage `couverturesV3`) : les mêmes cinq formes, le titre MESURÉ sur les couvertures de Mathias (pipette sur
+ * `plat-7c11c43a` et `plat-976e136d`, 1 px = 0,21 mm) : le mot-titre est centré sur la page de devant et fait 48 % de sa largeur (101 mm
+ * d'encre : un cadre de 106 mm, 96 % rempli), hauteur de capitale 12,6 mm ; l'année dessous, centrée, 6,3 mm plus bas, au corps du titre
+ * divisé par `COUV_RAPPORT_TITRE_ANNEE`. Le tirage sur crème du devant (CV-19) prend la place du sien (8 mm du bord, 44 mm du haut,
+ * 194 × 247 mm ; ici 48 mm et 243 mm, voir CAP_PAPIER). Écart assumé avec `defautsGabarit` : le mot-titre fait 48 % de la page (mesuré)
+ * et non 60 % ; c'est sa seule faute, le harnais la tient. Rangées hors du catalogue proposé comme CV-12 à CV-16, même ordre de cadres (une couverture passe de l'une à l'autre
+ * sans toucher ses affectations). Réglages de départ, à faire valider par Mathias.
+ */
+const TITRE_V3_L = 106;
+const titreV3 = (capHaut: number): Rect => ({ x: (PAGE_L - TITRE_V3_L) / 2, y: capHaut - 4, l: TITRE_V3_L, h: 24 });
+const anneeV3 = (capHaut: number): Rect => ({ x: (PAGE_L - TITRE_V3_L) / 2, y: capHaut + 16.5, l: TITRE_V3_L, h: 10 });
+/* CV-19 : chez Mathias la capitale est à 13,4 mm du haut, son cadre sortirait de la zone sûre (15 mm, le massicot) : descendue à 19 mm,
+   le tirage suit de 4 mm (même bas) */
+const CAP_CIEL = 32, CAP_PIED = 244, CAP_PAPIER = 19;
+const TIRAGE_4E_V3: Rect = { x: 23, y: 37, l: 161, h: 223 };
+export const GABARITS_COUVERTURE_V3: readonly GabaritCouvertureTeinte[] = [
+  {
+    id: "CV-17", nom: "Pleine devant, tirage au dos, titre centré dans le ciel (v3)", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [photo("quatrieme", TIRAGE_4E_V3, FILET_EPAIS), photo("premiere", PLEINE_1RE), motTitre("premiere", titreV3(CAP_CIEL), true), ligne("premiere", anneeV3(CAP_CIEL), 19, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-18", nom: "Pleine devant, tirage au dos, titre centré au pied (v3)", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [photo("quatrieme", TIRAGE_4E_V3, FILET_EPAIS), photo("premiere", PLEINE_1RE), motTitre("premiere", titreV3(CAP_PIED), true), ligne("premiere", anneeV3(CAP_PIED), 19, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-19", nom: "Pleine au dos, tirage devant sous le titre centré (v3)", idees: ["COUV-N01", "COUV-N02"], filetTeinte: true,
+    cadres: [photo("quatrieme", PLEINE_4E), motTitre("premiere", titreV3(CAP_PAPIER), false), ligne("premiere", anneeV3(CAP_PAPIER), 19, false), photo("premiere", { x: 8, y: 48, l: 194, h: 243 }, FILET_EPAIS)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-20", nom: "Pleine devant, grille de quatre au dos, titre centré dans le ciel (v3)", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [...GRILLE_4E.map((r) => photo("quatrieme", r, FILET_FIN)), photo("premiere", PLEINE_1RE), motTitre("premiere", titreV3(CAP_CIEL), true), ligne("premiere", anneeV3(CAP_CIEL), 19, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-21", nom: "Pleine devant, grille de quatre au dos, titre centré au pied (v3)", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [...GRILLE_4E.map((r) => photo("quatrieme", r, FILET_FIN)), photo("premiere", PLEINE_1RE), motTitre("premiere", titreV3(CAP_PIED), true), ligne("premiere", anneeV3(CAP_PIED), 19, true)],
+    decor: [], dos: "blanc",
+  },
+];
+/** CG-61 : le gabarit v3 qui remplace un gabarit d'aperçu (CV-12 → CV-17 … CV-16 → CV-21), la teinte du filet gardée ; null sinon. */
+export function gabaritCouvertureV3(id: string): string | null {
+  const m = /^CV-1([2-6])(~[0-9a-f]{6})?$/.exec(id);
+  return m ? `CV-${Number(m[1]) + 15}${m[2] ?? ""}` : null;
+}
+
+const PAR_ID = new Map<string, GabaritCouvertureTeinte>([...GABARITS_COUVERTURE, ...GABARITS_COUVERTURE_APERCU, ...GABARITS_COUVERTURE_V3].map((g) => [g.id, g]));
+/** CG-46 : l'id d'un gabarit à filet teinté porte la couleur du filet (`CV-12~8a4b2f`, six chiffres hexadécimaux minuscules). */
+const ID_TEINTE = /^(CV-\d+)~([0-9a-f]{6})$/;
+const TEINTES = new Map<string, GabaritCouverture>();
+export const gabaritCouverture = (id: string): GabaritCouverture | null => {
+  const g = PAR_ID.get(id);
+  if (g) return g;
+  const m = ID_TEINTE.exec(id);
+  const base = m ? PAR_ID.get(m[1]) : undefined;
+  if (!m || !base?.filetTeinte) return null;
+  const deja = TEINTES.get(id);
+  if (deja) return deja;
+  const hex = `#${m[2]}` as CouleurLibre;
+  const t: GabaritCouverture = { ...base, id, cadres: base.cadres.map((c): CadreCouverture => (c.role === "photo" && c.bord ? { ...c, couleurBord: hex } : c)) };
+  TEINTES.set(id, t);
+  return t;
+};
+/** CG-46 : l'id du gabarit `id` dont les filets prennent la couleur `hex` (#rrggbb) ; le même id si le gabarit n'a pas de filet teinté. */
+export function gabaritAvecFilet(id: string, hex: string): string {
+  const base = PAR_ID.get(id.replace(/~[0-9a-f]{6}$/, ""));
+  const h = hex.toLowerCase();
+  return base?.filetTeinte && /^#[0-9a-f]{6}$/.test(h) ? `${base.id}~${h.slice(1)}` : id;
+}
 /** Le gabarit d'une couverture neuve : la plus sûre (C-02, une photo à sujet, un titre, une ligne). */
 export const GABARIT_COUVERTURE_DEFAUT = "CV-01";
 
@@ -272,6 +390,22 @@ export function mesureMotTitre(style: StyleMagazine | null | undefined): MesureT
   };
 }
 
+/**
+ * 03/12 v3 (CG-60) : la chasse d'un mot-titre qui porte SA police (une facette du catalogue, `TexteCadre.police`) : mesurée sur cette
+ * police, avec l'approche et les capitales que le texte imprimera (`texteStyleDuTexte`, le chemin même du PDF). Sans police ni forme :
+ * undefined, la mesure du style (ou d'Arial Bold) d'avant.
+ */
+export function mesureDuTexte(style: StyleMagazine | null | undefined, t: Pick<TexteCadre, "forme" | "police">): MesureTitre | undefined {
+  if (!t.police && !t.forme) return undefined;
+  const ts = texteStyleDuTexte(style ?? null, "titre", 16, undefined, t, { l: 1, h: 1 }, "", false);
+  if (!ts) return undefined;
+  return (ligne) => {
+    const vu = contenuForme(style ? texteTypo(ligne) : ligne, t.forme ?? null, ts.capitales);
+    const em = largeurEmPolice(ts.police.id, ts.graisse, vu);
+    return (em ?? largeurEm(ligne)) + [...vu].length * ts.approche;
+  };
+}
+
 /** L'interligne qu'Affinity relit (auto 120 %, D28) et la hauteur qu'une ligne occupe dans son cadre, en corps. */
 export const INTERLIGNE_COUVERTURE = 1.2;
 const HAUTEUR_LIGNE = 1.25;
@@ -320,7 +454,7 @@ export function textesDeCouverture(c: Couverture, lieu: string | null, style?: S
     const parDefaut = cadre?.motTitre && i === premierMotTitre && lieu ? lieu.toLocaleUpperCase("fr-FR") : null;
     if (!cadre) return { ...t, saisi, parDefaut };
     const vu = saisi ? t.contenu : parDefaut ?? t.contenu;
-    return { ...t, taille: cadre.motTitre ? tailleMotTitre(contenuImprime(vu, cadre), cadre, mesure) : t.taille, saisi, parDefaut };
+    return { ...t, taille: cadre.motTitre ? tailleMotTitre(contenuImprime(vu, cadre), cadre, mesureDuTexte(style, t) ?? mesure) : t.taille, saisi, parDefaut };
   });
 }
 
@@ -341,7 +475,7 @@ export function partDuMotTitre(c: Couverture, lieu: string | null, style?: Style
   const t = textes[i];
   const vu = t.saisi ? t.contenu : t.parDefaut;
   if (!vu) return null;
-  return largeurImprimee(contenuImprime(vu, cadres[i]), t.taille, mesureMotTitre(style)) / PAGE_L;
+  return largeurImprimee(contenuImprime(vu, cadres[i]), t.taille, mesureDuTexte(style, t) ?? mesureMotTitre(style)) / PAGE_L;
 }
 
 /* ─────────────────────────── La géométrie résolue ─────────────────────────── */

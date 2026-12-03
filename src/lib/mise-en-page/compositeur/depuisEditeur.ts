@@ -8,10 +8,12 @@ import type { Catalogue } from "../editeur/types";
 import type { Lecture } from "../editeur/mesures";
 import type { LectureIAReliee } from "../editeur/lectureIA";
 import { nomComparable } from "../editeur/premierJet";
+import { lieuDuVoyage } from "./fiche";
 import { decoupage } from "../editeur/moments";
 import type { Boite } from "../editeur/saillance";
 import { REGLAGES_EDITEUR, type CorrectionsAtelier, type EntreeCompo, type Fiche, type LieuxChapitres, type Luminance, type PhotoCompo, type ReglagesV2, type Voyage } from "./types";
 import type { StyleMagazine } from "../style";
+import { ficheAvecDossier, type DossierClient } from "./dossierClient";
 
 /** La bande la plus calme pour un titre, lue sur la carte de chaleur 16 × 16 (le banc y ajoutait la texture des pixels, que l'éditeur ne
  *  garde pas : APPROXIMATION, une bande est calme si sa chaleur moyenne reste sous 2 sur 9, sans chevaucher la zone importante). */
@@ -59,6 +61,9 @@ export type DonneesEditeur = {
   reglages?: ReglagesV2;
   /** D12 / M-27 : les corrections de l'atelier faites dans l'Analyse (tags, marques, réponses), gardées à part ; elles priment. */
   corrections?: CorrectionsAtelier | null;
+  /** 03/12 (CG-37) : ce que le client a écrit dans /composer (`Projet.dossier` : occasion, histoire, titre). Lu seulement sous le réglage
+   *  `dossierClient` : la fiche en est remplie, ce que l'atelier y a saisi primant. Absent ou réglage éteint : la fiche telle quelle. */
+  dossier?: DossierClient | null;
 };
 
 export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
@@ -83,7 +88,8 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
   if (src?.voyage) {
     const v = src.voyage;
     voyage = {
-      pays: v.ou.pays.trim() || null, type: v.type_voyage, qui: v.qui.type, profil: v.profil,
+      /* le lieu du voyage : une seule région lue → la région (« Madère »), sinon le pays */
+      pays: lieuDuVoyage({ regions: v.ou.regions, pays: v.ou.pays }), type: v.type_voyage, qui: v.qui.type, profil: v.profil,
       chapitres: v.chapitres.map((c, i) => ({ numero: i + 1, titre: c.titre, photos: c.photos.map(idDe).filter((x): x is string => !!x) })),
     };
   }
@@ -134,15 +140,22 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
           ...(ia.point_accroche !== undefined ? { pointAccroche: ia.point_accroche } : {}),
           ...(ia.regard_vers !== undefined ? { regardVers: ia.regard_vers === "sans_visage" ? null : ia.regard_vers } : {}),
           ...(ia.couverture_classee ? { rangCouverture: ia.couverture_classee.rang } : {}),
+          /* v6 (01/12, DA-19) : le motif ; absent reste absent */
+          ...(ia.motif ? { motif: ia.motif } : {}),
+          /* 03/12 (C25) : trois tags que le compositeur ne lisait pas, lus seulement sous `accords` ; absents restent absents */
+          ...(typeof ia.texte === "boolean" ? { texteLisible: ia.texte } : {}),
+          ...(ia.candidate && ia.candidate !== "aucune" ? { candidate: ia.candidate } : {}),
+          ...(ia.visages ? { selfie: ia.visages.selfie } : {}),
         } : null,
         empreinte: m?.dhash ?? null, chaleur: m?.chaleur ?? null,
         ...(ia?.regard?.recadrage ? { recadrageConseil: ia.regard.recadrage } : {}),
         chapitre: chapDe.get(p.id) ?? null,
+        ...(p.ville?.trim() ? { ville: p.ville.trim() } : {}),
         ...(gardees.has(p.id) && !d.ecarteesAtelier.has(p.id) ? { gardee: true as const } : {}),
       };
     });
   return {
-    photos, voyage, lieux, fiche: d.fiche, titre: d.titre, piles: d.lecture.piles.length, quand: d.quand,
+    photos, voyage, lieux, fiche: d.version !== 1 && (d.reglages ?? REGLAGES_EDITEUR).dossierClient ? ficheAvecDossier(d.fiche, d.dossier) : d.fiche, titre: d.titre, piles: d.lecture.piles.length, quand: d.quand,
     ...(d.luminances ? { luminances: d.luminances } : {}), ...(d.couverture !== undefined ? { couverture: d.couverture } : {}), ...(d.style !== undefined ? { style: d.style } : {}),
     ...(d.modeleCouverture ? { modeleCouverture: d.modeleCouverture } : {}),
     ...(d.marques ? { marques: d.marques } : {}),

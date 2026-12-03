@@ -67,6 +67,12 @@ export type Ui = {
   premierJet: BandeauPremierJet | null;
   /** Lot F : ce que la dernière lecture IA chargée a donné (photos reliées, introuvables) ou sa phrase de refus. Écran seulement. */
   lectureIA: BandeauPremierJet | null;
+  /** 01/12 : le volet « Pourquoi » (la trace de la composition, sous la planche) ouvert. Gardé sur ce Mac. */
+  pourquoi: boolean;
+  /** 01/12 : le panneau « Gabarits » (la bibliothèque et les réglages du gabarit posé) ouvert. Gardé sur ce Mac. */
+  gabarits: boolean;
+  /** 01/12 : le texte SÉLECTIONNÉ dans la scène (sa barre de réglages le suit, même quand la saisie est fermée). Écran seulement. */
+  texteSel: RefCadre | null;
 };
 
 /** Lot E : le bandeau du premier jet. */
@@ -77,7 +83,7 @@ export type BandeauPremierJet =
 export const UI_NEUVE: Ui = {
   menu: null, rangee: null, apercuGab: null, loupe: null, flash: null, survolSel: null, dir: null, defilerVers: null, ressortId: null, exportOuvert: false, style: false,
   grand: false, vue: "grille", focus: null, zone: "planche", comparer: [], cmpIci: 0, loupeTri: false, lecture: false, tailleGrand: 200, bulle: null, doubles: false, doublesFlash: false, confronter: null, vueBarre: "toutes", vueTour: "ecarter",
-  retouche: null, position: null, aimant: true, guides: [], grille: false, trame: TRAME_DEFAUT, premierJet: null, lectureIA: null,
+  retouche: null, position: null, aimant: true, guides: [], grille: false, trame: TRAME_DEFAUT, premierJet: null, lectureIA: null, pourquoi: false, gabarits: false, texteSel: null,
 };
 
 /** L'aimant et la grille se rappellent d'une séance à l'autre, sur ce Mac seulement. Jamais d'exception. */
@@ -92,7 +98,7 @@ const lireTrame = (v: string | null): ChoixGrille => {
 };
 export function uiDeDepart(): Ui {
   try {
-    return { ...UI_NEUVE, aimant: window.localStorage.getItem(CLE_AIMANT) !== "0", grille: window.localStorage.getItem(CLE_GRILLE) === "1", trame: lireTrame(window.localStorage.getItem(CLE_TRAME)) };
+    return { ...UI_NEUVE, aimant: window.localStorage.getItem(CLE_AIMANT) !== "0", grille: window.localStorage.getItem(CLE_GRILLE) === "1", trame: lireTrame(window.localStorage.getItem(CLE_TRAME)), pourquoi: window.localStorage.getItem("bj-mep-pourquoi") === "1", gabarits: window.localStorage.getItem("bj-mep-gabarits") === "1" };
   } catch { return UI_NEUVE; }
 }
 /** Allume ou éteint la grille (la touche O), sans changer laquelle, et s'en souvient ; le stockage refusé = l'état vaut pour la séance. */

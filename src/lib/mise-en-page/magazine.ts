@@ -18,18 +18,22 @@
  */
 
 import { PAGE_L, PLANCHE_L } from "./geometrie";
-import { RECADRAGE_NEUTRE, ZOOM_MAX, ZOOM_MIN, recadrageParContenu, type Recadrage } from "./recadrage";
+import { RECADRAGE_NEUTRE, ZOOM_MAX, ZOOM_MIN, avecHabillage, recadrageParContenu, type Recadrage } from "./recadrage";
 import { TEMPLATES_ANNEXE } from "./templates";
 import { EPINGLES_RETIREES, TEMPLATES_EPINGLES } from "./epingles";
-import { TEMPLATES_SIGNATURES } from "./signatures";
+import { TEMPLATES_SIGNATURES, signatureHorsProposition } from "./signatures";
 import { TEMPLATES_STYLES } from "./styles";
 import { MAX_PHOTOS_DOUBLE, MAX_PHOTOS_PAGE, grillesDouble, grillesPage, toutesLesGrilles } from "./grilles";
 import { genereParId, genereesPour } from "./genere";
 import { genereDoubleParId } from "./genereDouble";
+import { fondReleve, gabaritBibliotheque } from "./bibliotheque";
+import { SEPARATEUR_REGLAGES, decoderReglages, reglerGabarit } from "./reglagesGabarit";
 import { decorPourCote, miroirAplat, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
 import type { StyleMagazine } from "./style";
 import type { CouleurLibre, FondPlanche } from "./couleursLibres";
 import type { Couverture } from "./couverture";
+import type { Detourage } from "./detourage";
+import type { FormeDuTexte, PoliceTexte } from "./formeTexte";
 
 /* ─────────────────────────── Les données ─────────────────────────── */
 
@@ -39,10 +43,20 @@ export type PhotoRef = { id: string; nom: string; l: number; h: number; date: st
 /** L'hésitation (lot 3, 02/11) : une seconde photo DERRIÈRE celle du cadre. T les intervertit ; une fois tranchée (`tranchee`),
  *  la délaissée reste notée pour qu'on puisse revenir dessus. Seule la photo de devant (`photoId`) part à l'export. */
 export type Hesitation = { photoId: string; recadrage: Recadrage; tranchee?: true };
-export type Affectation = { photoId: string | null; recadrage: Recadrage; hesitation?: Hesitation };
+/** `doublon` (habillage, 01/12 soir, facultatif, écrit seulement à `true`) : ce placement REPREND une photo déjà posée dans la même disposition
+ *  (le fond flouté derrière, une fenêtre de plus sur la même image) ; il ne compte pas comme un usage. Règles D1 à D3 : doublons.ts. */
+/** `detourage` (01/12 nuit, facultatif, écrit seulement quand il existe) : le fond de la photo EFFACÉ, son masque posé sur la photo droite
+ *  (detourage.ts) ; il suit sa photo d'un cadre à l'autre, et part quand la photo du cadre change. Sans lui, le placement d'avant à l'octet. */
+export type Affectation = { photoId: string | null; recadrage: Recadrage; hesitation?: Hesitation; doublon?: true; detourage?: Detourage };
+/** Habillage (01/12 soir) : le CONTOUR d'un texte, en mm d'épaisseur (centré sur le dessin des lettres, comme le trait du PDF et de l'écran),
+ *  sa couleur (un rôle ou un hexa, couleursLibres.ts), et `reserve` : les lettres VIDES, seul leur contour se voit. */
+export type ContourTexte = { mm: number; couleur: CouleurLibre; reserve?: true };
 /** `couleur` (lot G, 14/11, facultative, écrite seulement quand elle existe) : la couleur CHOISIE pour ce texte, un rôle du nuancier
  *  ou un hexa (couleursLibres.ts) ; absente, c'est celle du gabarit (l'encre, ou « blanc »). Elle suit le texte d'un gabarit à l'autre. */
-export type TexteCadre = { contenu: string; taille: number; gras: boolean; couleur?: CouleurLibre };
+/** `forme` et `police` (02/12, formeTexte.ts, facultatives, écrites seulement quand elles existent) : la DÉFORMATION et la disposition du texte
+ *  dans son cadre (échelles, approche, interligne, biais, casse, lettres empilées, alignement, calage), et une police DU CATALOGUE pour ce
+ *  texte seul. Elles suivent le texte d'un gabarit à l'autre, comme sa couleur et son contour. */
+export type TexteCadre = { contenu: string; taille: number; gras: boolean; couleur?: CouleurLibre; contour?: ContourTexte; forme?: FormeDuTexte; police?: PoliceTexte };
 
 export type Disposition = {
   templateId: string;
@@ -155,7 +169,29 @@ export const gabaritsEnregistres = (): readonly Template[] => enregistres;
 /** Tout le catalogue : enregistrés, annexe puis grilles. */
 export const tousLesTemplates = (): Template[] => [...index().values()];
 /** Les gabarits GÉNÉRÉS ne sont dans aucune table : l'id est leur recette. `GG1-…` (une page, lot D) ; `GD1-…` (une double : les recettes de ses deux pages, lot R). */
-export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id);
+/** 01/12 (C23) : la BIBLIOTHÈQUE (`PB1-…`, `OS1-…`, et leur version `+f` avec fond) se relit ici, hors du catalogue : elle n'entre ni dans
+ *  `tousLesTemplates` ni dans `candidats` (seule la pose la propose, sous `niveauGraphique`). */
+export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id) ?? gabaritBibliotheque(id) ?? gabaritRegle(id) ?? signatureHorsProposition(id);
+
+/** 01/12 après-midi (C23) : un gabarit RÉGLÉ (`<id de base>@R1.<réglages>`, `reglagesGabarit.ts`) : le gabarit de base relu par `templateParId`, puis
+ *  `reglerGabarit` (le fond « couleur » d'une entrée de la bibliothèque prend son fond relevé). Code illisible ou base inconnue : null.
+ *  Mémoïsé par id (le même objet à chaque appel : étiquettes et types s'y mémoïsent), à la version des gabarits enregistrés. */
+const memoRegles = new Map<string, Template | null>();
+function gabaritRegle(id: string): Template | null {
+  const k = id.indexOf(SEPARATEUR_REGLAGES);
+  if (k <= 0) return null;
+  const cle = `${versionEnregistres}|${id}`;
+  if (memoRegles.has(cle)) return memoRegles.get(cle)!;
+  const base = id.slice(0, k);
+  const r = decoderReglages(id.slice(k + SEPARATEUR_REGLAGES.length));
+  const t = r && !base.includes(SEPARATEUR_REGLAGES) ? templateParId(base) : null;
+  const res = t ? reglerGabarit(t, r, { fondCouleur: fondReleve(base) }) : null;
+  /* un id dont les réglages sont neutres rend le gabarit de base : il n'a pas cet id, il ne se relit pas sous lui */
+  const ok = res && res.id === id ? res : null;
+  if (memoRegles.size > 5000) memoRegles.clear();
+  memoRegles.set(cle, ok);
+  return ok;
+}
 
 /** Le miroir d'un cadre dans une largeur (x' = L − x − l, rotation inversée) : involution. */
 export function miroirCadre<C extends Cadre>(c: C, largeur: number): C {
@@ -346,7 +382,8 @@ export function dispositionDe(p: Planche, cible: Cible): Disposition | null {
 const avecDisposition = (p: Planche, cible: Cible, d: Disposition | null): Planche =>
   cible === "double" ? { ...p, mode: "double", double: d, gauche: null, droite: null } : { ...p, mode: "pages", double: null, [cible]: d };
 
-const idsDe = (d: Disposition | null): string[] => (d ? d.photos.flatMap((a) => (a.photoId ? [a.photoId] : [])) : []);
+/** Un doublon voulu (doublons.ts) n'est pas un usage de plus : la photo est posée une fois. */
+const idsDe = (d: Disposition | null): string[] => (d ? d.photos.flatMap((a) => (a.photoId && a.doublon !== true ? [a.photoId] : [])) : []);
 
 /** Résout des ids dans le catalogue ; un id inconnu est ignoré (photo retirée de la bibliothèque). */
 const resoudre = (ids: string[], photos: PhotoRef[]): PhotoRef[] => {
@@ -508,7 +545,8 @@ export function recadrer(m: Magazine, ref: RefCadre, recadrage: Recadrage): Maga
     dx: fini(recadrage.dx),
     dy: fini(recadrage.dy),
   };
-  return avecAffectation(m, ref, (a) => ({ ...a, recadrage: r }));
+  /* habillage (01/12 soir) : le quart, le miroir et le flou suivent (écrits seulement s'ils existent : un recadrage d'avant reste à l'octet) */
+  return avecAffectation(m, ref, (a) => ({ ...a, recadrage: avecHabillage(r, recadrage) }));
 }
 
 /** `ref.index` compte ici les cadres TEXTE de la disposition. */

@@ -1,133 +1,159 @@
 /**
- * Le harnais des ACCORDS DU CATALOGUE (02/12, accords.ts), appelé par verif-atelier.ts.
- *   1. le catalogue : 157 variantes, ids stables et uniques, un clair (L ≥ 80), un profond (L ≤ 37), les trois niveaux calculés ;
- *   2. les rôles : contrastes tenus (texte 7:1 dans les deux sens, titre 3:1 sur le clair, le profond et le papier), l'inversion
- *      tient pour TOUTES les variantes, seule la clarté est réparée, les six rôles du nuancier sont des hexas lisibles ;
- *   3. le REJEU du banc Python sur trois lots réels (`fixtures/accords-rejeu.json` : palettes et clartés de Madère, du Japon et d'un lot
- *      de nuit, avec ce que `design-explorations/couleurs-2026-12-02/outils/derive.py` a rendu) : mêmes trois propositions, mêmes
- *      couleurs, mêmes variantes écartées (faux ami, heurt), mêmes trois sobres quand le goût est dit ;
- *   4. les règles : pur et déterministe, rien sans palette, jamais un faux ami ni un heurt, un lot de nuit = des profonds sombres,
- *      trois familles et trois profonds différents ; la pose (normale, inversée, papier) et la bordure ;
- *   5. les combos : les accords en tête au format des combos, six rôles, reconnus par `comboApplique`, sans changer les autres.
- * Sans base, sans réseau, sans écriture. Les palettes de la fixture sont des couleurs (aucune image, aucune identité).
+ * LES ACCORDS PHOTOS ↔ GABARITS (03/12, fiche C25), lancé par `verif-atelier.ts`. Sans base, sans réseau, sans photo réelle. Contrôle :
+ *   réglage ABSENT, vide, ou tout éteint = le résultat d'avant À L'OCTET (et sans `niveauGraphique`, les accords ne jouent pas) ;
+ *   la TABLE (CG-22) : chaque ligne a sa raison et sa source, ses formes et tons existent, chaque tag de la lecture a un emploi ou est dit
+ *   sans emploi ; les emplacements (regard vers la droite = à gauche) ; le type du magazine (CG-23) ;
+ *   la PLEINE PAGE obligatoire (CG-24) : plafond, ordre des causes, pleine définition exigée ;
+ *   les COULEURS (CG-25, CG-26) : candidats distincts, nuancier valide, l'accord retenu dans le style, aucun fond clair sans réglage,
+ *   jamais deux doubles de suite avec un fond, jamais sur une double dense ;
+ *   le RETOUR (CG-27) : chaque retour gardé baisse les fautes, jamais plus de fautes qu'avant ;
+ *   le registre : CG-22 à CG-27 recopiés dans l'ordre, en ombre, contrôle nommé.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { composer, REGLAGES_V2_DEFAUT, type EntreeCompo, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
 import {
-  FAMILLES_ACCORDS, NIVEAUX_ACCORD, REGLAGES_ACCORDS, VARIANTES, accordsNotes, bordurePourPhoto, clarteDeGris, niveauDe, nuancierDeLAccord,
-  poseDeLAccord, proposerAccords, rolesDeLAccord, signatureDuLot,
-} from "@/lib/mise-en-page/accords";
-import { COULEURS_ORIGINE, ROLES_COULEUR, contraste, deltaE00, estHex, lchDeHex } from "@/lib/mise-en-page/nuancier";
-import { comboApplique, combosDuCatalogue, combosProposes, proposerCombos } from "@/lib/mise-en-page/combos";
+  EMPLACEMENTS, FORMES_ACCORD, MELANGE_NIVEAUX, REGLAGES_ACCORDS, REGLES_ACCORDS, TABLE_ACCORDS, TAGS_DE_LA_LECTURE, TAGS_SANS_EMPLOI, choisirPleinEcran,
+  coutEmplacement, coutLigne, emplacementDe, emploisDesTags, formesDe, tagsDe, tient, typeDuMagazine,
+} from "@/lib/mise-en-page/compositeur/accords";
+import { candidatDuCatalogue, nuancierDeLAccord, proposerAccords } from "@/lib/mise-en-page/accordsCouleurs";
+import { CATALOGUE_ACCORDS } from "@/lib/mise-en-page/accordsCatalogue";
+import { FORMES_RELEVEES, TONS_RELEVES, gabaritBibliotheque, ENTREES_BIBLIOTHEQUE } from "@/lib/mise-en-page/bibliotheque";
+import { styleValide } from "@/lib/mise-en-page/style";
+import { contenuValide } from "@/lib/mise-en-page/sauvegarde";
+import { ORDRE_ACCORDS, regleParId } from "@/lib/mise-en-page/regles";
+import { bilanDesRegles, lireReponses } from "./banc-ab-reponses";
 
-type Rapporter = (nom: string, reussi: boolean) => void;
-type Lot = {
-  palettes: string[][]; clartes: number[]; lumiere: string; dominante: string;
-  attendu: { id: string; niveau: string; roles: Record<string, string>; rot: number }[]; ecartees: string[]; sobres: string[];
-};
+type Ok = (nom: string, reussi: boolean) => void;
 
-export async function verifierMepAccords(ok: Rapporter, titre: (t: string) => void): Promise<void> {
-  titre("— mise en page, accords du catalogue (02/12) : choisir des couleurs qui vont AVEC les photos —");
-  const rejeu = JSON.parse(readFileSync(resolve(process.cwd(), "scripts/fixtures/accords-rejeu.json"), "utf8")) as Record<string, Lot>;
+function graine(n: number): () => number {
+  let s = n >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+const DIMS = { L: [4032, 3024], P: [3024, 4032] } as const;
+const CHALEUR = Array.from({ length: 256 }, (_, k) => { const x = k % 16, y = Math.floor(k / 16); return Math.abs(x - 7.5) < 4 && Math.abs(y - 7.5) < 4 ? "8" : "1"; }).join("");
+const PALETTES = [["#4a6fa5", "#d9c7a7", "#2b2b2b"], ["#c8693a", "#f1e3cf", "#3b2a20"], ["#5f7d4e", "#e8e2cf", "#1f2a1c"]];
 
-  /* 1. le catalogue */
-  const ids = VARIANTES.map((v) => v.id);
-  ok("accords : 157 variantes, ids `V001` à `V157` dans l'ordre, tous différents, treize familles nommées",
-    VARIANTES.length === 157 && ids.every((id, i) => id === `V${String(i + 1).padStart(3, "0")}`) && new Set(ids).size === 157
-      && Object.keys(FAMILLES_ACCORDS).length === 13 && VARIANTES.every((v) => v.famille in FAMILLES_ACCORDS));
-  ok("accords : trois couleurs jamais répétées d'une variante à l'autre, des hexas, un nom lisible",
-    new Set(VARIANTES.map((v) => `${v.clair.hex}${v.profond.hex}${v.accent.hex}`)).size === 157
-      && VARIANTES.every((v) => estHex(v.clair.hex) && estHex(v.profond.hex) && estHex(v.accent.hex) && v.nom.includes(" et ") && !v.nom.includes("—")));
-  ok("accords (E-01) : la clarté d'abord, un clair à L ≥ 80 et un profond à L ≤ 37 dans chaque variante",
-    VARIANTES.every((v) => lchDeHex(v.clair.hex).L >= 80 && lchDeHex(v.profond.hex).L <= 37));
-  const parNiveau = (n: string) => VARIANTES.filter((v) => v.niveau === n).length;
-  ok("accords : le niveau est CALCULÉ (38 sobres, 76 éditoriaux, 43 affirmés), 121 variantes viennent des épingles ou des mots de Mathias",
-    parNiveau("sobre") === 38 && parNiveau("éditorial") === 76 && parNiveau("affirmé") === 43 && VARIANTES.filter((v) => v.deMathias).length === 121
-      && VARIANTES.every((v) => v.niveau === niveauDe(v.clair.hex, v.profond.hex, v.accent.hex)));
-  ok("accords : un sobre a un clair neutre ou chaud et un profond tenu ; le zaffre et la pervenche sont affirmés",
-    VARIANTES.filter((v) => v.niveau === "sobre").every((v) => lchDeHex(v.clair.hex).C <= 13 && lchDeHex(v.profond.hex).C <= 23 && lchDeHex(v.accent.hex).C <= 45)
-      && VARIANTES.find((v) => v.id === "V037")?.niveau === "affirmé" && VARIANTES.find((v) => v.id === "V014")?.niveau === "sobre");
-
-  const azur = VARIANTES.find((v) => v.id === "V112");
-  ok("accords : la couverture « Côte d'Azur » de Mathias est au catalogue (V112, blanc cassé et bleu marine), ajoutée en FIN de liste : aucun id d'avant n'a bougé",
-    azur?.clair.hex === "#fffef2" && azur.profond.hex === "#041861" && azur.deMathias && azur.famille === "F04" && VARIANTES[110].id === "V111" && VARIANTES[110].profond.nom === "noir" && VARIANTES[22].nom === "Crème, orage et camel");
-
-  const prune = VARIANTES.find((v) => v.id === "V116"), derniere = VARIANTES[136], motifs = VARIANTES.slice(137);
-  ok("accords : les onze épingles du 02/12 (V113 à V137, famille F13 comprise) puis les dix-huit épingles de motifs du 03/12 (V138 à V157) sont au catalogue, en FIN de liste : V112 n'a pas bougé",
-    prune?.clair.hex === "#fff3e6" && prune.profond.hex === "#381932" && prune.famille === "F13" && prune.deMathias && derniere.id === "V137" && derniere.profond.nom === "olive brune"
-      && VARIANTES[111].id === "V112" && VARIANTES.filter((v) => v.famille === "F13").length === 12
-      && motifs.length === 20 && motifs[0].id === "V138" && motifs.every((v) => v.deMathias && /pin (3[3-9]|4\d|50)/.test(v.source)) && VARIANTES.find((v) => v.id === "V157")?.clair.hex === "#c6d8ea");
-
-  /* 2. les rôles et l'inversion */
-  const tous = VARIANTES.map((v) => ({ v, r: rolesDeLAccord({ clair: v.clair.hex, profond: v.profond.hex, accent: v.accent.hex }) }));
-  ok("accords (E-08) : l'inversion tient pour les 157 variantes (texte 7:1 dans les deux sens, accent éclairci 3:1, profond L ≤ 34)",
-    tous.every(({ r }) => r.inversionTient && r.contrastes.texteNormal >= REGLAGES_ACCORDS.TEXTE_INVERSE && r.contrastes.texteInverse >= REGLAGES_ACCORDS.TEXTE_INVERSE));
-  ok("accords : l'accent se lit à 3:1 sur le clair, sur le profond et sur le papier ; l'encre à 9:1 au moins sur le papier, jamais 0/0/0",
-    tous.every(({ r }) => contraste(r.roles.accentSurClair, r.roles.clair) >= 3 && contraste(r.roles.accentSurProfond, r.roles.profond) >= 3
-      && contraste(r.roles.accentSurPapier, r.roles.papier) >= 3 && contraste(r.roles.encre, r.roles.papier) >= 9 && r.roles.encre !== "#000000"));
-  ok("accords : la réparation ne touche que la CLARTÉ (teinte à 3° près, jamais plus saturé) ; 7 profonds assombris, le clair jamais",
-    tous.every(({ v, r }) => r.roles.clair === v.clair.hex && lchDeHex(r.roles.profond).C <= lchDeHex(v.profond.hex).C + 0.5
-      && (lchDeHex(v.profond.hex).C < 6 || Math.abs(lchDeHex(r.roles.profond).h - lchDeHex(v.profond.hex).h) <= 3))
-      && tous.filter(({ v, r }) => deltaE00(r.roles.profond, v.profond.hex) > 2).length === 7);
-  ok("accords : les six rôles du nuancier (aplat clair = le clair, aplat sourd = le profond, nuit = son noir teinté), tous des hexas, le texte papier se lit sur l'aplat sourd",
-    tous.every(({ r }) => { const n = nuancierDeLAccord(r.roles); return ROLES_COULEUR.every((k) => estHex(n[k])) && n.aplatClair === r.roles.clair && n.aplatSourd === r.roles.profond
-      && n.accent === r.roles.accentSurClair && lchDeHex(n.nuit).L < 14 && contraste(n.papier, n.aplatSourd) >= 7 && contraste(n.encre, n.aplatClair) >= 7 && contraste(n.accent, n.papier) >= 3; }));
-
-  /* 3. le rejeu du banc sur trois lots réels */
-  for (const [nom, lot] of Object.entries(rejeu)) {
-    const sig = signatureDuLot(lot.palettes, lot.clartes);
-    const p = proposerAccords(lot.palettes, lot.clartes);
-    ok(`accords, rejeu « ${nom} » : la signature du banc (lumière ${lot.lumiere}, dominante ${lot.dominante}, ${lot.palettes.length} photos)`,
-      sig.lumiere === lot.lumiere && sig.dominante === lot.dominante && sig.photos === lot.palettes.length);
-    ok(`accords, rejeu « ${nom} » : les trois propositions du banc (${lot.attendu.map((a) => a.id).join(", ")}), une par niveau`,
-      p.map((a) => a.id).join() === lot.attendu.map((a) => a.id).join() && p.map((a) => a.niveau).join() === lot.attendu.map((a) => a.niveau).join());
-    ok(`accords, rejeu « ${nom} » : les mêmes couleurs que le banc, rôle par rôle (calage et réparation compris)`,
-      p.length === lot.attendu.length && p.every((a, i) => Object.entries(lot.attendu[i].roles).every(([k, hex]) => a.roles[k as keyof typeof a.roles] === hex) && Math.round(a.rotation) === lot.attendu[i].rot));
-    const { accords } = accordsNotes(lot.palettes, lot.clartes);
-    ok(`accords, rejeu « ${nom} » : les mêmes variantes écartées (${lot.ecartees.length} faux amis ou heurts)`,
-      accords.filter((a) => a.fauxAmi || a.heurt).map((a) => a.id).sort().join() === lot.ecartees.join());
-    ok(`accords, rejeu « ${nom} » : avec le goût « sobre », trois sobres, les mêmes que le banc`,
-      proposerAccords(lot.palettes, lot.clartes, "sobre").map((a) => a.id).join() === lot.sobres.join() && proposerAccords(lot.palettes, lot.clartes, "sobre").every((a) => a.niveau === "sobre"));
+/** Un lot varié : paysages, groupes, regards, nuit, objets, dans quatre jours. */
+function lot(): PhotoCompo[] {
+  const r = graine(77);
+  const out: PhotoCompo[] = [];
+  for (let j = 0; j < 4; j++) for (let k = 0; k < 13; k++) {
+    const i = j * 13 + k;
+    const forme: keyof typeof DIMS = r() < 0.5 ? "P" : "L";
+    const sorte = i % 5;
+    const ia: IAPhoto = {
+      interet: 0.4 + 0.55 * r(), role: k === 0 ? "heros" : sorte === 3 ? "detail" : "satellite",
+      sujet: sorte === 0 ? "paysage" : sorte === 1 || sorte === 2 ? "personnes" : "objet", plan: sorte === 0 ? "large" : sorte === 3 ? "serre" : "moyen",
+      personnes: sorte === 1 ? "groupe" : sorte === 2 ? "1" : "0", momentJournee: j === 3 ? "nuit" : "jour", ambiance: j === 3 ? "festif" : "calme",
+      lieuLu: null, couverture: false, personnesNombre: sorte === 1 ? 4 : sorte === 2 ? 1 : 0, forceImage: 0.4 + 0.55 * r(),
+      ...(sorte === 2 ? { regardVers: r() < 0.5 ? ("droite" as const) : ("gauche" as const) } : {}),
+    };
+    const [l, h] = DIMS[forme];
+    out.push({
+      id: `a${i}`, nom: `A_${String(i).padStart(4, "0")}.JPG`, l, h,
+      date: `2025-07-${String(10 + j).padStart(2, "0")}T${String(8 + k).padStart(2, "0")}:${String(Math.floor(r() * 50)).padStart(2, "0")}:00`,
+      netteteRel: 0.8 + 0.4 * r(), visages: sorte === 1 || sorte === 2 ? [{ x: 0.42, y: 0.3, l: 0.12, h: 0.14 }] : [], zone: { x: 0.3, y: 0.3, l: 0.4, h: 0.4 },
+      palette: PALETTES[i % 3], calme: "haut", moment: null, ecart: null, ia, chapitre: null,
+      empreinte: Array.from({ length: 16 }, () => Math.floor(r() * 16).toString(16)).join(""), numeroGalerie: 4000 + i, chaleur: CHALEUR,
+    });
   }
+  out.sort((a, b) => (a.date! < b.date! ? -1 : 1));
+  for (const p of out) p.moment = p.date!.slice(0, 13);
+  return out;
+}
+const entree = (photos: PhotoCompo[], v2: ReglagesV2): EntreeCompo => ({ photos, voyage: null, lieux: null, fiche: { theme: "road_trip" }, titre: "Essai", piles: 0, quand: "2026-12-03T00:00:00.000Z", v2 });
+const tout = (r: ResultatCompo) => JSON.stringify(r);
 
-  /* 4. les règles */
-  const madere = rejeu.madere, nuit = rejeu.soiree, japon = rejeu.japon;
-  const pm = proposerAccords(madere.palettes, madere.clartes);
-  const copie = JSON.stringify(madere.palettes);
-  ok("accords : purs et déterministes (deux appels identiques, les palettes reçues intactes), rien sans palette lisible",
-    JSON.stringify(proposerAccords(madere.palettes, madere.clartes)) === JSON.stringify(pm) && JSON.stringify(madere.palettes) === copie
-      && proposerAccords([]).length === 0 && proposerAccords([["pas", "un", "hexa"]]).length === 0);
-  ok("accords (E-06, E-07) : aucune proposition n'est un faux ami ni un heurt ; trois familles et trois profonds vraiment différents",
-    [madere, japon, nuit].every((l) => { const p = proposerAccords(l.palettes, l.clartes); return p.length === 3 && p.every((a) => !a.fauxAmi && !a.heurt)
-      && new Set(p.map((a) => a.famille)).size === 3 && deltaE00(p[0].roles.profond, p[1].roles.profond) > 10 && deltaE00(p[1].roles.profond, p[2].roles.profond) > 10 && deltaE00(p[0].roles.profond, p[2].roles.profond) > 10; }));
-  ok("accords (E-06) : sur le Japon, le rouge profond contre les torii est écarté ; sur Madère, le bleu minuit contre la mer aussi, le bleu nuit sourd reste",
-    japon.ecartees.includes("V071") && madere.ecartees.includes("V065") && !madere.ecartees.includes("V023"));
-  ok("accords (E-03) : le calage tourne la teinte de 12° au plus et ne change ni la clarté ni la saturation de la couleur qui rappelle",
-    [...pm, ...proposerAccords(japon.palettes, japon.clartes)].every((a) => Math.abs(a.rotation) <= REGLAGES_ACCORDS.CALAGE_MAX
-      && Math.abs(lchDeHex(a.calees.clair).L - lchDeHex(a.clair.hex).L) < 1.5 && Math.abs(lchDeHex(a.calees.profond).L - lchDeHex(a.profond.hex).L) < 1.5));
-  ok("accords (E-10) : un lot de nuit ne reçoit que des profonds vraiment sombres (L ≤ 22) ; sans les clartés, la signature se rabat sur la palette",
-    signatureDuLot(nuit.palettes, nuit.clartes).lumiere === "sombre" && proposerAccords(nuit.palettes, nuit.clartes).every((a) => lchDeHex(a.roles.profond).L <= REGLAGES_ACCORDS.SOMBRE_PROFOND_L)
-      && proposerAccords(nuit.palettes).length === 3 && Math.abs(clarteDeGris(119) - 50) < 1 && clarteDeGris(0) === 0 && clarteDeGris(255) > 99.9);
-  ok("accords : une raison de six mots au plus, sans tiret cadratin, et le goût rend trois propositions du même niveau",
-    pm.every((a) => a.raison.length > 0 && a.raison.split(" ").length <= 6 && !a.raison.includes("—")) && NIVEAUX_ACCORD.every((n) => proposerAccords(madere.palettes, madere.clartes, n).every((a) => a.niveau === n)));
-  const r0 = pm[0].roles, normale = poseDeLAccord(r0, "normale"), inversee = poseDeLAccord(r0, "inversee"), papier = poseDeLAccord(r0, "papier");
-  ok("accords (E-08) : la pose inversée échange le fond et le texte de la pose normale ; chaque pose se lit (texte 7:1, titre 3:1)",
-    inversee.fond === normale.texte && inversee.texte === normale.fond && papier.fond === r0.papier && papier.texte === r0.encre
-      && [normale, inversee, papier].every((p) => contraste(p.texte, p.fond) >= 7 && contraste(p.titre, p.fond) >= 3));
-  const bleue = ["#1b5aa8", "#87aed8", "#f5faf8", "#576433", "#282626"], grise = ["#9a9a9a", "#2b2b2b", "#e6e6e6", "#777777", "#444444"];
-  ok("accords : la bordure rappelle un détail de la photo (une couleur de l'accord à 25° d'une couleur de la photo) ; sinon le papier sur fond sombre, rien sur fond clair",
-    bordurePourPhoto(bleue, r0, "normale") === normale.texte && bordurePourPhoto(grise, r0, "inversee") === r0.papier && bordurePourPhoto(grise, r0, "normale") === null);
+export async function verifierMepAccords(ok: Ok, titre: (t: string) => void): Promise<void> {
+  titre("Mise en page : les accords photos ↔ gabarits (C25, CG-22 à CG-27)");
+  const photos = lot();
+  const N2: ReglagesV2 = { ...REGLAGES_V2_DEFAUT, recadrage: "normal", niveauGraphique: 2 };
 
-  /* 5. les combos de l'éditeur */
-  const cat = combosDuCatalogue(madere.palettes, madere.clartes), photos = proposerCombos(madere.palettes, COULEURS_ORIGINE);
-  const tousCombos = combosProposes(photos, [], cat);
-  ok("accords : au format des combos (ids `cat-V…`, origine catalogue, niveau, six rôles, le clair, le profond et l'accent en tête)",
-    cat.length === 3 && cat.map((c) => c.id).join() === pm.map((a) => `cat-${a.id}`).join() && cat.every((c, i) => c.origine === "catalogue" && c.niveau === pm[i].niveau && c.roles.length === 6
-      && c.roles.slice(0, 3).join() === "aplatClair,aplatSourd,accent" && c.couleurs.aplatClair === pm[i].roles.clair && c.couleurs.aplatSourd === pm[i].roles.profond));
-  ok("accords : proposés EN TÊTE, les combos des photos dessous, inchangés ; sans catalogue, `combosProposes` rend ce qu'il rendait",
-    tousCombos.length === cat.length + photos.length && tousCombos.slice(0, 3).every((c) => c.origine === "catalogue") && tousCombos.slice(3).every((c, i) => c === photos[i])
-      && JSON.stringify(combosProposes(photos, [])) === JSON.stringify(photos));
-  ok("accords : `comboApplique` reconnaît l'accord que le nuancier porte (ses six rôles), et aucun sur le nuancier d'origine",
-    comboApplique(tousCombos, cat[1].couleurs)?.id === cat[1].id && comboApplique(tousCombos, COULEURS_ORIGINE) === null);
+  /* ── 1. éteint = à l'octet ── */
+  const base = composer(entree(photos, N2));
+  const vide = composer(entree(photos, { ...N2, accords: {} }));
+  const eteint = composer(entree(photos, { ...N2, accords: { table: false, pleinEcran: false, retour: false, fondClair: true } }));
+  ok("accords absents, vides ou tous éteints : le résultat ENTIER identique à l'octet (magazine, décisions, contrôle, trace)", tout(base) === tout(vide) && tout(base) === tout(eteint));
+  const sansNiveau = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, recadrage: "normal" }));
+  const sansNiveauAcc = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, recadrage: "normal", accords: { table: true, pleinEcran: true, nuancier: "auto", retour: true } }));
+  ok("sans `niveauGraphique`, les accords ne jouent pas : résultat identique à l'octet", tout(sansNiveau) === tout(sansNiveauAcc));
+
+  /* ── 2. la table ── */
+  const ids = [...TABLE_ACCORDS.map((l) => l.id), ...EMPLACEMENTS.map((l) => l.id)];
+  ok(`table : ${TABLE_ACCORDS.length} lignes de gabarit et ${EMPLACEMENTS.length} d'emplacement, ids uniques, chacune une raison d'une phrase et une source`,
+    new Set(ids).size === ids.length && [...TABLE_ACCORDS, ...EMPLACEMENTS].every((l) => l.raison.trim().endsWith(".") && l.raison.length <= 160 && !!l.source.ref.trim()));
+  ok("table : chaque forme préférée existe (relevée dans la bibliothèque), chaque ton aussi",
+    TABLE_ACCORDS.every((l) => (l.prefere.formes ?? []).every((f) => (FORMES_ACCORD as readonly string[]).includes(f) && FORMES_RELEVEES.includes(f)) && (l.prefere.tons ?? []).every((t) => TONS_RELEVES.includes(t))));
+  const emplois = emploisDesTags();
+  const sansEmploi = TAGS_DE_LA_LECTURE.filter((k) => !emplois[k]?.length);
+  ok(`table : chaque tag de la lecture a un emploi (ou est dit sans emploi)${sansEmploi.length ? ` (sans : ${sansEmploi.join(", ")})` : ""}`, sansEmploi.every((k) => k in TAGS_SANS_EMPLOI));
+  ok("conditions : liste, intervalle, tag absent = ne tient pas (jamais faux par défaut)",
+    tient({ sujet: "paysage", forceImage: 0.8 }, { sujet: ["paysage"], forceImage: { min: 0.7 } }) && !tient({ sujet: "paysage" }, { forceImage: { min: 0.1 } }) && !tient({ sujet: "objet" }, { sujet: ["paysage"] }));
+  const bibPano = ENTREES_BIBLIOTHEQUE.find((e) => e.forme.includes("panoramique"))!, bibGrille = ENTREES_BIBLIOTHEQUE.find((e) => e.forme.includes("grille") && !e.forme.includes("panoramique") && !e.forme.includes("pleine-page"))!;
+  const tPano = gabaritBibliotheque(bibPano.id)!, tGrille = gabaritBibliotheque(bibGrille.id)!;
+  const paysages = [{ sujet: "paysage", plan: "large" }, { sujet: "paysage", plan: "large" }] as const;
+  ok("CG-22 : deux paysages larges ne coûtent rien sur une panoramique, coûtent sur une grille ; formes lues de la bibliothèque",
+    coutLigne(TABLE_ACCORDS[0], paysages, tPano) === 0 && coutLigne(TABLE_ACCORDS[0], paysages, tGrille) > 0 && formesDe(tPano).includes("panoramique"));
+  ok("CG-22 : emplacements : la principale au plus grand cadre, détail sous `AIRE_DETAIL` ; regarde à droite = à gauche, sinon un coût",
+    emplacementDe(1) === "principale" && emplacementDe(0.3) === "detail" && emplacementDe(0.6) === "accompagnement"
+      && coutEmplacement({ regardVers: "droite" }, 0.6, "gauche").cout === 0 && coutEmplacement({ regardVers: "droite" }, 0.6, "droite").cout > 0
+      && coutEmplacement({ selfie: true }, 1, "gauche").cout > 0 && coutEmplacement({ selfie: true }, 0.5, "gauche").cout === 0);
+  ok("CG-23 : type lu dans le curseur (1 simple, 2 créatif, 3 fou), sobre = simple, choisi d'abord ; le niveau préféré ne coûte rien",
+    typeDuMagazine(undefined, 1, false) === "simple" && typeDuMagazine(undefined, 2, false) === "creatif" && typeDuMagazine(undefined, 3, true) === "simple" && typeDuMagazine("fou", 1, true) === "fou"
+      && MELANGE_NIVEAUX.simple[1] === 0 && MELANGE_NIVEAUX.creatif[2] === 0 && MELANGE_NIVEAUX.fou[3] === 0);
+  ok("tags : lus de la lecture IA sans inventer (absent reste absent, nombre de personnes compté)",
+    JSON.stringify(tagsDe(null, 2)) === JSON.stringify({ personnes: 2 }) && tagsDe(photos[0].ia, 0).sujet === photos[0].ia!.sujet && !("selfie" in tagsDe(photos[0].ia, 0)));
+
+  /* ── 3. la pleine page obligatoire ── */
+  const c = (id: string, o: Partial<Parameters<typeof choisirPleinEcran>[0][number]>) => ({ id, tags: {}, note: 0.5, coeur: false, chapitre: 1, pleinDef: true, ...o });
+  const pe = choisirPleinEcran([
+    c("p1", { tags: { sujet: "paysage", plan: "large", forceImage: 0.9, interet: 0.9 }, note: 0.7 }), c("g1", { tags: { personnes: 4 }, note: 0.6 }),
+    c("c1", { coeur: true, note: 0.4 }), c("x1", { tags: { personnes: 5 }, pleinDef: false }), c("m1", { note: 0.9, chapitre: 2 }),
+  ], 4, 30);
+  ok("CG-24 : coup de cœur, puis tout le monde, puis beau paysage, puis le moment ; jamais sans pleine définition ; plafond `PLEIN_ECRAN_PART`",
+    [...pe.keys()].join() === "c1,g1,p1" && pe.get("g1") === "tout le monde" && !pe.has("x1") && choisirPleinEcran([c("a", { coeur: true }), c("b", { coeur: true })], 3, 5).size === 1
+      && Math.floor(30 * REGLAGES_ACCORDS.PLEIN_ECRAN_PART) === 3);
+
+  /* ── 4. les couleurs ── */
+  const cand = proposerAccords(photos.map((p) => ({ palette: p.palette }))).candidats;
+  ok(`CG-25 : ${cand.length} nuanciers candidats (1 à ${REGLAGES_ACCORDS.FOND_RYTHME + 2}), familles distinctes, chacun un nuancier valide`,
+    cand.length >= 1 && cand.length <= 5 && new Set(cand.map((x) => x.famille)).size === cand.length && cand.every((x) => styleValide({ paire: "T-01", couleurs: nuancierDeLAccord(x) })));
+  ok("CG-25 : un accord du catalogue se choisit par son id ; un id inconnu ne rend rien", candidatDuCatalogue(CATALOGUE_ACCORDS[0].id, [{ palette: PALETTES[0] }])?.id === CATALOGUE_ACCORDS[0].id && candidatDuCatalogue("V999", []) === null);
+  const coul = composer(entree(photos, { ...N2, accords: { nuancier: "auto" } }));
+  const fonds = coul.accords?.fonds ?? [];
+  const avecFond = fonds.filter((f) => f.sorte !== "aucun").map((f) => f.planche).sort((a, b) => a - b);
+  /* les fonds de M-07 sont obligatoires (page presque vide) : seuls ceux de CG-26 tiennent le rythme */
+  const cg26 = fonds.filter((f) => f.sorte !== "aucun" && !/M-07/.test(f.raison)).map((f) => f.planche);
+  ok(`CG-26 : l'accord retenu est le premier candidat et fait le style ; ${avecFond.length} fond(s) dont ${cg26.length} par CG-26, aucun clair hors M-07, jamais collé à un autre fond, jamais sur une double dense ; chaque double dit pourquoi`,
+    coul.accords?.retenu === coul.accords?.candidats?.[0]?.id && coul.jet.magazine.style?.couleurs.aplatSourd === coul.accords?.candidats?.[0]?.roles.profond
+      && fonds.every((f) => f.sorte !== "clair" || /M-07/.test(f.raison)) && cg26.every((n) => !avecFond.includes(n - 1) && !avecFond.includes(n + 1))
+      && !fonds.some((f) => f.sorte !== "aucun" && /dense/.test(f.raison)) && fonds.length >= coul.jet.magazine.planches.length - 3 && contenuValide(JSON.parse(JSON.stringify(coul.jet.magazine))));
+  const clair = composer(entree(photos, { ...N2, accords: { nuancier: CATALOGUE_ACCORDS[0].id, fondClair: true } }));
+  ok("CG-26 : un accord imposé par son id est retenu ; `fondClair` permet le clair (et seulement lui)",
+    clair.accords?.retenu === CATALOGUE_ACCORDS[0].id && (clair.accords?.fonds ?? []).every((f) => f.sorte === "aucun" || f.sorte === "clair" || /M-07/.test(f.raison)));
+
+  /* ── 5. la table et la pleine page dans la composition ; le retour ── */
+  for (const [nom, acc] of [["table", { table: true }], ["pleine page", { pleinEcran: true }], ["type fou", { table: true, type: "fou" }]] as const) {
+    const r = composer(entree(photos, { ...N2, accords: acc }));
+    ok(`${nom} : le magazine reste valide (sauvegarde relue), même nombre de planches`, contenuValide(JSON.parse(JSON.stringify(r.jet.magazine))) && r.jet.magazine.planches.length === base.jet.magazine.planches.length);
+  }
+  const ret = composer(entree(photos, { ...N2, accords: { retour: true } }));
+  const retours = ret.accords?.retours ?? [];
+  ok(`CG-27 : ${retours.length} retour(s) ; chacun baisse les fautes, une double ne cède qu'une fois, jamais plus de fautes qu'avant`,
+    retours.every((m) => m.fautesApres < m.fautesAvant) && new Set(retours.map((m) => m.de)).size === retours.length && ret.controle.fautes.length <= base.controle.fautes.length
+      && contenuValide(JSON.parse(JSON.stringify(ret.jet.magazine))));
+
+  /* ── 6. les réponses du choix A ou B ── */
+  const rep = lireReponses("1A 2b 3= x9 4B");
+  const bil = bilanDesRegles([
+    { paire: 1, regle: "CG-22", valeurs: { "CG-22": { A: 1, B: 0 }, "A-01": { A: 1, B: 0 } } }, { paire: 2, regle: "CG-22", valeurs: { "CG-22": { A: 1, B: 0 } } },
+    { paire: 3, regle: "CG-26", valeurs: { "CG-26": { A: 0, B: 1 } } }, { paire: 4, regle: "CG-24", valeurs: { "CG-24": { A: 0, B: 1 } } },
+  ], rep.reponses);
+  const v = (id: string) => bil.find((x) => x.regle === id)?.verdict;
+  ok("réponses « 1A 2B … » : lues (casse, égal, mot inconnu dit), une règle gagne si le côté choisi la porte, perd sinon, partagée si les deux",
+    rep.reponses.size === 4 && rep.ignores.join() === "x9" && v("A-01") === "gagnante" && v("CG-22") === "partagée" && v("CG-26") === "sans avis" && v("CG-24") === "gagnante");
+
+  /* ── 6. le registre ── */
+  ok("registre : CG-22 à CG-27 recopiés de `REGLES_ACCORDS` dans le même ordre, en ombre, contrôle nommé",
+    REGLES_ACCORDS.map((r) => r.id).join() === ORDRE_ACCORDS.join() && ORDRE_ACCORDS.every((id) => regleParId(id)?.statut === "en_ombre" && !!regleParId(id)?.controle));
 }

@@ -188,3 +188,244 @@ export function zoomMiseEnAvant(z: ZoneV2, px: { l: number; h: number }, cadre: 
   const zoomDpi = 25.4 / (ech * 200);   // au-delà, moins de 200 ppp
   return Math.round(Math.max(1, Math.min(R.zoomMax.valeur, vise, zoomDpi)) * 100) / 100;
 }
+
+/* ─────────────────────────── CG-28 (02/12) : le sujet reste entier ─────────────────────────── */
+/*
+ * Retour de Mathias sur le banc A/B (02/12) : « une découpe mal respectée […] on ne le voit pas entièrement », « la photo est mal ajustée et
+ * ça coupe le bâtiment, ce qui n'est pas acceptable ». La cause prouvée au banc (`scripts/banc-recadrage.ts`) : la zone importante vient de
+ * la carte de chaleur, où le fond uniforme (ciel, mur, eau calme) ne vote pas ; elle tombe donc BAS et sur la texture (piquants, reflets),
+ * et le recadrage qui la CENTRE retire le haut de la photo : têtes, sommets, ligne d'horizon. Et rien ne bornait ce qu'on retire quand
+ * aucun visage ne dit où est le sujet. Quand le cadre ne peut pas contenir le sujet, dans l'ordre : (a) recadrer autrement, (b) déformer
+ * le cadre dans ses bornes, (c) échanger avec un autre cadre de la double, (d) changer de gabarit.
+ * Seconde passe (02/12) : (b) ne RÉTRÉCIT jamais un cadre (le blanc qu'il laissait était pire que la coupe) : il grandit dans le blanc, ou
+ * prend sur le voisin de sa rangée (ou de sa colonne), gouttière constante, le bloc gardant ses bords ; (d) ne prend jamais une forme qui
+ * imprime moins (`COUVERTURE_CEDEE_MAX`) ; une photo dont la zone lue tient déjà entière (hors du bas) n'est pas touchée.
+ */
+
+/** CG-28 : sans visage qui dise où est le sujet, un recadrage ne retire pas plus de cette part d'une photo de format courant (à faire
+ *  valider par Mathias). Un tiers et un peu plus : une 3:2 dans un carré (33 %), la coupe la plus fréquente des gabarits, reste permise. */
+export const RETRAIT_MAX_SANS_SUJET = 0.34;
+/** CG-28 : la même borne pour une photo TRÈS LARGE ou TRÈS HAUTE (`FORMAT_TRES_LARGE`, le format 20:9 des téléphones) : elle porte un
+ *  horizon, une ligne de ville ou un sujet en pied. Au banc du 02/12, toutes celles que Mathias a dites coupées perdaient 29 % ou plus
+ *  (29, 30, 31, 37, 62, 70 %) ; 25 % les arrête toutes. À faire valider. */
+export const RETRAIT_MAX_TRES_LARGE = 0.25;
+/** CG-28 : à partir de ce rapport (ou sous son inverse), une photo est très large (ou très haute) : le seuil de N-57 (« tout le cadre compte »). */
+export const FORMAT_TRES_LARGE = 1.6;
+/** CG-28 : la borne de retrait sans sujet connu qui vaut pour cette photo. */
+export const retraitMaxSansSujet = (px: { l: number; h: number }): number => {
+  const r = px.l / Math.max(1, px.h);
+  return r >= FORMAT_TRES_LARGE || r <= 1 / FORMAT_TRES_LARGE ? RETRAIT_MAX_TRES_LARGE : RETRAIT_MAX_SANS_SUJET;
+};
+/** CG-28 : la part de la zone LUE par l'éditeur (visages + saillance) qu'un recadrage peut retirer par le haut, la gauche ou la droite
+ *  avant d'entamer le sujet (le bas, souvent le sol, ne compte pas). Au banc du 02/12 : le phare (zone lue entière hors du bas) n'est plus
+ *  touché, l'otarie, l'homme sur le rocher, le pont et l'échidné le sont. À faire valider. */
+export const LUE_ENTAMEE_TOLERANCE = 0.08;
+/** CG-28 (a) : la part de la coupe verticale prise en HAUT de la photo (le reste en bas), tant que la zone importante reste entière.
+ *  Le haut porte les têtes, les sommets et l'horizon ; le bas, le sol. Choix à faire valider (0 = tout en bas, 0,5 = centré). */
+export const PART_DU_HAUT = 0.2;
+/** CG-28 (b) : un côté du cadre grandit d'au plus cette part, dans la place libre de sa page (marges du gabarit, gouttière, jamais sur un
+ *  autre cadre ni un texte). Choix à faire valider. */
+export const CADRE_CROISSANCE_MAX = 0.5;
+/** CG-28 (b) : un voisin de la même rangée (ou colonne) cède au plus cette part de son côté au cadre qui grandit, et seulement si sa propre
+ *  photo n'y perd rien de plus que sa borne. Choix à faire valider. */
+export const VOISIN_CEDE_MAX = 0.4;
+/** CG-28 : au choix de la forme, un recadrage aveugle que (b) répare compte pour ce QUART de faute dure : il départage deux formes, il ne
+ *  fait jamais quitter un gabarit pour un autre plus fautif (Mathias : « garder le gabarit, le même modèle, mais que la photo soit plus
+ *  grande »). Sans réparation possible, il compte une faute entière (on change de forme, d). */
+export const POIDS_AVEUGLE_REPARABLE = 0.25;
+/** CG-28 (d) : au choix, un recadrage SERRÉ (sans faute) que le cadre déformé ne répare pas pèse ce dixième d'un aveugle : il départage
+ *  deux formes (le pont du 24-A entier dans une autre forme), toujours sous `COUVERTURE_CEDEE_MAX`. À faire valider. */
+export const POIDS_SERRE = 0.1;
+/** CG-28 (d) : une forme qui garde un sujet de plus ne passe devant que si chacune de ses pages s'imprime au moins autant que dans l'autre,
+ *  à cette part près (Mathias, cinq fois : « utiliser plus d'espace », « espace perdu »). Au banc : le pont du 24-A entier coûte 3 points
+ *  de page (65 → 62 %), gardé ; la page de l'otarie entière en coûtait 32 (79 → 47 %), refusée. À faire valider. */
+export const COUVERTURE_CEDEE_MAX = 0.05;
+/** CG-28 (b) : l'écart gardé entre un cadre qui grandit et ses voisins : la gouttière de la grille (`GRILLE.gouttiere`, 5 mm). */
+export const CADRE_GOUTTIERE_MM = 5;
+/** CG-28 (02/12, 24-A) : la boîte d'un visage s'arrête aux sourcils ; le crâne et les cheveux montent au-dessus. En v2.1, la boîte
+ *  protégée est agrandie de cette part de sa hauteur vers le haut (jamais jusqu'au bord de l'image), en plus de l'air de P-14 (`AIR_TETE`).
+ *  Au banc : 0,3 rend le front de l'homme à table (coupé au front avant, à la racine des cheveux après) ; 0,6 rendait la tête entière mais
+ *  faisait choisir ailleurs une page presque vide (M-07). À faire valider. */
+export const VISAGE_CRANE = 0.3;
+
+type Rect = { x: number; y: number; l: number; h: number };
+
+/** CG-28 (24-A) : la boîte d'un visage avec son crâne : `VISAGE_CRANE` de sa hauteur en plus vers le haut, arrêtée juste avant le bord de
+ *  l'image (un visage « au bord » se lit autrement, P-14 ter). Un visage qui touche déjà le bord reste tel quel. */
+export const visageAvecCrane = <T extends Rect>(v: T): T => {
+  if (v.y <= 0.011) return v;
+  const y = Math.max(0.011, v.y - VISAGE_CRANE * v.h);
+  return { ...v, y, h: v.h + (v.y - y) };
+};
+
+/** CG-28 : le sujet d'une photo est-il CONNU par une donnée sûre ? Seuls des visages trouvés, sans personne lue en plus, le disent ; la
+ *  carte de chaleur ne suffit pas (elle a désigné des reflets, des piquants, une jetée au banc). */
+export const sujetConnu = (visages: number, proteges: unknown): boolean => visages > 0 && !proteges;
+
+/** CG-28 : la part de la zone lue qu'une fenêtre (fractions de la photo) retire par le HAUT, la GAUCHE ou la DROITE (la plus grande des
+ *  trois) ; le bas ne compte pas. */
+export function zoneLueEntamee(win: Rect, lue: Rect): number {
+  const haut = Math.max(0, win.y - lue.y) / Math.max(1e-9, lue.h);
+  const gauche = Math.max(0, win.x - lue.x) / Math.max(1e-9, lue.l);
+  const droite = Math.max(0, lue.x + lue.l - (win.x + win.l)) / Math.max(1e-9, lue.l);
+  return Math.min(1, Math.max(haut, gauche, droite));
+}
+
+/** CG-28 : au-delà de quelle part retirée un recadrage au sujet inconnu est une FAUTE : `RETRAIT_MAX_SANS_SUJET` pour toute photo, la
+ *  borne plus stricte des très larges (`retraitMaxSansSujet`) seulement quand tout le cadre compte (N-57). Seconde passe : à 25 %, chaque
+ *  très large posée en 3:2 (30 %) devenait fautive sans qu'aucune donnée dise qu'un sujet y était coupé. */
+export const seuilFauteSansSujet = (px: { l: number; h: number }, toutLeCadre: boolean): number =>
+  toutLeCadre ? retraitMaxSansSujet(px) : RETRAIT_MAX_SANS_SUJET;
+
+type JugeRecadrage = { px: { l: number; h: number }; part: number; win: Rect; lue: Rect | null; toutLeCadre: boolean; connu: boolean };
+/** Le sujet est-il touché ? La zone lue entamée hors du bas, ou une photo où tout le cadre compte. Sans zone lue, on ne sait pas : oui. */
+const sujetTouche = (o: JugeRecadrage) => o.toutLeCadre || !o.lue || zoneLueEntamee(o.win, o.lue) > LUE_ENTAMEE_TOLERANCE + 1e-9;
+
+/** CG-28 : ce recadrage est-il AVEUGLE (une faute) ? Sujet inconnu, plus que `seuilFauteSansSujet` retiré, ET le sujet touché. */
+export function estAveugle(o: JugeRecadrage): boolean {
+  return !o.connu && o.part > seuilFauteSansSujet(o.px, o.toutLeCadre) + 1e-9 && sujetTouche(o);
+}
+
+/** CG-28 (b) : ce recadrage est-il SERRÉ (sans faute) ? Sujet inconnu, plus que `retraitMaxSansSujet` retiré, le sujet touché : le cadre
+ *  grandit dans le blanc (ou sur la place d'un voisin) s'il le peut, sans que la forme en soit jugée autrement (le pont du 24-A). */
+export function estSerre(o: JugeRecadrage): boolean {
+  return !o.connu && o.part > retraitMaxSansSujet(o.px) + 1e-9 && sujetTouche(o);
+}
+
+/** CG-28 : un cadre au rapport `rapport` retire-t-il trop de la photo (au remplissage) quand son sujet n'est pas connu ? (borne seule) */
+export const recadrageAveugle = (px: { l: number; h: number }, rapport: number, connu: boolean): boolean =>
+  !connu && partRetiree(px, rapport) > retraitMaxSansSujet(px) + 1e-9;
+
+/**
+ * CG-28 (a) : le recadrage de départ, zoom 1, quand le recadrage centré entame la zone lue. En LARGEUR, la zone importante (`zone`, avec
+ * son air) reste entière et, dans ce qu'elle permet, la fenêtre garde le plus de la zone lue (`lue`). En HAUTEUR, la coupe se prend surtout
+ * en bas (`PART_DU_HAUT` en haut), jamais au point d'entamer `zone` prolongée VERS LE HAUT jusqu'à la zone lue (le haut du sujet que la
+ * chaleur a oublié). Une zone plus haute que la fenêtre : la coupe s'y partage de la même façon. Rend les décalages en mm (repère de `cadrer`).
+ */
+export function recadrageSujetLu(px: { l: number; h: number }, cadre: { l: number; h: number }, zone: Rect | null, lue: Rect | null = null): { zoom: 1; dx: number; dy: number } {
+  const ech = Math.max(cadre.l / Math.max(1, px.l), cadre.h / Math.max(1, px.h));
+  const L = px.l * ech, H = px.h * ech;
+  const mx = (L - cadre.l) / 2, my = (H - cadre.h) / 2;
+  const borne = (v: number, m: number) => Math.min(m, Math.max(-m, v));
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  let dx = 0;
+  if (mx > 1e-6) {
+    const w = cadre.l / L, retire = 1 - w;
+    let x0 = zone ? zone.x + zone.l / 2 - w / 2 : retire / 2;
+    if (zone) {
+      const lo = Math.max(0, zone.x + zone.l - w), hi = Math.min(zone.x, retire);
+      if (lo <= hi + 1e-9) {
+        if (lue) {
+          /* les positions qui perdent le moins de la zone lue : [lue.x + lue.l − w, lue.x] (ou l'inverse si elle est plus large que la fenêtre) */
+          const a = Math.min(lue.x, lue.x + lue.l - w), b = Math.max(lue.x, lue.x + lue.l - w);
+          x0 = Math.min(Math.max(x0, a), b);
+        }
+        x0 = Math.min(Math.max(x0, lo), hi);
+      }
+    }
+    x0 = Math.min(retire, Math.max(0, x0));
+    dx = borne(mx - x0 * L, mx);
+  }
+  let dy = 0;
+  if (my > 1e-6) {
+    const fenetre = cadre.h / H, retire = 1 - fenetre;
+    let y0 = PART_DU_HAUT * retire;
+    const zh = zone && lue ? { y: Math.min(zone.y, lue.y), h: zone.y + zone.h - Math.min(zone.y, lue.y) } : zone ?? lue;
+    if (zh) {
+      const lo = Math.max(0, zh.y + zh.h - fenetre), hi = Math.min(zh.y, retire);
+      /* une zone plus haute que la fenêtre : la coupe se partage de la même façon DANS la zone (surtout en bas) */
+      y0 = lo <= hi + 1e-9 ? Math.min(Math.max(y0, lo), hi) : zh.y + PART_DU_HAUT * (zh.h - fenetre);
+    }
+    y0 = Math.min(retire, Math.max(0, y0));
+    /* le coin haut de l'image est à −y0·H du haut du cadre ; centrée, il serait à −my */
+    dy = borne(my - y0 * H, my);
+  }
+  return { zoom: 1, dx: r2(dx), dy: r2(dy) };
+}
+/** L'ancien nom (première passe du 02/12) : la zone seule, la zone lue en hauteur. */
+export const recadrageGardeLeHaut = (px: { l: number; h: number }, cadre: { l: number; h: number }, zone: Rect | null, zoneHauteur: { y: number; h: number } | null = zone): { zoom: 1; dx: number; dy: number } =>
+  recadrageSujetLu(px, cadre, zone, zoneHauteur && zone ? { x: zone.x, l: zone.l, y: zoneHauteur.y, h: zoneHauteur.h } : zoneHauteur ? { x: 0, l: 1, ...zoneHauteur } : null);
+
+/** CG-28 (b) : un voisin qui peut céder de sa place : son cadre (repère planche), sa photo, et ce que sa photo peut perdre au plus. */
+export type VoisinCadre = { rect: Rect; px: { l: number; h: number }; retraitMax: number };
+
+/**
+ * CG-28 (b) : le cadre DÉFORMÉ qui garde la forme de la double et rapproche le cadre du format de la photo, SANS jamais le rétrécir.
+ * D'abord il GRANDIT dans le sens qui manque, dans la place libre (`limite` : la page moins ses marges ; `obstacles` : les autres cadres et
+ * les textes, à une gouttière près ; au plus `CADRE_CROISSANCE_MAX` du côté). Puis, s'il retire encore trop, le VOISIN de la même rangée
+ * (ou colonne : mêmes bords à 1 mm, à une gouttière) lui cède sa place en déplaçant leur bord commun, au plus `VOISIN_CEDE_MAX` de son côté
+ * et sans que sa photo perde plus que sa borne : le bloc garde ses bords, la gouttière reste. Null : rien de cela ne suffit.
+ */
+export function cadreSouple(F: Rect, px: { l: number; h: number }, obstacles: readonly Rect[], limite: Rect, voisins: readonly VoisinCadre[] = []):
+  { rect: Rect; grandi: number; retreci: 0; voisins: { index: number; rect: Rect }[] } | null {
+  const rp = px.l / px.h, rf = F.l / F.h;
+  const max = retraitMaxSansSujet(px);
+  const G = CADRE_GOUTTIERE_MM;
+  const x0 = Math.min(limite.x, F.x), y0 = Math.min(limite.y, F.y);
+  const lim: Rect = { x: x0, y: y0, l: Math.max(limite.x + limite.l, F.x + F.l) - x0, h: Math.max(limite.y + limite.h, F.y + F.h) - y0 };
+  const libre = (r: Rect) => r.x >= lim.x - 1e-6 && r.y >= lim.y - 1e-6 && r.x + r.l <= lim.x + lim.l + 1e-6 && r.y + r.h <= lim.y + lim.h + 1e-6
+    && obstacles.every((o) => r.x + r.l <= o.x - G + 1e-6 || o.x + o.l <= r.x - G + 1e-6 || r.y + r.h <= o.y - G + 1e-6 || o.y + o.h <= r.y - G + 1e-6);
+  const place = (fait: (d: number) => Rect, m: number): number => {
+    let d = 0;
+    while (d + 0.5 <= m + 1e-9 && libre(fait(d + 0.5))) d += 0.5;
+    return d;
+  };
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const tient = (q: Rect) => partRetiree(px, q.l / q.h) <= max + 1e-9;
+  let r: Rect = { ...F };
+  const large = rp > rf;
+  /* 1. grandir dans le blanc */
+  if (libre(F)) {
+    if (large) {
+      const voulu = Math.min(F.h * rp - F.l, F.l * CADRE_CROISSANCE_MAX);
+      if (voulu > 0) {
+        const g = place((d) => ({ ...r, x: r.x - d, l: r.l + d }), voulu / 2), dr = place((d) => ({ ...r, l: r.l + g + d, x: r.x - g }), voulu - g);
+        r = { ...r, x: r.x - g, l: r.l + g + dr };
+        const g2 = place((d) => ({ ...r, x: r.x - d, l: r.l + d }), voulu - g - dr);
+        r = { ...r, x: r.x - g2, l: r.l + g2 };
+      }
+    } else {
+      const voulu = Math.min(F.l / rp - F.h, F.h * CADRE_CROISSANCE_MAX);
+      if (voulu > 0) {
+        const b = place((d) => ({ ...r, h: r.h + d }), voulu / 2), h0 = place((d) => ({ ...r, y: r.y - d, h: r.h + b + d }), voulu - b);
+        r = { ...r, y: r.y - h0, h: r.h + b + h0 };
+        const b2 = place((d) => ({ ...r, h: r.h + d }), voulu - b - h0);
+        r = { ...r, h: r.h + b2 };
+      }
+    }
+  }
+  /* 2. le voisin de la rangée (ou de la colonne) cède sa place : leur bord commun se déplace */
+  const cedes: { index: number; rect: Rect }[] = [];
+  if (!tient(r)) {
+    const pres = (a: number, b: number) => Math.abs(a - b) <= 1;
+    const cible = large ? r.h * rp * (1 - max) : r.l / (rp * (1 - max));
+    voisins.forEach((v, index) => {
+      if (tient(r)) return;
+      const V = v.rect;
+      const manque = large ? cible - r.l : cible - r.h;
+      if (manque <= 0) return;
+      const peutPerdre = (q: Rect) => partRetiree(v.px, q.l / q.h) <= v.retraitMax + 1e-9;
+      if (large && pres(V.y, r.y) && pres(V.h, r.h)) {
+        const aDroite = pres(V.x, r.x + r.l + G), aGauche = pres(V.x + V.l, r.x - G);
+        if (!aDroite && !aGauche) return;
+        let d = 0;
+        while (d + 0.5 <= Math.min(Math.ceil(manque * 2) / 2, V.l * VOISIN_CEDE_MAX) + 1e-9 && peutPerdre({ ...V, l: V.l - d - 0.5 })) d += 0.5;
+        if (d <= 0) return;
+        cedes.push({ index, rect: aDroite ? { ...V, x: V.x + d, l: V.l - d } : { ...V, l: V.l - d } });
+        r = aDroite ? { ...r, l: r.l + d } : { ...r, x: r.x - d, l: r.l + d };
+      } else if (!large && pres(V.x, r.x) && pres(V.l, r.l)) {
+        const dessous = pres(V.y, r.y + r.h + G), dessus = pres(V.y + V.h, r.y - G);
+        if (!dessous && !dessus) return;
+        let d = 0;
+        while (d + 0.5 <= Math.min(Math.ceil(manque * 2) / 2, V.h * VOISIN_CEDE_MAX) + 1e-9 && peutPerdre({ ...V, h: V.h - d - 0.5 })) d += 0.5;
+        if (d <= 0) return;
+        cedes.push({ index, rect: dessous ? { ...V, y: V.y + d, h: V.h - d } : { ...V, h: V.h - d } });
+        r = dessous ? { ...r, h: r.h + d } : { ...r, y: r.y - d, h: r.h + d };
+      }
+    });
+  }
+  if (!tient(r)) return null;
+  const rect = { x: r2(r.x), y: r2(r.y), l: r2(r.l), h: r2(r.h) };
+  const grandi = Math.max(rect.l / F.l, rect.h / F.h) - 1;
+  return { rect, grandi: r2(Math.max(0, grandi)), retreci: 0, voisins: cedes.map((c) => ({ index: c.index, rect: { x: r2(c.rect.x), y: r2(c.rect.y), l: r2(c.rect.l), h: r2(c.rect.h) } })) };
+}

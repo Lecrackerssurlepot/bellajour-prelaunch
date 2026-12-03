@@ -51,6 +51,16 @@ export type IAPhoto = {
   regardVers?: "gauche" | "droite" | "face" | null;
   /** Le rang parmi les candidates couverture (1 = la meilleure), quand le classement a été lu. */
   rangCouverture?: number | null;
+  /** 01/12 (DA-19, lecture v6) : le MOTIF (« jardin japonais »), normalisé ; absent = pas lu. Lu seulement avec le réglage `motifs`. */
+  motif?: string | null;
+  /* ── 03/12 (C25, la table d'accords) : trois tags de la lecture que le compositeur ne recevait pas ; lus SEULEMENT sous `accords`.
+     Absent = pas lu (jamais faux). ── */
+  /** v2 : la planche a vu un texte lisible en grand (panneau, enseigne) : il ne va jamais en détail. */
+  texteLisible?: boolean | null;
+  /** v2 : la planche la propose en « couverture », « pleine » ou « double » (« aucune » = null). */
+  candidate?: "couverture" | "pleine" | "double" | null;
+  /** v1 : le plus grand visage est un selfie (bras tendu) : jamais la principale d'une double qui a mieux. */
+  selfie?: boolean | null;
 };
 
 /** Une photo, telle que le compositeur la lit. `id` est l'identifiant de l'éditeur ; `nom` le nom de fichier (le premier jet s'y relie). */
@@ -89,6 +99,9 @@ export type PhotoCompo = {
   chaleur?: string | null;
   /** v2.1 : ce que le regard fin propose d'enlever (« couper légèrement bas du trottoir »), en mots, pour la raison d'un rognage. */
   recadrageConseil?: string | null;
+  /** 01/12 (H-05) : la ville du GPS de la photo (Geoapify, `PhotoMaq.ville`), un fait ; absente = inconnue. Lue seulement quand le
+   *  réglage `lieuNouveau` est actif. */
+  ville?: string | null;
 };
 
 export const THEMES = ["road_trip", "ville", "plage", "fete", "evenement", "annee", "autre"] as const;
@@ -118,6 +131,8 @@ export type Fiche = {
   occasion?: string;
   /** Le titre donné par le client (écran 3 de /composer) : le seul texte qu'on n'invente pas (couverture, page 1). */
   titreClient?: string;
+  /** 03/12 (CG-37) : l'histoire écrite par le client (écran 2 de /composer), lue seulement sous le réglage `dossierClient` ; jamais imprimée. */
+  histoire?: string;
   /* ── la page Analyse (18/11 soir, M-34) : chaque mot de la ligne du projet se corrige d'un clic ; la correction prime ── */
   /** « Où » corrigé (le pays ou la région) : il passe avant le pays lu par le voyage pour le mot-titre. */
   pays?: string;
@@ -197,11 +212,117 @@ export type ReglagesV2 = {
   /** v2.1 (M-29) : le recadrage par CE QU'ON COUPE. Absent ou « aucun » = la v2 d'avant (une 21:9 ne perd jamais plus de 45 %) ;
    *  « prudent » (beaucoup d'air, aucun resserrement : le réglage d'un profil sobre), « normal », « franc » (peu d'air, resserrement fort). */
   recadrage?: "aucun" | "prudent" | "normal" | "franc";
+  /* ── 01/12 : les changements de la revue du directeur artistique (DA-11 à DA-18), chacun derrière son réglage. ABSENT = le comportement
+     d'avant, à l'identique : rien ne change dans l'éditeur tant que Mathias n'a pas dit oui (`REGLAGES_EDITEUR` ne les porte pas). ── */
+  /** DA-11 (H-01) : les passants ne sont pas des personnes du voyage ; un profil « couple » vaut un groupe de deux. */
+  passants?: boolean;
+  /** DA-12 (H-02) : une photo sous le plancher de note (`PLANCHER_PAGE_SEULE`) ne prend jamais une page à elle : en réserve. */
+  plancherNote?: boolean;
+  /** DA-13 (H-17) : aucune photo imprimée en vignette (sous `AIRE_MIN_CM2`) : une forme qui le ferait est refusée comme une forme dure. */
+  vignetteDure?: boolean;
+  /** DA-14 (H-04) : jamais un gabarit dont un cadre de texte hors photo resterait vide (une bande de titre sans texte vrai). */
+  bandesVraies?: boolean;
+  /** DA-15 (H-05) : un lieu nouveau (la ville du GPS change d'une double à l'autre, hors villes de trajet) est le titre de la double. */
+  lieuNouveau?: boolean;
+  /** DA-16 (H-03) : « beaute » (absent) : la pleine page prend la gauche quand elle est dans la première moitié ; « temps » : la gauche
+   *  revient à la photo la plus tôt. */
+  ordre?: "beaute" | "temps";
+  /** DA-17 (H-11) : « gens » (absent) : la dernière page montre les gens ensemble ; « dernier_moment » : la photo forte la plus tardive
+   *  du dernier jour. */
+  derniere?: "gens" | "dernier_moment";
+  /** DA-18 (H-07, H-09) : deux photos prises à moins d'une minute, pas presque identiques, forment une PAIRE posée sur la même double. */
+  paireMinute?: boolean;
+  /* ── 01/12 au soir : les retours de Mathias sur le rejeu d'un vrai voyage (DA-19 à DA-21), même principe : ABSENT = rien ne change ── */
+  /** DA-19 : deux photos du même MOTIF (lecture IA v6), le même jour, ne sont jamais sur deux doubles différentes. */
+  motifs?: boolean;
+  /** DA-20 : l'ouverture d'un chapitre se choisit parmi ses premiers moments (le premier jour, ou le premier tiers d'un chapitre d'un jour). */
+  ouvertureDebut?: boolean;
+  /** DA-21 : une horizontale en dernière page se pose en bandeau (`GABARIT_DERNIERE_BANDEAU`), jamais recadrée en pleine page verticale. */
+  derniereBandeau?: boolean;
+  /** 01/12 (C23) : LE CURSEUR de Mathias, « à quel point c'est graphique » : 1 sobre (grille alignée), 2 décalé (blanc tournant, bandeau),
+   *  3 très stylé (chevauchement, fond plein, texte sur photo). Présent : le choix du gabarit suit la liste ordonnée CG-01 à CG-13
+   *  (`choixGabarit.ts`) et la bibliothèque (`bibliotheque/`) est proposée. ABSENT = le comportement d'avant, à l'octet. */
+  niveauGraphique?: 1 | 2 | 3;
+  /** 03/12 (banc A/B, `REGLES_GOUT` de `choixGabarit.ts`) : les règles de GOÛT allumées, par leur id (CG-16…). Ne jouent que sous
+   *  `niveauGraphique` (le choix en liste ordonnée). ABSENT ou vide = le comportement d'avant, à l'octet. Jamais lu par l'éditeur. */
+  gout?: readonly string[];
+  /** 03/12 (fiche C25, règles CG-22 à CG-28) : les ACCORDS photos ↔ gabarits, chacun derrière sa clé. Ne jouent que sous
+   *  `niveauGraphique`. ABSENT (ou chaque clé absente) = le comportement d'avant, à l'octet. Jamais lu par l'éditeur. */
+  accords?: ReglagesAccords;
+  /** 02/12 soir (CG-29 à CG-32, `compositeur/place.ts`) : LA PLACE des photos : une personne en pied a son cadre vertical, un paysage ne va
+   *  jamais dans le plus petit cadre, un cadre a une taille minimale, les cadres prennent la place disponible. Lu seulement avec le
+   *  recadrage v2.1. ABSENT = la pose d'avant, à l'octet. Allumé dans `REGLAGES_EDITEUR`. */
+  place?: boolean;
+  /** 02/12 nuit (CG-33 à CG-36, `compositeur/geometrie.ts`) : LA GÉOMÉTRIE du maquettiste : le cadre du héros se cale sur sa photo (la
+   *  gouttière se déplace), une croissance ne casse aucun alignement, la bande vide du pied a un rôle, une vue ouverte ne finit pas en bande
+   *  résiduelle. Lu seulement avec `place` ET le recadrage v2.1. ABSENT = la pose d'avant, à l'octet. Allumé NULLE PART (seul le banc le
+   *  joue : `scripts/banc-geometrie.ts`). */
+  geometrie?: boolean;
+  /** 03/12 (CG-37 à CG-41, `compositeur/dossierClient.ts`) : CE QUE LE CLIENT A DIT : le dossier de /composer remplit la fiche (occasion,
+   *  titre, histoire ; `entreeDepuisEditeur`), l'occasion se lit case par case, le COUPLE écrit par le client (sinon deviné) fixe le profil,
+   *  deux personnes attendues, la dernière page aux deux ensemble, un selfie à deux vaut une photo de personnes, et les activités écrites
+   *  deviennent des indices. ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts` le joue). */
+  dossierClient?: boolean;
+  /** 03/12 (CG-42 à CG-48, lot 1 de « magazine de A à Z », `compositeur/couvertures.ts`) : LES COUVERTURES vues chez Mathias : le mot-titre
+   *  tiré du titre du client (sinon le lieu le plus juste) et l'année à part, trois humeurs (les personnes, le paysage en lumière, une
+   *  personne et un coucher), le côté à fond perdu qui alterne avec le côté crème, le titre dans la zone calme et à la couleur de la photo,
+   *  le filet de la même teinte, aucune photo de couverture (ni de son motif du jour) dans le corps. ABSENT = le comportement d'avant, à
+   *  l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts` le joue). */
+  couvertures?: boolean;
+  /** 03/12 (CG-49 à CG-52, lot 2) : DES TITRES VRAIS : un titre est un lieu nommé que la double MONTRE (panneau, lieu lu, ville du GPS),
+   *  un nom brut de point d'intérêt se nettoie, jamais un titre d'ambiance (M-39) ; l'ouverture au nom coupé par le pli (OUV-N01).
+   *  ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART. */
+  titresVrais?: boolean;
+  /** 03/12 (CG-53 à CG-57, lot 3) : LE BUDGET DE COULEUR du coloriste (CB-N01 à CB-N04, CB-N06) : le blanc par défaut, la couleur aux
+   *  ouvertures, au sommet et aux respirations, tirée des 157 accords (`accords.ts`) d'après la double, chaque fond et chaque page blanche
+   *  avec son code de raison. Ne joue que sous `niveauGraphique`. ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART. */
+  budgetCouleur?: boolean;
+  /** 03/12 (CG-58, CG-59, lot 4) : LA TYPO SELON LE MAGAZINE : la paire choisie d'après le profil et le niveau graphique (parmi les paires
+   *  fermées de `style.ts`), et aucun texte sous 9 pt. ABSENT = la paire du profil (`PAIRE_DU_PROFIL`, T-13), à l'octet. Allumé NULLE PART. */
+  typoProfil?: boolean;
+  /** 03/12 soir (CG-60 à CG-63, v3 lot A, `compositeur/couvertures.ts`) : LES COUVERTURES D'APRÈS LE JUGEMENT DE MATHIAS SUR LA V2 : le
+   *  mot-titre dans une capitale display très large et très grasse (Gravitas One, la plus proche de la sienne), centré sur la page de
+   *  devant, l'année centrée dessous au rapport mesuré, l'encre profonde tirée de la photo (assombrie et désaturée), le paysage ÉCLAIRÉ en
+   *  pleine page et le contre-jour en tirage. Lu seulement avec `couvertures`. ABSENT = la v2, à l'octet. Allumé NULLE PART. */
+  couverturesV3?: boolean;
+  /** 03/12 soir (CG-64 à CG-66, v3 lot B, `compositeur/rythme.ts`) : DES DOUBLES VARIÉES ET RYTHMÉES : jamais la même famille de découpe
+   *  deux fois en quatre doubles, moins de doubles à deux photos, le pic de chaque chapitre seul en grand et la double d'avant calme.
+   *  ABSENT = la v2, à l'octet. Allumé NULLE PART. */
+  rythme?: boolean;
+  /** 03/12 soir (CG-67 à CG-70, v3 lot C) : LES GESTES FORTS aux temps forts seulement (un par chapitre au plus) : le nom coupé par le pli
+   *  sur une ouverture couchée (OUV-N01), les deux pleines et l'incrustation (OUV-N02), le texte derrière le sujet (à détourer dans
+   *  l'éditeur), un gabarit de niveau 3 de la bibliothèque au sommet. ABSENT = la v2, à l'octet. Allumé NULLE PART. */
+  gestesForts?: boolean;
+};
+
+/** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
+export type ReglagesAccords = {
+  /** A (CG-22) : la TABLE d'accords tags → gabarits (`TABLE_ACCORDS`) : une préférence chiffrée pour des étiquettes de gabarit et pour
+   *  l'emplacement de chaque photo, au premier tour de la pose. */
+  table?: boolean;
+  /** A (CG-23) : le TYPE de magazine, qui déplace le mélange des niveaux 2 et 3 (il ne filtre pas : CG-03 reste le plafond). Absent :
+   *  déduit du niveau graphique et du profil (`typeDuMagazine`). */
+  type?: "simple" | "creatif" | "fou";
+  /** B (CG-24) : la PLEINE PAGE obligatoire (tout le monde, beau paysage, moment important), plafonnée par magazine. */
+  pleinEcran?: boolean;
+  /** C (CG-25, CG-26) : les ACCORDS DE COULEUR du catalogue : le magazine retient un nuancier candidat (« auto » = le premier, ou l'id
+   *  d'un accord du catalogue, `V001`…) et chaque double reçoit, ou non, un fond (côté, profond ou inversé). */
+  nuancier?: "auto" | string;
+  /** C, question de goût laissée par la conversation « couleurs » (DA contre A-03) : un fond CLAIR de l'accord est permis sur une page
+   *  peu imprimée. Absent = jamais de fond clair (le banc : il perd 10 fois sur 11). */
+  fondClair?: boolean;
+  /** D (CG-27) : le RETOUR sélection ← mise en page : une double fautive cède UNE photo à sa voisine ou à la réserve. */
+  retour?: boolean;
+};
+/** 01/12 : les huit changements de la revue du DA, tous activés (la variante C du rejeu). Jamais lu par l'éditeur. */
+export const REGLAGES_REVUE_DA: Required<Pick<ReglagesV2, "passants" | "plancherNote" | "vignetteDure" | "bandesVraies" | "lieuNouveau" | "ordre" | "derniere" | "paireMinute" | "motifs" | "ouvertureDebut" | "derniereBandeau">> = {
+  passants: true, plancherNote: true, vignetteDure: true, bandesVraies: true, lieuNouveau: true, ordre: "temps", derniere: "dernier_moment", paireMinute: true,
+  motifs: true, ouvertureDebut: true, derniereBandeau: true,
 };
 export const REGLAGES_V2_DEFAUT: ReglagesV2 = { densite: "serree", lieux: "nouveaux", entorses: "normal", dpiDouble150: true };
 /** 18/11 (soir) : ce que l'ÉDITEUR compose par défaut : la v2.1 (densité par les règles, recadrage « normal »). La v1 reste rejouable
  *  (`DonneesEditeur.version: 1`, `scripts/compositeur-rejeu.ts --version 1`). */
-export const REGLAGES_EDITEUR: ReglagesV2 = { ...REGLAGES_V2_DEFAUT, recadrage: "normal" };
+export const REGLAGES_EDITEUR: ReglagesV2 = { ...REGLAGES_V2_DEFAUT, recadrage: "normal", place: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */
@@ -280,6 +401,30 @@ export type ResultatCompo = {
   zones?: Record<string, { coeur: [number, number, number, number]; air: [number, number, number, number]; toutLeCadre: boolean; recadrable: boolean; conseil: string | null; proteges?: string }>;
   /** v2 : les paires (N-50, « a|b ») que la trame garde ensemble, pour l'Analyse (les relations d'une photo). */
   paires?: string[];
+  /** 01/12 (C23) : pour chaque partie posée (une double, ou chaque page d'une double en deux pages), le gabarit retenu, pourquoi, et les
+   *  deux suivants avec la règle qui les a écartés, en mots simples. La trace les garde (`doubles`) ; le magazine n'en dépend pas. */
+  gabarits?: GabaritRetenu[];
+  /** 03/12 (C25) : ce que les accords ont fait, seulement sous `ReglagesV2.accords` : les nuanciers candidats et le retenu (CG-25), le fond
+   *  de chaque double (CG-26), les retours de photos (CG-27). */
+  accords?: ResultatAccords;
+};
+
+export type ResultatAccords = {
+  candidats?: { id: string; nom: string; niveau: string; famille: string; note: number; raison: string; inversionTient: boolean; roles: Record<string, string> }[];
+  retenu?: string | null;
+  fonds?: { planche: number; cote: "gauche" | "droite" | null; sorte: "aucun" | "clair" | "profond" | "inversé"; raison: string }[];
+  retours?: { photo: string; de: number; vers: number | "réserve"; faute: string; fautesAvant: number; fautesApres: number }[];
+};
+
+/** Le gabarit retenu pour une partie de planche, et les deux suivants écartés (C23). `planche` = l'index dans le magazine proposé. */
+export type GabaritRetenu = {
+  planche: number;
+  cote: "double" | "gauche" | "droite";
+  retenu: string;
+  raison: string;
+  /** Le niveau graphique du retenu (1 à 3), seulement sous le réglage `niveauGraphique`. */
+  niveau?: number;
+  ecartes: { id: string; raison: string }[];
 };
 
 /** M-14 (18/11) : jamais d'impasse montrée telle quelle. Quand il n'y a vraiment pas de quoi composer, la phrase dit la cause et le

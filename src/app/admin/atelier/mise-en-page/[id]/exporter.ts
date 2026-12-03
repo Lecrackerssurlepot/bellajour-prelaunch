@@ -23,7 +23,8 @@
  * `exporter` ne lève jamais : il rend un résultat typé.
  */
 
-import { construireIdml, construireIdmlCouverture, photosUtilisees } from "@/lib/mise-en-page/idml";
+import { construireIdml, construireIdmlCouverture, contoursHorsIdml, formesHorsIdml, famillesDesTextes, detoureesIdml, detouragesHorsIdml, floutesIdml, photosUtilisees, DETOURAGE_IDML } from "@/lib/mise-en-page/idml";
+import { jpegFloute, pngDetoure } from "./dessinPhoto";
 import { avecLieuxParDefaut } from "@/lib/mise-en-page/editeur";
 import type { Magazine } from "@/lib/mise-en-page/magazine";
 import { zipperExport, zipperIdml } from "@/lib/mise-en-page/paquet";
@@ -116,6 +117,16 @@ export type ResultatExport =
       octets: number;
       /** Lot B : `couverture.idml` écrit (avec son dos), bloqué (la phrase), ou aucune couverture. */
       couverture: CouvertureExport;
+      /** Habillage : les photos dont la version floutée n'a pas pu être fabriquée (leur cadre lie l'original net). */
+      floutesManquees: string[];
+      /** Habillage, D28 : le nombre de textes dont le contour ne part pas dans l'IDML (pas encore relu par Affinity ; le PDF le porte). */
+      contoursHorsIdml: number;
+      /** Détourage, D28 : les photos détourées que l'IDML porte entières (pas encore relu par Affinity ; le PDF les porte détourées). */
+      detouragesHorsIdml: number;
+      /** 02/12, D28 : les textes déformés dont l'échelle ou l'interligne ne part pas dans l'IDML (formeTexte.ts ; le PDF les porte). */
+      formesHorsIdml: { echelles: number; interlignes: number };
+      /** 02/12 : les familles choisies pour un texte (hors du style) : à installer comme celles du style. */
+      famillesDesTextes: string[];
     }
   | { ok: false; raison: "annule" | "dossier_invalide" | "erreur"; message: string };
 
@@ -274,6 +285,10 @@ export async function exporter(args: ArgumentsExport): Promise<ResultatExport> {
     let octetsTotal = 0;
     const dossierLiens = enDossier ? await enDossier.getDirectoryHandle("Links", { create: true }) : null;
     const lire = lecteur.lire;
+    /* habillage (01/12 soir) : les photos floutées dans au moins un cadre ; leurs octets sont gardés le temps d'en tirer la version floutée */
+    const aDetourer = new Set(detoureesIdml(magazine, new Map(cat().photos.map((p) => [p.id, { id: p.id, nomLien: p.nom, l: p.l, h: p.h }]))).map((x) => x.photoId));
+    const aFlouter = new Set(floutesIdml(magazine, new Map(cat().photos.map((p) => [p.id, { id: p.id, nomLien: p.nom, l: p.l, h: p.h }])), couverture.etat === "ecrite" ? couverture.dosMm : null).map((x) => x.photoId));
+    const octetsGardes = new Map<string, Uint8Array>();
 
     const traiter = async (id: string): Promise<void> => {
       const nom = nomDe(id);
@@ -288,6 +303,7 @@ export async function exporter(args: ArgumentsExport): Promise<ResultatExport> {
         const tag = await exifr.orientation(lu.octets).catch(() => undefined);
         decisions.set(id, decisionOrientation(dimensionsStockees(lu.octets), tag, { l: ph?.l ?? 1, h: ph?.h ?? 1 }));
         const nomLien = nomsLiens.get(id) ?? nom;
+        if (aFlouter.has(id) || aDetourer.has(id)) octetsGardes.set(id, lu.octets);
         octetsTotal += lu.octets.byteLength;
         if (dossierLiens) await ecrireDans(dossierLiens, nomLien, lu.octets);
         else liens.push({ nomLien, octets: lu.octets });
@@ -303,6 +319,45 @@ export async function exporter(args: ArgumentsExport): Promise<ResultatExport> {
     /* L'assemblage : l'IDML d'abord construit (les cadres des photos illisibles restent vides), les listes ensuite. */
     const pret = avecLieuxParDefaut(magazine, new Map(cat().photos.map((p) => [p.id, p])));
     const pourIdml = photosPourIdml({ decisions, nomsLiens });
+    /* habillage : IDML ne sait pas flouter une image ; chaque flou est APLATI dans un fichier de Links/ à part (« … - flou 12.5.jpg »), que
+       le cadre flouté lie. Un flou qui n'a pas pu être fabriqué laisse l'original net, et le dit. */
+    const floutesManquees: string[] = [];
+    const prisLiens = new Set([...nomsLiens.values()].map((n) => n.toLowerCase()));
+    for (const fl of floutesIdml(pret, pourIdml, couverture.etat === "ecrite" ? couverture.dosMm : null)) {
+      if (aborted()) return annule();
+      const octets = octetsGardes.get(fl.photoId);
+      const image = octets ? await createImageBitmap(new Blob([octets as BlobPart]), { imageOrientation: "from-image" }).catch(() => null) : null;
+      const rendu = image ? await jpegFloute(image, fl.sigmaPx) : null;
+      image?.close();
+      if (!rendu) { floutesManquees.push(nomDe(fl.photoId)); continue; }
+      const base = (nomsLiens.get(fl.photoId) ?? fl.photoId).replace(/\.[^.]*$/, "");
+      let nomLien = `${base} - flou ${fl.sigmaPx.toFixed(1)}.jpg`;
+      for (let k = 2; prisLiens.has(nomLien.toLowerCase()); k++) nomLien = `${base} - flou ${fl.sigmaPx.toFixed(1)} (${k}).jpg`;
+      prisLiens.add(nomLien.toLowerCase());
+      pourIdml.set(fl.cle, { id: fl.cle, nomLien, l: rendu.l, h: rendu.h, tag: 1 });
+      octetsTotal += rendu.octets.byteLength;
+      if (dossierLiens) await ecrireDans(dossierLiens, nomLien, rendu.octets);
+      else liens.push({ nomLien, octets: rendu.octets });
+    }
+    /* détourage (seulement quand l'IDML le porte, `DETOURAGE_IDML`, D28) : un PNG à transparence par photo et par masque, lié à la place */
+    let detouresManques = 0;
+    for (const dt of DETOURAGE_IDML ? detoureesIdml(pret, pourIdml) : []) {
+      if (aborted()) return annule();
+      const octets = octetsGardes.get(dt.photoId);
+      const image = octets ? await createImageBitmap(new Blob([octets as BlobPart]), { imageOrientation: "from-image" }).catch(() => null) : null;
+      const rendu = image ? await pngDetoure(image, dt.detourage, dt.sigmaPx) : null;
+      image?.close();
+      if (!rendu) { detouresManques++; continue; }
+      const base = (nomsLiens.get(dt.photoId) ?? dt.photoId).replace(/\.[^.]*$/, "");
+      let nomLien = `${base} - detoure.png`;
+      for (let k = 2; prisLiens.has(nomLien.toLowerCase()); k++) nomLien = `${base} - detoure (${k}).png`;
+      prisLiens.add(nomLien.toLowerCase());
+      pourIdml.set(dt.cle, { id: dt.cle, nomLien, l: rendu.l, h: rendu.h, tag: 1 });
+      octetsTotal += rendu.octets.byteLength;
+      if (dossierLiens) await ecrireDans(dossierLiens, nomLien, rendu.octets);
+      else liens.push({ nomLien, octets: rendu.octets });
+    }
+    octetsGardes.clear();
     const idml = zipperIdml(construireIdml(pret, pourIdml, { liens: { mode: "absolu", dossier } }));
     /* lot B : la couverture à part, mêmes liens (Links/ partagé), à côté de magazine.idml */
     const idmlCouverture = couverture.etat === "ecrite" && pret.couverture
@@ -343,6 +398,11 @@ export async function exporter(args: ArgumentsExport): Promise<ResultatExport> {
       dimensionsDeLaBase: lesNoms((d) => d.source === "catalogue"),
       octets: octetsTotal,
       couverture,
+      floutesManquees,
+      contoursHorsIdml: contoursHorsIdml(pret),
+      detouragesHorsIdml: detouragesHorsIdml(pret) + detouresManques,
+      formesHorsIdml: formesHorsIdml(pret),
+      famillesDesTextes: famillesDesTextes(pret),
     };
   } catch (e) {
     if (aborted()) return annule();

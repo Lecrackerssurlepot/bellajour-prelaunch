@@ -66,7 +66,8 @@ export type { Instantane, Lecon, TypeLecon } from "./lecons";
 export { boiteDeMasse, carteSaillance, chaleurCompacte, COTE_SAILLANCE, reduireGris, zoneImportante } from "./saillance";
 export type { Boite } from "./saillance";
 export { PENALITE_PLI } from "./outils";
-export { partDansLePli } from "./operations";
+export { partDansLePli, reglagesDeDisposition, reglerGabaritPlanche } from "./operations";
+export { BORNES_REGLAGES, REGLAGES_GABARIT, baseDeId, decoderReglages, encoderReglages, idRegle, reglagesDeId, reglagesPropres, reglagesVides, reglerGabarit, reglerGabaritAvecBilan, zonesTexte, type FondCote, type ReglageTexte, type ReglagesGabarit, type ZoneTexte } from "../reglagesGabarit";
 export { recadrageParContenu } from "../recadrage";
 /* le pré-tri (lot 3 : `preTrier`, `marquesProposees`, `decalagesHorloges`, `qualite`) est archivé depuis le 16/11 (T-210) : archive/pretri-2026-11/ */
 export type { Proposition } from "./types";
@@ -138,6 +139,9 @@ export {
   ACCROCHE_MOTS_MAX, CLASSEMENT_MAX, EXPRESSIONS_IA, REGARDS_VERS_IA, TYPES_CLASSEMENT_IA, VERSION_LECTURE_IA_5, YEUX_FERMES_IA,
 } from "./lectureIA";
 export type { CouvertureClassee, ExpressionIA, RegardVersIA, TypeClassementIA, YeuxFermesIA } from "./lectureIA";
+/* 01/12 (DA-19) : le motif de chaque photo (lecture v6), la planche B7 et la lecture du motif seul */
+export { MOTIF_MOTS_MAX, MOTIF_SIGNES_MAX, VERSION_LECTURE_IA_6, normaliserMotif } from "./lectureIA";
+export { CONSIGNE_B7, CONSIGNE_MOTIF, SCHEMA_B7, SCHEMA_MOTIF, corpsMotif, corpsPlanche7, lireReponseMotif, lireReponsePlanche7 } from "./lireLesPhotos";
 export { versionPour } from "./lireLesPhotos";
 export {
   BANC_18_11_COMPLEMENT, CLASSEMENT_MIN, CONSIGNE_K, CONSIGNE_P, CONSIGNE_P10, CONSIGNE_R, ETAPES_COMPLEMENT, MAX_PX_COMPLEMENT, REGARD_COMPLEMENT_MAX,
@@ -145,3 +149,6 @@ export {
   estEtapeComplement, lireDemandeComplement, lireReponseClassement, lireReponseComplement, lireReponseRegardComplement, manque, planComplement,
 } from "./lectureComplete";
 export type { ChampsComplement, DemandeComplement, LuComplement, LuRegardComplement, PlanComplement, ResultatsComplement } from "./lectureComplete";
+/* habillage (01/12 soir) : bord, image tournée ou floutée, doublons voulus, contour de texte */
+export { bordDuDetourage, cibleDetourage, coupleDe, detourer, texteDerriereSujet, texteEtSujet } from "./habillage";
+export { COULEUR_BORD_DEFAUT, REGLAGES_HABILLAGE, cadreLie, contourTexte, doublerPhoto, formerTexte, planDuTexte, type PlanTexte, type ReglageFormeTexte, estFenetre, flouBorne, habillerPhotos, reglerImage, bordApplique, type ActionImage, type ModeDoublon, type PorteeHabillage, type ReglageBord } from "./habillage";

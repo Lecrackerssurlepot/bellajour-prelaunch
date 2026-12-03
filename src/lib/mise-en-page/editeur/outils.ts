@@ -8,6 +8,7 @@ import type { Cadre, Portee, RoleCadre, Template } from "../types";
 import type { Cible, Disposition, Magazine, Planche, RefCadre, TexteCadre } from "../magazine";
 import { cadresPropres, dispositionDe } from "../magazine";
 import type { Recadrage } from "../recadrage";
+import { dimsDeRecadrage } from "../doublons";
 import { ID_COUVERTURE, cadresPhotoCouverture, couvertureNeuve, gabaritCouverture, idsCouverture, type Couverture } from "../couverture";
 import type { Filtres } from "./types";
 
@@ -93,7 +94,8 @@ export const FILTRES_DEFAUT: Readonly<Filtres> = Object.freeze({
 /* ─────────────────────────── Petits outils ─────────────────────────── */
 
 export const neutre = (): Recadrage => ({ zoom: 1, dx: 0, dy: 0 });
-export const estNeutre = (r: Recadrage): boolean => r.zoom === 1 && r.dx === 0 && r.dy === 0;
+/** Neutre : remplissage centré, sans habillage (ni quart de tour, ni miroir, ni flou). */
+export const estNeutre = (r: Recadrage): boolean => r.zoom === 1 && r.dx === 0 && r.dy === 0 && r.quart === undefined && r.miroir === undefined && r.flou === undefined;
 /** Un texte est « saisi » dès qu'il n'est plus le libellé d'origine. */
 export const saisi = (t: TexteCadre): boolean => !LIBELLES.has(t.contenu);
 export const porteeDe = (cible: Cible): Portee => (cible === "double" ? "double" : "page");
@@ -140,8 +142,9 @@ export function photosDe(p: Planche): PhotoLue[] {
   else { pousser(p.gauche, "gauche"); pousser(p.droite, "droite"); }
   return out;
 }
-export const idsDispo = (d: Disposition | null): string[] => (d ? d.photos.flatMap((a) => (a.photoId ? [a.photoId] : [])) : []);
-export const idsPlanche = (p: Planche): string[] => photosDe(p).flatMap((x) => (x.photoId ? [x.photoId] : []));
+/** Les photos posées d'une disposition, une fois chacune : un doublon voulu (doublons.ts) n'est pas un usage de plus. */
+export const idsDispo = (d: Disposition | null): string[] => (d ? d.photos.flatMap((a) => (a.photoId && a.doublon !== true ? [a.photoId] : [])) : []);
+export const idsPlanche = (p: Planche): string[] => (p.mode === "double" ? idsDispo(p.double) : [...idsDispo(p.gauche), ...idsDispo(p.droite)]);
 export const indexPlanche = (m: Magazine, id: string): number => m.planches.findIndex((p) => p.id === id);
 export const plancheDe = (m: Magazine, id: string): Planche | null => m.planches.find((p) => p.id === id) ?? null;
 
@@ -192,9 +195,10 @@ export const cadresTexteDe = (d: Disposition | null): (Cadre & { role: RoleTexte
 export const retouchee = (d: Disposition | null): boolean => !!d?.cadres;
 
 /** Mesures {l, h} du cadre photo n° index d'une disposition. */
+/** Mesures {l, h} du cadre photo n° index d'une disposition ; dans un groupe de fenêtres (doublons.ts), celles du groupe : c'est sur elles que
+ *  le recadrage se borne. */
 export function dimsCadre(d: Disposition | null, index: number): { l: number; h: number } | null {
-  const c = cadresPhotoDe(d)[index];
-  return c ? { l: c.l, h: c.h } : null;
+  return dimsDeRecadrage(cadresPhotoDe(d), index);
 }
 
 /** Mesures {l, h} du cadre photo visé, planche ou couverture (un cadre de couverture ne dépend pas du dos). */

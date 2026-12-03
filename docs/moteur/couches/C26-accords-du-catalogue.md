@@ -1,4 +1,4 @@
-# C23 : les accords du catalogue (des couleurs qui vont AVEC les photos)
+# C26 : les accords du catalogue (des couleurs qui vont AVEC les photos)
 
 **Statut** : sur branche (`feat/mise-en-page-accords-catalogue`, 02/12), PAS en prod. Règles E-01 à E-10 (ci-dessous).
 Recherche d'origine, planches et critique du DA : `design-explorations/couleurs-2026-12-02/` (hors git).
@@ -57,7 +57,7 @@ Tous À CONFIRMER : aucun ne vient d'une mesure d'atelier. Rappel 15°, calage 1
 - Le dos de la couverture (dans l'accent ou de la couleur du fond) n'est pas tranché : la tolérance de calage de l'imprimeur manque.
 
 ## Les tests
-`scripts/verif-mep-accords.ts` (36 vérifications), dont le REJEU du banc Python sur trois lots réels
+`scripts/verif-mep-accords-catalogue.ts` (36 vérifications ; nommé `verif-mep-accords.ts` sur sa branche, renommé à la fusion du 03/12), dont le REJEU du banc Python sur trois lots réels
 (`scripts/fixtures/accords-rejeu.json`, palettes et clartés de Madère, du Japon et d'un lot de nuit) : mêmes propositions, mêmes
 couleurs rôle par rôle, mêmes variantes écartées.
 
@@ -66,4 +66,4 @@ couleurs rôle par rôle, mêmes variantes écartées.
 - 02/12 : portage du banc (`design-explorations/couleurs-2026-12-02/outils/derive.py`), branché dans les combos du panneau Style.
   Critique du DA du 01/12 intégrée (E-06 élargi, profonds distincts).
 - 02/12 (soir) : V113 à V137 ajoutées, d'après les onze épingles que Mathias a ajoutées au tableau « Couleurs » (prune, mûre, obsidienne, nuit violette, cacaos, rouge vif ; hex écrits sur l'épingle ou mesurés sur l'image). Une treizième famille, F13 « Prunes et roses pâles ». Fixture du rejeu régénérée (`outils/rejeu.py` du banc) : l'affirmé de Madère passe de V112 à V128, celui du Japon de V055 à V130, le troisième sobre de Madère de V108 à V117 ; le lot de nuit ne bouge pas.
-- 03/12 : V138 à V157 ajoutées, d'après les dix-huit épingles de MOTIFS (écossais, damiers, rayures, pois…) que Mathias a mises en tête du tableau « Couleurs » : leurs couleurs seulement (griotte, sang de bœuf, ciel d'été, matcha vif, vieux rose, kaki, bleu-gris, rose vif) ; les motifs eux-mêmes sont des doubles style (C24). Les propositions des trois lots du rejeu ne bougent pas.
+- 03/12 : V138 à V157 ajoutées, d'après les dix-huit épingles de MOTIFS (écossais, damiers, rayures, pois…) que Mathias a mises en tête du tableau « Couleurs » : leurs couleurs seulement (griotte, sang de bœuf, ciel d'été, matcha vif, vieux rose, kaki, bleu-gris, rose vif) ; les motifs eux-mêmes sont des doubles style (C27). Les propositions des trois lots du rejeu ne bougent pas.

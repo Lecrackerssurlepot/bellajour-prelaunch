@@ -15,6 +15,7 @@ import { fondPropose } from "@/lib/mise-en-page/signatures";
 import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L } from "@/lib/mise-en-page/geometrie";
 import { ROLES_COULEUR, type RoleCouleur } from "@/lib/mise-en-page/nuancier";
 import { MALUS_STYLE } from "@/lib/mise-en-page/editeur/outils";
+import { horsCompositeur } from "@/lib/mise-en-page/compositeur/pose";
 import { cheminValide, clipDeChemin } from "@/lib/mise-en-page/formes";
 import { construireIdml } from "@/lib/mise-en-page/idml";
 import { planPdf } from "@/lib/mise-en-page/pdf";
@@ -66,6 +67,9 @@ export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => voi
       && templateParId("ST-22")!.decor!.filter((a) => a.teinte === "aplatClair").length === 35
       && (() => { const t = templateParId("ST-24")!, ph = t.cadres[0]; return (t.decor ?? []).every((a) => a.x >= PAGE_L && (a.x + a.l <= ph.x || a.x >= ph.x + ph.l || a.y + a.h <= ph.y || a.y >= ph.y + ph.h)); })());
 
+  ok("audit 03/12 : un aplat qui touche la coupe de gauche ou de droite va jusqu'au fond perdu (Store, Demi-cercles, Losanges ; plus de liseré blanc)",
+    TEMPLATES_STYLES.every((t) => (t.decor ?? []).every((a) => !(Math.abs(a.x) < 0.01 || Math.abs(a.x + a.l - 2 * PAGE_L) < 0.01) || a.chemin !== undefined))
+      && ["ST-30", "ST-32"].every((id) => (templateParId(id)!.decor ?? []).some((a) => a.x === -FOND_PERDU && a.chemin !== undefined)));
   /* 03/12 : les motifs à FORMES (pin 37, 43, 45, 49, 50), essai Affinity FIDÈLE du 03/12 (D28, DECISIONS.md) */
   const FORMES = ["ST-29", "ST-30", "ST-31", "ST-32", "ST-33"];
   ok("styles, les FORMES (03/12) : pois, demi-cercles, vagues, losanges, diagonales ; chaque aplat du motif a un chemin bien formé, aucun ne passe le pli ; aucune double d'avant ST-29 n'a de chemin",
@@ -121,4 +125,7 @@ export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => voi
   const sans = O.gabaritsClasses("double", refs("PL"), null).filter((x) => x.template.origine !== "style").map((x) => x.template.id).join();
   ok("styles : le classement des autres gabarits ne bouge pas (même ordre une fois les doubles style retirées de la liste)",
     sans.length > 0 && !sans.includes("ST-") && O.gabaritsClasses("double", refs("PL"), null).filter((x) => x.template.origine !== "style").every((x, i, l) => i === 0 || l[i - 1].note <= x.note + 1e-9));
+  /* fusion du 03/12 avec les accords photos ↔ gabarits (C25) : le compositeur ne pose jamais une double style de lui-même */
+  ok("styles : le compositeur ne les pose jamais d'office (`horsCompositeur` : les 33 doubles style et rien d'autre parmi les dessinés)",
+    TEMPLATES_STYLES.length === 33 && TEMPLATES_STYLES.every(horsCompositeur) && TEMPLATES_DESSINES.filter(horsCompositeur).length === TEMPLATES_STYLES.length);
 }

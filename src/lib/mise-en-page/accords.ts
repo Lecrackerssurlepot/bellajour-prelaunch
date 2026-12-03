@@ -6,7 +6,7 @@
  *
  * Sources : les 21 épingles « Couleurs » de Mathias (« pin n »), ses mots (« beige et marron », « bleu foncé et marron »), les accords
  * A-xx de `design-explorations/cycle-0-2026-11-10/regles/couleur.md`, sinon « construit ». Règles E-01 à E-10 et méthode :
- * `docs/moteur/couches/C23-accords-du-catalogue.md`. Portage fidèle du banc Python (`design-explorations/couleurs-2026-12-02/outils/derive.py`),
+ * `docs/moteur/couches/C26-accords-du-catalogue.md`. Portage fidèle du banc Python (`design-explorations/couleurs-2026-12-02/outils/derive.py`),
  * tenu au harnais par un rejeu sur trois lots réels (`scripts/verif-mep-accords.ts`).
  *
  * Ids STABLES (`V001`…) : un magazine ne les garde pas (il garde ses six couleurs), mais l'écran et les leçons les citent. Ne jamais

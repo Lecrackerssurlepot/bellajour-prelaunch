@@ -6,9 +6,12 @@
  */
 
 import { TEMPLATE_LIBRE, aDerniere, cadresPropres, coteSeul, dispositionDe, templateParId, utilisations, type Cible, type Magazine } from "../magazine";
-import { cadrer } from "../recadrage";
+import { cadrer, flouDe } from "../recadrage";
+import { cadrageDuCadre, controleDoublons, estDoublon, unionsDesGroupes } from "../doublons";
 import { contenuValide, couverturesProposeesDe } from "../sauvegarde";
+import { lireMasque, masqueAccorde } from "../detourage";
 import { styleValide } from "../style";
+import { baseDeId } from "../reglagesGabarit";
 import { MODIFIANTS, estModifiant, lectureSeule, numeroDe, preparer } from "./etat";
 import { planifier } from "./plans";
 import { cibleSurPlanche, gabaritsClasses, pagesDe, precedentDe, refPour, type CatalogueRef } from "./operations";
@@ -75,8 +78,12 @@ function invariantsStatiques(e: EtatEditeur, err: string[]): void {
       if (n > maxDe(porteeDe(cible))) err.push(`I7 ${p.id}/${cible} ${n} photos`);
       if (n === 0) err.push(`I8 ${p.id}/${cible} disposition sans photo`);
       if (d.photos.some((a) => !a.photoId)) err.push(`I8 ${p.id}/${cible} cadre vide`);
+      /* habillage (01/12 soir) : un doublon voulu (doublons.ts) n'est ni un second usage (I9, I10) ni une erreur ; D1 à D3 le tiennent */
+      const dbl = controleDoublons(d.photos, cP, !!d.cadres);
+      if (dbl) err.push(`${dbl} (${p.id}/${cible})`);
+      const unions = unionsDesGroupes(cP);
       d.photos.forEach((a, k) => {
-        if (a.photoId) {
+        if (a.photoId && !estDoublon(a)) {
           if (vus.has(a.photoId)) err.push(`I9 ${a.photoId} deux fois sur ${p.id}`);
           vus.add(a.photoId);
           direct.set(a.photoId, (direct.get(a.photoId) || 0) + 1);
@@ -85,10 +92,19 @@ function invariantsStatiques(e: EtatEditeur, err: string[]): void {
         if (!(Number.isFinite(r.zoom) && r.zoom >= 1 && r.zoom <= 8 && Number.isFinite(r.dx) && Number.isFinite(r.dy))) err.push(`I16 recadrage hors bornes ${p.id}/${cible}/${k}`);
         const c = cP[k];
         if (c && a.photoId) {
-          const g = cadrer(refPour(e.catalogue, a.photoId), c, r);
+          /* le cadrage d'une fenêtre se lit sur son groupe (le même calcul que l'écran et l'export) */
+          const g = cadrageDuCadre(refPour(e.catalogue, a.photoId), c, r, unions);
           const eps = 1e-9;
           if (!(g.l >= c.l - eps && g.h >= c.h - eps && g.x <= eps && g.y <= eps && g.x + g.l >= c.l - eps && g.y + g.h >= c.h - eps)) err.push(`I16 blanc dans ${p.id}/${cible}/${k}`);
           if (Math.abs(g.dx - r.dx) > 1e-9 || Math.abs(g.dy - r.dy) > 1e-9) err.push(`I16 bis recadrage stocké hors bornes ${p.id}/${cible}/${k}`);
+          /* le flou garde sa marge d'image autour du cadre : son bord ne se voit jamais */
+          const mg = 3 * flouDe(r) - 1e-6;
+          if (mg > 0 && !(g.x <= -mg && g.y <= -mg && g.x + g.l >= c.l + mg && g.y + g.h >= c.h + mg)) err.push(`H2 marge du flou entamée ${p.id}/${cible}/${k}`);
+          /* détourage (01/12 nuit) : le masque se relit et va à SA photo (même format) ; un masque d'une autre photo ne se pose jamais */
+          if (a.detourage && e.catalogue.has(a.photoId)) {
+            const mq = lireMasque(a.detourage.masque);
+            if (!mq || !masqueAccorde(mq, refPour(e.catalogue, a.photoId))) err.push(`DT1 masque illisible ou d'un autre format ${p.id}/${cible}/${k}`);
+          }
         }
       });
     }
@@ -213,7 +229,10 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
     case "retirer": {
       const aff = affectation(mAvant, a.ref);
       if (!a.ref || !aff) break;
-      if (plus.length || !egal(moins, [aff.photoId])) err.push(`I12 retirer bilan faux`);
+      /* habillage : retirer un doublon, ou l'origine d'une photo doublée (le doublon la remplace), ne retire pas la photo */
+      const dA = dispositionDe(plancheDe(mAvant, a.ref.plancheId) ?? { id: "", mode: "pages", double: null, gauche: null, droite: null }, a.ref.cible);
+      const reste = !!dA && dA.photos.some((y, k) => k !== a.ref!.index && y.photoId === aff.photoId && (estDoublon(y) || estDoublon(aff)));
+      if (plus.length || !egal(moins, reste ? [] : [aff.photoId])) err.push(`I12 retirer bilan faux`);
       verifierChoix(m2, a.ref.plancheId, cat, err, op, a.ref.cible);
       break;
     }
@@ -254,13 +273,42 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
     }
     case "retirerCadres": {
       const cles = new Set<string>();
-      const avant = (a.refs ?? []).flatMap((r) => {
-        const x = affectation(mAvant, r), k = r ? `${r.plancheId}|${r.cible}|${r.index}` : "";
-        if (!x?.photoId || cles.has(k)) return [];
+      const refs = (a.refs ?? []).filter((r) => {
+        const k = r ? `${r.plancheId}|${r.cible}|${r.index}` : "";
+        if (!r || cles.has(k)) return false;
         cles.add(k);
-        return [x.photoId];
+        return true;
       });
+      /* habillage : dans une disposition, une photo n'est retirée que si AUCUN de ses placements (origine, doublons voulus) ne reste ; elle
+         l'est alors une fois (un seul usage, D1). Sans doublon, c'est le bilan d'avant : chaque cadre retiré retire sa photo. */
+      const avant: string[] = [];
+      const vusDispo = new Set<string>();
+      for (const r of refs) {
+        const x = affectation(mAvant, r);
+        if (!x?.photoId) continue;
+        const d = dispositionDe(plancheDe(mAvant, r.plancheId) ?? { id: "", mode: "pages", double: null, gauche: null, droite: null }, r.cible);
+        const lies = d ? d.photos.map((y, k) => (y.photoId === x.photoId ? k : -1)).filter((k) => k >= 0) : [];
+        if (lies.length <= 1 || !d!.photos.some((y) => y.photoId === x.photoId && estDoublon(y))) { avant.push(x.photoId); continue; }
+        const cle = `${r.plancheId}|${r.cible}|${x.photoId}`;
+        if (vusDispo.has(cle)) continue;
+        vusDispo.add(cle);
+        if (lies.every((k) => cles.has(`${r.plancheId}|${r.cible}|${k}`))) avant.push(x.photoId);
+      }
       if (plus.length || !memes(moins, avant)) err.push(`I12 retirerCadres bilan faux (+${plus} −${moins})`);
+      break;
+    }
+    case "habillerPhotos": case "reglerImage": case "doublerPhoto": case "contourTexte": case "formerTexte": case "detourer": case "bordDetourage": case "texteDerriere": {
+      /* habillage (01/12 soir) : H1, aucun usage de photo ne change (un doublon n'en est pas un), les autres planches restent (sauf « tout le
+         magazine » pour le bord), le mode et l'ordre des photos d'origine aussi ; ce qui est écrit se relit */
+      if (plus.length || moins.length) err.push(`H1 ${op} a changé les photos posées (+${plus} −${moins})`);
+      const id = a.ref?.plancheId;
+      if (!(op === "habillerPhotos" && !a.plancheId)) for (const p of mAvant.planches) if (p.id !== id && plancheDe(m2, p.id) !== p) err.push(`H1 ${op} a touché une autre planche`);
+      for (const p of mAvant.planches) {
+        const q = plancheDe(m2, p.id);
+        if (!q || q.mode !== p.mode || !egal(idsPlanche(p), idsPlanche(q))) err.push(`H1 ${op} a changé le mode ou l'ordre des photos de ${p.id}`);
+      }
+      if (m2.couverture !== mAvant.couverture) err.push(`H1 ${op} a touché la couverture`);
+      if (contenuValide(mAvant) && !contenuValide(m2)) err.push(`H1 ${op} a écrit un magazine qui ne se relit pas`);
       break;
     }
     case "deplacerCadres":
@@ -285,6 +333,20 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
       if (plus.length || moins.length || m2.planches !== mAvant.planches) err.push("S1 styler a touché les planches ou les photos");
       if (m2.style !== undefined && !styleValide(m2.style)) err.push("S1 styler a écrit un style invalide");
       break;
+    case "reglerGabarit": {
+      /* 01/12 après-midi (C23) : régler un gabarit ne touche ni une photo (ni son ordre), ni le mode, ni une autre planche ; l'id posé se relit et porte
+         la même base ; ce qui est écrit se relit */
+      if (plus.length || moins.length) err.push(`R1 reglerGabarit a touché les photos (+${plus} −${moins})`);
+      const id = a.plancheId, cible = a.cible;
+      const pA = id ? plancheDe(mAvant, id) : null, pB = id ? plancheDe(m2, id) : null;
+      if (!pA || !pB || pA.mode !== pB.mode || !egal(photosDe(pA).map((x) => x.photoId), photosDe(pB).map((x) => x.photoId))) err.push("R1 reglerGabarit a changé le mode ou l'ordre des photos");
+      for (const p of mAvant.planches) if (p.id !== id && plancheDe(m2, p.id) !== p) err.push("R1 reglerGabarit a touché une autre planche");
+      const dA = pA && cible ? dispositionDe(pA, cible) : null, dB = pB && cible ? dispositionDe(pB, cible) : null;
+      if (dA && dB && (baseDeId(dA.templateId) !== baseDeId(dB.templateId) || !templateParId(dB.templateId))) err.push("R1 reglerGabarit a changé de gabarit de base ou posé un id illisible");
+      if (m2.couverture !== mAvant.couverture) err.push("R1 reglerGabarit a touché la couverture");
+      if (contenuValide(mAvant) && !contenuValide(m2)) err.push("R1 reglerGabarit a écrit un magazine qui ne se relit pas");
+      break;
+    }
     case "colorerFond": case "colorerTexte": case "colorerTextes": {
       /* lot G : une couleur ne touche ni une photo, ni un gabarit, ni un texte écrit, ni une autre planche ; ce qu'elle écrit se relit */
       if (plus.length || moins.length) err.push(`G1 ${op} a touché les photos (+${plus} −${moins})`);

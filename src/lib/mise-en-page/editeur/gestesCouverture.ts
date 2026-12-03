@@ -20,7 +20,7 @@ import {
   ordreGabaritsProposes, sansReglagesDuMagazine, texteSaisi, textesInitiauxCouverture, type Couverture, type GabaritCouverture,
 } from "../couverture";
 import { couverturesProposeesDe } from "../sauvegarde";
-import { ZOOM_MIN, cadrer, recadrageParContenu, type Recadrage } from "../recadrage";
+import { ZOOM_MIN, avecHabillage, cadrer, recadrageParContenu, type Recadrage } from "../recadrage";
 import { couvertureDe, egal, estCouverture, estEntier } from "./outils";
 import type { CibleDepot, EtatEditeur, GesteModifiant, Issue, Plan, Refus, SourceGlisser } from "./types";
 
@@ -88,8 +88,8 @@ export function recadrerCouverture(m: Magazine, index: number, r: Recadrage | nu
   const cadre = g && estEntier(index) ? cadresPhotoCouverture(g)[index] : undefined;
   const a = c.photos[index];
   if (!cadre || !a || !a.photoId || !r) return m;
-  const k = cadrer(mesures(cat, a.photoId), cadre, { zoom: Number.isFinite(r.zoom) ? r.zoom : ZOOM_MIN, dx: Number.isFinite(r.dx) ? r.dx : 0, dy: Number.isFinite(r.dy) ? r.dy : 0 });
-  const b = { zoom: k.zoom, dx: k.dx, dy: k.dy };
+  const k = cadrer(mesures(cat, a.photoId), cadre, { ...r, zoom: Number.isFinite(r.zoom) ? r.zoom : ZOOM_MIN, dx: Number.isFinite(r.dx) ? r.dx : 0, dy: Number.isFinite(r.dy) ? r.dy : 0 });
+  const b = avecHabillage(k, r);
   if (egal(b, a.recadrage)) return m;
   const photos = c.photos.slice();
   photos[index] = { ...a, recadrage: b };

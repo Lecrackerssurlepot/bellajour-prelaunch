@@ -275,14 +275,18 @@ const SEANCE: ReadonlySet<string> = new Set(["deplacerImage", "zoomerImage", "re
 export const SANS_FERMETURE: ReadonlySet<string> = new Set(["rien", "survoler", "annuler", "retablir", "fermerMessage", "annoncer",
   "sauvegardeEnvoi", "sauvegardeOk", "sauvegardeHorsLigne", "sauvegardeErreur", "sauvegardeMigrationAbsente", "sauvegardeConflit", "ajouterAuCatalogue", "poserLectureIA"]);
 export const MODIFIANTS: ReadonlySet<string> = new Set(["deposer", "retirer", "remplacer", "echanger", "deplacerPhoto", "reordonner", "choisirGabarit",
-  "autreGabarit", "fusionner", "separer", "insererDouble", "deplacerPlanche", "supprimerPlanche", "vider", "ajouterSurPlanche", "creerDoubles", "marquer", "reglerTri", "etiqueter", "hesiter",
+  "autreGabarit", "reglerGabarit", "fusionner", "separer", "insererDouble", "deplacerPlanche", "supprimerPlanche", "vider", "ajouterSurPlanche", "creerDoubles", "marquer", "reglerTri", "etiqueter", "hesiter",
   "miroir", "placerCadre", "ajusterCadre", "calque", "retirerCadres", "styler", "pagesCouverture", "dosCouverture", "chargerPremierJet", "accepterRafale",
   /* C22 : les couvertures proposées */
   "choisirCouvertureProposee", "retirerCouvertureProposee", "proposerCouvertures",
   /* lot G : les couleurs libres */
   "colorerFond", "colorerTexte", "colorerTextes",
   /* T-212 : un texte ajouté proprement */
-  "ajouterTexte"]);
+  "ajouterTexte",
+  /* habillage (01/12 soir) */
+  "habillerPhotos", "reglerImage", "doublerPhoto", "contourTexte", "formerTexte",
+  /* détourage (01/12 nuit) */
+  "detourer", "bordDetourage", "texteDerriere"]);
 
 export const estModifiant = (g: GestePrimitif): g is GesteModifiant => MODIFIANTS.has(g.type);
 

@@ -11,25 +11,26 @@
 
 import { avecLieuxParDefaut } from "@/lib/mise-en-page/editeur";
 import type { Magazine } from "@/lib/mise-en-page/magazine";
-import { QUALITE_JPEG_PDF, clePolice, decoupe, ecrirePdf, photosDuPlan, planPdf, planPdfCouverture, policesDuPlan } from "@/lib/mise-en-page/pdf";
+import { clePolice, ecrirePdf, photosDuPlan, planPdf, planPdfCouverture, policesDuPlan, type MasqueDecoupe } from "@/lib/mise-en-page/pdf";
 import { cheminPolice } from "@/lib/mise-en-page/style";
 import { zipperPdfs } from "@/lib/mise-en-page/paquet";
 import type { CatalogueCharge, SourceCatalogue } from "./chargerCatalogue";
 import { couvertureDeLExport, enParallele, lecteurOriginaux, telecharger, type CouvertureExport, type ProgressionExport } from "./exporter";
 import { nomDeZip, type Indisponible } from "./exporterPur";
+import { jpegDeLObjet, masqueDeLObjet } from "./dessinPhoto";
 
 export type ResultatExportPdf =
   | { ok: true; nomFichier: string; pages: number; nbPhotos: number; indisponibles: Indisponible[]; secours: string[]; octets: number; couverture: CouvertureExport; polices: string[]; alertes: string[] }
   | { ok: false; raison: "annule" | "erreur"; message: string };
 
 /** L'image droite (EXIF appliqué) ou null si le navigateur ne sait pas la lire. */
-async function decoder(octets: Uint8Array | Blob): Promise<ImageBitmap | null> {
+export async function decoder(octets: Uint8Array | Blob): Promise<ImageBitmap | null> {
   try {
     return await createImageBitmap(octets instanceof Blob ? octets : new Blob([octets as BlobPart]), { imageOrientation: "from-image" });
   } catch { return null; }
 }
 
-async function depuisAdresse(url: string | null | undefined, signal?: AbortSignal): Promise<ImageBitmap | null> {
+export async function depuisAdresse(url: string | null | undefined, signal?: AbortSignal): Promise<ImageBitmap | null> {
   if (!url) return null;
   try {
     const r = await fetch(url, { signal });
@@ -41,7 +42,7 @@ async function depuisAdresse(url: string | null | undefined, signal?: AbortSigna
  * Lot C : les octets des polices que le PDF embarque (`/polices/<famille>-<graisse>.ttf`, servis par Next). Une police qui ne se
  * lit pas manque dans la table : `ecrirePdf` la remplace par Helvetica ET le dit (`alertes`), jamais en silence.
  */
-async function chargerPolices(besoins: { id: string; graisse: number }[], signal?: AbortSignal): Promise<Map<string, Uint8Array>> {
+export async function chargerPolices(besoins: { id: string; graisse: number }[], signal?: AbortSignal): Promise<Map<string, Uint8Array>> {
   const m = new Map<string, Uint8Array>();
   await Promise.all(besoins.map(async ({ id, graisse }) => {
     try {
@@ -79,6 +80,9 @@ export async function exporterPdf(args: {
     const total = ids.length;
     let fait = 0;
     const images = new Map<string, Uint8Array>();
+    /* détourage (01/12 nuit) : le masque doux de chaque découpe détourée ; un masque qui ne se relit pas laisse la photo entière, et le dit */
+    const masques = new Map<string, MasqueDecoupe>();
+    const detouragesManques: string[] = [];
     const indisponibles: Indisponible[] = [];
     const secours: string[] = [];
 
@@ -97,14 +101,13 @@ export async function exporterPdf(args: {
       } else {
         try {
           for (const o of parPhoto.get(id) ?? []) {
-            const d = decoupe({ l: image.width, h: image.height }, o.cadre, o.recadrage);
-            const cv = new OffscreenCanvas(d.l, d.h);
-            const ctx = cv.getContext("2d");
-            if (!ctx) continue;
-            ctx.imageSmoothingQuality = "high";
-            ctx.drawImage(image, d.sx, d.sy, d.sl, d.sh, 0, 0, d.l, d.h);
-            const blob = await cv.convertToBlob({ type: "image/jpeg", quality: QUALITE_JPEG_PDF });
-            images.set(o.cle, new Uint8Array(await blob.arrayBuffer()));
+            /* habillage (01/12 soir) : fenêtre, quart de tour, miroir, flou, dessinés comme l'écran (dessinPhoto.ts) ; sans eux, le chemin d'avant */
+            const jpeg = await jpegDeLObjet(image, o);
+            if (jpeg) images.set(o.cle, jpeg);
+            if (o.detourage) {
+              const mq = masqueDeLObjet(image, o);
+              if (mq) masques.set(o.cle, mq); else detouragesManques.push(nom);
+            }
           }
         } finally { image.close(); }
       }
@@ -120,7 +123,8 @@ export async function exporterPdf(args: {
     const titre = args.titre || args.magazine.titre;
     /* lot C : les polices du style, pour l'intérieur ET pour la couverture (la même paire, une seule lecture de chaque fichier) */
     const polices = await chargerPolices(policesDuPlan(pageCouverture ? [...pages, pageCouverture] : pages), signal);
-    const r = await ecrirePdf(pages, images, titre, polices);
+    const r = await ecrirePdf(pages, images, titre, polices, masques);
+    if (detouragesManques.length) r.alertes.push(`Détourage illisible, photo laissée entière : ${[...new Set(detouragesManques)].join(", ")}`);
     if (signal?.aborted) return annule();
     const base = nomDeZip(titre, new Date().toISOString());
     if (pageCouverture) {

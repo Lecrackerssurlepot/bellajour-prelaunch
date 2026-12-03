@@ -1,0 +1,16 @@
+/* Les règles .ed-rg-* du panneau de réglages archivé (ReglagesGabarit.tsx), retirées de mise-en-page.css le 01/12/2026. */
+.mep-editeur .ed-rg { display: flex; flex-direction: column; gap: var(--m-espace-2); }
+.mep-editeur .ed-rg-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--m-espace-2); font-size: var(--m-taille-petit); }
+.mep-editeur .ed-rg-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--m-espace-2); }
+.mep-editeur .ed-rg-ligne > span { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-rg-ligne > span:first-child { min-width: 72px; }
+.mep-editeur .ed-rg .ed-bt[aria-pressed="true"] { border-color: var(--m-couleur-accent); color: var(--m-couleur-accent); font-weight: 600; }
+.mep-editeur .ed-rg .ed-bt:disabled, .mep-editeur .ed-rg .ed-seg button:disabled { opacity: 0.45; cursor: default; }
+.mep-editeur .ed-rg-zone { display: flex; flex-direction: column; gap: var(--m-espace-1); margin: 0; padding: var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-champ); }
+.mep-editeur .ed-rg-zone legend { padding: 0 var(--m-espace-1); font-weight: 600; }
+.mep-editeur .ed-rg-zone--off { opacity: 0.7; }
+.mep-editeur .ed-rg-cur { display: grid; grid-template-columns: 84px minmax(0, 1fr) 52px; align-items: center; gap: var(--m-espace-2); color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-rg-cur input { width: 100%; accent-color: var(--m-couleur-accent); }
+.mep-editeur .ed-rg-cur output { color: var(--m-couleur-papier-texte); text-align: right; font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-rg-non { margin: 0 0 0 var(--m-espace-2); padding: 1px var(--m-espace-2); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-survol); color: var(--m-couleur-accent); font-size: var(--m-taille-etiquette); font-style: normal; font-weight: 600; cursor: help; }
+.mep-editeur .ed-rg-main { margin: 0; color: var(--m-couleur-papier-texte-doux); }

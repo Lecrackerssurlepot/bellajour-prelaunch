@@ -11,7 +11,10 @@
 
 import type { Magazine } from "../magazine";
 import { REGLAGES_POSE } from "./reglagesCompositeur";
+import { CARTE_ABSENTE } from "./choixGabarit";
 import { trouEnveloppe, type PlancheTrame, type Resultat, type Trame } from "./pose";
+import { REGLAGES_GEOMETRIE } from "./reglagesCompositeur";
+import { bandesResiduelles, bordsPresqueAlignes, perteRapport } from "./geometrie";
 import type { Controle, Faute } from "./types";
 
 const TEXTES_PAR_DEFAUT = /^(Titre|Texte|Légende)$/;
@@ -64,10 +67,29 @@ export function controler(trame: Trame & { faits: string[] }, pose: Resultat, ma
         if ((trame.photos[b.id]?.personnes ?? 0) >= 1 && (Math.min(b.cadre.l, b.cadre.h) < REGLAGES_POSE.PERSONNES_COTE_MIN || b.cadre.l * b.cadre.h < REGLAGES_POSE.PERSONNES_AIRE_MIN))
           dur("photo de personnes trop petite", ou, `${nom(b.id)} dans ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm`, "M-08");
         if (b.visages_sous_texte + b.visages_sous_photo > 0) dur("visage caché", ou, `${nom(b.id)} sous un texte ou une photo`, "P-16");
-        if (b.zone_perdue > 0.5) dur("zone importante coupée", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante`, "P-14");
+        /* 01/12 (CG-07) : une photo posée par-dessus ne cache jamais un sujet (case chaude de la carte de chaleur, zone importante, visage ;
+           sans carte de chaleur, toute superposition qui touche la photo : on ne sait pas ce qu'il y a dessous) */
+        /* CG-07 : un sujet VU caché (zone, visage, case chaude) est une faute dure ; une carte de chaleur absente ne prouve rien : un signal
+           (la pose, sous `niveauGraphique`, refuse quand même cette superposition par prudence) */
+        if (b.sujet_cache && CARTE_ABSENTE.test(b.sujet_cache)) signal("sujet peut-être caché", ou, `${nom(b.id)} : ${b.sujet_cache}`, "CG-07");
+        else if (b.sujet_cache) dur("sujet caché", ou, `${nom(b.id)} : ${b.sujet_cache}`, "CG-07");
+        /* CG-28 (02/12) : plus de `RETRAIT_MAX_SANS_SUJET` retiré d'une photo sans visage qui dise où est son sujet : peut-être une tête, un
+           sommet, un animal coupé (la carte de chaleur ne le sait pas) */
+        /* seconde passe : une seule faute par photo coupée ; si P-14 ou M-29 la comptent déjà, CG-28 ne la recompte pas */
+        if (b.recadrage_aveugle && !(b.zone_perdue > 0.5) && !(trame.recadrage && b.zone_perdue > ZONE_AIR_PERDUE_MAX)) dur("recadrage sans sujet connu", ou, `${nom(b.id)} perd ${Math.round(b.coupe.part * 100)} % de sa surface, et aucun visage ne dit où est son sujet`, "CG-28");
+        /* CG-29 (02/12 soir, réglage `place`) : une personne en pied coupée par un cadre couché (aucune forme, aucun échange, aucun découpage ne
+           l'a sauvée) : la faute dit pourquoi ; elle REMPLACE celle de P-14 ou M-29 pour cette photo (une seule faute par photo) */
+        if (trame.place && b.en_pied_coupe && (b.zone_perdue > 0.5 || (!!trame.recadrage && b.zone_perdue > ZONE_AIR_PERDUE_MAX))) dur("personne en pied coupée", ou, `${nom(b.id)} : verticale à personnes dans un cadre couché ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm, elle perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante`, "CG-29");
+        else if (b.zone_perdue > 0.5) dur("zone importante coupée", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante`, "P-14");
         else if (trame.recadrage && b.zone_perdue > ZONE_AIR_PERDUE_MAX) dur("sujet entamé par le recadrage", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} % de sa zone importante (cœur de la zone)`, "M-29");
         if (trame.recadrage?.toutLeCadre.includes(b.id) && b.coupe.gauche + b.coupe.droite > TOUT_LE_CADRE_LARGEUR_PERDUE + 1e-6) dur("photo où tout le cadre compte, rognée en largeur", ou, `${nom(b.id)} perd ${Math.round((b.coupe.gauche + b.coupe.droite) * 100)} % de sa largeur`, "N-57");
         else if (b.zone_perdue > 0.25) signal("zone importante entamée", ou, `${nom(b.id)} perd ${Math.round(b.zone_perdue * 100)} %`, "P-14");
+        /* CG-30, CG-31 (réglage `place`) : signaux, jamais des fautes dures : la pose les a évités quand une forme le permettait */
+        if (trame.place && b.paysage_en_detail) signal("paysage en vignette", ou, `${nom(b.id)} : un plan large dans le plus petit cadre de la ${x.cible === "double" ? "double" : "page"}`, "CG-30");
+        if (trame.place && b.cadre_petit) signal("cadre sous la taille minimale", ou, `${nom(b.id)} dans ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm (${Math.round((b.cadre.l * b.cadre.h) / (210 * 297) * 100)} % de la page)`, "CG-31");
+        /* CG-33 (réglage `geometrie`) : un signal, jamais une faute dure : la pose a calé le héros et pesé la forme */
+        const px = trame.photos[b.id];
+        if (trame.geometrie && trame.place && px && perteRapport(b.cadre, px) > REGLAGES_GEOMETRIE.PERTE_DURE + 1e-9) signal("cadre trop étroit pour sa photo", ou, `${nom(b.id)} perd ${Math.round(perteRapport(b.cadre, px) * 100)} % de son rapport dans ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm`, "CG-33");
         const ph = trame.photos[b.id];
         if (!trame.recadrage && ph && ph.l / ph.h >= 1.9 && (b.cadre.l / b.cadre.h < 1.19 || b.coupe.part > 0.45)) dur("21:9 mal posée", ou, `${nom(b.id)} coupée de ${Math.round(b.coupe.part * 100)} %`, "S-098");
       }
@@ -87,6 +109,15 @@ export function controler(trame: Trame & { faits: string[] }, pose: Resultat, ma
         else if (trame.recadrage && pi.part < PAGE_PRESQUE_VIDE && !texteEcrit(i, cote)) dur("page presque vide, même colorée", ou, `${cote} imprimée à ${Math.round(pi.part * 100)} %`, "M-07");
         else if (pi.part < REGLAGES_POSE.OCCUPATION_MIN) signal("page maigre, habillée", ou, `${cote} à ${Math.round(pi.part * 100)} %`, "M-07");
       }
+    }
+    /* CG-34, CG-35, CG-36 (réglage `geometrie`) : des SIGNAUX (mesures du banc), jamais des fautes dures : un bord presque aligné sur un
+       voisin, une bande vide de pied restée, une vue ouverte en bande résiduelle sous une grande verticale */
+    if (trame.geometrie && trame.place && i > 0 && i < pose.planches.length - 1) {
+      const bs = p.parties.flatMap((x) => x.photos);
+      const presque = bordsPresqueAlignes(bs.map((b) => b.cadre));
+      if (presque.length) signal("bords presque alignés", ou, `${presque.length} couple(s) de bords à moins de ${REGLAGES_GEOMETRIE.PRESQUE_MM} mm sans être alignés`, "CG-34");
+      for (const x of p.parties) for (const bp of x.bande_pied ?? []) signal("bande vide du pied", ou, `page ${bp.page} : ${bp.h} mm de blanc ${bp.cote === "haut" ? "en haut" : "en bas"}`, "CG-35");
+      for (const j of bandesResiduelles(bs.map((b) => b.cadre))) if (trame.photos[bs[j].id]?.large) signal("vue en bande résiduelle", ou, `${nom(bs[j].id)} dans ${Math.round(bs[j].cadre.l)} × ${Math.round(bs[j].cadre.h)} mm, sous une grande verticale`, "CG-36");
     }
     /* DA-5 : pas de trou blanc dans le bloc de photos d'une page */
     if (i > 0 && i < pose.planches.length - 1 && !["ouverture", "itineraire"].includes(String(idee(p.n))) && !pt.get(p.n)?.respiration) {

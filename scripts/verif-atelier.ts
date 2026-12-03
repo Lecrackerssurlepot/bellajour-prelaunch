@@ -492,7 +492,7 @@ import { verifierMepDerniere } from "./verif-mep-derniere";
 import { verifierMepLectureIA } from "./verif-mep-lecture-ia";
 /* Le lot G (14/11) : les couleurs libres (fond d'une page, couleur d'un texte), les combos, et leurs exports. */
 import { verifierMepCouleurs } from "./verif-mep-couleurs";
-import { verifierMepAccords } from "./verif-mep-accords";
+import { verifierMepAccordsCatalogue } from "./verif-mep-accords-catalogue";
 import { verifierMepStyles } from "./verif-mep-styles";
 /* La vague 1 (16/11) : pré-tri retiré, couverture, grille de mise en page, gabarits à aplat, texte ajouté proprement. */
 import { verifierMepVague1 } from "./verif-mep-vague-1";
@@ -514,6 +514,18 @@ import { verifierMepCouverturesProposees } from "./verif-mep-couvertures-propose
 import { verifierMepTrace } from "./verif-mep-trace";
 import { verifierMepReleve } from "./verif-mep-releve";
 import { verifierMepAnalyseV2 } from "./verif-mep-analyse-v2";
+import { verifierMepRevueDa } from "./verif-mep-revue-da";
+import { verifierMepChoixGabarit } from "./verif-mep-choix-gabarit";
+/* 03/12 (C25) : les accords photos ↔ gabarits (table, pleine page, couleurs, retour), éteints par défaut */
+import { verifierMepAccords } from "./verif-mep-accords";
+import { verifierMepDossierClient } from "./verif-mep-dossier-client";
+import { verifierMepMagazineAZ } from "./verif-mep-magazine-az";
+import { verifierMepReglagesGabarit } from "./verif-mep-reglages-gabarit";
+import { verifierMepApercu } from "./verif-mep-apercu";
+/* 01/12 soir : l'habillage (bord, image tournée, flou, doublon voulu, pleine double, contour de texte), écran = PDF = IDML */
+import { verifierMepHabillage } from "./verif-mep-habillage";
+import { verifierMepDetourage } from "./verif-mep-detourage";
+import { verifierMepFormeTexte } from "./verif-mep-forme-texte";
 /* 18/11 (T-216, M-11) : le registre des règles du tunnel (forme, retours de Mathias, contrôles, M-01, version, docs générées). */
 import { verifierMepRegles } from "./verif-mep-regles";
 import { verifierMepSocle } from "./verif-mep-socle";
@@ -7752,7 +7764,7 @@ verifierMepGeneres(ok, titre);
 verifierNoelCartes(ok, titre);
 verifierNoelExemplaires(ok, titre);
 
-void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepAccords(ok, titre)).then(() => verifierMepStyles(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(verifierDossiersEssai).then(() => {
+void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepAccordsCatalogue(ok, titre)).then(() => verifierMepStyles(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierMepRevueDa(ok, titre)).then(() => verifierMepChoixGabarit(ok, titre)).then(() => verifierMepAccords(ok, titre)).then(() => verifierMepDossierClient(ok, titre)).then(() => verifierMepMagazineAZ(ok, titre)).then(() => verifierMepReglagesGabarit(ok, titre)).then(() => verifierMepApercu(ok, titre)).then(() => verifierMepHabillage(ok, titre)).then(() => verifierMepDetourage(ok, titre)).then(() => verifierMepFormeTexte(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(verifierDossiersEssai).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

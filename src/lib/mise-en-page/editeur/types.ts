@@ -5,12 +5,15 @@
  * Tout ce qui change le magazine passe par `Magazine` (magazine.ts) ; ici, ce qui est propre à l'écran.
  */
 
-import type { Cible, Disposition, Magazine, PhotoRef, RefCadre } from "../magazine";
+import type { Cible, ContourTexte, Disposition, Magazine, PhotoRef, RefCadre } from "../magazine";
+import type { ActionImage, ModeDoublon, PorteeHabillage, ReglageBord, ReglageFormeTexte } from "./habillage";
+import type { BordDetourage, Detourage } from "../detourage";
 import type { Recadrage } from "../recadrage";
 import type { Cote } from "../geometrie";
 import type { Orientation, Template } from "../types";
 import type { StyleMagazine } from "../style";
 import type { CouleurLibre } from "../couleursLibres";
+import type { ReglagesGabarit } from "../reglagesGabarit";
 import type { SourceMep } from "../sauvegarde";
 import type { Etiquette, Marque } from "./tri";
 import type { ActionHesitation } from "./hesitation";
@@ -253,6 +256,9 @@ export type GesteModifiant =
   | { type: "choisirGabarit"; plancheId: string; cible: Cible; templateId: string; confirme?: boolean }
   /* T-208 (16/11) : R passe au TYPE suivant ; `variante` (touche V) à la variante suivante du type posé */
   | { type: "autreGabarit"; plancheId: string; cible: Cible; sens: 1 | -1; confirme?: boolean; variante?: boolean }
+  /** 01/12 après-midi (C23) : RÉGLER le gabarit posé (miroir, fond par côté, textes par zone, `reglagesGabarit.ts`) ; `null` rend le gabarit de base.
+   *  Les réglages REMPLACENT ceux d'avant (l'écran envoie l'ensemble voulu). Une entrée d'historique. */
+  | { type: "reglerGabarit"; plancheId: string; cible: Cible; reglages: ReglagesGabarit | null; confirme?: boolean }
   | { type: "fusionner"; plancheId?: string; confirme?: boolean }
   | { type: "separer"; plancheId?: string; confirme?: boolean }
   | { type: "insererDouble"; apres?: string; confirme?: boolean }
@@ -301,7 +307,24 @@ export type GesteModifiant =
   | { type: "ajouterTexte"; plancheId: string; cible: Cible; trame?: Trame; confirme?: boolean }
   /** Lot F (R145) : accepter ce que la lecture IA propose sur une rafale (sa tête) : les photos qu'elle garde, gardées ; les autres,
    *  écartées ; seulement celles encore sans marque. Une entrée d'historique, des propositions « IA » (un geste contraire = une leçon). */
-  | { type: "accepterRafale"; tete: string; confirme?: boolean };
+  | { type: "accepterRafale"; tete: string; confirme?: boolean }
+  /** Habillage (01/12 soir) : le BORD des photos (épaisseur, couleur, coins, ombre), sur un cadre, sa planche ou tout le magazine (habillage.ts). */
+  | { type: "habillerPhotos"; ref: RefCadre; portee: PorteeHabillage; reglage: ReglageBord; confirme?: boolean }
+  /** Habillage : l'image dans son cadre, un quart de tour, le miroir, ou le flou (`flou` en mm, 0 = nette). */
+  | { type: "reglerImage"; ref: RefCadre; action: ActionImage; flou?: number; confirme?: boolean }
+  /** Habillage : la même photo deux fois, voulue : en fond flouté derrière, ou en `n` fenêtres sur une seule image (doublons.ts). */
+  | { type: "doublerPhoto"; ref: RefCadre; mode: ModeDoublon; n?: number; confirme?: boolean }
+  /** Habillage : le contour d'un texte (`ref.index` compte les textes), `null` le retire. */
+  | { type: "contourTexte"; ref: RefCadre; contour: ContourTexte | null; confirme?: boolean }
+  /** 02/12 : la FORME d'un texte (déformation, disposition, police, contour, plan), en un geste ; `libelle` nomme l'entrée d'historique
+   *  (le nom de la disposition appliquée). formeTexte.ts, habillage.ts. */
+  | { type: "formerTexte"; ref: RefCadre; reglage: ReglageFormeTexte; libelle?: string; confirme?: boolean }
+  /** Détourage (01/12 nuit) : poser le masque de la photo du cadre (calculé dans le navigateur), ou la RESTAURER entière (`null`). */
+  | { type: "detourer"; ref: RefCadre; detourage: Detourage | null; confirme?: boolean }
+  /** Détourage : le bord du masque déjà posé, net ou doux. */
+  | { type: "bordDetourage"; ref: RefCadre; bord: BordDetourage; confirme?: boolean }
+  /** Détourage : le texte (`ref.index` compte les textes) passe DERRIÈRE le sujet détouré qu'il recoupe, ou revient devant. */
+  | { type: "texteDerriere"; ref: RefCadre; confirme?: boolean };
 
 /** Les gestes composés : le réducteur les traduit en gestes primitifs (`primitif`). */
 export type GesteCompose =
@@ -389,7 +412,7 @@ export type GestePrimitif = GesteModifiant | GesteEcran;
 
 export type OpPlan =
   | "rien" | "ajouter" | "ajouterSurPlanche" | "remplacer" | "deplacerPhoto" | "echanger" | "retirer" | "reordonner"
-  | "choisirGabarit" | "autreGabarit" | "fusionner" | "separer" | "insererDouble" | "deplacerPlanche"
+  | "choisirGabarit" | "autreGabarit" | "reglerGabarit" | "fusionner" | "separer" | "insererDouble" | "deplacerPlanche"
   | "supprimerPlanche" | "vider" | "creerDoubles" | "marquer" | "reglerTri" | "etiqueter" | "hesiter"
   | "miroir" | "placerCadre" | "ajusterCadre" | "calque" | "poserLibre" | "retirerCadres" | "deplacerCadres" | "styler"
   /* lot B : la couverture */
@@ -401,7 +424,11 @@ export type OpPlan =
   /* lot G : les couleurs libres */
   | "colorerFond" | "colorerTexte" | "colorerTextes"
   /* T-212 : un texte ajouté proprement */
-  | "ajouterTexte";
+  | "ajouterTexte"
+  /* habillage (01/12 soir) */
+  | "habillerPhotos" | "reglerImage" | "doublerPhoto" | "contourTexte" | "formerTexte"
+  /* détourage (01/12 nuit) */
+  | "detourer" | "bordDetourage" | "texteDerriere";
 
 /** Les arguments d'un plan, juste ce que les invariants relisent. */
 export type ArgsPlan = { ids?: readonly string[]; plancheId?: string; cible?: Cible; ref?: RefCadre; refs?: readonly RefCadre[]; photoId?: string; position?: number };

@@ -11,6 +11,7 @@
 import { miroirChemin, type Chemin } from "./formes";
 import { PAGE_L, type Cote, type Rect } from "./geometrie";
 import { ROLES_COULEUR, type RoleCouleur } from "./nuancier";
+import type { CouleurLibre } from "./couleursLibres";
 
 export type Orientation = "P" | "L" | "C";
 
@@ -48,6 +49,9 @@ export type Cadre = Rect & {
   fait?: SorteFait;
   /** Lot Signatures (R184) : photos, l'OMBRE DOUCE d'un tirage posé (D28 : ombre portée relue fidèlement par Affinity, essai du 29/10). */
   ombre?: true;
+  /** Habillage (01/12 soir) : photos, la COULEUR du bord (`bord`), un rôle du nuancier ou un hexa (couleursLibres.ts). Absente : le papier,
+   *  comme avant. */
+  couleurBord?: CouleurLibre;
 };
 
 /**

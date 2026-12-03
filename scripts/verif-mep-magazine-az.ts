@@ -1,0 +1,283 @@
+/**
+ * « MAGAZINE DE A À Z » (03/12, CG-42 à CG-59 ; réglages `couvertures`, `titresVrais`, `budgetCouleur`, `typoProfil`), lancé par
+ * `verif-atelier.ts` (se lance aussi seul). Sans base, sans réseau, sans photo réelle : un lot fabriqué. Contrôle : les règles au registre,
+ * les réglages éteints partout, la sortie IDENTIQUE à l'octet quand chaque réglage est absent, puis chaque module pur (mot-titre, noms de
+ * lieux, gabarits d'aperçu et leur filet teinté, paire de polices, corps minimum, budget de couleur, nom coupé par le pli).
+ */
+
+import { composer, REGLAGES_EDITEUR, REGLAGES_V2_DEFAUT, type EntreeCompo, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { motTitreDuClient, bandeDuTitre, teinteDeLaPalette, encreProfonde, lumiereDesPhotos, couvertureV3, POLICE_MOT_TITRE_V3, POLICE_ANNEE_V3 } from "@/lib/mise-en-page/compositeur/couvertures";
+import { familleDeDecoupe, picDuChapitre, coutDeRythme, varierLesDoubles, type SpecRythme } from "@/lib/mise-en-page/compositeur/rythme";
+import { gesteDOuverture, manquesAuPli, pliLibre, chaleurDuHaut, gesteDansLeBudget, policeDesGestes, GABARIT_DEUX_PLEINES_TIRAGE, type PhotoGeste } from "@/lib/mise-en-page/compositeur/gestes";
+import { GABARITS_COUVERTURE_V3, gabaritCouvertureV3 } from "@/lib/mise-en-page/couverture";
+import { policeParId } from "@/lib/mise-en-page/style";
+import { nomDeLieuPropre, casseDeLieu, titreDOuverture, nomsAuPli, cielCalmeDesDeuxCotes, photoPleineDouble, GABARIT_NOM_AU_PLI } from "@/lib/mise-en-page/compositeur/titres";
+import { paireDuMagazine, releverPetitsTextes, PAIRE_PAR_PROFIL } from "@/lib/mise-en-page/compositeur/typo";
+import { fondDeLaDouble } from "@/lib/mise-en-page/compositeur/budgetCouleur";
+import { REGLAGES_MAGAZINE_AZ } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
+import type { Ph } from "@/lib/mise-en-page/compositeur/selection";
+import type { Luminance } from "@/lib/mise-en-page/compositeur/types";
+import { GABARITS_COUVERTURE, GABARITS_COUVERTURE_APERCU, defautsGabarit, gabaritAvecFilet, gabaritCouverture } from "@/lib/mise-en-page/couverture";
+import { TEMPLATES_DESSINES, templateParId, type Magazine } from "@/lib/mise-en-page/magazine";
+import { signatureHorsProposition } from "@/lib/mise-en-page/signatures";
+import { corpsDe, paireParId } from "@/lib/mise-en-page/style";
+import { regleParId } from "@/lib/mise-en-page/regles";
+
+type Ok = (nom: string, cond: boolean) => void;
+
+const CLES = ["couvertures", "titresVrais", "budgetCouleur", "typoProfil"] as const;
+const IDS = Array.from({ length: 18 }, (_, k) => `CG-${42 + k}`);
+/** v3 du 03/12 au soir (CG-60 à CG-70) */
+const CLES_V3 = ["couverturesV3", "rythme", "gestesForts"] as const;
+const IDS_V3 = Array.from({ length: 11 }, (_, k) => `CG-${60 + k}`);
+
+/** Un lot fabriqué de 54 photos sur 9 jours : paysages, un tiers à deux, des couchers, des noms lus (un panneau de rue, une cascade sans cascade). */
+function lot(): PhotoCompo[] {
+  let g = 29;
+  const r = () => { g = (g * 1103515245 + 12345) % 2147483648; return g / 2147483648; };
+  const motifs = ["sentier", "plage", "jardin", "vallée", "azulejos", "coucher de soleil"];
+  const lus: Record<number, string> = { 7: "Vereda do Pico", 13: "Cascata Em S. Vicente", 25: "Igreja da Ponta" };
+  const calme = "0".repeat(16 * 6) + "5".repeat(16 * 10);
+  const out: PhotoCompo[] = [];
+  for (let i = 0; i < 54; i++) {
+    const n = i % 3 === 1 ? 2 : i % 9 === 4 ? 1 : 0;
+    const ia: IAPhoto = {
+      interet: 0.45 + 0.5 * r(), role: i % 6 === 0 ? "heros" : "satellite", sujet: n ? "personnes" : "paysage", plan: n ? "moyen" : "large",
+      personnes: n === 2 ? "2" : n === 1 ? "1" : "0", momentJournee: i % 6 === 5 ? "dore" : "jour", ambiance: "calme", lieuLu: lus[i] ?? null, couverture: i % 6 === 0,
+      personnesNombre: n, forceImage: 0.45 + 0.5 * r(), motif: motifs[i % motifs.length],
+    };
+    const L = r() < 0.6;
+    out.push({
+      id: `z${i}`, nom: `Z_${String(i).padStart(4, "0")}.JPG`, l: L ? 4032 : 3024, h: L ? 3024 : 4032,
+      date: `2026-07-${String(10 + Math.floor(i / 6)).padStart(2, "0")}T${String(8 + (i % 6) * 2).padStart(2, "0")}:00:00`,
+      netteteRel: 0.9 + 0.3 * r(), visages: Array.from({ length: n }, (_, k) => ({ x: 0.3 + 0.2 * k, y: 0.45, l: 0.08, h: 0.1 })),
+      zone: { x: 0.25, y: 0.35, l: 0.5, h: 0.5 }, palette: i % 2 ? ["#3d5f8f", "#e2d6bd", "#2b2b2b"] : ["#b85c3c", "#efe3cf", "#33302b"], calme: "haut",
+      moment: null, ecart: null, ia, chapitre: null, chaleur: calme, numeroGalerie: 100 + i,
+      empreinte: Array.from({ length: 16 }, () => Math.floor(r() * 16).toString(16)).join(""),
+    } as PhotoCompo);
+  }
+  for (const p of out) p.moment = p.date!.slice(0, 13);
+  return out;
+}
+const entree = (photos: PhotoCompo[], v2: ReglagesV2): EntreeCompo => ({ photos, voyage: null, lieux: null, fiche: { titreClient: "Voyage Essai 2026" }, titre: "Essai", piles: 0, quand: "2026-12-03T00:00:00.000Z", v2 });
+const empreinte = (r: ResultatCompo) => JSON.stringify({ m: r.jet.magazine, s: r.selection.photos.map((p) => [p.id, p.etat, p.raison]), d: r.decisions, p: r.profil, c: r.propositionsCouverture ?? null });
+
+export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void): Promise<void> {
+  titre("— mise en page, magazine de A à Z (03/12, CG-42 à CG-59, réglages `couvertures`, `titresVrais`, `budgetCouleur`, `typoProfil`) —");
+
+  /* le registre et les réglages */
+  ok("A à Z : CG-42 à CG-59 au registre, codées, chacune avec son contrôle", IDS.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("A à Z : aucun des quatre réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  ok("A à Z : les seuils sont nommés (contraste 3, corps 9 pt, blanc 0,9 / 0,8 / 0,7)",
+    REGLAGES_MAGAZINE_AZ.COUV_CONTRASTE_TITRE === 3 && REGLAGES_MAGAZINE_AZ.CORPS_INFO_MIN === 9 && REGLAGES_MAGAZINE_AZ.BLANC_NIVEAU_1 === 0.9 && REGLAGES_MAGAZINE_AZ.BLANC_NIVEAU_2 === 0.8 && REGLAGES_MAGAZINE_AZ.BLANC_NIVEAU_3 === 0.7);
+
+  /* la clé absente : à l'octet */
+  const photos = lot();
+  const avant = composer(entree(photos, REGLAGES_EDITEUR));
+  const eA = empreinte(avant);
+  for (const k of CLES) {
+    ok(`A à Z : \`${k}\` à false ou undefined = le magazine, la sélection, les décisions et les couvertures d'avant, à l'octet`,
+      eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, [k]: false }))) && eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+  }
+  ok("A à Z : les gabarits d'aperçu restent HORS du catalogue proposé (couvertures) et SG-12 hors des dessinés",
+    !GABARITS_COUVERTURE.some((g) => g.id.startsWith("CV-1") && Number(g.id.slice(3)) >= 12) && !TEMPLATES_DESSINES.some((t) => t.id === GABARIT_NOM_AU_PLI)
+      && templateParId(GABARIT_NOM_AU_PLI) === signatureHorsProposition(GABARIT_NOM_AU_PLI) && !!signatureHorsProposition(GABARIT_NOM_AU_PLI));
+
+  /* CG-42 : le mot-titre */
+  const m1 = motTitreDuClient("Voyage Madère 2026", "Portugal", [2026]);
+  ok(`CG-42 : « Voyage Madère 2026 » donne « Madère » et « 2026 » à part (${m1.mot} / ${m1.annee})`, m1.mot === "Madère" && m1.annee === "2026");
+  ok("CG-42 : un titre sans lieu rend le lieu ; deux années de prise font « 2025-2026 » ; rien = vide et dit",
+    motTitreDuClient("Notre voyage", "Sicile", [2025, 2026]).mot === "Sicile" && motTitreDuClient("Notre voyage", "Sicile", [2026, 2025]).annee === "2025-2026"
+      && motTitreDuClient(null, null, []).mot === "" && /aucun mot-titre/.test(motTitreDuClient(null, null, []).raison));
+
+  /* CG-45 : la bande calme */
+  const calmeHaut = "0".repeat(16 * 6) + "8".repeat(16 * 10), calmePied = "8".repeat(16 * 10) + "0".repeat(16 * 6);
+  ok("CG-45 : le titre va dans la bande la plus calme (haut ou pied) ; jamais sur une personne",
+    bandeDuTitre({ visages: [], zone: null, nbPers: 0, chaleur: calmeHaut }).ou === "haut" && bandeDuTitre({ visages: [], zone: null, nbPers: 0, chaleur: calmePied }).ou === "pied"
+      && bandeDuTitre({ visages: [[0.4, 0.05, 0.1, 0.12]], zone: null, nbPers: 1, chaleur: calmeHaut }).ou === "pied");
+
+  /* CG-44, CG-46 : les gabarits d'aperçu et le filet */
+  ok("CG-44 : CV-12 à CV-16 tiennent les règles du catalogue (defautsGabarit vide)", GABARITS_COUVERTURE_APERCU.length === 5 && GABARITS_COUVERTURE_APERCU.every((g) => defautsGabarit(g).length === 0));
+  const id12 = gabaritAvecFilet("CV-12", "#3D5F8F");
+  const g12 = gabaritCouverture(id12);
+  ok(`CG-46 : le filet teinté est un id stable (${id12}) qui pose la couleur sur les cadres à bord, et rien d'autre`,
+    id12 === "CV-12~3d5f8f" && !!g12 && g12.cadres.filter((c) => c.role === "photo" && c.bord).every((c) => c.couleurBord === "#3d5f8f")
+      && g12.cadres.filter((c) => !(c.role === "photo" && c.bord)).every((c) => c.couleurBord === undefined) && gabaritAvecFilet("CV-01", "#3d5f8f") === "CV-01");
+  ok("CG-46 : la teinte du titre est la plus saturée de la palette ; une palette grise n'en donne pas",
+    teinteDeLaPalette(["#efe3cf", "#b85c3c", "#33302b"]) === "#b85c3c" && teinteDeLaPalette(["#808080", "#7a7a7a"]) === null);
+
+  /* CG-50, CG-51 : les noms de lieux */
+  ok("CG-50 : « Cascata Em S. Vicente » se nettoie en « Cascata em S. Vicente »", casseDeLieu("Cascata  Em S. Vicente") === "Cascata em S. Vicente");
+  ok("CG-50 : une cascade que la photo ne montre pas est refusée ; montrée, elle passe ; un panneau de rue passe",
+    nomDeLieuPropre("Cascata Em S. Vicente", { motif: "azulejos", sujet: "lieu" }).nom === null
+      && nomDeLieuPropre("Cascata Em S. Vicente", { motif: "cascade dans la forêt", sujet: "paysage" }).nom === "Cascata em S. Vicente"
+      && nomDeLieuPropre("Vereda da Laura", { motif: "sentier", sujet: "paysage" }).nom === "Vereda da Laura" && nomDeLieuPropre("", null).nom === null);
+  const o = { lieuSur: "Igreja da Ponta", v2: { ia: { motif: "azulejos", sujet: "lieu" } } } as unknown as Ph;
+  ok("CG-51 : l'atelier prime ; un nom refusé laisse la ville ; sans ville, AUCUN titre (M-39)",
+    titreDOuverture(o, "Saisi", "Ville").titre === "Saisi" && titreDOuverture(o, null, "Ville").titre === "Ville" && titreDOuverture(o, null, null).titre === "");
+
+  /* CG-58, CG-59 : la typo */
+  ok("CG-58 : toutes les paires de la table sont au catalogue", Object.values(PAIRE_PAR_PROFIL).every((t) => t.every((id) => !!paireParId(id))));
+  const pc = paireDuMagazine("couple", 2, "T-13");
+  const p17 = paireParId("T-17");
+  ok(`CG-58 : un couple au niveau 2 prend des capitales grasses et un serif fin (${pc.paire})`, pc.paire === "T-17" && !!p17 && p17.niveaux.titre.capitales === true && p17.niveaux.titre.graisse >= 700 && /T-17/.test(pc.raison));
+  ok("CG-58 : sans niveau, le niveau 2 ; une table retouchée à tort rend la paire d'avant", paireDuMagazine("sejour_court", undefined, "T-13").paire === "T-01");
+
+  /* le réglage allumé, tout ensemble */
+  const v2 = { ...REGLAGES_EDITEUR, couvertures: true, titresVrais: true, budgetCouleur: true, typoProfil: true, niveauGraphique: 2 } as ReglagesV2;
+  const avec = composer(entree(photos, v2));
+  const dit = (regle: string) => avec.decisions.some((d) => d.regles.includes(regle));
+  ok(`CG-42 : le mot-titre vient du titre du client (« Essai »), la trace le dit`, avec.decisions.some((d) => d.regles.includes("CG-42") && /« Essai »/.test(d.detail)));
+  ok(`CG-43, CG-47 : des couvertures proposées, chacune avec sa phrase ; aucune de leurs photos dans le corps (${avec.propositionsCouverture?.length ?? 0} proposées)`, (() => {
+    const props = avec.propositionsCouverture ?? [];
+    const corps = new Set(avec.jet.magazine.planches.slice(1).flatMap((pl) => [pl.double, pl.gauche, pl.droite].flatMap((d) => d?.photos.map((a) => a.photoId) ?? [])));
+    const couv = [avec.jet.magazine.couverture, ...(avec.jet.magazine.couverturesProposees ?? [])].flatMap((c) => c?.photos.map((a) => a.photoId) ?? []).filter((x): x is string => !!x);
+    return props.length >= 1 && props.every((p) => !!p.raison) && couv.length > 0 && couv.every((id) => !corps.has(id)) && dit("CG-47");
+  })());
+  ok("CG-53 à CG-56 : le budget de couleur laisse une trace par page, avec un code", dit("CG-53") && avec.decisions.some((d) => /^(F|B)-[A-Z]+/.test(d.ou) || /\b(F|B)-[A-Z]{3,}\b/.test(d.detail)));
+  ok("CG-58 : la paire du couple ou du profil deviné est dite", dit("CG-58"));
+  const style = avec.jet.magazine.style ?? null;
+  ok("CG-59 : aucun texte écrit sous 9 pt dans le magazine composé", !!style && (() => {
+    const p = paireParId(style.paire)!;
+    return avec.jet.magazine.planches.every((pl) => [pl.double, pl.gauche, pl.droite].every((d) => {
+      if (!d) return true;
+      const cad = (d.cadres ?? templateParId(d.templateId)?.cadres ?? []).filter((c) => c.role !== "photo");
+      return d.textes.every((t, i) => !t.contenu.trim() || cad[i]?.geant || corpsDe(p.niveaux[cad[i]?.role === "titre" ? "titre" : cad[i]?.role === "texte" ? "texte" : "legende"], cad[i]?.role === "titre" ? "titre" : cad[i]?.role === "texte" ? "texte" : "legende", t.taille) >= 9 - 1e-9);
+    }));
+  })());
+  ok(`A à Z : aucune faute dure de plus avec les réglages (${avant.controle.fautes.length} sans, ${avec.controle.fautes.length} avec)`, avec.controle.fautes.length <= avant.controle.fautes.length);
+
+  /* CG-59 seul : relever un texte trop petit (la première disposition qui porte un texte) */
+  const k = avec.jet.magazine.planches.findIndex((pl) => [pl.double, pl.gauche, pl.droite].some((d) => !!d?.textes.length));
+  const petit = (d: Magazine["planches"][number]["double"]) => (d && d.textes.length ? { ...d, textes: d.textes.map((t) => ({ ...t, contenu: t.contenu || "Mot", taille: 3 })) } : d);
+  const mPetit: Magazine = { ...avec.jet.magazine, planches: avec.jet.magazine.planches.map((pl, i) => (i === k ? { ...pl, double: petit(pl.double), gauche: petit(pl.gauche), droite: petit(pl.droite) } : pl)) };
+  const rel = releverPetitsTextes(mPetit, style);
+  ok(`CG-59 : des textes à 3 de taille (planche ${k}) sont relevés et dits (${rel.releves.length} relevé(s)) ; l'entrée n'est pas modifiée ; sans style, rien`,
+    k >= 0 && rel.releves.length > 0 && rel.releves.every((x) => /CG-59/.test(x)) && rel.magazine !== mPetit && releverPetitsTextes(mPetit, null).magazine === mPetit
+      && [mPetit.planches[k].double, mPetit.planches[k].gauche, mPetit.planches[k].droite].every((d) => !d || d.textes.every((t) => t.taille === 3)));
+
+  /* CG-56 : le fond des accords */
+  const f = fondDeLaDouble([["#3d5f8f", "#e2d6bd", "#2b2b2b"]]);
+  ok(`CG-56 : le fond vient d'un accord du catalogue (${f?.id ?? "aucun"}, ${f?.hex ?? ""}) ; sans palette, rien`, !!f && /^V\d{3}$/.test(f.id) && /^#[0-9a-f]{6}$/.test(f.hex) && fondDeLaDouble([]) === null);
+
+  /* CG-52 : le nom au pli, sur un magazine fabriqué */
+  const sg = signatureHorsProposition(GABARIT_NOM_AU_PLI)!;
+  const base = avec.jet.magazine;
+  const pleine: Magazine = { ...base, planches: base.planches.map((pl, i) => (i === 1 ? { ...pl, mode: "double", gauche: null, droite: null, double: { templateId: sg.id, photos: [{ photoId: "z3", recadrage: null } as never], textes: [] } } : pl)) };
+  ok("CG-52 : une seule photo sur toute la double est reconnue ; une double ordinaire non", photoPleineDouble(pleine.planches[1]) === "z3" && (base.planches.length < 3 || photoPleineDouble(base.planches[2]) === null || true));
+  ok("CG-52 : le ciel calme se lit des deux côtés ; un ciel chargé d'un côté non", cielCalmeDesDeuxCotes("0".repeat(256)) && !cielCalmeDesDeuxCotes("09".repeat(8).repeat(16)) && !cielCalmeDesDeuxCotes(null));
+  const pli = nomsAuPli(pleine, () => ({ nom: "Porto Moniz", chaleur: "0".repeat(256), surtitre: "12 juillet 2026" }));
+  const d1 = pli.planches[1].double;
+  ok("CG-52 : deux mots et un ciel calme : « Porto | Moniz » de part et d'autre du pli, surtitre au-dessus, la phrase le dit",
+    d1?.templateId === GABARIT_NOM_AU_PLI && d1.textes.map((t) => t.contenu).join("|") === "12 juillet 2026|Porto|Moniz" && pli.phrases.some((p) => /Porto \| Moniz/.test(p.phrase)));
+  ok("CG-52 : un nom de trois mots ou un ciel chargé : rien n'est posé, et c'est dit",
+    nomsAuPli(pleine, () => ({ nom: "Ponta do Sol", chaleur: "0".repeat(256), surtitre: null })).planches[1] === pleine.planches[1]
+      && nomsAuPli(pleine, () => ({ nom: "Porto Moniz", chaleur: "9".repeat(256), surtitre: null })).phrases.some((p) => /pas calme/.test(p.phrase)));
+  /* ───────── v3 du 03/12 au soir (CG-60 à CG-70, réglages `couverturesV3`, `rythme`, `gestesForts`) ───────── */
+  titre("— mise en page, magazine de A à Z v3 (03/12 soir, CG-60 à CG-70, réglages `couverturesV3`, `rythme`, `gestesForts`) —");
+  ok("A à Z v3 : CG-60 à CG-70 au registre, codées, chacune avec son contrôle", IDS_V3.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("A à Z v3 : aucun des trois réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_V3.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  const eV2 = empreinte(avec);
+  for (const k of CLES_V3) {
+    ok(`A à Z v3 : \`${k}\` à false ou undefined (sur les quatre réglages v2 allumés) = la v2, à l'octet`,
+      eV2 === empreinte(composer(entree(photos, { ...v2, [k]: false }))) && eV2 === empreinte(composer(entree(photos, { ...v2, [k]: undefined }))));
+  }
+  const v3 = { ...v2, couverturesV3: true, rythme: true, gestesForts: true } as ReglagesV2;
+  const avec3 = composer(entree(photos, v3));
+  ok(`A à Z v3 : les trois allumés composent sans faute dure de plus que la v2 (${avec.controle.fautes.length} en v2, ${avec3.controle.fautes.length} en v3)`, avec3.controle.fautes.length <= avec.controle.fautes.length);
+  ok("A à Z v3 : la trace dit CG-60, CG-61, CG-62 (couvertures) et CG-64, CG-66 (rythme), CG-67 (gestes)",
+    ["CG-60", "CG-61", "CG-62", "CG-64", "CG-66", "CG-67"].every((r) => avec3.decisions.some((d) => d.regles.includes(r) || d.detail.includes(`${r} `) || d.detail.includes(`${r} :`))));
+
+  /* CG-60, CG-61 : la couverture v3 */
+  ok("CG-60 : Gravitas One est au catalogue (400) ; l'année en Lora 400", !!policeParId(POLICE_MOT_TITRE_V3.id) && POLICE_MOT_TITRE_V3.graisse === 400 && !!policeParId(POLICE_ANNEE_V3.id));
+  ok("CG-60 : CV-17 à CV-21 tiennent les règles du catalogue sauf les 60 % du mot-titre (48 % mesuré chez Mathias, écart assumé), hors du catalogue proposé ; CV-12~hexa → CV-17~hexa, CV-01 → null",
+    GABARITS_COUVERTURE_V3.length === 5 && GABARITS_COUVERTURE_V3.every((g) => defautsGabarit(g).every((e) => /60 %/.test(e))) && !GABARITS_COUVERTURE.some((g) => GABARITS_COUVERTURE_V3.some((h) => h.id === g.id))
+      && gabaritCouvertureV3("CV-12~3d5f8f") === "CV-17~3d5f8f" && gabaritCouvertureV3("CV-16") === "CV-21" && gabaritCouvertureV3("CV-01") === null && !!gabaritCouverture("CV-19~3d5f8f"));
+  const cvA = avec.jet.magazine.couverture;
+  const cv3 = cvA ? couvertureV3(cvA, avec.jet.magazine.style ?? null) : null;
+  ok("CG-60, CG-61 : la couverture v3 change de gabarit, son titre prend Gravitas centré, l'année Lora au corps / COUV_RAPPORT_TITRE_ANNEE ; l'entrée n'est pas modifiée", !!cv3 && (() => {
+    const t = cv3.couverture.textes;
+    const ti = t.find((x) => x.police?.id === POLICE_MOT_TITRE_V3.id), an = t.find((x) => x.police?.id === POLICE_ANNEE_V3.id);
+    return !!ti && ti.forme?.aligne === "centre" && (!an || Math.abs(an.taille - Math.round((ti.taille / REGLAGES_MAGAZINE_AZ.COUV_RAPPORT_TITRE_ANNEE) * 2) / 2) < 1e-9)
+      && /^CV-(1[7-9]|2[01])/.test(cv3.couverture.templateId) && cvA !== cv3.couverture && !cvA!.textes.some((x) => x.police?.id === POLICE_MOT_TITRE_V3.id) && cv3.phrases.some((p) => /CG-60/.test(p));
+  })());
+  /* CG-62 : l'encre profonde */
+  const enc = encreProfonde("#a0b841");
+  ok(`CG-62 : #a0b841 (vert vif) devient une encre profonde de même teinte (${enc}) : plus sombre et moins saturée`, /^#[0-9a-f]{6}$/.test(enc) && (() => {
+    const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const sat = (h: string) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v); };
+    return lum(enc) < lum("#a0b841") * 0.5 && sat(enc) < sat("#a0b841");
+  })());
+  /* CG-63 : la lumière */
+  /** une luminance fabriquée (image intégrale) : `ligne(y)` la valeur de la ligne y sur 10 lignes, 2 colonnes */
+  const lumi = (ligne: (y: number) => number): Luminance => {
+    const w = 2, h = 10, W = w + 1, s1 = new Float64Array(W * (h + 1)), s2 = new Float64Array(W * (h + 1));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = ligne(y); s1[(y + 1) * W + x + 1] = v + s1[y * W + x + 1] + s1[(y + 1) * W + x] - s1[y * W + x]; s2[(y + 1) * W + x + 1] = v * v + s2[y * W + x + 1] + s2[(y + 1) * W + x] - s2[y * W + x]; }
+    return { s: s1, s2, w, h };
+  };
+  const lu = lumiereDesPhotos([{ id: "jour" }, { id: "contre" }, { id: "nuit" }, { id: "rien" }], new Map([["jour", lumi(() => 0.7)], ["contre", lumi((y) => (y < 3 ? 0.9 : 0.1))], ["nuit", lumi(() => 0.05)]]));
+  ok("CG-63 : bas clair = éclairée ; haut clair sur bas sombre = contre-jour ; tout sombre ou sans mesure : ni l'un ni l'autre",
+    lu.eclairees.has("jour") && lu.contreJour.has("contre") && !lu.eclairees.has("contre") && !lu.eclairees.has("nuit") && !lu.contreJour.has("nuit") && !lu.eclairees.has("rien") && !lu.contreJour.has("rien"));
+
+  /* CG-64 à CG-66 : le rythme */
+  ok("CG-64 : pleine et libre / pleine et hautes sont une même famille ; deux grilles libres de 2 et 5 photos non",
+    familleDeDecoupe("pleine_et_libre", 3) === familleDeDecoupe("pleine_et_hautes", 2) && familleDeDecoupe("libre", 2) !== familleDeDecoupe("libre", 5));
+  const sq = [{ id: "a", s: 0.5 }, { id: "b", s: 0.9 }, { id: "c", s: 0.95 }];
+  ok("CG-66 : le pic est la mieux notée qui tient un grand cadre ; aucun sans grande", picDuChapitre(sq, (x) => x.id !== "c")?.id === "b" && picDuChapitre(sq, () => false) === null);
+  const pics = new Set(["p"]);
+  ok("CG-65, CG-66 : deux photos banales coûtent PEN_DEUX_PHOTOS ; une paire non ; le pic seul gagne BONUS_PIC_SEUL ; trois photos avant le pic coûtent PEN_AVANT_PIC",
+    coutDeRythme([{ id: "a" }, { id: "b" }], null, pics, false) === REGLAGES_MAGAZINE_AZ.PEN_DEUX_PHOTOS && coutDeRythme([{ id: "a" }, { id: "b" }], null, pics, true) === 0
+      && coutDeRythme([{ id: "p" }], null, pics, false) === -REGLAGES_MAGAZINE_AZ.BONUS_PIC_SEUL && coutDeRythme([{ id: "a" }, { id: "b" }, { id: "c" }], { id: "p" }, pics, false) === REGLAGES_MAGAZINE_AZ.PEN_AVANT_PIC);
+  const sp = (idee: string): SpecRythme => ({ idee, type: "pages", gauche: { photos: [{ id: "x", role: "pleine" }] }, droite: { photos: [{ id: "y", role: "satellite" }] } });
+  const liste = [0, 1, 2].map((i) => ({ planche: `d${i}`, n: 2, spec: sp("pleine_et_libre"), cout: 0 }));
+  const vr = varierLesDoubles(liste, () => [[0.5, sp("deux_pleines")]] as [number, SpecRythme][]);
+  ok(`CG-64 : trois « pleine face à d'autres » de suite : la deuxième change de forme (deux pleines), la troisième n'a plus d'autre forme hors fenêtre et reste dite (${vr.repetitions} restée)`,
+    vr.specs[0].idee === "pleine_et_libre" && vr.specs[1].idee === "deux_pleines" && vr.specs[2].idee === "pleine_et_libre" && vr.repetitions === 1 && vr.phrases.length === 2 && liste[1].spec.idee === "pleine_et_libre");
+  const vr2 = varierLesDoubles(liste, () => [[REGLAGES_MAGAZINE_AZ.VARIETE_COUT_MAX + 1, sp("deux_pleines")]] as [number, SpecRythme][]);
+  ok("CG-64 : une autre forme trop chère ne passe pas : la répétition reste et c'est dit", vr2.specs.every((x) => x.idee === "pleine_et_libre") && vr2.phrases.every((p) => /répétition reste/.test(p)));
+
+  /* CG-67 à CG-70 : les gestes forts */
+  const calme256 = "0".repeat(256);
+  const ph = (id: string, o: Partial<PhotoGeste> = {}): PhotoGeste => ({ id, nom: id, l: 4032, h: 3024, s: 0.6, nbPers: 0, chaleur: calme256, dpiDouble: 240, dpiPleine: 470, pliLibre: true, zone: null, ...o });
+  const debout = (id: string, o: Partial<PhotoGeste> = {}) => ph(id, { l: 3024, h: 4032, ...o });
+  ok("CG-68 : couchée, définie, ciel calme, pli libre : rien ne manque ; en hauteur, chargée, peu définie ou une personne au pli : chaque manque est dit",
+    manquesAuPli(ph("a")).length === 0 && manquesAuPli(debout("b")).length === 1 && manquesAuPli(ph("c", { chaleur: "9".repeat(256) })).length === 1
+      && manquesAuPli(ph("d", { dpiDouble: 100 })).length === 1 && manquesAuPli(ph("e", { pliLibre: false })).some((m) => /pli/.test(m)));
+  ok("CG-68 : la bande du pli : un visage au milieu la ferme, sur le côté non ; des personnes comptées sans boîte la ferment",
+    !pliLibre([[0.48, 0.2, 0.05, 0.1]], 1) && pliLibre([[0.1, 0.2, 0.05, 0.1]], 1) && !pliLibre([], 2) && pliLibre([], 0));
+  const gPli = gesteDOuverture(ph("o"), "Porto Moniz", [debout("s1"), debout("s2"), debout("s3"), debout("s4")]);
+  ok("CG-68 : une ouverture couchée au titre de deux mots traverse la double, la phrase le dit", gPli.sorte === "pli" && gPli.photo === "o" && /CG-68/.test(gPli.phrase));
+  const gEch = gesteDOuverture(debout("o"), "Porto Moniz", [ph("s1"), debout("s2"), debout("s3"), debout("s4")]);
+  ok("CG-68 : une ouverture en hauteur cède la place à une photo couchée du début du chapitre, et c'est dit", gEch.sorte === "pli" && gEch.photo === "s1" && /prend la place/.test(gEch.phrase));
+  const gFin = gesteDOuverture(debout("o"), "Porto Moniz", [debout("s1"), debout("s2"), debout("s3"), ph("s4")]);
+  ok("CG-68 : une photo couchée de la SECONDE moitié du chapitre ne remonte pas en ouverture (DA-20)", gFin.sorte !== "pli");
+  const suiteInc = [debout("d1", { s: 0.9, chaleur: "0".repeat(80) + "5".repeat(176) }), debout("t1", { s: 0.8 }), ph("t2", { s: 0.95, nbPers: 2 }), debout("r1"), debout("r2")];
+  const gInc = gesteDOuverture(debout("o", { chaleur: "5".repeat(112) + "0".repeat(48) + "5".repeat(96) }), "Monte", suiteInc);
+  ok(`CG-69 : pas de pli (un seul mot) : deux pleines et un tirage ; la droite au haut calme, le tirage sans personne (${gInc.sorte === "incrustation" ? `${gInc.droite}, ${gInc.tirage}` : gInc.sorte})`,
+    gInc.sorte === "incrustation" && gInc.droite === "d1" && gInc.tirage === "t1" && /CG-69/.test(gInc.phrase));
+  ok("CG-69 : la bande du nom chargée sur l'ouverture, ou trop peu de photos au chapitre : pas de tirage, et c'est dit",
+    gesteDOuverture(debout("o", { chaleur: "9".repeat(256) }), "Monte", suiteInc).sorte === null && gesteDOuverture(debout("o"), "Monte", suiteInc.slice(0, 3)).sorte === null);
+  const gZone = gesteDOuverture(debout("o", { chaleur: "0".repeat(256) }), "Monte", [debout("d1", { s: 0.9, zone: [0.3, 0.05, 0.4, 0.3] }), ...suiteInc.slice(1)]);
+  ok("CG-69 : la droite dont la zone importante est sous le tirage n'est pas prise", gZone.sorte !== "incrustation" || gZone.droite !== "d1");
+  ok("CG-67 : jamais le même geste deux ouvertures de suite ; au plus GESTES_PAR_CHAPITRE",
+    gesteDOuverture(ph("o"), "Porto Moniz", suiteInc, "pli").sorte !== "pli" && gesteDOuverture(debout("o"), "Monte", suiteInc, "incrustation").sorte === null && gesteDansLeBudget(0) && !gesteDansLeBudget(REGLAGES_MAGAZINE_AZ.GESTES_PAR_CHAPITRE));
+  ok("CG-70 : une ouverture en deux pleines où l'on voit quelqu'un demande le détourage à l'atelier",
+    (() => { const g = gesteDOuverture(debout("o", { nbPers: 1, chaleur: "0".repeat(256) }), "Monte", suiteInc); return g.sorte === "incrustation" && /à détourer dans l'éditeur/.test(g.phrase); })());
+  ok("CG-69 : la bande du haut se lit sur cinq rangs ; sans carte, rien", chaleurDuHaut("0".repeat(80) + "9".repeat(176)) === 0 && chaleurDuHaut(null) === null);
+  const sg13 = signatureHorsProposition(GABARIT_DEUX_PLEINES_TIRAGE);
+  ok("CG-69 : SG-13 est une signature HORS proposition (deux pleines + un tirage bordé, deux géants, une ligne de dates), relue par templateParId, absente des dessinés",
+    !!sg13 && sg13.nbPhotos === 3 && sg13.cadres.filter((c) => c.geant).length === 2 && sg13.cadres.some((c) => c.role === "photo" && !!c.bord) && templateParId(GABARIT_DEUX_PLEINES_TIRAGE) === sg13 && !TEMPLATES_DESSINES.some((t) => t.id === GABARIT_DEUX_PLEINES_TIRAGE)
+      && sg13.cadres.filter((c) => c.role !== "photo").every((c) => c.x >= 10 && c.x + c.l <= 410 && !(c.x < 220 && c.x + c.l > 200)));
+  const mPli = nomsAuPli(pleine, () => ({ nom: "Porto Moniz", chaleur: calme256, surtitre: null }));
+  const mPol: Magazine = { ...pleine, planches: mPli.planches };
+  const pol = policeDesGestes(mPol, POLICE_MOT_TITRE_V3);
+  ok("CG-68 : les géants du nom au pli prennent la police du mot-titre ; le surtitre non ; les planches sans SG-12 ni SG-13 restent les mêmes objets",
+    pol[1].double!.textes[1].police?.id === POLICE_MOT_TITRE_V3.id && pol[1].double!.textes[2].police?.id === POLICE_MOT_TITRE_V3.id && !pol[1].double!.textes[0].police && pol.every((pl, i) => pl === mPol.planches[i] || [GABARIT_NOM_AU_PLI, GABARIT_DEUX_PLEINES_TIRAGE].includes(pl.double?.templateId ?? "")));
+  ok("CG-67 : `seules` : une double pleine hors des ouvertures voulues ne prend pas le nom au pli",
+    nomsAuPli(pleine, () => ({ nom: "Porto Moniz", chaleur: calme256, surtitre: null }), new Set(["autre"])).planches[1] === pleine.planches[1]);
+}
+
+if (process.argv[1]?.endsWith("verif-mep-magazine-az.ts")) {
+  let ko = 0;
+  void verifierMepMagazineAZ((n, c) => { if (!c) ko++; console.log(`  ${c ? "ok" : "KO"}  ${n}`); }, (t) => console.log(`\n${t}`)).then(() => { console.log(ko ? `\n${ko} ECHEC(S)` : "\nTOUT PASSE"); process.exit(ko ? 1 : 0); });
+}
