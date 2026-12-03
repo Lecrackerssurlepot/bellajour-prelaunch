@@ -705,7 +705,16 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
     <>
     {barre}
     {alertes}
-    {barreForme ? <div className="ed-txt-outils" style={{ left: st.left, top: `calc(${String(st.top)} + ${String(st.height)})`, minWidth: st.width }}>{barreForme}</div> : null}
+    {/* lot 1 UX (03/12) : un texte SÉLECTIONNÉ (saisie fermée par un réglage) garde sa couleur, son contour et son plan sous lui, comme en saisie */}
+    {choisi ? (
+      <div className="ed-txt-outils" style={{ left: st.left, top: `calc(${String(st.top)} + ${String(st.height)})`, minWidth: st.width }}>
+        {barreForme}
+        <Nuances compact valeur={f.teinte} photos={plSel ? idsPlanche(plSel) : []} retirer="Couleur du gabarit"
+          onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
+        <ContourTexteBarre f={f} />
+        <span className="ed-hab-ligne ed-hab-sujet"><BoutonTexteSujet refTexte={refT} /></span>
+      </div>
+    ) : null}
     <div key="vue" className={cls("ed-txt", libelle && !f.parDefaut && "ed-txt--libelle", libelle && f.parDefaut && "ed-txt--auto", !f.tient && "ed-txt--trop")} style={style} data-texte={fantome ? undefined : `${refT.plancheId}|${refT.cible}|${refT.index}`} role={fantome ? undefined : "button"} tabIndex={fantome || ro ? -1 : 0}
       aria-label={fantome ? undefined : `Modifier : ${libelle ? f.parDefaut ?? LIBELLE[f.role] : f.contenu}`} title={f.tient ? undefined : "Trop long pour son cadre"}
       onClick={ouvrir} onKeyDown={clavier}>

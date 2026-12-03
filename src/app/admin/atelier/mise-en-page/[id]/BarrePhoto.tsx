@@ -23,39 +23,37 @@ const MOT_COINS = ["Droits", "Doux", "Ronds"];
 const MOT_FLOU = ["Net", "Léger", "Moyen", "Fort"];
 
 /**
- * Le volet est posé en FIXE, dans la racine de l'éditeur (portail) : la barre du cadre est transformée et la scène coupe ce qui dépasse, un
- * volet « sous la barre » était rogné dès que le cadre touchait le bas de la planche (vu à 1440 × 900 : seuls Bord et Coins restaient visibles).
- * Il se place à côté du cadre s'il y a la place DANS LA SCÈNE (on règle ce qu'on voit, et il ne recouvre ni les photos ni les colonnes), sinon sous la barre, sinon au-dessus, et reste dans la fenêtre.
+ * Le volet est posé en FIXE, dans la racine de l'éditeur (portail) : la barre du cadre est transformée et la scène coupe ce qui dépasse.
+ * Lot 1 UX (03/12) : il ne recouvre plus la double. Il se place à côté de la PLANCHE (à droite, sinon à gauche) quand il y a la place dans la
+ * fenêtre ; sinon contre le bord droit de la fenêtre, sur la palette (le volet a ses propres couleurs), sous la barre de l'éditeur. Il défile
+ * s'il est trop haut. Il SUIT le cadre : la position est relue à chaque image tant qu'il est ouvert (le cadre bouge pendant un glisser, sans
+ * redimensionnement de la fenêtre).
  */
 function usePose(ancre: React.RefObject<HTMLElement | null>, volet: React.RefObject<HTMLElement | null>) {
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; maxH: number } | null>(null);
   useLayoutEffect(() => {
+    let fil = 0;
     const placer = () => {
-      const barre = ancre.current?.closest(".ed-cadre-barre")?.getBoundingClientRect();
-      const cadre = ancre.current?.closest(".ed-cs")?.getBoundingClientRect();
+      const cadre = (ancre.current?.closest(".ed-cs") ?? ancre.current?.closest(".ed-cadre-barre"))?.getBoundingClientRect();
+      const planche = ancre.current?.closest(".ed-planche")?.getBoundingClientRect();
       const scene = ancre.current?.closest(".ed-scene")?.getBoundingClientRect();
       const v = volet.current;
-      if (!barre || !v) return;
-      const h = v.offsetHeight, l = v.offsetWidth, M = 8, E = 10;
-      const haut = (y: number) => Math.min(Math.max(M, y), window.innerHeight - M - h);
+      if (!cadre || !v) return;
+      const l = v.offsetWidth, M = 8, E = 12;
+      const hautMin = Math.max(M, scene?.top ?? M);
+      const maxH = window.innerHeight - hautMin - M;
+      const h = Math.min(v.scrollHeight, maxH);
+      const haut = (y: number) => Math.min(Math.max(hautMin, y), window.innerHeight - M - h);
       let top: number, left: number;
-      /* à côté du cadre quand il y a la place (on règle ce qu'on voit), sinon sous la barre, sinon au-dessus */
-      const bord = { g: Math.max(M, scene?.left ?? M), d: Math.min(window.innerWidth - M, scene?.right ?? window.innerWidth - M) };
-      if (cadre && cadre.right + E + l <= bord.d) { left = cadre.right + E; top = haut(cadre.top); }
-      else if (cadre && cadre.left - E - l >= bord.g) { left = cadre.left - E - l; top = haut(cadre.top); }
-      else {
-        const dessous = barre.bottom + 6, dessus = barre.top - 6 - h;
-        top = dessous + h <= window.innerHeight - M ? dessous : dessus >= M ? dessus : haut(dessous);
-        left = Math.min(Math.max(M, barre.left + barre.width / 2 - l / 2), window.innerWidth - M - l);
-      }
-      setPos((p) => (p && Math.abs(p.top - top) < 0.5 && Math.abs(p.left - left) < 0.5 ? p : { top, left }));
+      const bord = planche ?? cadre;
+      if (bord.right + E + l <= window.innerWidth - M) { left = bord.right + E; top = haut(cadre.top); }
+      else if (bord.left - E - l >= M) { left = bord.left - E - l; top = haut(cadre.top); }
+      else { left = window.innerWidth - M - l; top = hautMin; }
+      setPos((p) => (p && Math.abs(p.top - top) < 0.5 && Math.abs(p.left - left) < 0.5 && Math.abs(p.maxH - maxH) < 0.5 ? p : { top, left, maxH }));
     };
-    placer();
-    window.addEventListener("resize", placer);
-    window.addEventListener("scroll", placer, true);
-    const ro = new ResizeObserver(placer);
-    if (volet.current) ro.observe(volet.current);
-    return () => { window.removeEventListener("resize", placer); window.removeEventListener("scroll", placer, true); ro.disconnect(); };
+    const boucle = () => { placer(); fil = requestAnimationFrame(boucle); };
+    boucle();
+    return () => cancelAnimationFrame(fil);
   }, [ancre, volet]);
   return pos;
 }
@@ -82,7 +80,7 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
   const egalA = (a: number, b: number) => Math.abs(a - b) < 1e-6;
   const racine = typeof document === "undefined" ? null : document.querySelector(".mep-editeur");
   const corps = (
-    <span ref={volet} className="ed-hab" role="group" aria-label="Habillage de la photo" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}
+    <span ref={volet} className="ed-hab" role="group" aria-label="Habillage de la photo" style={pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxH } : { visibility: "hidden" }}
       onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       <span className="ed-hab-ligne" role="group" aria-label="Bord">
         <em>Bord</em>
@@ -110,7 +108,7 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
       <span className="ed-hab-ligne" role="group" aria-label="Image">
         <em>Image</em>
         <button type="button" disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "pivoter" })}>Tourner</button>
-        <button type="button" aria-pressed={f.recadrage.miroir === true} disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "retourner" })}>Miroir</button>
+        <button type="button" aria-pressed={f.recadrage.miroir === true} disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "retourner" })}>Retourner</button>
       </span>
       <span className="ed-hab-ligne" role="group" aria-label="Flou">
         <em>Flou</em>

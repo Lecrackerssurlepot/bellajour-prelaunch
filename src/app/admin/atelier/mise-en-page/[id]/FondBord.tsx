@@ -1,6 +1,9 @@
 "use client";
 
-import type { Cible } from "@/lib/mise-en-page/editeur";
+import { useState } from "react";
+import { idsPlanche, type Cible } from "@/lib/mise-en-page/editeur";
+import { hexDeCouleur } from "@/lib/mise-en-page/couleursLibres";
+import { Nuances } from "./Nuances";
 import { fondDeCote } from "./modeleBibliotheque";
 import { FONDS_COTE, REGLAGES_GABARIT, reglagesVides, type FondCote, type ReglagesGabarit } from "@/lib/mise-en-page/reglagesGabarit";
 import type { Planche } from "@/lib/mise-en-page/magazine";
@@ -21,9 +24,12 @@ const ICONE: Record<FondCote, React.ReactNode> = {
 };
 
 export function FondBord({ pl, cible, cote }: { pl: Planche; cible: Cible; cote: "gauche" | "droite" }) {
-  const { envoyer } = useEd();
+  const { etat, envoyer } = useEd();
   const f = fondDeCote(pl, cible, cote);
-  const choix: readonly FondCote[] = f.reglable ? FONDS_COTE : ["aucun", "couleur"];
+  /* lot 1 UX (03/12) : la couleur du fond se CHOISIT ici (avant, « Fond couleur » posait toujours la même ; il fallait glisser depuis la palette) */
+  const [choix, setChoix] = useState(false);
+  const actuelle = pl.fond?.[cote] ?? null;
+  const sortes: readonly FondCote[] = f.reglable ? FONDS_COTE : ["aucun", "couleur"];
 
   const poser = (v: FondCote) => {
     if (v === f.valeur) return;
@@ -38,9 +44,19 @@ export function FondBord({ pl, cible, cote }: { pl: Planche; cible: Cible; cote:
   return (
     <span className={cls("ed-fondbord", cote === "gauche" ? "ed-fondbord--g" : "ed-fondbord--d")} role="group" aria-label={`Fond de la page ${cote}`}
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-      {choix.map((v) => (
+      {sortes.map((v) => (
         <button key={v} type="button" aria-pressed={f.valeur === v} aria-label={MOT[v]} title={MOT[v]} onClick={() => poser(v)}>{ICONE[v]}</button>
       ))}
+      {f.valeur !== "aucun" && actuelle ? (
+        <button type="button" className="ed-fondbord-teinte" aria-expanded={choix} aria-label="Choisir la couleur du fond" title="Choisir la couleur"
+          onClick={() => setChoix(!choix)}><i style={{ background: hexDeCouleur(actuelle, etat.magazine.style ?? null) }} /></button>
+      ) : null}
+      {choix && actuelle ? (
+        <span className="ed-fondbord-choix">
+          <Nuances compact valeur={actuelle} photos={idsPlanche(pl)} retirer="Sans fond"
+            onChoix={(c) => { if (c) envoyer({ type: "colorerFond", plancheId: pl.id, cible: cote, couleur: c }); else { poser("aucun"); setChoix(false); } }} />
+        </span>
+      ) : null}
     </span>
   );
 }

@@ -28,7 +28,7 @@ type Suite = { pose: PoseCouleur; plancheId: string; avant: Magazine; apres: Mag
 const BARRE = "Retirer";
 
 export function Palette() {
-  const { etat, gesteAvecAnnuler, lectureSeule: ro } = useEd();
+  const { etat, gesteAvecAnnuler, ui, lectureSeule: ro } = useEd();
   const style = etat.magazine.style ?? null;
   const { combos, applique } = useCombos(etat);
   const surCouverture = etat.plancheCourante === ID_COUVERTURE;
@@ -67,6 +67,26 @@ export function Palette() {
       gesteAvecAnnuler(g, libelleTexte(couleur));
       setSuite(couleur ? { pose: { type: "texte", ref: c.ref, couleur }, plancheId: c.ref.plancheId, avant: ed.magazine, apres: null } : null);
     }
+  };
+
+  /* lot 1 UX (03/12) : un CLIC pose la couleur sur le texte choisi ; sans texte choisi, une bulle dit le geste (glisser sur une page).
+     Avant, le clic ne faisait rien du tout, et on croyait la palette cassée. */
+  const [astuce, setAstuce] = useState<{ x: number; y: number } | null>(null);
+  const minAstuce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (minAstuce.current) clearTimeout(minAstuce.current); }, []);
+  const texteChoisi = useRef(ui.texteSel);
+  useEffect(() => { texteChoisi.current = ui.texteSel; });
+  const cliquer = (couleur: CouleurLibre | null, x: number, y: number) => {
+    const t = texteChoisi.current;
+    if (t && t.plancheId === etatRef.current.plancheCourante) {
+      const ed = etatRef.current;
+      gesteAvecAnnuler({ type: "colorerTexte", ref: t, couleur }, libelleTexte(couleur));
+      setSuite(couleur ? { pose: { type: "texte", ref: t, couleur }, plancheId: t.plancheId, avant: ed.magazine, apres: null } : null);
+      return;
+    }
+    setAstuce({ x, y });
+    if (minAstuce.current) clearTimeout(minAstuce.current);
+    minAstuce.current = setTimeout(() => setAstuce(null), 1800);
   };
 
   const demarrer = (e: React.PointerEvent, couleur: CouleurLibre | null) => {
@@ -131,11 +151,12 @@ export function Palette() {
       setGlisse(null);
       fin.current = null;
     };
-    const lacher = () => {
+    const lacher = (ev: PointerEvent) => {
       const c = cible;
       const etaitActif = actif;
       fermer();
       if (etaitActif && c) poser(couleur, c);
+      else if (!etaitActif) cliquer(couleur, ev.clientX, ev.clientY);
     };
     const annuler = () => fermer();
     const touche = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); fermer(); } };
@@ -170,7 +191,7 @@ export function Palette() {
   const nomDe = (c: CouleurLibre): string => nomCouleur(c);
   const point = (c: CouleurLibre) => (
     <button key={c} type="button" className="ed-pal-pt" disabled={ro} style={{ background: hexDeCouleur(c, style) }} aria-label={`Glisser ${nomDe(c)}`}
-      title={`${nomDe(c)} · glisser sur une page ou un texte`} onPointerDown={(e) => demarrer(e, c)} onClick={(e) => e.preventDefault()} />
+      title={`${nomDe(c)} · clic : le texte choisi · glisser : une page ou un texte`} onPointerDown={(e) => demarrer(e, c)} onClick={(e) => e.preventDefault()} />
   );
   const libresVus = [...libres, ...posees];
 
@@ -199,7 +220,7 @@ export function Palette() {
       <b className="ed-pal-t">{applique ? applique.nom : "Nuancier"}</b>
       <span className="ed-pal-ligne">{roles.map((r) => (
         <button key={r} type="button" className="ed-pal-pt" disabled={ro} style={{ background: hexDeCouleur(r, style) }} aria-label={`Glisser ${NOM_ROLE[r]}`}
-          title={`${NOM_ROLE[r]} · glisser sur une page ou un texte`} onPointerDown={(e) => demarrer(e, r)} onClick={(e) => e.preventDefault()} />
+          title={`${NOM_ROLE[r]} · clic : le texte choisi · glisser : une page ou un texte`} onPointerDown={(e) => demarrer(e, r)} onClick={(e) => e.preventDefault()} />
       ))}</span>
       {depuisPhotos.length ? (
         <>
@@ -225,6 +246,7 @@ export function Palette() {
           onPointerDown={(e) => demarrer(e, null)} onClick={(e) => e.preventDefault()} />
         <small>{BARRE}</small>
       </span>
+      {astuce ? <span className="ed-pal-bulle" role="status" style={{ left: astuce.x - 200, top: astuce.y + 14 }}>Choisir un texte, ou glisser sur une page</span> : null}
       {glisse && glisse.texte ? (
         <span className="ed-pal-bulle" style={{ left: glisse.x + 14, top: glisse.y + 14 }}>
           <i style={glisse.couleur ? { background: hexDeCouleur(glisse.couleur, style) } : undefined} aria-hidden="true" />{glisse.texte}
