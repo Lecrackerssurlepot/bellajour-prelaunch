@@ -100,8 +100,10 @@ Validés par Mathias le 02/12 après 30 mails de test reçus dans sa boîte (`sc
 à sa seule adresse). Mis en service le même jour : 17 gabarits de l'atelier et du compte
 (M0 à M10, C0 à C2) et 9 de la carte cadeau (GC1 à GC7), aux mêmes numéros Brevo qu'avant.
 Rien n'a changé côté code : les variables envoyées sont les mêmes (`verif-mails-brevo.ts` passe).
-Restent dans l'ancienne charte : M1 (son texte n'existe que dans Brevo), les mails ambassadeurs,
-ceux de l'Édition collective, et les campagnes de Noël N2 à N4 déjà programmées.
+Les campagnes de Noël N2, N3 et N4, déjà programmées, ont été rhabillées le 03/12 sur l'accord de
+Mathias (HTML seul : mêmes dates, mêmes listes, même objet, désinscription présente).
+Restent dans l'ancienne charte : M1 (son texte n'existe que dans Brevo), les mails ambassadeurs
+et ceux de l'Édition collective.
 
 | Structure | Exemple | Vignette |
 |---|---|---|
