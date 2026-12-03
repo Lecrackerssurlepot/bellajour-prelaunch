@@ -2019,7 +2019,8 @@
 .mep-editeur .ed-nu-libre input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .mep-editeur .ed-nu-retirer { grid-column: 1 / -1; justify-self: start; padding: 0; }
 .mep-editeur .ed-nu-sep { flex: none; width: 1px; height: 16px; margin: 0 var(--m-espace-1); background: var(--m-couleur-papier-pointille); }
-.mep-editeur .ed-nuances--compact { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--m-espace-1); padding: var(--m-espace-1) var(--m-espace-2); border-radius: var(--m-rayon-pilule); }
+/* lot 1 UX (03/12) : la rangée passe à la ligne au lieu de sortir de la page (jusqu'à 17 pastilles) */
+.mep-editeur .ed-nuances--compact { display: flex; flex-wrap: wrap; max-width: 280px; align-items: center; gap: var(--m-espace-1); padding: var(--m-espace-1) var(--m-espace-2); border-radius: var(--m-rayon-pilule); }
 .mep-editeur .ed-nuances--compact .ed-nu-pt,
 .mep-editeur .ed-nuances--compact .ed-nu-outil { width: 20px; height: 20px; font-size: var(--m-taille-petit); }
 /* sous le texte qu'on écrit : la couleur, puis les lieux (qui ne sont plus placés à part) */
@@ -2459,6 +2460,13 @@
 .mep-editeur .ed-fondbord button { appearance: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--m-couleur-papier-texte-doux); cursor: pointer; }
 .mep-editeur .ed-fondbord button:hover { background: var(--m-couleur-papier-survol); color: var(--m-couleur-papier-texte); }
 .mep-editeur .ed-fondbord button[aria-pressed="true"] { background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); }
+/* lot 1 UX (03/12) : la pastille de la couleur du fond, et son sélecteur tourné vers la page (dehors, la scène le coupait) */
+.mep-editeur .ed-fondbord .ed-fondbord-teinte i { display: block; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18); }
+.mep-editeur .ed-fondbord-choix { position: absolute; top: 0; z-index: 40; }
+.mep-editeur .ed-fondbord--g .ed-fondbord-choix { left: calc(100% + 6px); }
+.mep-editeur .ed-fondbord--d .ed-fondbord-choix { right: calc(100% + 6px); }
+.mep-editeur .ed-fondbord-choix .ed-nuances--compact { width: 220px; background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-fondbord:has(.ed-fondbord-choix) { opacity: 1; }
 
 /* la barre du texte sélectionné, au-dessus de lui */
 .mep-editeur .ed-txt-reg {
@@ -2518,7 +2526,8 @@
 /* habillage (01/12 soir) : le volet du bord, de l'image et des doublons sous la barre du cadre ; le contour sous le texte qu'on écrit */
 .mep-editeur .ed-hab {
   position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 2px; min-width: 240px; max-width: min(340px, calc(100vw - 16px)); padding: var(--m-espace-1);
-  border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne), 0 6px 24px rgb(0 0 0 / 0.12);
+  border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne);
+  overflow-y: auto; overscroll-behavior: contain;
 }
 .mep-editeur .ed-hab-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .mep-editeur .ed-hab-ligne em { min-width: 52px; padding: 0 var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); font-style: normal; }

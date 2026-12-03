@@ -58,7 +58,8 @@ export const REGLAGES_GABARIT = Object.freeze({
   /** pt : jamais un texte réglé sous ce corps (une légende de 7 pt ne descend pas à 4,9). */
   CORPS_MIN_PT: 6,
   /** mm : le déport d'un texte, chaque axe. */
-  DECALAGE_MAX_MM: 10,
+  /* lot 1 UX (03/12) : 30 mm (10 avant) ; « le texte ne va pas plus loin » */
+  DECALAGE_MAX_MM: 30,
   DECALAGE_PAS_MM: 1,
   /** Contraste minimal d'un texte sur le fond de son côté (WCAG AA, celui de la palette, `REGLAGES_PROPOSITIONS`). */
   CONTRASTE_MIN: 4.5,

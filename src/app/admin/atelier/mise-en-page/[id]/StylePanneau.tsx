@@ -37,6 +37,9 @@ function Pastille({ role, hex, desactive, onChoix }: { role: Role; hex: string; 
   );
 }
 
+/** La paire posée quand une couleur est choisie avant toute paire : Instrument Serif, la typo du produit (charte, règle 7). */
+const PAIRE_DEPART = "T-02";
+
 export function StylePanneau() {
   const { etat, envoyer, majUi, lectureSeule: ro } = useEd();
   const style = etat.magazine.style;
@@ -67,25 +70,29 @@ export function StylePanneau() {
     const s = styleDePaire(id, style?.couleurs ?? { ...COULEURS_ORIGINE });
     if (s && !ro) envoyer({ type: "styler", style: s });
   };
+  /* lot 1 UX (03/12) : les couleurs ne dépendent plus du choix des polices. Sans style, le nuancier d'origine et les combos sont là ;
+     la première couleur posée crée le style avec la paire de départ (Instrument Serif, la typo du produit), dite dans le panneau. */
+  const paireDe = style?.paire ?? PAIRE_DEPART;
+  const couleurs = style?.couleurs ?? COULEURS_ORIGINE;
   const choisirCouleur = (r: Role, v: string) => {
-    if (!style || ro) return;
-    const suite: StyleMagazine = { paire: style.paire, couleurs: { ...style.couleurs, [r]: v } };
+    if (ro) return;
+    const suite: StyleMagazine = { paire: paireDe, couleurs: { ...couleurs, [r]: v } };
     envoyer({ type: "styler", style: suite });
   };
   const appliquer = () => {
-    if (!style || !prop || ro) return;
-    envoyer({ type: "styler", style: { paire: style.paire, couleurs: { ...prop.couleurs } } });
+    if (!prop || ro) return;
+    envoyer({ type: "styler", style: { paire: paireDe, couleurs: { ...prop.couleurs } } });
   };
   const appliquerCombo = (c: Combo) => {
-    if (!style || ro) return;
+    if (ro) return;
     if (applique?.id === c.id) return;
     /* « Annuler » rend le nuancier d'AVANT le premier combo essayé : passer d'un combo à l'autre ne perd pas le point de départ */
-    setAvant({ couleurs: annulable && avant ? avant.couleurs : { ...style.couleurs }, combo: c.id });
-    envoyer({ type: "styler", style: { paire: style.paire, couleurs: { ...c.couleurs } } });
+    setAvant({ couleurs: annulable && avant ? avant.couleurs : { ...couleurs }, combo: c.id });
+    envoyer({ type: "styler", style: { paire: paireDe, couleurs: { ...c.couleurs } } });
   };
   const annulerCombo = () => {
     if (!style || !avant || ro) return;
-    envoyer({ type: "styler", style: { paire: style.paire, couleurs: { ...avant.couleurs } } });
+    envoyer({ type: "styler", style: { paire: paireDe, couleurs: { ...avant.couleurs } } });
     setAvant(null);
   };
 
@@ -104,7 +111,7 @@ export function StylePanneau() {
           <span className="ed-sty-ech-l" style={{ fontFamily: `var(--pf-${paire.niveaux.legende.police}), var(--m-police-texte-famille)`, fontWeight: paire.niveaux.legende.graisse, textTransform: paire.niveaux.legende.capitales ? "uppercase" : "none", letterSpacing: paire.niveaux.legende.approche ? `${paire.niveaux.legende.approche}em` : undefined }}>Légende de la photo</span>
         </div>
       ) : (
-        <p className="ed-sty-vide">Rendu d&apos;origine. Choisir une paire de polices applique un style à tout le magazine.</p>
+        <p className="ed-sty-vide">Rendu d&apos;origine. Une couleur choisie pose aussi Instrument Serif.</p>
       )}
 
       {/* lot R (D9) : les dix-huit paires sont TOUTES atteignables : le nombre est dit, la liste prend la place qui reste dans le panneau et défile (barre toujours visible,
@@ -119,10 +126,10 @@ export function StylePanneau() {
         ))}
       </div>
 
-      {style ? (
+      {(
         <>
           <div className="ed-sty-nuancier" aria-label="Nuancier du magazine">
-            {ROLES_COULEUR.map((r) => <Pastille key={r} role={r} hex={style.couleurs[r]} desactive={ro} onChoix={choisirCouleur} />)}
+            {ROLES_COULEUR.map((r) => <Pastille key={r} role={r} hex={couleurs[r]} desactive={ro} onChoix={choisirCouleur} />)}
           </div>
           {combos.length ? (
             <div className="ed-sty-combos" role="group" aria-label="Combos">
@@ -160,7 +167,7 @@ export function StylePanneau() {
             <p className="ed-sty-vide">Aucune couleur proposée : la lecture des photos n&apos;est pas finie, ou aucune photo n&apos;est posée.</p>
           )}
         </>
-      ) : null}
+      )}
     </div>
   );
 }
