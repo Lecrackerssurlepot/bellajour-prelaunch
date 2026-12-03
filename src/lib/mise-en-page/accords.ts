@@ -1,6 +1,6 @@
 /**
  * Les ACCORDS du catalogue (02/12) : on ne fabrique plus une palette à partir des photos, on tient un catalogue FERMÉ d'accords beaux par
- * eux-mêmes (137 variantes : un clair, un profond, un accent) et les photos servent à CHOISIR ceux qui vont avec elles, puis à les caler
+ * eux-mêmes (157 variantes : un clair, un profond, un accent) et les photos servent à CHOISIR ceux qui vont avec elles, puis à les caler
  * de quelques degrés. Une couleur de l'accord rappelle les photos, les autres les accompagnent sans y être (demande de Mathias du 02/12 :
  * « des couleurs qui iraient bien AVEC, pas forcément prendre des couleurs du magazine »).
  *
@@ -24,11 +24,14 @@ import {
 /* ─────────────────────────── le catalogue (données) ─────────────────────────── */
 
 export const CLAIRS = { "blanc": "#ffffff", "ivoire": "#f7f3e6", "lin": "#f0ecdd", "crème": "#f3e9d2", "sable": "#e6d5bb", "grège": "#d8c8b9", "vanille": "#f7e6a9", "beurre": "#ffedad", "pêche": "#f6d8c2", "rose poudré": "#f1d6d3", "bleu poudre": "#bdd7de", "bleu glacé": "#cee7f3", "ciel pâle": "#c6d8ea", "matcha": "#c2d8c4", "écume": "#aad5bf", "sauge pâle": "#d6dcc6", "vert d'eau": "#c1cebd", "lilas pâle": "#ddd4ea", "pervenche": "#b9c7f8", "gris perle": "#e4e3df", "blanc cassé": "#fffef2",
-  "rose dragée": "#f6e6e9", "pierre de lune": "#d4cbc4", "lait rosé": "#f5edeb", "platine": "#e5dce1", "lait": "#fff3e6", "avoine": "#ebe1d8" } as const;
+  "rose dragée": "#f6e6e9", "pierre de lune": "#d4cbc4", "lait rosé": "#f5edeb", "platine": "#e5dce1", "lait": "#fff3e6", "avoine": "#ebe1d8",
+  "ciel d'été": "#b6e0f8", "matcha vif": "#bad797" } as const;
 export const PROFONDS = { "cacao": "#583722", "chocolat": "#3d2722", "raisin": "#441910", "lie-de-vin": "#642226", "betterave": "#67002c", "cerise noire": "#8e1825", "bordeaux": "#571926", "bleu nuit": "#263651", "orage": "#23354d", "oxford": "#12213f", "bleu classique": "#0f2a52", "minuit": "#2a4177", "zaffre": "#0d21a5", "ardoise": "#344b65", "bouteille": "#20392d", "forêt": "#2f4132", "olive noire": "#3c3b2a", "lichen": "#575939", "aubergine": "#3e2439", "charbon": "#222222", "noir": "#181717", "encre": "#2a2623", "rouge profond": "#980418", "bleu marine": "#041861",
-  "obsidienne": "#1a090f", "mûre": "#48182e", "nuit violette": "#1c1e4e", "prune sombre": "#470b24", "prune": "#381932", "cacao gris": "#514549", "brun cacao": "#5e443b", "chocolat noir": "#231515", "catawba": "#763b41", "olive brune": "#463c1f" } as const;
+  "obsidienne": "#1a090f", "mûre": "#48182e", "nuit violette": "#1c1e4e", "prune sombre": "#470b24", "prune": "#381932", "cacao gris": "#514549", "brun cacao": "#5e443b", "chocolat noir": "#231515", "catawba": "#763b41", "olive brune": "#463c1f",
+  "griotte": "#4b0b0c", "sang de bœuf": "#5a0404" } as const;
 export const ACCENTS = { "terracotta": "#b5573a", "adobe": "#c75824", "ambre": "#c8842c", "ocre": "#c39b56", "citron": "#d1d067", "olive dorée": "#9c9431", "laiton": "#b39a5c", "camel": "#b98b5e", "tan": "#d6b896", "cuir": "#9a5b34", "rouge cerise": "#b70014", "rouge toscan": "#a91b18", "vermillon": "#d64842", "magenta": "#d93b73", "saumon": "#f77985", "rose ancien": "#e198ac", "rose taupe": "#8a6674", "lavande": "#967bb0", "bleu franc": "#5591d1", "bleu givre": "#8ba3c5", "gris ardoise": "#637992", "sauge": "#879878", "or pâle": "#d8bf7a", "pierre": "#9c9389", "brique": "#882706",
-  "rouge vif": "#bb211f", "rose baiser": "#b76e79", "lilas bleu": "#adbae4", "lilas fumé": "#b89da6" } as const;
+  "rouge vif": "#bb211f", "rose baiser": "#b76e79", "lilas bleu": "#adbae4", "lilas fumé": "#b89da6",
+  "vieux rose": "#c68e8d", "kaki": "#9a9474", "bleu-gris": "#95abb8", "rose vif": "#fea8c3" } as const;
 
 export type NomClair = keyof typeof CLAIRS;
 export type NomProfond = keyof typeof PROFONDS;
@@ -181,6 +184,27 @@ const LIGNES: readonly (readonly [string, CodeFamille, NomClair, NomProfond, Nom
   ["V135", "F02", "lait", "brun cacao", "terracotta", "pin 32"],
   ["V136", "F06", "rose poudré", "olive brune", "rose ancien", "pin 22"],
   ["V137", "F06", "rose dragée", "olive brune", "olive dorée", "pin 22"],
+  /* 03/12 : les dix-huit épingles de MOTIFS ajoutées au tableau « Couleurs » (pin 33 à 50). */
+  ["V138", "F08", "crème", "lie-de-vin", "adobe", "pin 33"],
+  ["V139", "F08", "rose poudré", "lie-de-vin", "adobe", "pin 33"],
+  ["V140", "F08", "crème", "sang de bœuf", "rouge toscan", "pin 35"],
+  ["V141", "F08", "rose dragée", "betterave", "rose vif", "pin 36"],
+  ["V142", "F08", "rose poudré", "bordeaux", "citron", "pin 39"],
+  ["V143", "F06", "rose poudré", "olive noire", "kaki", "pin 34"],
+  ["V144", "F06", "crème", "sang de bœuf", "kaki", "pin 42"],
+  ["V145", "F06", "rose poudré", "sang de bœuf", "olive dorée", "pin 44"],
+  ["V146", "F06", "matcha vif", "betterave", "vieux rose", "pin 50"],
+  ["V147", "F07", "vanille", "lie-de-vin", "vieux rose", "pin 37"],
+  ["V148", "F02", "lait", "raisin", "camel", "pin 38"],
+  ["V149", "F02", "sable", "raisin", "pierre", "pin 47"],
+  ["V150", "F01", "bleu poudre", "bordeaux", "bleu-gris", "pin 40"],
+  ["V151", "F01", "rose poudré", "griotte", "gris ardoise", "pin 41"],
+  ["V152", "F01", "ciel pâle", "chocolat", "bleu-gris", "pin 43"],
+  ["V153", "F01", "ciel pâle", "sang de bœuf", "rose vif", "pin 44"],
+  ["V154", "F01", "bleu glacé", "cacao", "camel", "pin 45"],
+  ["V155", "F01", "ciel d'été", "cerise noire", "beurre", "pin 46"],
+  ["V156", "F01", "ciel pâle", "griotte", "avoine", "pin 48"],
+  ["V157", "F01", "ciel pâle", "bordeaux", "bleu givre", "pin 49"],
 ];
 
 export type Variante = {
@@ -208,7 +232,7 @@ export function niveauDe(clair: string, profond: string, accent: string): Niveau
   return "éditorial";
 }
 
-/** Les 137 variantes du catalogue, dans l'ordre des ids (c'est aussi l'ordre qui départage deux notes égales). */
+/** Les 157 variantes du catalogue, dans l'ordre des ids (c'est aussi l'ordre qui départage deux notes égales). */
 export const VARIANTES: readonly Variante[] = LIGNES.map(([id, famille, c, p, a, source]): Variante => {
   const clair = CLAIRS[c], profond = PROFONDS[p], accent = TOUT[a];
   return {
