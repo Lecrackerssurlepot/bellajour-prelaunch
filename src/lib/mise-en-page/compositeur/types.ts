@@ -61,6 +61,10 @@ export type IAPhoto = {
   candidate?: "couverture" | "pleine" | "double" | null;
   /** v1 : le plus grand visage est un selfie (bras tendu) : jamais la principale d'une double qui a mieux. */
   selfie?: boolean | null;
+  /** 03/12 nuit (lecture v7, lu seulement sous `recit` et `titresJustes`) : le type d'endroit (liste fermée de la lecture) ; absent = pas lu. */
+  typeEndroit?: string | null;
+  /** 03/12 nuit (lecture v7, GEO-06, lu seulement sous `recit`) : l'id d'une AUTRE photo qui montre la même vue depuis le même point. */
+  memeEndroitQue?: string | null;
 };
 
 /** Une photo, telle que le compositeur la lit. `id` est l'identifiant de l'éditeur ; `nom` le nom de fichier (le premier jet s'y relie). */
@@ -102,6 +106,10 @@ export type PhotoCompo = {
   /** 01/12 (H-05) : la ville du GPS de la photo (Geoapify, `PhotoMaq.ville`), un fait ; absente = inconnue. Lue seulement quand le
    *  réglage `lieuNouveau` est actif. */
   ville?: string | null;
+  /** 03/12 nuit (GEO-01, GEO-02) : les coordonnées GPS de la photo ; absentes = inconnues. Lues seulement sous le réglage `recit`. */
+  gps?: { lat: number; lon: number } | null;
+  /** 03/12 nuit (GEO-01) : le décalage horaire de l'appareil (« -04:00 ») ; absent = inconnu. Lu seulement sous `recit`. */
+  decalage?: string | null;
 };
 
 export const THEMES = ["road_trip", "ville", "plage", "fete", "evenement", "annee", "autre"] as const;
@@ -305,6 +313,20 @@ export type ReglagesV2 = {
    *  accord (jamais une teinte de photo ni un autre accord) ; jamais un fond clair contre un ciel ou une mer de même teinte ; chaque texte
    *  reprend une couleur lisible sur son fond définitif. Ne joue qu'avec un accord retenu (`accords.nuancier`). ABSENT = à l'octet. */
   couleurUnique?: boolean;
+  /** 03/12 nuit (CG-78 à CG-80, refonte lot B, L4 et la règle c du coloriste) : une page sans photo n'existe que si elle porte un vrai
+   *  texte (ouverture, itinéraire). Une photo seule face à une page vide traverse la double si elle la tient, sinon se réunit à une voisine
+   *  du chapitre, sinon reçoit en face une photo de la réserve du même moment ; deux doubles d'une seule photo ne se suivent jamais (l'état
+   *  passe d'un chapitre à l'autre). ABSENT = à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts --v3` le joue). */
+  pasDePageVide?: boolean;
+  /** 03/12 nuit (CG-81, CG-82, L5) : les couvertures se choisissent AVANT la taille (la taille se calcule sur le corps restant), la dernière
+   *  page APRÈS elles ; le dernier moment du voyage (DA-17) ne finit pas en réserve. ABSENT = à l'octet. */
+  couverturesDabord?: boolean;
+  /** 03/12 nuit (CG-83 à CG-87, L9, GEO-01 à GEO-06) : le RÉCIT du séjour (`recit.ts`) : trajets à part, nuits, base, classe des jours,
+   *  forme du séjour ; chapitres au temps ET au lieu ; sans GPS, le repli par le temps. ABSENT = à l'octet. (`lieux` est déjà pris.) */
+  recit?: boolean;
+  /** 03/12 nuit (CG-88 à CG-93, TI-01 à TI-12, CH-01 à CH-05) : des titres justes : jamais une commune sur la nature, plusieurs lieux
+   *  sur une double, jamais deux fois le même titre, le texte contrôlé sur la photo dessous, et les choix offerts à l'atelier. ABSENT = à l'octet. */
+  titresJustes?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -419,7 +441,23 @@ export type ResultatCompo = {
   /** 03/12 (C25) : ce que les accords ont fait, seulement sous `ReglagesV2.accords` : les nuanciers candidats et le retenu (CG-25), le fond
    *  de chaque double (CG-26), les retours de photos (CG-27). */
   accords?: ResultatAccords;
+  /** 03/12 nuit (CG-83 à CG-87, réglage `recit`) : ce que le récit du séjour a lu : la forme, la base et sa preuve, chaque jour, les chapitres. */
+  recit?: RecitCompo;
+  /** 03/12 nuit (CG-92, réglage `titresJustes`) : pour chaque titre posé (chapitre ou double), 2 à 4 choix, la machine en premier, chacun
+   *  avec sa raison ; Mathias choisit dans l'éditeur (plus tard). */
+  titres?: ChoixDeTitreCompo[];
 };
+
+export type RecitCompo = {
+  forme: "fixe" | "etoile" | "itinerance" | "mixte" | "inconnue";
+  raisonForme: string;
+  sansGps: boolean;
+  base: { nom: string | null; preuve: "sure" | "probable"; raison: string } | null;
+  trajets: string[];
+  jours: { jour: string; rang: number; classe: string; nuit: string; raison: string; photos: number }[];
+  chapitres: { numero: number; jours: string[]; sorte: string; titre: string; raison: string }[];
+};
+export type ChoixDeTitreCompo = { ou: string; planche: number | null; chapitre: number | null; titre: string; choix: { texte: string; sorte: string; raison: string }[] };
 
 export type ResultatAccords = {
   candidats?: { id: string; nom: string; niveau: string; famille: string; note: number; raison: string; inversionTient: boolean; roles: Record<string, string> }[];

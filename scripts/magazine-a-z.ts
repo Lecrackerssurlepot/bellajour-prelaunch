@@ -62,7 +62,8 @@ export const REGLAGES_A_Z: ReglagesV2 = {
 /** v3 : les mêmes, plus les trois réglages du jugement de Mathias sur la v2. */
 /** v3 : les mêmes, plus les trois réglages du jugement de Mathias sur la v2, et (03/12 nuit, refonte lot A) `doubleEntiere`, `heros`,
  *  `couleurUnique` (CG-71 à CG-77). */
-export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true, doubleEntiere: true, heros: true, couleurUnique: true };
+/** (03/12 nuit, refonte lot B) + `pasDePageVide`, `couverturesDabord`, `recit`, `titresJustes` (CG-78 à CG-93). */
+export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true, doubleEntiere: true, heros: true, couleurUnique: true, pasDePageVide: true, couverturesDabord: true, recit: true, titresJustes: true };
 /** `--editeur` (03/12, document « le processus de Madère ») : les réglages de l'éditeur EN LIGNE (`REGLAGES_EDITEUR` : recadrage v2.1 et
  *  `place`, tout le reste éteint), pour montrer ce qu'il compose aujourd'hui sur les mêmes photos. Sans l'option, rien ne change. */
 const EDITEUR = process.argv.includes("--editeur");
@@ -90,6 +91,22 @@ const ROLE_MOT: Record<string, string> = { heros: "héros", satellite: "satellit
 const mm = (x: number) => Math.round(x);
 const police = (id: string) => id;
 
+/** Le banc de Madère est-il sur cette machine (hors git) ? Le harnais saute son test sinon. */
+export const bancMadereLa = (): boolean => fs.existsSync(path.resolve(BASE_BANC_AB, BANCS_REJOUABLES.find((x) => x.nom === "madere")!.banc));
+
+/** Madère composé avec ces réglages, comme `main` (lot B : partagé avec le harnais, qui y contrôle « aucune page sans photo et sans texte »). */
+export async function composerMadere(reglages: ReglagesV2, editeur = false) {
+  const cb = BANCS_REJOUABLES.find((x) => x.nom === "madere")!;
+  const b = ouvrirBanc(path.resolve(BASE_BANC_AB, cb.banc), cb.projet);
+  const e0 = entreeDuBanc(b);
+  await completerChaleur(b, e0.photos);
+  const lum = await luminancesDuBanc(b, e0.photos.map((p) => p.id));
+  /* --editeur : l'éditeur en ligne ne copie pas le dossier de /composer dans la fiche (infos-client.md, 03/12) */
+  const fiche = editeur ? { ...b.ficheDeBase, taille: "machine" as const } : ficheAvecDossier({ ...b.ficheDeBase, taille: "machine" }, DOSSIER_MADERE);
+  const { resultat: r, trame } = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: reglages, corrections: null });
+  return { b, e0, r, trame, lum, fiche };
+}
+
 async function main(): Promise<void> {
   const dossier = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : SORTIE_DEFAUT;
   /* une sortie propre : les images d'un passage précédent (numérotées autrement) ne restent pas mêlées à celles-ci */
@@ -99,15 +116,8 @@ async function main(): Promise<void> {
   const images = !process.argv.includes("--sans-images");
   const largeur = Number(option("--largeur") ?? 1600);
 
-  const cb = BANCS_REJOUABLES.find((x) => x.nom === "madere")!;
-  const b = ouvrirBanc(path.resolve(BASE_BANC_AB, cb.banc), cb.projet);
-  const e0 = entreeDuBanc(b);
-  await completerChaleur(b, e0.photos);
-  const lum = await luminancesDuBanc(b, e0.photos.map((p) => p.id));
-  /* --editeur : l'éditeur en ligne ne copie pas le dossier de /composer dans la fiche (infos-client.md, 03/12) */
-  const fiche = EDITEUR ? { ...b.ficheDeBase, taille: "machine" as const } : ficheAvecDossier({ ...b.ficheDeBase, taille: "machine" }, DOSSIER_MADERE);
   const t0 = Date.now();
-  const { resultat: r, trame } = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: REGLAGES, corrections: null });
+  const { b, e0, r, trame, lum, fiche } = await composerMadere(REGLAGES, EDITEUR);
   console.log(`composé en ${((Date.now() - t0) / 1000).toFixed(1)} s : ${r.pages} pages, profil ${r.profil}, ${r.controle.fautes.length} faute(s) dure(s)`);
 
   const m = r.jet.magazine;
@@ -299,6 +309,19 @@ async function main(): Promise<void> {
     "", "## Ce que le client a dit (CG-37 à CG-41)", "",
     `- Occasion : « ${DOSSIER_MADERE.occasion} » (${lu.cases.length} cases). Histoire : « ${DOSSIER_MADERE.histoire} ».`,
     ...clientDit.map((d) => `- ${d.detail} (${d.regles.join(", ")})`),
+    ...(r.recit ? [
+      "", "## Le récit du voyage (CG-83 à CG-87, réglage `recit`)", "",
+      `- Forme : **${r.recit.forme}** : ${r.recit.raisonForme}.`,
+      `- Base : ${r.recit.base ? `**${r.recit.base.nom ?? "sans nom"}**, ${r.recit.base.preuve === "sure" ? "SÛRE" : "PROBABLE"} : ${r.recit.base.raison}` : "aucune"}.`,
+      `- Trajets (hors des chapitres et des titres) : ${r.recit.trajets.join(", ") || "aucun"}.${r.recit.sansGps ? " Sans GPS : chapitres par le temps." : ""}`,
+      "", "| jour | classe | nuit | photos | raison |", "|---|---|---|---|---|",
+      ...r.recit.jours.map((j) => `| ${j.jour} | ${j.classe} | ${j.nuit} | ${j.photos} | ${j.raison} |`),
+      "", ...r.recit.chapitres.map((c) => `- Chapitre ${c.numero} (${c.sorte}, ${c.jours.join(", ")}) : « ${c.titre} » : ${c.raison}`),
+    ] : []),
+    ...(r.titres?.length ? [
+      "", "## Les titres et leurs choix (CG-92, réglage `titresJustes`)", "",
+      ...r.titres.flatMap((t) => [`- ${t.ou} : « ${t.titre} »`, ...t.choix.map((c, k) => `  ${k + 1}. « ${c.texte} » (${c.sorte}) : ${c.raison}`)]),
+    ] : []),
     "", "## Couvertures", "", ...sectionsCouv, "", "## Planches", "", ...sections, "",
   ];
   fs.writeFileSync(path.join(dossier, "POURQUOI.md"), bilan.join("\n"));
@@ -326,7 +349,7 @@ async function main(): Promise<void> {
   manques.push(`Les couvertures (CG-42 à CG-48) : ${couvertures.length} rendue(s). Elles ne passent ni par le goût ni par les accords ; la couleur du titre et du filet vient de la seule palette de la photo. Les visages ne sont pas mesurés sur ce banc (liste vide) : « jamais sur une personne » s'appuie sur le nombre de personnes lu et la zone importante.`);
   manques.push("Le « pourquoi » d'un texte par défaut (lieu ou fait posé par `avecLieuxParDefaut` à l'export) n'est pas dans la trace du compositeur : il est reconstitué ici comme « texte par défaut du gabarit ».");
   fs.writeFileSync(path.join(dossier, "MANQUES.md"), ["# Ce que la machine n'a pas su décider ou expliquer (Madère de A à Z, 03/12)", "", ...manques.map((x) => `- ${x}`), ""].join("\n"));
-  fs.writeFileSync(path.join(dossier, "magazine.json"), JSON.stringify({ reglages: REGLAGES, magazine: m, decisions: r.decisions, doubles: r.doubles, gabarits: r.gabarits, accords: r.accords, controle: r.controle, selection: r.selection, propositionsCouverture: r.propositionsCouverture }, null, 1));
+  fs.writeFileSync(path.join(dossier, "magazine.json"), JSON.stringify({ reglages: REGLAGES, magazine: m, decisions: r.decisions, doubles: r.doubles, gabarits: r.gabarits, accords: r.accords, controle: r.controle, selection: r.selection, propositionsCouverture: r.propositionsCouverture, ...(r.recit ? { recit: r.recit } : {}), ...(r.titres ? { titres: r.titres } : {}) }, null, 1));
 
   /* ── la planche contact : 4 par ligne ── */
   if (images) {

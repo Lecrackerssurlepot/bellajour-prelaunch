@@ -19,6 +19,7 @@
 import { cadresDe, type Magazine, type Planche } from "../magazine";
 import type { Ph } from "./selection";
 import { REGLAGES_MAGAZINE_AZ } from "./reglagesCompositeur";
+import { estNature, jourFr, type PhotoRecit } from "./recit";
 
 const sansAccents = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -121,4 +122,90 @@ export function nomsAuPli(m: Magazine, lieuDe: (photoId: string) => { nom: strin
     phrases.push({ planche: i, phrase: `CG-52 : « ${mots[0]} | ${mots[1]} » en très grand de part et d'autre du pli, sur le ciel calme des deux pages${l.surtitre ? `, surtitre « ${l.surtitre} »` : ""} (OUV-N01)` });
   }
   return { planches, phrases };
+}
+
+/* ─────────────────────────── des titres justes (03/12 nuit, refonte lot B, CG-88 à CG-93, réglage `titresJustes`) ─────────────────────────── */
+
+
+export type TitreDeLieux = { texte: string | null; ville: string | null; raison: string; refuse?: { texte: string; raison: string } };
+const motsDe = (s: string): number => s.split(/\s+/).filter(Boolean).length;
+
+/**
+ * CG-88 (TI-03) et CG-89 (TI-06) : le titre de LIEU d'une double qui couvre une ou plusieurs communes. Un lieu qui porte au moins
+ * `TITRE_PART_LIEU` des photos donne son nom seul, sauf s'il ne s'appuie que sur la commune et que ses photos montrent la nature (forêt,
+ * sentier, montagne, cascade, côte sauvage : le type d'endroit lu, sinon la grammaire du motif) ; deux lieux du même jour, dans l'ordre,
+ * aux noms courts (`TITRE_MOTS_MAX` mots) et sûrs : « De A à B » ; sinon rien (la date décidera). `ville` : le lieu majoritaire, même refusé.
+ */
+export function titreDeLieux(ps: readonly PhotoRecit[]): TitreDeLieux {
+  const v = ps.filter((p) => p.ville);
+  if (!v.length) return { texte: null, ville: null, raison: "aucune photo n'a de lieu (pas de GPS)" };
+  const n = new Map<string, PhotoRecit[]>();
+  for (const p of [...v].sort((a, b) => ((a.date ?? "") < (b.date ?? "") ? -1 : 1))) n.set(p.ville!, [...(n.get(p.ville!) ?? []), p]);
+  const nature = (l: readonly PhotoRecit[]) => l.filter((p) => estNature(p) === true).length * 2 > l.length;
+  const tri = [...n].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1));
+  const [ville, de] = tri[0];
+  const part = de.length / ps.length;
+  if (part >= REGLAGES_MAGAZINE_AZ.TITRE_PART_LIEU) {
+    if (nature(de)) return { texte: null, ville, raison: `« ${ville} » est la commune et ses photos montrent la nature (${de.map((p) => p.typeEndroit ?? p.motif ?? "?").join(", ")}) : jamais son nom en titre (TI-03)`, refuse: { texte: ville, raison: "commune : la photo n'est pas la ville (TI-03)" } };
+    return { texte: ville, ville, raison: `« ${ville} » porte ${Math.round(100 * part)} % des photos de la double (TI-06)` };
+  }
+  if (n.size === 2) {
+    const [[a, la], [b, lb]] = [...n];
+    const memeJour = [...la, ...lb].every((p) => p.date?.slice(0, 10) === la[0].date?.slice(0, 10));
+    const courts = motsDe(a) <= REGLAGES_MAGAZINE_AZ.TITRE_MOTS_MAX && motsDe(b) <= REGLAGES_MAGAZINE_AZ.TITRE_MOTS_MAX;
+    if (memeJour && courts && !nature(la) && !nature(lb)) return { texte: `De ${a} à ${b}`, ville, raison: `deux lieux le même jour, dans l'ordre du temps : « De ${a} à ${b} » (TI-06)` };
+    return { texte: null, ville, raison: `deux lieux (${a}, ${b}) ${!memeJour ? "sur deux jours" : !courts ? "aux noms trop longs" : "dont l'un est la nature"} : la date plutôt qu'un lieu au hasard (TI-06)` };
+  }
+  return { texte: null, ville, raison: `${n.size} lieux sur la double : la date seule (TI-06)` };
+}
+
+/** CG-90 (TI-05) : la clé de comparaison d'un titre (casse, accents, ponctuation ignorés). */
+export const cleDeTitre = (s: string): string => sansAccents(s).replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * CG-91 (TI-01) : chaque titre de LIEU posé est contrôlé sur la photo VRAIMENT dessous (celle dont le cadre contient le centre du cadre de
+ * texte, la plus haute des calques ; un titre sur le papier se lit sur les photos de sa page). Si cette photo n'est pas prise à ce lieu, le
+ * titre devient le lieu de la photo dessous (s'il n'a pas déjà servi et n'est pas la nature), sinon son jour. `lieuDe` : ville, nom lu,
+ * date, type et motif d'une photo ; `lieux` : les clés des noms de lieu connus (seuls ces textes sont contrôlés).
+ */
+export function titresSurLaPhoto(m: Magazine, lieuDe: (photoId: string) => PhotoRecit & { lu?: string | null } | null, lieux: ReadonlySet<string>, dejaPoses: ReadonlySet<string>): { planches: Planche[]; phrases: { planche: number; phrase: string }[]; faits: string[]; changes: { planche: number; avant: string; apres: string; sorte: "lieu" | "date" | "aucun"; raison: string }[] } {
+  const planches = [...m.planches];
+  const phrases: { planche: number; phrase: string }[] = [];
+  /* les titres nouveaux sont des FAITS (la ville GPS ou la date de la photo dessous) : le contrôle D30 doit les connaître */
+  const faits: string[] = [];
+  const changes: { planche: number; avant: string; apres: string; sorte: "lieu" | "date" | "aucun"; raison: string }[] = [];
+  const poses = new Set(dejaPoses);
+  for (let i = 1; i < m.planches.length - 1; i++) {
+    const pl = planches[i];
+    for (const cible of ["double", "gauche", "droite"] as const) {
+      const d = pl[cible];
+      if (!d) continue;
+      const cadres = cadresDe(d, cible);
+      const photosC = cadres.filter((c) => c.role === "photo"), textesC = cadres.filter((c) => c.role !== "photo");
+      let textes = d.textes;
+      textesC.forEach((tc, k) => {
+        const t = textes[k];
+        const cle = t ? cleDeTitre(t.contenu) : "";
+        if (!t || tc.role !== "titre" || !cle || !lieux.has(cle)) return;
+        const cx = tc.x + tc.l / 2, cy = tc.y + tc.h / 2;
+        const dessous = photosC.map((c, j) => ({ c, id: d.photos[j]?.photoId ?? null })).filter((x) => x.id && cx >= x.c.x && cx <= x.c.x + x.c.l && cy >= x.c.y && cy <= x.c.y + x.c.h).pop();
+        const ids = dessous ? [dessous.id!] : d.photos.map((a) => a.photoId).filter((x): x is string => !!x);
+        const vus = ids.map((id) => ({ id, l: lieuDe(id) })).filter((x) => x.l);
+        const tient = (x: { l: (PhotoRecit & { lu?: string | null }) | null }) => !!x.l && ((!!x.l.ville && cleDeTitre(x.l.ville) === cle) || (!!x.l.lu && cleDeTitre(x.l.lu).includes(cle)));
+        if (!vus.length || vus.every(tient)) return;
+        const faux = vus.find((x) => !tient(x))!;
+        const v = faux.l!.ville;
+        const jour = faux.l!.date ? jourFr(faux.l!.date.slice(0, 10)) : "";
+        /* jamais deux fois le même titre (CG-90) : un lieu ou un jour déjà posé ailleurs laisse la double sans titre */
+        const nouveau = v && !poses.has(cleDeTitre(v)) && estNature(faux.l!) !== true ? v : jour && !poses.has(cleDeTitre(jour)) ? jour : "";
+        poses.add(cleDeTitre(nouveau));
+        if (nouveau) faits.push(nouveau);
+        changes.push({ planche: i, avant: t.contenu, apres: nouveau, sorte: !nouveau ? "aucun" : nouveau === v ? "lieu" : "date", raison: `la photo sous le titre (${faux.l!.nom}) est prise ${v ? `à ${v}` : "ailleurs"} (CG-91, TI-01)` });
+        textes = textes.map((x, j) => (j === k ? { ...x, contenu: nouveau } : x));
+        phrases.push({ planche: i, phrase: `CG-91 : « ${t.contenu} » était posé sur ${faux.l!.nom}, prise ${v ? `à ${v}` : "ailleurs"} : ${nouveau ? `« ${nouveau} » à la place` : "le titre est retiré"} (TI-01)` });
+      });
+      if (textes !== d.textes) planches[i] = { ...planches[i], [cible]: { ...d, textes } };
+    }
+  }
+  return { planches, phrases, faits, changes };
 }

@@ -305,6 +305,25 @@ export const REGLES_MAGAZINE_AZ = {
   FOND_CIEL_H_MAX: r(295, "CG-75", "réglage de départ : borne haute de la même plage du ciel et de la mer ; à faire valider par Mathias", "2026-12-03"),
   FOND_CIEL_C_MIN: r(8, "CG-75", "réglage de départ : une couleur de photo ne compte comme ciel ou mer qu'à partir de cette saturation (C*), le CHROMA_MIN des accords ; en dessous, un gris", "2026-12-03"),
   FOND_CIEL_RANGS: r(2, "CG-75", "réglage de départ : seules les deux couleurs les plus présentes de la palette d'une photo disent un ciel ou une mer LOURDS (une famille lourde, au sens du faux ami) ; à faire valider par Mathias", "2026-12-03"),
+  /* refonte lot B (03/12 nuit) : pas de page vide (réglage `pasDePageVide`) */
+  PEN_SEULE_SANS_REMEDE: r(8, "CG-78", "réglage de départ : une photo seule face à une page vide, quand elle ne tient pas la double, coûte autant au découpage (plus que toute autre recette de la table, 0 à 6) : le découpage la réunit d'abord à une voisine ; elle ne reste qu'en dernier recours (puis CG-80) ; à faire valider par Mathias", "2026-12-03"),
+  /* le récit du séjour (réglage `recit`, GEO-01 à GEO-06 du directeur artistique, tous des réglages de départ, aucun fait mesuré) */
+  RECIT_R_TRAJET_KM: r(100, "CG-83", "réglage de départ du DA (GEO-01) : une photo à plus de 100 km de la médiane du voyage est un trajet (aéroport, survol) ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_R_NUIT_KM: r(3, "CG-84", "réglage de départ du DA (GEO-02) : deux points de nuit à moins de 3 km sont la même nuit, la même base ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_H_SOIR: r(19, "CG-84", "réglage de départ du DA (GEO-02) : la dernière photo après 19 h dit où l'on dort ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_H_MATIN: r(9, "CG-84", "réglage de départ du DA (GEO-02) : la première photo avant 9 h dit où l'on a dormi ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_H_BASCULE: r(4, "CG-84", "réglage de départ du DA : une photo prise avant 4 h appartient à la veille (le jour de vie, pas de calendrier) ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_NUITS_BASE: r(2, "CG-84", "réglage de départ du DA (GEO-02) : un lieu de nuit qui revient au moins deux nuits est une base ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_R_LOCAL_KM: r(3, "CG-85", "réglage de départ du DA (GEO-03) : un jour dont toutes les photos restent à moins de 3 km de la base est « à la base » ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_PART_ETOILE: r(0.7, "CG-86", "réglage de départ du DA (GEO-04) : une base qui couvre 70 % des nuits (une sortie compte comme une nuit à la base) fait un séjour en étoile ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_R_ZONE_KM: r(10, "CG-86", "réglage de départ : deux jours de sortie qui se suivent, à moins de 10 km l'un de l'autre (le centre de leurs photos), sont la même sortie marquante (le même côté du pays) ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_PETITE_SORTIE: r(6, "CG-86", "réglage de départ du DA (§1.4 : une étape de moins de 6 photos se fond dans sa voisine) : une sortie de moins de 6 photos est petite ; les petites qui se suivent font un chapitre ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_PETIT_LOT_PHOTOS: r(60, "CG-86", "réglage de départ du DA (§1.4) : jusqu'à 60 photos, un lot est petit ; à faire valider par Mathias", "2026-12-03"),
+  RECIT_CHAPITRES_PETIT_LOT: r(5, "CG-86", "réglage de départ du DA (§1.4 : 3 à 5 chapitres pour 40 à 60 photos) : un petit lot a 5 chapitres au plus ; à faire valider par Mathias", "2026-12-03"),
+  /* des titres justes (réglage `titresJustes`, TI-01 à TI-12 du directeur artistique) */
+  TITRE_PART_LIEU: r(0.67, "CG-89", "réglage de départ du DA (TI-06) : un lieu qui porte les deux tiers des photos d'une double (ou d'un chapitre) donne son nom seul ; à faire valider par Mathias", "2026-12-03"),
+  TITRE_MOTS_MAX: r(2, "CG-89", "réglage de départ du DA (TI-06) : « De A à B » seulement si chaque nom a deux mots au plus ; à faire valider par Mathias", "2026-12-03"),
+  TITRE_CHOIX_MAX: r(4, "CG-92", "réglage de départ du DA (CH-01) : jamais plus de quatre choix par titre, plus « aucun » ; à faire valider par Mathias", "2026-12-03"),
   /* lot 4 : la typo */
   CORPS_INFO_MIN: r(9, "CG-59", "réglage de départ du typographe (TY-N01), à faire valider par Mathias : aucun texte imprimé sous 9 pt", "2026-12-03"),
 } as const satisfies Table;

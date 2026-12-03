@@ -19,7 +19,10 @@ import { REGLAGES_MAGAZINE_AZ } from "@/lib/mise-en-page/compositeur/reglagesCom
 import type { Ph } from "@/lib/mise-en-page/compositeur/selection";
 import type { Luminance } from "@/lib/mise-en-page/compositeur/types";
 import { GABARITS_COUVERTURE, GABARITS_COUVERTURE_APERCU, defautsGabarit, gabaritAvecFilet, gabaritCouverture } from "@/lib/mise-en-page/couverture";
-import { TEMPLATES_DESSINES, templateParId, type Magazine } from "@/lib/mise-en-page/magazine";
+import { TEMPLATES_DESSINES, cadresDe, templateParId, type Magazine } from "@/lib/mise-en-page/magazine";
+import { estNature, joursFr, lireLeRecit, type PhotoRecit } from "@/lib/mise-en-page/compositeur/recit";
+import { cleDeTitre, titreDeLieux, titresSurLaPhoto } from "@/lib/mise-en-page/compositeur/titres";
+import { pageSansPhoto, refusDoubleEntiere, sansPageVide, type Recette } from "@/lib/mise-en-page/compositeur/trame";
 import { signatureHorsProposition } from "@/lib/mise-en-page/signatures";
 import { corpsDe, paireParId } from "@/lib/mise-en-page/style";
 import { regleParId } from "@/lib/mise-en-page/regles";
@@ -34,6 +37,47 @@ const IDS_V3 = Array.from({ length: 11 }, (_, k) => `CG-${60 + k}`);
 /** refonte du moteur, lot A (03/12 nuit, CG-71 à CG-77) */
 const CLES_A = ["doubleEntiere", "heros", "couleurUnique"] as const;
 const IDS_A = Array.from({ length: 7 }, (_, k) => `CG-${71 + k}`);
+/** refonte du moteur, lot B (03/12 nuit, CG-78 à CG-93) */
+const CLES_B = ["pasDePageVide", "couverturesDabord", "recit", "titresJustes"] as const;
+const IDS_B = Array.from({ length: 16 }, (_, k) => `CG-${78 + k}`);
+
+/** CG-78 : les pages intérieures sans photo ET sans texte écrit (« double 4 droite »…) ; page 1 et dernière page à part. */
+export function pagesSansRien(m: Magazine): string[] {
+  const out: string[] = [];
+  m.planches.forEach((pl, i) => {
+    if (i === 0 || i === m.planches.length - 1) return;
+    const plein = { gauche: false, droite: false };
+    const parts = pl.mode === "double" ? [[pl.double, "double"] as const] : [[pl.gauche, "gauche"] as const, [pl.droite, "droite"] as const];
+    for (const [d, cible] of parts) {
+      if (!d) continue;
+      let jp = 0, jt = 0;
+      for (const c of cadresDe(d, cible)) {
+        const tient = c.role === "photo" ? !!d.photos[jp++]?.photoId : !!d.textes[jt++]?.contenu?.trim();
+        if (!tient) continue;
+        if (c.x < 210) plein.gauche = true;
+        if (c.x + c.l > 210) plein.droite = true;
+      }
+    }
+    for (const cote of ["gauche", "droite"] as const) if (!plein[cote]) out.push(`double ${i} ${cote}`);
+  });
+  return out;
+}
+
+/** Un récit fabriqué : une base (le soir et le matin au même point), deux jours à la base, quatre sorties de 20 à 30 km, un vol. */
+function lotRecit(gps: boolean, meme: boolean): PhotoRecit[] {
+  const B = { lat: 32.8, lon: -17.04 };
+  const ex = [null, null, { lat: 32.65, lon: -16.9 }, { lat: 32.86, lon: -17.17 }, { lat: 32.74, lon: -16.71 }, { lat: 32.66, lon: -16.92 }];
+  const out: PhotoRecit[] = [];
+  for (let d = 0; d < 6; d++) {
+    const loin = ex[d];
+    for (const [h, pt, v, mo] of [["08:10", B, "Base", "rue"], ["11:00", loin ?? B, loin ? `Sortie${d}` : "Base", "village"], ["14:00", loin ?? B, loin ? `Sortie${d}` : "Base", "port"], ["20:40", B, "Base", "terrasse"]] as const) {
+      const id = `r${d}-${h.slice(0, 2)}`;
+      out.push({ id, nom: `R_${id}.JPG`, date: `2026-07-${10 + d}T${h}:00`, ...(gps ? { gps: { lat: pt.lat + 0.001 * d, lon: pt.lon }, ville: v } : {}), motif: mo, ...(meme && h === "20:40" && d > 0 ? { memeEndroitQue: "r0-20" } : {}) });
+    }
+  }
+  out.push({ id: "vol", nom: "R_vol.JPG", date: "2026-07-10T06:00:00", ...(gps ? { gps: { lat: 38.7, lon: -9.1 }, ville: "Loin" } : {}), motif: "avion" });
+  return out;
+}
 
 /** Un lot fabriqué de 54 photos sur 9 jours : paysages, un tiers à deux, des couchers, des noms lus (un panneau de rue, une cascade sans cascade). */
 function lot(): PhotoCompo[] {
@@ -341,6 +385,97 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     ok("CG-77 : l'encre sur le profond de l'accord passe au clair (ou au papier), lisible", r2.planches[kT][cote]!.textes.filter((t) => t.contenu.trim()).every((t) => t.couleur === "aplatClair" || t.couleur === "papier" || contraste(st.couleurs.encre, st.couleurs.aplatSourd) >= 3));
   } else ok("CG-77 : le lot fabriqué porte un texte sur une planche en deux pages (pour éprouver la re-teinte)", false);
   ok("CG-77 : sans style, rien", reteinterTextes(mT, null).planches === mT.planches);
+
+  /* ───────── refonte du moteur, lot B (03/12 nuit, CG-78 à CG-93, réglages `pasDePageVide`, `couverturesDabord`, `recit`, `titresJustes`) ───────── */
+  titre("— mise en page, refonte du moteur lot B (03/12 nuit, CG-78 à CG-93, réglages `pasDePageVide`, `couverturesDabord`, `recit`, `titresJustes`) —");
+  ok("Lot B : CG-78 à CG-93 au registre, codées, chacune avec son contrôle", IDS_B.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Lot B : aucun des quatre réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_B.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  ok("Lot B : les seuils sont nommés (trajet 100 km, nuit 19 h / 9 h, étoile 0,7, lieu 0,67, 4 choix)",
+    REGLAGES_MAGAZINE_AZ.RECIT_R_TRAJET_KM === 100 && REGLAGES_MAGAZINE_AZ.RECIT_H_SOIR === 19 && REGLAGES_MAGAZINE_AZ.RECIT_H_MATIN === 9 && REGLAGES_MAGAZINE_AZ.RECIT_PART_ETOILE === 0.7
+      && REGLAGES_MAGAZINE_AZ.TITRE_PART_LIEU === 0.67 && REGLAGES_MAGAZINE_AZ.TITRE_CHOIX_MAX === 4);
+  /* la base : la v3 entière avec le lot A allumé et un accord retenu */
+  const vB0 = { ...vA0, doubleEntiere: true, heros: true, couleurUnique: true } as ReglagesV2;
+  const baseB = composer(entree(photos, vB0));
+  const eB = empreinte(baseB);
+  for (const k of CLES_B) {
+    ok(`Lot B : \`${k}\` à false ou undefined = la v3 du lot A, à l'octet ; et l'éditeur, à l'octet`,
+      eB === empreinte(composer(entree(photos, { ...vB0, [k]: false }))) && eB === empreinte(composer(entree(photos, { ...vB0, [k]: undefined })))
+        && eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+  }
+
+  /* CG-78 : les recettes sans page vide */
+  const phB = (id: string, couchee: boolean): Ph => ({ id, nom: id, msg: false, couchee, forme: couchee ? "L" : "P", dpi: { double: 300, page: 400 }, visages: [], corps: [], nbPers: 0 } as unknown as Ph);
+  const seule: Recette = [1, { idee: "seule", classe: "G", type: "pages", gauche: { photos: [{ id: "a", role: "pleine", poids: 1 }] }, regles: ["M-07"], pourquoi: "une photo" } as unknown as Recette[1]];
+  const rL = sansPageVide([seule], [phB("a", true)]), rP = sansPageVide([seule], [phB("a", false)]);
+  ok("CG-78 : une recette qui laisse une page sans photo se voit ; une couchée qui tient la double la traverse (double entière, sans M-07)",
+    pageSansPhoto(seule[1]) && rL[0][1].idee === "double_entiere" && rL[0][1].type === "double" && !rL[0][1].regles.includes("M-07") && rL[0][1].regles.includes("CG-78"));
+  ok("CG-78 : une verticale ne traverse pas : la recette reste, plus chère de `PEN_SEULE_SANS_REMEDE`, et la raison du refus est écrite",
+    rP[0][0] === 1 + REGLAGES_MAGAZINE_AZ.PEN_SEULE_SANS_REMEDE && rP[0][1].idee === "seule" && /verticale/.test(rP[0][1].pourquoi) && refusDoubleEntiere(phB("a", false)) !== null && refusDoubleEntiere(phB("a", true)) === null);
+  const avecPV = composer(entree(photos, { ...vB0, pasDePageVide: true }));
+  const vides0 = pagesSansRien(baseB.jet.magazine), vides1 = pagesSansRien(avecPV.jet.magazine);
+  ok(`CG-78 à CG-80 : sur le lot fabriqué, aucune page sans photo et sans texte (${vides0.length} sans le réglage : ${vides0.join(", ") || "aucune"} ; ${vides1.length} avec : ${vides1.join(", ") || "aucune"}) ; pas de faute dure de plus`,
+    vides1.length === 0 && avecPV.controle.fautes.length <= baseB.controle.fautes.length);
+
+  /* CG-81 */
+  const avecCD = composer(entree(photos, { ...vB0, couverturesDabord: true }));
+  ok("CG-81 : les couvertures sont choisies avant la taille et la phrase le dit ; pas de faute dure de plus",
+    avecCD.decisions.some((d) => d.regles.includes("CG-81") && /avant la dernière page et la taille/.test(d.detail)) && avecCD.controle.fautes.length <= baseB.controle.fautes.length);
+
+  /* CG-83 à CG-87 : le récit, pur */
+  const rG = lireLeRecit(lotRecit(true, false), 5), rS = lireLeRecit(lotRecit(false, false), 5), rM = lireLeRecit(lotRecit(false, true), 5);
+  ok(`CG-83 : le vol est un trajet, avec ou sans GPS (${rG.trajets.join(", ")} / ${rS.trajets.join(", ")})`, rG.trajets.includes("vol") && rS.trajets.includes("vol") && !rG.chapitres.some((c) => c.photos.includes("vol") && c.titre === "Loin"));
+  ok(`CG-84 : le soir et le matin au même point font une base SÛRE (${rG.base?.nom ?? "aucune"}, ${rG.base?.preuve ?? "-"})`, rG.base?.nom === "Base" && rG.base.preuve === "sure");
+  ok(`CG-85 : deux jours à la base, quatre sorties (${rG.jours.map((j) => j.classe).join(", ")})`, rG.jours.map((j) => j.classe).join(",") === "base,base,excursion,excursion,excursion,excursion");
+  ok(`CG-86 : séjour en étoile, la base d'abord (${rG.forme} ; ${rG.chapitres.map((c) => `${c.sorte} « ${c.titre} »`).join(", ")})`, rG.forme === "etoile" && rG.chapitres[0]?.sorte === "base" && rG.chapitres[0].titre === "Base" && rG.chapitres.length >= 2);
+  ok(`CG-86 : sans GPS, la géographie tombe : forme inconnue, aucun chapitre de lieu, aucune base (${rS.forme})`, rS.sansGps && rS.forme === "inconnue" && !rS.chapitres.length && !rS.base && rS.jours.every((j) => j.classe === "inconnu"));
+  ok(`CG-84 (GEO-06) : sans GPS, la même vue le soir (« même endroit que ») fait une base PROBABLE, sans nom (${rM.base?.preuve ?? "aucune"})`, rM.sansGps && !!rM.base && rM.base.preuve === "probable" && rM.base.nom === null);
+  ok(`CG-87 : les dates en mots, jamais une flèche (${joursFr(["2026-06-18", "2026-06-19", "2026-06-20"])} ; ${joursFr(["2026-06-21", "2026-06-23"])} ; ${joursFr(["2026-06-16", "2026-06-17"])})`,
+    joursFr(["2026-06-18", "2026-06-19", "2026-06-20"]) === "18 au 20 juin" && joursFr(["2026-06-21", "2026-06-23"]) === "21 et 23 juin" && joursFr(["2026-06-16", "2026-06-17"]) === "16 et 17 juin");
+  const avecR = composer(entree(photos, { ...vB0, recit: true }));
+  ok(`CG-86 : composé sans GPS, le récit le dit et les chapitres restent au temps, chacun titré (${avecR.recit?.chapitres.map((c) => `« ${c.titre} »`).join(", ") ?? "pas de récit"})`,
+    !!avecR.recit && avecR.recit.sansGps && avecR.recit.forme === "inconnue" && avecR.recit.chapitres.length > 0 && avecR.recit.chapitres.every((c) => !!c.titre) && avecR.controle.fautes.length <= baseB.controle.fautes.length);
+
+  /* CG-88 à CG-93 : les titres */
+  ok("CG-88 : la nature se lit par le type d'endroit, sinon par le motif ; une rue n'est pas la nature ; rien lu = on ne sait pas",
+    estNature({ typeEndroit: "foret" }) === true && estNature({ motif: "sentier de levada" }) === true && estNature({ motif: "rue pavée" }) === false && estNature({}) === null);
+  const P = (id: string, ville: string, motif: string, h = "10"): PhotoRecit => ({ id, nom: id, date: `2026-06-20T${h}:00:00`, ville, motif });
+  const tNat = titreDeLieux([P("a", "Bourg", "forêt tropicale"), P("b", "Bourg", "sentier"), P("c", "Bourg", "cascade")]);
+  ok(`CG-88 : une commune sur des photos de nature n'est jamais le titre (${tNat.raison})`, tNat.texte === null && tNat.ville === "Bourg" && /TI-03/.test(tNat.raison) && tNat.refuse?.texte === "Bourg");
+  const tMaj = titreDeLieux([P("a", "Port", "rue"), P("b", "Port", "église"), P("c", "Port", "marché"), P("d", "Cap", "phare")]);
+  const tDeux = titreDeLieux([P("a", "Port", "rue", "09"), P("b", "Port", "église", "10"), P("c", "Cap", "phare", "15"), P("d", "Cap", "village", "16")]);
+  ok(`CG-89 : un lieu aux deux tiers donne son nom (« ${tMaj.texte} ») ; deux lieux le même jour : « ${tDeux.texte} »`, tMaj.texte === "Port" && tDeux.texte === "De Port à Cap");
+  ok("CG-90 : la clé d'un titre ignore casse, accents et ponctuation", cleDeTitre("São Vicente !") === cleDeTitre("sao vicente") && cleDeTitre("Monte") !== cleDeTitre("Caniço"));
+  /* CG-91 : un titre de lieu posé sur la photo d'un autre lieu */
+  const mV = avecPV.jet.magazine;
+  const kV = mV.planches.findIndex((pl, i) => i > 0 && i < mV.planches.length - 1 && pl.mode === "double" && !!pl.double && pl.double.photos.some((a) => a.photoId)
+    && cadresDe(pl.double, "double").some((c) => c.role === "titre"));
+  if (kV > 0) {
+    const d = mV.planches[kV].double!;
+    const mF: Magazine = { ...mV, planches: mV.planches.map((pl, i) => (i === kV ? { ...pl, double: { ...d, textes: d.textes.map((t, j) => (cadresDe(d, "double").filter((c) => c.role !== "photo")[j]?.role === "titre" ? { ...t, contenu: "Ailleurs" } : t)) } } : pl)) };
+    const r91 = titresSurLaPhoto(mF, (id) => ({ id, nom: id, date: "2026-07-12T10:00:00", ville: "Ici", motif: "rue" }), new Set([cleDeTitre("Ailleurs"), cleDeTitre("Ici")]), new Set());
+    const apres = r91.planches[kV].double!.textes.map((t) => t.contenu);
+    ok(`CG-91 : « Ailleurs » posé sur une photo prise à « Ici » devient « Ici » (planche ${kV} : ${apres.filter(Boolean).join(", ")}) ; c'est un fait, la phrase le dit ; l'entrée n'est pas modifiée`,
+      apres.includes("Ici") && !apres.includes("Ailleurs") && r91.faits.includes("Ici") && r91.phrases.some((x) => /CG-91/.test(x.phrase)) && mF.planches[kV].double!.textes.some((t) => t.contenu === "Ailleurs"));
+    const r91b = titresSurLaPhoto(mF, (id) => ({ id, nom: id, date: "2026-07-12T10:00:00", ville: "Ailleurs", motif: "rue" }), new Set([cleDeTitre("Ailleurs")]), new Set());
+    ok("CG-91 : un titre qui tient sur sa photo ne bouge pas", r91b.planches[kV] === mF.planches[kV] && !r91b.phrases.length);
+  } else ok("CG-91 : le lot fabriqué porte une double avec un cadre de titre (pour éprouver la relecture)", false);
+  const avecT = composer(entree(photos, { ...vB0, recit: true, titresJustes: true }));
+  const titresT = avecT.titres ?? [];
+  const poses = titresT.map((t) => cleDeTitre(t.titre)).filter(Boolean);
+  ok(`CG-92 : chaque titre posé arrive avec 2 à 4 choix, le posé en tête, chacun avec sa raison (${titresT.length} titre(s) : ${titresT.map((t) => `« ${t.titre} » ${t.choix.length}`).join(", ")})`,
+    titresT.length > 0 && titresT.every((t) => t.choix.length >= (t.titre ? 2 : 1) && t.choix.length <= REGLAGES_MAGAZINE_AZ.TITRE_CHOIX_MAX && t.choix[0].texte === t.titre && t.choix.every((c) => !!c.raison)));
+  ok("CG-90 : jamais deux fois le même titre", new Set(poses).size === poses.length);
+  ok("CG-93 : deux doubles titrées ne se suivent pas (hors ouvertures)", titresT.filter((t) => t.ou.startsWith("planche") && t.titre).every((t) => !titresT.some((u) => u.titre && u.planche === (t.planche ?? -9) - 1)));
+
+  /* le tout sur le vrai lot de vacances du banc (hors git) : aucune page sans photo et sans texte */
+  const maz = await import("./magazine-a-z");
+  if (maz.bancMadereLa()) {
+    const { r } = await maz.composerMadere(maz.REGLAGES_A_Z_V3);
+    const vides = pagesSansRien(r.jet.magazine);
+    ok(`Lot B sur le banc de Madère (v3) : aucune page sans photo et sans texte (${vides.join(", ") || "aucune"}), ${r.controle.fautes.length} faute(s) dure(s), ${r.pages} pages`, vides.length === 0 && r.controle.fautes.length === 0);
+    ok(`Lot B sur le banc de Madère : récit en étoile, base probable, trajets à part (${r.recit?.forme}, ${r.recit?.base?.nom ?? "aucune"} ${r.recit?.base?.preuve ?? ""}, ${r.recit?.trajets.length ?? 0} trajet(s))`,
+      r.recit?.forme === "etoile" && r.recit.base?.preuve === "probable" && (r.recit.trajets.length ?? 0) > 0);
+  } else ok("Lot B : le banc de Madère (hors git) n'est pas sur cette machine : test SAUTÉ", true);
 }
 
 if (process.argv[1]?.endsWith("verif-mep-magazine-az.ts")) {

@@ -189,7 +189,7 @@ export function reteinterTextes(m: Magazine, style: StyleMagazine | null): { pla
  * remplacé), une décision par page intérieure (code et phrase) et le bilan. La page 1 et la dernière page ne sont pas comptées (CB-N01 :
  * pages intérieures) et ne changent pas.
  */
-export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly PhotoCompo[], niveau: 1 | 2 | 3, accord: AccordDuMagazine | null = null): { planches: Planche[]; decisions: DecisionCouleur[]; bilan: string } {
+export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly PhotoCompo[], niveau: 1 | 2 | 3, accord: AccordDuMagazine | null = null, lesDeuxCotes = false): { planches: Planche[]; decisions: DecisionCouleur[]; bilan: string } {
   const n = m.planches.length;
   const tP = [...(trame.planches ?? [])].sort((a, b) => a.n - b.n);
   const sommet = (trame as { sommet?: string | null }).sommet ?? null;
@@ -209,6 +209,7 @@ export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly Phot
   /* les vœux, par priorité : le sommet, les ouvertures, les respirations, puis les pages presque vides (CB-N06, en dernier) */
   type Voeu = { i: number; cote: "gauche" | "droite"; code: CodeFond; prio: number };
   const voeux: Voeu[] = [];
+  const autreCote = new Map<number, Voeu>();
   const coteLibre = (x: Info): "gauche" | "droite" => (x.occ.gauche <= x.occ.droite ? "gauche" : "droite");
   for (const [k, x] of infos.entries()) {
     const c = coteLibre(x);
@@ -216,8 +217,12 @@ export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly Phot
     /* M-07 prime (faute dure) : une page presque vide garde TOUJOURS un fond, hors rythme et hors budget ; ses voisines s'effacent */
     /* CG-74 (réglage `couleurUnique`) : la page vide est celle de M-07, SANS texte écrit ; une page qui porte un texte reste au papier (le
        coloriste, c3 : « le texte du chapitre sur papier, un blanc voulu ») sauf si c'est un lieu de couleur */
-    if (x.occ[c] < R.PAGE_VIDE_OCCUPEE_MAX && !(accord && porteUnTexte(m.planches[x.i], c))) voeux.push({ i: x.i, cote: c, code: "F-VIDE", prio: -1 });
-    else if (x.sommet) voeux.push({ i: x.i, cote: c, code: "F-SOM", prio: 0 });
+    if (x.occ[c] < R.PAGE_VIDE_OCCUPEE_MAX && !(accord && porteUnTexte(m.planches[x.i], c))) {
+      voeux.push({ i: x.i, cote: c, code: "F-VIDE", prio: -1 });
+      /* CG-78 (réglage `pasDePageVide`, coloriste c) : les DEUX pages d'une double peuvent être presque vides ; chacune garde son fond */
+      const o = c === "gauche" ? "droite" : "gauche";
+      if (lesDeuxCotes && x.occ[o] < R.PAGE_VIDE_OCCUPEE_MAX && !(accord && porteUnTexte(m.planches[x.i], o))) autreCote.set(x.i, { i: x.i, cote: o, code: "F-VIDE", prio: -1 });
+    } else if (x.sommet) voeux.push({ i: x.i, cote: c, code: "F-SOM", prio: 0 });
     else if (x.ouverture) voeux.push({ i: x.i, cote: c, code: "F-OUV", prio: 1 });
     else if (x.ids.length <= R.RESPIRATION_PHOTOS_MAX && infos[k - 1]?.chargee) voeux.push({ i: x.i, cote: c, code: "F-RESP", prio: 2 });
   }
@@ -248,8 +253,10 @@ export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly Phot
   let profonds = 0;
   for (const x of infos) {
     const pl = m.planches[x.i];
-    const v = pris.get(x.i);
     let fond: FondPlanche | undefined;
+    const fondPhrases: DecisionCouleur[] = [];
+    for (const v of [pris.get(x.i), pris.has(x.i) ? autreCote.get(x.i) : undefined]) {
+    if (!v) continue;
     let fondPhrase: DecisionCouleur | null = null;
     const gardee = v?.code === "F-VIDE" ? pl.fond?.[v.cote] : undefined;
     if (v && accord) {
@@ -257,20 +264,22 @@ export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly Phot
       const r = roleDeFond(v.code === "F-VIDE" ? "vide" : "lieu", accord, x.ids.map((id) => pal.get(id) ?? []), profonds < profondsMax);
       if (r.role) {
         if (r.role === "aplatSourd") profonds++;
-        fond = { [v.cote]: r.role } as FondPlanche;
+        fond = { ...fond, [v.cote]: r.role } as FondPlanche;
         const etait = gardee && gardee !== r.role ? ` ; le fond ${String(gardee)} que la pose avait posé est remplacé` : gardee ? " ; celui que la pose avait posé" : "";
         fondPhrase = { planche: x.i, cote: v.cote, code: v.code, couleur: r.role, regles: [...REGLE_F[v.code].filter((g) => g !== "CG-56"), "CG-74"], phrase: `Fond ${MOT_ROLE_FOND[r.role]} (${r.role}), ${r.raison}${etait} : ${MOT[v.code]}.` };
       }
     } else if (v && gardee) {
       /* M-07 : le fond que la pose a déjà posé sur la page vide est gardé tel quel (sans `couleurUnique`, c'est souvent la teinte de la photo, pas un rôle de l'accord) */
-      fond = { [v.cote]: gardee } as FondPlanche;
+      fond = { ...fond, [v.cote]: gardee } as FondPlanche;
       fondPhrase = { planche: x.i, cote: v.cote, code: v.code, couleur: String(gardee), regles: REGLE_F[v.code], phrase: `Fond ${String(gardee)} (celui que la pose avait posé, gardé) : ${MOT[v.code]}.` };
     } else if (v) {
       const f = fondDeLaDouble(x.ids.map((id) => pal.get(id) ?? []));
       if (f) {
-        fond = { [v.cote]: f.hex } as FondPlanche;
+        fond = { ...fond, [v.cote]: f.hex } as FondPlanche;
         fondPhrase = { planche: x.i, cote: v.cote, code: v.code, couleur: f.hex, regles: REGLE_F[v.code], phrase: `Fond ${f.hex} (le clair de l'accord ${f.id} « ${f.nom} », choisi sur les photos de la double${f.bleuBeige ? ", bleu et beige : le goût dit de Mathias" : ""}) : ${MOT[v.code]}.` };
       }
+    }
+    if (fondPhrase) fondPhrases.push(fondPhrase);
     }
     const avant = pl.fond;
     if (JSON.stringify(avant ?? null) !== JSON.stringify(fond ?? null)) {
@@ -279,7 +288,8 @@ export function budgetDeCouleur(m: Magazine, trame: Trame, photos: readonly Phot
       planches[x.i] = fond ? { ...reste, fond } : reste;
     }
     for (const cote of ["gauche", "droite"] as const) {
-      if (fondPhrase && fondPhrase.cote === cote) { decisions.push(fondPhrase); continue; }
+      const fp = fondPhrases.find((y) => y.cote === cote);
+      if (fp) { decisions.push(fp); continue; }
       const r = refus.get(x.i);
       const dense = x.ids.length >= R.CHARGEE_PHOTOS_MIN;
       const code: CodeBlanc = x.occ[cote] >= 0.9 ? "B-PLEINE" : r && coteLibre(x) === cote ? r.code : dense ? "B-DENSE" : "B-DEFAUT";

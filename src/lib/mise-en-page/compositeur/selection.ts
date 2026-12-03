@@ -29,6 +29,9 @@ export type Ph = {
   s: number; regles: string[]; ancre: string | null;
   /** 01/12 (DA-15, DA-18) : la ville du GPS (un fait), lue seulement par les réglages de la revue du DA. */
   ville?: string | null;
+  /** 03/12 nuit (CG-83 à CG-85, réglage `recit`) : le GPS et le décalage horaire de la photo, lus seulement par le récit. */
+  gps?: { lat: number; lon: number } | null;
+  decalage?: string | null;
   /** v2 seulement (absent en v1 : le témoin reste à l'identique). */
   v2?: PhV2;
 };
@@ -145,6 +148,7 @@ export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe
       /* M-13 : une photo gardée par l'atelier n'est jamais écartée par une mesure de la machine (floue, rafale, doublon) */
       ecart: p.ecart && !(p.gardee && p.ecart.regle !== "atelier") ? [p.ecart.raison, p.ecart.regle] : null, reserve: null,
       oeuvre: false, douteuse: false, gardee: !!p.gardee, s: 0, regles: [], ancre: null, ...(p.ville ? { ville: p.ville } : {}),
+      ...(p.gps ? { gps: { lat: p.gps.lat, lon: p.gps.lon } } : {}), ...(p.decalage ? { decalage: p.decalage } : {}),
       ...(e.v2 ? { v2: {
         ia, empreinte: p.empreinte ?? null, galerie: p.numeroGalerie ?? null, coeur: false, floue: p.ecart?.regle === "S-023", sortie: false,
         personnesDeduites: exact === null && !(pers && (pers === "groupe" || /^\d+$/.test(pers))),

@@ -109,9 +109,15 @@ export function entreeDuBanc(b: Banc, passe = "passe-10"): Omit<EntreeCompo, "fi
         } : {}),
         ...(k.couverture ? { rangCouverture: nombre(kc.rang) } : {}),
         ...(chaine(k.motif) ? { motif: chaine(k.motif) } : {}),
+        /* 03/12 nuit (lecture v7, lue seulement sous `recit` et `titresJustes`) : le type d'endroit et la même vue, quand la lecture les porte */
+        ...(chaine(pl.type_endroit ?? k.type_endroit) ? { typeEndroit: chaine(pl.type_endroit ?? k.type_endroit) } : {}),
+        ...(chaine(pl.meme_endroit_que ?? k.meme_endroit_que) ? { memeEndroitQue: idDe(chaine(pl.meme_endroit_que ?? k.meme_endroit_que)!) } : {}),
       } : null,
       chapitre: null,
       ...(chaine(c1.ville) ? { ville: chaine(c1.ville) } : {}),
+      /* 03/12 nuit (GEO-01, GEO-02, lus seulement sous `recit`) : le GPS et le décalage horaire du fichier, quand le banc les a */
+      ...(nombre(objet(c1.gps).lat) !== null && nombre(objet(c1.gps).lon) !== null ? { gps: { lat: nombre(objet(c1.gps).lat)!, lon: nombre(objet(c1.gps).lon)! } } : {}),
+      ...(chaine(c1.decalage) ? { decalage: chaine(c1.decalage) } : {}),
       empreinte: chaine(c2.dhash), numeroGalerie: nombre(c1.numeroGalerie), chaleur: chaine(c2.chaleur), recadrageConseil: chaine(rg.recadrage) || null,
     };
   });
