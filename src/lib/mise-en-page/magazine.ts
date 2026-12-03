@@ -22,10 +22,11 @@ import { RECADRAGE_NEUTRE, ZOOM_MAX, ZOOM_MIN, recadrageParContenu, type Recadra
 import { TEMPLATES_ANNEXE } from "./templates";
 import { EPINGLES_RETIREES, TEMPLATES_EPINGLES } from "./epingles";
 import { TEMPLATES_SIGNATURES } from "./signatures";
+import { TEMPLATES_STYLES } from "./styles";
 import { MAX_PHOTOS_DOUBLE, MAX_PHOTOS_PAGE, grillesDouble, grillesPage, toutesLesGrilles } from "./grilles";
 import { genereParId, genereesPour } from "./genere";
 import { genereDoubleParId } from "./genereDouble";
-import { decorPourCote, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
+import { decorPourCote, miroirAplat, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
 import type { StyleMagazine } from "./style";
 import type { CouleurLibre, FondPlanche } from "./couleursLibres";
 import type { Couverture } from "./couverture";
@@ -124,7 +125,8 @@ export type RefCadre = { plancheId: string; cible: Cible; index: number };
 /** Les gabarits dessinés (annexe du brief, puis épingles du 29/10), toujours avant les grilles de secours. Lot Signatures (16/11) : les
  *  SIGNATURES de la vitrine du 14/11 (`SG-…`, signatures.ts) À LA SUITE : l'ordre de cette liste ne change rien d'avant (`candidats`, le
  *  premier candidat de `poser`) ; dans l'éditeur, c'est la NOTE qui les met devant quand elles conviennent aux photos (`BONUS_ORIGINE`). */
-export const TEMPLATES_DESSINES: Template[] = [...TEMPLATES_ANNEXE, ...TEMPLATES_EPINGLES, ...TEMPLATES_SIGNATURES];
+/* 02/12 : les doubles STYLE (`ST-…`, styles.ts) à la suite encore : rien d'avant ne bouge, et `MALUS_STYLE` les garde hors de la tête du classement. */
+export const TEMPLATES_DESSINES: Template[] = [...TEMPLATES_ANNEXE, ...TEMPLATES_EPINGLES, ...TEMPLATES_SIGNATURES, ...TEMPLATES_STYLES];
 
 /** Lot 4 : le gabarit d'une disposition composée à la main (photos posées en libre sur une page vide). Aucun cadre à lui :
  *  ceux de la disposition (`cadres`) font foi. */
@@ -192,7 +194,7 @@ export function decorDe(disposition: Disposition, cible: Cible): Aplat[] {
   if (cible === "double") {
     if (t.portee !== "double") return [];
     const a = decorPourCote(t, "droite");
-    return disposition.miroir ? a.map((x) => ({ ...x, x: PLANCHE_L - x.x - x.l })) : a;
+    return disposition.miroir ? a.map((x) => miroirAplat(x, PLANCHE_L)) : a;
   }
   if (t.portee !== "page") return [];
   return decorPourCote(t, cible).map((a) => (cible === "droite" ? { ...a, x: a.x + PAGE_L } : a));

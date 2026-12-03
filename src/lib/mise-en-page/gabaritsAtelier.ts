@@ -3,6 +3,7 @@
  * le serveur accepte d'écrire, et comment une ligne redevient un `Template`. Module PUR : ni réseau, ni table.
  */
 
+import { cheminValide } from "./formes";
 import { PLANCHE_L } from "./geometrie";
 import { cadresPropres, miroirCadre, templateParId, type Cible, type Disposition } from "./magazine";
 import { cadreValide } from "./sauvegarde";
@@ -19,7 +20,7 @@ const estAplat = (a: unknown): a is Aplat => {
   if (typeof a !== "object" || a === null) return false;
   const o = a as Record<string, unknown>;
   const fini = (v: unknown) => typeof v === "number" && Number.isFinite(v);
-  return Object.keys(o).every((k) => ["x", "y", "l", "h", "teinte"].includes(k)) && fini(o.x) && fini(o.y) && fini(o.l) && fini(o.h)
+  return Object.keys(o).every((k) => ["x", "y", "l", "h", "teinte", "chemin"].includes(k)) && (o.chemin === undefined || cheminValide(o.chemin)) && fini(o.x) && fini(o.y) && fini(o.l) && fini(o.h)
     && (o.l as number) > 0 && (o.h as number) > 0 && (TEINTES as readonly string[]).includes(o.teinte as string);
 };
 

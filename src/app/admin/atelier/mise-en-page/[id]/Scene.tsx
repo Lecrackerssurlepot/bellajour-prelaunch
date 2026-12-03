@@ -13,7 +13,7 @@ import { classeRole, texteTypo } from "@/lib/mise-en-page/style";
 import { cssDeCouleur } from "@/lib/mise-en-page/couleursLibres";
 import { OMBRE_DOUCE } from "@/lib/mise-en-page/signatures";
 import { PAGE_H, PLANCHE_L, type Rect } from "@/lib/mise-en-page/geometrie";
-import { cls, fermerTexteDom, memeRef, pc, useEd, type Ui } from "./contexte";
+import { cls, fermerTexteDom, formeCss, memeRef, pc, type Ui, useEd } from "./contexte";
 import { cibleSous, libelleApercu } from "./glisser";
 import { grandeDe, precharger, vignetteDe } from "./images";
 import { demanderHd, useHd } from "./hd";
@@ -138,7 +138,7 @@ export default function Scene() {
         })}
         {aplatsPlanche(etat, pl.id).map((a, i) => (
           <div key={`a${i}`} className={cls("ed-aplat", `ed-aplat--${a.teinte}`)} aria-hidden="true"
-            style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...(montrerApercu ? { opacity: 0 } : {}) }} />
+            style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a), ...(montrerApercu ? { opacity: 0 } : {}) }} />
         ))}
         {frames.map((f) => (
           <CadreVue key={`${f.ref.cible}${f.ref.index}${f.role}`} f={f} pl={pl} rep={rep} sous={montrerApercu} cibleCour={cibleCour} refus={refus} />

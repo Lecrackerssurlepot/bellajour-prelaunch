@@ -492,6 +492,8 @@ import { verifierMepDerniere } from "./verif-mep-derniere";
 import { verifierMepLectureIA } from "./verif-mep-lecture-ia";
 /* Le lot G (14/11) : les couleurs libres (fond d'une page, couleur d'un texte), les combos, et leurs exports. */
 import { verifierMepCouleurs } from "./verif-mep-couleurs";
+import { verifierMepAccords } from "./verif-mep-accords";
+import { verifierMepStyles } from "./verif-mep-styles";
 /* La vague 1 (16/11) : pré-tri retiré, couverture, grille de mise en page, gabarits à aplat, texte ajouté proprement. */
 import { verifierMepVague1 } from "./verif-mep-vague-1";
 /* Le lot Palette (16/11, T-209 second temps) : les propositions après un glisser de couleur. */
@@ -7750,7 +7752,7 @@ verifierMepGeneres(ok, titre);
 verifierNoelCartes(ok, titre);
 verifierNoelExemplaires(ok, titre);
 
-void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(verifierDossiersEssai).then(() => {
+void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepAccords(ok, titre)).then(() => verifierMepStyles(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(verifierDossiersEssai).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

@@ -16,6 +16,7 @@
 import { PAGE_H, PAGE_L, PT_PAR_MM, FOND_PERDU, MARGES, GRILLE, largeurCouverture } from "./geometrie";
 import { cadrer } from "./recadrage";
 import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposition, type Magazine, type Planche } from "./magazine";
+import type { Chemin } from "./formes";
 import type { Aplat, Cadre, RoleCadre, Teinte } from "./types";
 import {
   NIVEAUX, NUANCE_ROLE, ROLES_COULEUR, facettesDe, paireParId, roleDeTeinte, teinteAncienne, texteStyle, texteTypo,
@@ -135,6 +136,14 @@ const rectPts = (x: number, y: number, w: number, h: number): string =>
   ([[x, y], [x, y + h], [x + w, y + h], [x + w, y]] as const)
     .map(([a, b]) => `<PathPointType Anchor="${f(a, 4)} ${f(b, 4)}" LeftDirection="${f(a, 4)} ${f(b, 4)}" RightDirection="${f(a, 4)} ${f(b, 4)}"/>`)
     .join("");
+
+/** Lot formes (03/12) : le contour d'un aplat à `chemin`, ses nœuds de Bézier posés dans la boîte (en points), poignées d'entrée
+ *  (`LeftDirection`) et de sortie (`RightDirection`) ; un nœud sans poignée est un coin. */
+const geomChemin = (c: Chemin, x: number, y: number, w: number, h: number): string => {
+  const P = (p: readonly [number, number]) => `${f(x + p[0] * w, 4)} ${f(y + p[1] * h, 4)}`;
+  const pts = c.map((n) => `<PathPointType Anchor="${P(n.a)}" LeftDirection="${P(n.g ?? n.a)}" RightDirection="${P(n.d ?? n.a)}"/>`).join("");
+  return `<Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${pts}</PathPointArray></GeometryPathType></PathGeometry></Properties>`;
+};
 
 const geom = (x: number, y: number, w: number, h: number): string =>
   `<Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${rectPts(x, y, w, h)}</PathPointArray></GeometryPathType></PathGeometry></Properties>`;
@@ -392,6 +401,8 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
   /** Un aplat (D28 : un fond de couleur est relu fidèlement). */
   const aplatXml = (a: Aplat, n: number): string => {
     const r = convertir(a);
+    /* lot formes (03/12) : une forme est un Polygon à contour de Bézier ; sans chemin, le Rectangle d'avant, à l'octet près */
+    if (a.chemin) return `<Polygon Self="${nid()}" Name="Forme ${n}" ItemLayer="${CALQUE}" ContentType="Unassigned" StoryTitle="$ID/" FillColor="${sty ? nuanceSousStyle(a.teinte) : nuanceSansStyle(a.teinte)}" StrokeWeight="0" ItemTransform="1 0 0 1 0 0">${geomChemin(a.chemin, r.x, r.y, r.w, r.h)}</Polygon>`;
     return `<Rectangle Self="${nid()}" Name="Aplat ${n}" ItemLayer="${CALQUE}" ContentType="Unassigned" StoryTitle="$ID/" FillColor="${sty ? nuanceSousStyle(a.teinte) : nuanceSansStyle(a.teinte)}" StrokeWeight="0" ItemTransform="1 0 0 1 0 0">${geom(r.x, r.y, r.w, r.h)}</Rectangle>`;
   };
 

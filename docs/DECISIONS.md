@@ -843,3 +843,16 @@ Ses réponses du 19/11 y sont portées (M-35 à M-57) ; ce qu'elles laissent ouv
 (Le numéro D33 demandé était déjà pris par la page `/partenaires`.)
 **Conséquence :** une règle, un paramètre, une information ou une question du moteur s'ajoute d'abord au socle (README du tunnel,
 section « Le socle »), passe le harnais, puis seulement entre dans le code.
+
+**D28, suite (03/12/2026, doubles style : les FORMES d'aplat) : essai Affinity FAIT LE 03/12, verdict FIDÈLE.** Nouveauté d'export : un aplat
+peut porter un `chemin` (formes.ts : nœuds de Bézier en fractions de sa boîte). Il s'écrit en `<Polygon>` (mêmes attributs que le
+`<Rectangle>` d'aplat : `ItemLayer`, `FillColor`, `StrokeWeight="0"`, `ItemTransform` identité) dont la `PathGeometry` porte une
+`PathPointType` par nœud, `LeftDirection` = poignée d'entrée, `RightDirection` = poignée de sortie (l'ancre quand il n'y en a pas). Un aplat
+SANS chemin s'écrit comme avant : l'étalon de l'IDML intérieur tient à l'octet. Essai : `test-idml/formes-2026-12-03/magazine.idml` (sur le
+Bureau, 9 spreads : damier de contrôle ST-05, pois, demi-cercles, vagues, losanges, diagonales, diagonales et demi-cercles en miroir), ouvert
+par le SDK Affinity : 26 / 16 / 6 / 22 / 17 formes, toutes lues en courbes, la couleur du rôle exacte, chaque ancre ET chaque poignée relue
+au centième de mm de l'attendu (le pois : poignées à 3,31 mm pour 6 mm de rayon, soit 0,5523), les bandes coupées au pli et au fond
+perdu, les miroirs sur la page droite ; rendu regardé spread par spread. PDF (Canva) : `drawSvgPath` de pdf-lib, hors D28. Écran :
+`clip-path: polygon()` échantillonné (12 points par courbe).
+**Conséquence :** les motifs à formes des épingles « Couleurs » (pois, demi-cercles, vagues, losanges, diagonales) entrent dans l'export
+(ST-29 à ST-33). Les zébrures (pin 38) restent dehors : un motif organique, pas une règle géométrique.

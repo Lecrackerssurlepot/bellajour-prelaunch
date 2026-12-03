@@ -45,8 +45,9 @@ import {
 import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L, PT_PAR_MM, boiteCouverture, type Rect } from "./geometrie";
 import { INTERLIGNE_COUVERTURE, cadresCouverture, contenuImprime, decorCouverture, type Couverture } from "./couverture";
 import { cadrer, type Recadrage } from "./recadrage";
+import { segments, type Chemin } from "./formes";
 import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposition, type Magazine, type Planche } from "./magazine";
-import type { Cadre, Teinte } from "./types";
+import type { Aplat, Cadre, Teinte } from "./types";
 import { AVANCE_FINE_EM, paireParId, policeParId, premiereBase, roleDeTeinte, teinteAncienne, texteSousStyle, texteStyle, type StyleMagazine } from "./style";
 import { hexVersRgb } from "./nuancier";
 import { OMBRE_DOUCE } from "./signatures";
@@ -72,7 +73,7 @@ export type ObjetPdf =
    *  qui a été choisi (un rôle ou l'hexa). */
   | { type: "fond"; rect: Rect; couleur: string; teinte: CouleurLibre }
   /** `couleur` : la couleur du RÔLE sous un style (absente : la teinte d'avant). */
-  | { type: "aplat"; rect: Rect; teinte: Teinte; couleur?: string }
+  | { type: "aplat"; rect: Rect; teinte: Teinte; couleur?: string; chemin?: Chemin }
   /** `couleurBord` : le papier du style, pour le bord intérieur (absente : blanc). */
   | { type: "photo"; cle: string; cadre: Cadre; photoId: string | null; recadrage: Recadrage; couleurBord?: string }
   /** `interligne` (lot B) : celui de la couverture (120 %, comme Affinity) ; absent = celui de l'écran (`INTERLIGNE`). `style` (lot C) : sous un style, le contenu est déjà celui qu'on écrit (typographie française, capitales). */
@@ -117,7 +118,7 @@ export function planPdf(magazine: Magazine): PagePdf[] {
     const objets: ObjetPdf[] = [
       ...piecesDuFond(p.fond, seul, { perdu: true, pliPerdu: true }).map((f): ObjetPdf => ({ type: "fond", rect: f.rect, couleur: hexDeCouleur(f.couleur, sty), teinte: f.couleur })),
       ...parts.flatMap(({ d, cible }) => decorDe(d, cible).map((a): ObjetPdf => ({
-        type: "aplat", rect: a, teinte: a.teinte, ...(sty ? { couleur: sty.couleurs[roleDeTeinte(a.teinte)] } : {}),
+        type: "aplat", rect: a.chemin ? rectSeul(a) : a, teinte: a.teinte, ...(sty ? { couleur: sty.couleurs[roleDeTeinte(a.teinte)] } : {}), ...(a.chemin ? { chemin: a.chemin } : {}),
       }))),
     ];
     let n = 0;
@@ -287,6 +288,15 @@ function chemin(x: number, y: number, l: number, h: number, r: number): PDFOpera
  * Place l'origine au CENTRE du rectangle (mm repère planche → pt de la page), tourné de `rotation` degrés dans le
  * sens horaire de l'écran. Le dessin se fait ensuite en (−l/2, −h/2, l, h).
  */
+/** Le chemin d'une forme en SVG (points, origine au coin haut gauche de la boîte, y vers le bas). */
+function cheminSvg(c: Chemin, l: number, h: number): string {
+  const P = (p: readonly [number, number]) => `${(p[0] * l).toFixed(3)} ${(p[1] * h).toFixed(3)}`;
+  return `M ${P(c[0].a)} ${segments(c).map((s) => `C ${P(s.c1)} ${P(s.c2)} ${P(s.p1)}`).join(" ")} Z`;
+}
+
+/** La boîte seule d'une FORME (le plan garde le chemin à part) ; un aplat sans forme garde son objet d'avant, plan identique à l'octet. */
+const rectSeul = (a: Aplat): Rect => ({ x: a.x, y: a.y, l: a.l, h: a.h });
+
 function ouvrir(page: PDFPage, boite: Rect, r: Rect, rotation: number | undefined): { l: number; h: number } {
   const l = r.l * K, h = r.h * K;
   const cx = (r.x - boite.x) * K + l / 2;
@@ -395,6 +405,12 @@ export async function ecrirePdf(pages: PagePdf[], images: ReadonlyMap<string, Ui
       }
       if (o.type === "aplat") {
         const { l, h } = ouvrir(page, pg.boite, o.rect, undefined);
+        /* lot formes (03/12) : le contour de Bézier, repère centré sur la boîte, y vers le bas comme le SVG que pdf-lib retourne */
+        if (o.chemin) {
+          page.drawSvgPath(cheminSvg(o.chemin, l, h), { x: -l / 2, y: h / 2, color: o.couleur ? rgbDeHex(o.couleur) : TEINTES[teinteAncienne(o.teinte)], borderWidth: 0 });
+          page.pushOperators(popGraphicsState());
+          continue;
+        }
         page.drawRectangle({ x: -l / 2, y: -h / 2, width: l, height: h, color: o.couleur ? rgbDeHex(o.couleur) : TEINTES[teinteAncienne(o.teinte)], borderWidth: 0 });
         page.pushOperators(popGraphicsState());
         continue;
