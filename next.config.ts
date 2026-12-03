@@ -284,6 +284,14 @@ const nextConfig: NextConfig = {
         destination: "/",
         permanent: true,
       },
+      /* 02/12 (audit SEO) : « Groupes » est le nom de la page des écoles et associations dans la
+         charte, son adresse est /partenaires. Temporaire (307) : si une page /groupes naît un jour,
+         aucun navigateur ne la contournera. */
+      {
+        source: "/groupes",
+        destination: "/partenaires",
+        permanent: false,
+      },
       {
         source: "/atelier/composer",
         destination: "/composer",

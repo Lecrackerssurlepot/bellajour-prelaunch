@@ -8,11 +8,14 @@ import { FINITION_DEFAUT, dosMmPourPages } from '@/lib/atelier/impression'
 import { PAGE_H, PAGE_L } from '@/lib/mise-en-page/geometrie'
 import type { LivreVue } from './Espace'
 import { Couverture } from './Etagere'
+import { facesDepuisPlanche, type FacesMagazine } from '../../components/facesPlanche'
 
 /* « Le numéro en grand » : le magazine 3D de la charte (brand/assets/3d),
-   chargé à l'ouverture seulement. Sans WebGL, ou quand la couverture n'est
-   connue que sous forme de planche entière (C4 · dos · C1), c'est la
-   couverture à plat, légèrement inclinée, qui s'affiche. */
+   chargé à l'ouverture seulement. Une couverture connue sous forme de planche
+   entière (C4 · dos · C1) est découpée en ses faces (facesPlanche.ts, 02/12) :
+   jusque-là elle retombait toujours à plat. Sans WebGL, ou si la planche ne
+   se laisse pas lire, c'est la couverture à plat, légèrement inclinée, qui
+   s'affiche. */
 
 const PAGES_PAR_DEFAUT = 32
 
@@ -42,7 +45,7 @@ export default function Focus3D({
   useEffect(() => {
     gestes.current = { fermer, precedent, suivant }
   })
-  const en3D = Boolean(livre.couverture) && !livre.couvertureEstPlanche
+  const en3D = Boolean(livre.couverture)
 
   /* Échap ferme, les flèches changent de numéro ; le focus entre dans la
      boîte à l'ouverture et revient d'où il venait à la fermeture. */
@@ -74,6 +77,8 @@ export default function Focus3D({
     setEtat('attente')
     let annule = false
     let monte: Studio | null = null
+    let faces: FacesMagazine | null = null
+    const couverture = livre.couverture
     const pages = livre.nbPages ?? PAGES_PAR_DEFAUT
     void (async () => {
       try {
@@ -81,10 +86,19 @@ export default function Focus3D({
         if (annule) return
         if (!webglDisponible()) throw new Error('webgl')
         const leger = window.matchMedia('(pointer: coarse)').matches
+        if (livre.couvertureEstPlanche) {
+          faces = await facesDepuisPlanche(couverture)
+          if (annule) {
+            faces.liberer()
+            return
+          }
+        }
         monte = creerStudio(el, {
           angles,
           angle: 'presque-face',
-          couverture: livre.couverture,
+          couverture: faces ? faces.premiere : couverture,
+          ...(faces?.quatrieme ? { quatrieme: faces.quatrieme } : {}),
+          ...(faces?.couleurDos ? { couleurDos: faces.couleurDos } : {}),
           largeurMm: PAGE_L,
           hauteurMm: PAGE_H,
           pages,
@@ -103,14 +117,17 @@ export default function Focus3D({
       } catch {
         monte?.liberer()
         monte = null
+        faces?.liberer()
+        faces = null
         if (!annule) setEtat('secours')
       }
     })()
     return () => {
       annule = true
       monte?.liberer()
+      faces?.liberer()
     }
-  }, [en3D, livre.couverture, livre.nbPages, livre.titre])
+  }, [en3D, livre.couverture, livre.couvertureEstPlanche, livre.nbPages, livre.titre])
 
   const meta = [livre.nbPages ? `${livre.nbPages} pages` : null, livre.livreLe ? `Livré le ${livre.livreLe}` : null]
     .filter(Boolean)

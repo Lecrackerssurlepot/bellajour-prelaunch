@@ -94,6 +94,47 @@ partent des visuels du site : **quand un visuel change, relancer le script**, pu
 `node scripts/mails-apercus-charte.mjs`. Une citation de client (proposée en B) attend une vraie phrase,
 avec son accord : sans elle, la structure n'en a pas.
 
+### En service depuis le 02/12
+
+Validés par Mathias le 02/12 après 30 mails de test reçus dans sa boîte (`scripts/mails-test-charte.mjs`,
+à sa seule adresse). Mis en service le même jour : 17 gabarits de l'atelier et du compte
+(M0 à M10, C0 à C2) et 9 de la carte cadeau (GC1 à GC7), aux mêmes numéros Brevo qu'avant.
+Rien n'a changé côté code : les variables envoyées sont les mêmes (`verif-mails-brevo.ts` passe).
+Les campagnes de Noël N2, N3 et N4, déjà programmées, ont été rhabillées le 03/12 sur l'accord de
+Mathias (HTML seul : mêmes dates, mêmes listes, même objet, désinscription présente).
+Restent dans l'ancienne charte : M1 (son texte n'existe que dans Brevo), les mails ambassadeurs
+et ceux de l'Édition collective.
+
+| Structure | Exemple | Vignette |
+|---|---|---|
+| atelier | M0, le numéro est ouvert | ![atelier](visuels/mails/atelier.jpg) |
+| lettre | M4, paiement reçu | ![lettre](visuels/mails/lettre.jpg) |
+| magazine | M7b, il est arrivé | ![magazine](visuels/mails/magazine.jpg) |
+| simple | C1, votre espace | ![simple](visuels/mails/simple.jpg) |
+| carte cadeau | GC2, le destinataire | ![carte](visuels/mails/carte-destinataire.jpg) |
+| carte cadeau | GC2b, la carte est partie | ![carte partie](visuels/mails/carte-partie.jpg) |
+| Noël | N1, la campagne | ![noel](visuels/mails/noel.jpg) |
+| mode sombre | M2b dans Gmail sombre | ![sombre](visuels/mails/simple-sombre.jpg) |
+
+- **Tout mail qui parle de la carte la montre** (Mathias, 02/12) : GC2b, « Elle est arrivée », porte
+  la carte depuis le 02/12.
+- **La carte des mails EST la carte du site** (Mathias, 03/12 : « le visuel de la carte, avec le
+  magazine dedans ») : face nuit, la couverture Lisbonne inclinée qui dépasse en bas à droite
+  (emplacement `offrir.carte`), texte dans la moitié gauche comme `Carte.tsx` (signature, pour qui,
+  la phrase, le mot, le montant, la validité). Le magazine est cuit dans une image de fond,
+  `public/images/mails/charte/carte-cadeau-800.jpg`, fabriquée par `node scripts/image-carte-mail.mjs`
+  avec les valeurs de `carte.css` : **si la carte du site change de visuel, relancer ce script.**
+  Outlook sur Windows ne lit pas l'image de fond : il montre la carte nuit, sans magazine.
+  Le montant passe en bas, comme sur /offrir (le haut à droite est au magazine). Exceptions voulues : GC5 (remboursée, la carte n'existe plus), GC4b
+  (il reste un crédit, pas une carte), GC6 et GC7 (des magazines : le cadeau a servi ou doit servir).
+- **La pile est un PNG transparent** (`structures/pile.png`, 256 couleurs, 101 Ko) : Gmail sombre
+  inverse le fond du mail mais pas les images, un JPEG à fond blanc y faisait un rectangle blanc.
+  L'ancien `pile.jpg` reste en ligne pour les mails déjà partis.
+- **Vignettes** : `node scripts/mails-apercus-charte.mjs && node brand/scripts/captures-mails.mjs`.
+- **Mettre en service** : `node scripts/mails-atelier.mjs --pousser` (les 17) et
+  `node scripts/mails-noel.mjs --pousser --seulement GC1,GC2` (bornés). Une campagne déjà
+  programmée : `node scripts/noel-campagnes.mjs --rhabiller N2` (ne change que le HTML).
+
 **Les briques**, dans `mails-charte.mjs` : `bandeNuit`, `boutonBorde`, `etape`, `encartPastille`,
 `demiPhotos`, `salutation`, `imagePleine`, `espace`, et les images dans `VISUELS`.
 

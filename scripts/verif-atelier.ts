@@ -67,6 +67,9 @@ import {
   phraseChoixCouverture,
   SEUIL_PLANCHE,
 } from "@/lib/atelier/formatVisuel";
+/* 02/12/2026 : la découpe de la planche à plat pour le magazine en volume
+   (pur : aucune image, aucun DOM n'est touché à l'import). */
+import { bandesDePlanche, partHorizontale } from "@/app/components/facesPlanche";
 /* Le brouillon LOCAL du panneau d'action (11/09/2026). Module sans React
    exprès : le composant tire `next/navigation` et une feuille de style, ce
    harnais ne peut charger ni l'un ni l'autre. */
@@ -4819,6 +4822,26 @@ ok("420 x 297 (deux A4 cote a cote) -> planche",
    formatDepuisRatio(420, 297) === "planche");
 ok("426 x 297 (deux A4 + le dos) -> planche",
    formatDepuisRatio(426, 297) === "planche");
+/* 02/12/2026 : le magazine en volume de /numero tire ses faces de la planche.
+   Une coupe fausse montrerait au client une couverture qui n'est pas la sienne. */
+{
+  const b = bandesDePlanche(1700, 1138);
+  ok("volume : la page decoupee est au format fini (210 x 297) a la hauteur de la planche",
+     b.page === Math.round((1138 * 210) / 297));
+  ok("volume : la premiere est calee a DROITE de la planche, la quatrieme a GAUCHE",
+     b.premiere.x + b.premiere.l === 1700 && b.quatrieme.x === 0 && b.quatrieme.l === b.page);
+  ok("volume : le dos est lu au milieu de la planche, jamais vide",
+     b.dos.l >= 1 && b.dos.l === 1700 - 2 * b.page && Math.abs(b.dos.x + b.dos.l / 2 - 850) <= 1);
+  const etroite = bandesDePlanche(1400, 1000);
+  ok("volume : une planche sans marge de dos ne fait jamais deborder une page",
+     etroite.page === 700 && etroite.premiere.x === 700 && etroite.dos.l >= 1);
+  ok("volume : le cadrage de l'atelier deplace la premiere, comme la tuile a plat",
+     bandesDePlanche(1700, 1138, "50% 50%").premiere.x === Math.round((1700 - b.page) / 2)
+     && bandesDePlanche(1700, 1138, "0% 50%").premiere.x === 0);
+  ok("volume : un cadrage illisible garde la coupe par defaut (a droite)",
+     partHorizontale("n'importe quoi", 1) === 1 && partHorizontale(undefined, 1) === 1
+     && partHorizontale("right center", 0) === 1 && partHorizontale("250% 0%", 0) === 1);
+}
 ok("1000 x 700 (un export paysage quelconque) -> planche",
    formatDepuisRatio(1000, 700) === "planche");
 ok("700 x 1000 (un export portrait quelconque) -> portrait",
@@ -7696,12 +7719,52 @@ verifierMepLot0();
     lecteursBruts.length === 0);
 }
 
+/* 02/12 — les dossiers d'essai : un envoi COUPÉ en local (ATELIER_MAILS_COUPES) ne doit plus jamais
+   devenir un vrai mail envoyé par la production le lendemain (base commune). Incident du 01/12 : M3. */
+const verifierDossiersEssai = async () => {
+  titre("Dossiers d'essai : un test local ne fait plus partir de vrai mail");
+  const { sendBrevoEmailDetail } = await import("@/lib/brevo");
+  const Es = await import("@/lib/atelier/essai");
+  const { baseEnMemoire } = await import("./fausseBase");
+  const avant = process.env.ATELIER_MAILS_COUPES;
+  process.env.ATELIER_MAILS_COUPES = "1";
+  const r = await sendBrevoEmailDetail({ label: "TEST", templateId: 1, email: "personne@example.com", apiKey: "cle-fictive", params: {} });
+  if (avant === undefined) delete process.env.ATELIER_MAILS_COUPES; else process.env.ATELIER_MAILS_COUPES = avant;
+  {
+    const { originDeConfiance } = await import("@/lib/origine");
+    const avantV = process.env.VERCEL;
+    delete process.env.VERCEL;
+    const local = originDeConfiance("http://localhost:3960");
+    process.env.VERCEL = "1";
+    const surVercel = originDeConfiance("http://localhost:3960");
+    if (avantV === undefined) delete process.env.VERCEL; else process.env.VERCEL = avantV;
+    ok("essai : après un paiement en local, Stripe revient sur la machine locale ; sur Vercel, jamais vers localhost",
+      local === "http://localhost:3960" && surVercel !== "http://localhost:3960" && originDeConfiance("https://pirate.example") !== "https://pirate.example");
+  }
+  ok("essai : un envoi coupé le DIT (coupe: true), sans réseau, et ne se croit pas parti", r.ok === false && r.coupe === true && r.messageId === null);
+  const base = baseEnMemoire({ evenements: [
+    { id: "e1", numero_id: "11111111-1111-4111-8111-111111111111", type: Es.EVT_DOSSIER_ESSAI, payload: {} },
+    { id: "e2", numero_id: "22222222-2222-4222-8222-222222222222", type: "mail_echec", payload: {} },
+  ] });
+  const ids = await Es.lireIdsEssai(base.client as unknown as Parameters<typeof Es.lireIdsEssai>[0]);
+  ok("essai : lireIdsEssai rend les seuls dossiers marqués", ids.size === 1 && ids.has("11111111-1111-4111-8111-111111111111"));
+  const sans = (f: string) => readFileSync(resolve(process.cwd(), f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  const m = sans("src/lib/atelier/mails.ts");
+  const iCoupe = m.indexOf("if (envoi.coupe)"), iEssai = m.indexOf("EVT_DOSSIER_ESSAI", iCoupe), iEchec = m.indexOf('"mail_echec"', iCoupe);
+  ok("essai : mails.ts marque le dossier d'essai AVANT (et à la place de) mail_echec quand l'envoi est coupé",
+    iCoupe > 0 && iEssai > iCoupe && iEchec > iEssai && /if \(envoi\.coupe\) \{[\s\S]*?return \{ statut: "echec" \};\s*\}/.test(m));
+  ok("essai : la relève de production saute les dossiers d'essai",
+    /lireIdsEssai\(supabase\)/.test(sans("src/app/api/atelier/mails/relever/route.ts")) && /!essais\.has\(d\.id\)/.test(sans("src/app/api/atelier/mails/relever/route.ts")));
+  ok("essai : l'effacement des abandons les referme sans préavis, comme un archivé",
+    /lireIdsEssai\(supabase\)/.test(sans("src/lib/atelier/retentionAbandons.ts")) && /archives\.has\(d\.id\) \|\| essai/.test(sans("src/lib/atelier/retentionAbandons.ts")));
+};
+
 verifierMepEditeur(ok, titre);
 verifierMepGeneres(ok, titre);
 verifierNoelCartes(ok, titre);
 verifierNoelExemplaires(ok, titre);
 
-void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepAccordsCatalogue(ok, titre)).then(() => verifierMepStyles(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierMepRevueDa(ok, titre)).then(() => verifierMepChoixGabarit(ok, titre)).then(() => verifierMepAccords(ok, titre)).then(() => verifierMepDossierClient(ok, titre)).then(() => verifierMepMagazineAZ(ok, titre)).then(() => verifierMepReglagesGabarit(ok, titre)).then(() => verifierMepApercu(ok, titre)).then(() => verifierMepHabillage(ok, titre)).then(() => verifierMepDetourage(ok, titre)).then(() => verifierMepFormeTexte(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(() => {
+void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepAccordsCatalogue(ok, titre)).then(() => verifierMepStyles(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierMepRevueDa(ok, titre)).then(() => verifierMepChoixGabarit(ok, titre)).then(() => verifierMepAccords(ok, titre)).then(() => verifierMepDossierClient(ok, titre)).then(() => verifierMepMagazineAZ(ok, titre)).then(() => verifierMepReglagesGabarit(ok, titre)).then(() => verifierMepApercu(ok, titre)).then(() => verifierMepHabillage(ok, titre)).then(() => verifierMepDetourage(ok, titre)).then(() => verifierMepFormeTexte(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(verifierDossiersEssai).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });
