@@ -78,7 +78,12 @@ type Piece = { cible: "double" | "gauche" | "droite"; cadres: Cadre[] };
  * CG-106 (R-C5) : relit chaque texte écrit posé sur une photo, sur la photo VRAIMENT dessous ; le déplace sur le papier ou le retire quand
  * il gêne. Rend les planches (l'entrée n'est pas modifiée) et une phrase par texte touché.
  */
-export function textesSurLeSujet(m: Magazine, photoDe: (id: string) => PhotoSousTexte | null): { planches: Planche[]; phrases: { planche: number; phrase: string }[] } {
+export function textesSurLeSujet(
+  m: Magazine, photoDe: (id: string) => PhotoSousTexte | null,
+  /** CG-109 (refonte lot D, réglage `textesLisibles`) : un juge qui REMPLACE le contrôle sur la photo dessous (la raison, ou null pour un
+   *  texte qui reste) ; la relocalisation sur le papier est la même. Absent = R-C5 tel quel. */
+  juge?: (planche: number, cible: Piece["cible"], texte: number) => string | null,
+): { planches: Planche[]; phrases: { planche: number; phrase: string }[] } {
   const planches = [...m.planches];
   const phrases: { planche: number; phrase: string }[] = [];
   for (let i = 0; i < planches.length; i++) {
@@ -108,7 +113,8 @@ export function textesSurLeSujet(m: Magazine, photoDe: (id: string) => PhotoSous
           }
         }
         let gene: string | null = null, sur = "";
-        for (const x of dessous) {
+        if (juge) { gene = juge(i, cible, kt); sur = "une photo"; }
+        else for (const x of dessous) {
           const p = photoDe(x.id);
           if (!p) continue;
           const f = versPhoto(T, x.F, p, x.r);

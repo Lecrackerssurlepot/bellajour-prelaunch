@@ -16,6 +16,7 @@ import { estNature, jourFr, type ChoixTitre, type PhotoRecit } from "./recit";
 import { GABARIT_DERNIERE_BANDEAU, REGLAGES_MAGAZINE_AZ, REGLAGES_PLACE, REGLAGES_V2, type ParametresProfil } from "./reglagesCompositeur";
 import { pageSansCadreVertical } from "./place";
 import { boitesQuiProtegent } from "./coupesSures";
+import { estUneDate, memeInformation } from "./lisibilite";
 import { nombreVoulu, phraseDouble, type CtxDensite } from "./densite";
 import { PHRASE_PLEIN_ECRAN, REGLAGES_ACCORDS, choisirPleinEcran, tagsDe, typeDuMagazine, type CausePleinEcran, type TagsAccord } from "./accords";
 import { belle, ecartPalettes } from "./selectionV2";
@@ -1639,6 +1640,28 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     if (tl.refuse) choix.push({ texte: tl.refuse.texte, sorte: "lieu", raison: tl.refuse.raison });
     titresChoix!.push({ ou: `planche ${n}`, planche: n, chapitre: c, titre: pose.texte, choix: choix.slice(0, REGLAGES_MAGAZINE_AZ.TITRE_CHOIX_MAX) });
   };
+  /* CG-114 (réglage `uneInfoUneFois`) : la meilleure photo de la RÉSERVE du même jour et du même chapitre qu'une photo (le même moment
+     d'abord, puis la plus proche dans le temps) : ni posée, ni gardée pour une couverture, ni écartée, floue, image de messagerie ou
+     presque identique non élue. Prise : elle quitte la réserve. */
+  const reserveDuJour = (x: Ph, c: number): Ph | null => {
+    const poses = new Set<string>([page1?.id, derniere?.id, carte?.id].filter((y): y is string => !!y));
+    for (const cc of chaps) {
+      const oo = ouvertures.get(cc);
+      if (oo) poses.add(oo.id);
+      const ge = gestesOuv.get(cc);
+      if (ge?.sorte === "incrustation") { poses.add(ge.droite); poses.add(ge.tirage); }
+      for (const [g] of repartition.get(cc)![1]) for (const y of g) poses.add(y.id);
+    }
+    for (const pl of planches) for (const p of [...(pl.photos ?? []), ...(pl.gauche?.photos ?? []), ...(pl.droite?.photos ?? [])]) poses.add(p.id);
+    const horsCorps = props.length ? horsDesCouvertures(props) : new Set<string>();
+    const jx = x.date?.slice(0, 10) ?? null;
+    const tx = x.date ? T(x.date).getTime() : 0;
+    const r = tous_.filter((y) => y.id !== x.id && !poses.has(y.id) && !horsCorps.has(y.id) && !y.ecart && !y.msg && !y.v2?.floue && y.chap === c && !!y.date && y.date.slice(0, 10) === jx
+      && (!y.reserve || y.reserve[1].startsWith("taille") || y.reserve[1] === "M-10") && !(y.v2?.serie?.type === "quasi_identiques" && !y.v2.serie.elue))
+      .sort((a, b) => Number(!!x.moment && b.moment === x.moment) - Number(!!x.moment && a.moment === x.moment) || Math.abs(T(a.date!).getTime() - tx) - Math.abs(T(b.date!).getTime() - tx) || a.ordre - b.ordre)[0] ?? null;
+    if (r) { garde.add(r.id); r.reserve = null; }
+    return r;
+  };
   for (const c of chaps) {
     const [, res] = repartition.get(c)!;
     const dc = datesDuChap(c);
@@ -1662,12 +1685,35 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         : geste?.sorte === "incrustation"
           ? { gabarit: GABARIT_DEUX_PLEINES_TIRAGE, raison: "ouverture en geste fort : deux pleines pages et un tirage (CG-69, OUV-N02)", photos: [{ id: o.id, role: "pleine", poids: 1.0 }, { id: geste.droite, role: "pleine", poids: 0.9 }, { id: geste.tirage, role: "detail", poids: 0.5 }] }
           : null;
+      /* CG-113 (réglage `uneInfoUneFois`) : un titre qui EST la date ne se double pas de la ligne des dates */
+      const uneInfo = !!V2?.reglages.uneInfoUneFois;
+      const titreC = titreDuChap(c);
+      const datesDites = uneInfo && !!titreC && !!datesTxt && memeInformation(titreC, datesTxt);
+      if (datesDites) journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: `« ${datesTxt} » non posé : le titre « ${titreC} » dit déjà les dates (CG-113)`, regles: ["CG-113"] });
+      const textesOuv: PlancheTrame["textes"] = [...(titreC ? [{ role: "titre", contenu: titreC, lie_a: null, source: titresVrais ? "lieu-vrai" : "ia-lieux", couleur: "accent" }] : []), ...(datesTxt && !datesDites ? [{ role: "texte", contenu: datesTxt, lie_a: null, source: "dates", couleur: "accent" }] : [])];
+      /* CG-114 (réglage `uneInfoUneFois`) : la page de titre de l'ouverture unique (SG-06) ne porterait qu'une date : ce n'est pas une page
+         de texte ; la photo traverse la double si elle la tient, sinon une photo de la réserve du même jour vient en face */
+      let ouvD: Partial<PlancheTrame> | null = null;
+      if (uneInfo && !gestePose && textesOuv.every((x) => estUneDate(x.contenu))) {
+        const refus = refusDoubleEntiere(o);
+        const r = refus ? reserveDuJour(o, c) : null;
+        if (!refus) ouvD = { gabarit: null, raison: `ouverture : la photo traverse la double, le titre « ${titreC || datesTxt} » posé sur elle : une page qui ne porte qu'une date n'est pas une page de texte (CG-114)`, photos: [{ id: o.id, role: "double", poids: 1.0, fond_perdu: true }] };
+        else if (r) {
+          const texteAvecR = !pleinDef(r);
+          ouvD = { type: "pages", gabarit: null, raison: `ouverture : ${o.nom} en pleine page et, en face, ${r.nom} de la réserve (${r.moment && r.moment === o.moment ? "le même moment" : "le même jour"}) : une page qui ne porte qu'une date n'est pas une page de texte (CG-114)`,
+            photos: undefined, textes: undefined,
+            gauche: { photos: [{ id: o.id, role: "pleine", poids: 1.0 }], textes: texteAvecR ? [] : textesOuv },
+            droite: { photos: [{ id: r.id, role: pleinDef(r) ? "pleine" : "heros", poids: 1.0 }], textes: texteAvecR ? textesOuv : [] } };
+        }
+        journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: ouvD ? String(ouvD.raison) : `ouverture : la page de titre ne porterait qu'une date, mais ${o.nom} ne traverse pas la double (${refus}) et la réserve du même jour est vide : SG-06 en dernier recours (CG-114)`, regles: ["CG-114"] });
+      }
       planches.push({
         n: numero, type: "double", idee: "ouverture", gabarit: gestePose?.gabarit ?? "SG-06", repetition_voulue: true,
         raison: gestePose?.raison ?? "ouverture unique : pleine page, le lieu en grand, les dates (DA-1, M-05)",
         photos: gestePose?.photos ?? [{ id: o.id, role: "pleine", poids: 1.0 }],
-        textes: [...(titreDuChap(c) ? [{ role: "titre", contenu: titreDuChap(c), lie_a: null, source: titresVrais ? "lieu-vrai" : "ia-lieux", couleur: "accent" }] : []), ...(datesTxt ? [{ role: "texte", contenu: datesTxt, lie_a: null, source: "dates", couleur: "accent" }] : [])],
-        chapitre: c, classe: "G", perdu: true, regles: ["DA-1", "M-05", "S-059", "DA-10", ...(geste?.sorte === "pli" ? ["CG-68"] : geste?.sorte === "incrustation" ? ["CG-69"] : [])],
+        textes: textesOuv,
+        chapitre: c, classe: "G", perdu: true, regles: ["DA-1", "M-05", "S-059", "DA-10", ...(geste?.sorte === "pli" ? ["CG-68"] : geste?.sorte === "incrustation" ? ["CG-69"] : []), ...(datesDites ? ["CG-113"] : []), ...(ouvD ? ["CG-114"] : [])],
+        ...(ouvD ?? {}),
       });
       const rOuv = reglesOuverture.get(c);
       journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: `ouverture : ${o.nom} en pleine page, « ${titreDuChap(c)} »${rOuv === "DA-20" ? " ; prise dans les premiers moments du chapitre" : rOuv === "DA-20 repli" ? " ; aucune photo forte au début : la meilleure pleine page du début" : rOuv === "DA-20 rupture" ? " ; aucune pleine page au début du chapitre : le choix d'avant, le temps est rompu" : ""}`, regles: ["DA-1", "M-05", "S-059", "DA-10", ...(rOuv ? ["DA-20"] : [])] });
@@ -1869,6 +1915,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     ...(V2?.reglages.doubleEntiere ? { doubleEntiere: true as const } : {}),
     ...(V2?.reglages.coupesSures ? { coupesSures: true as const } : {}),
     ...(V2?.reglages.agrandirAvantFond ? { agrandirAvantFond: true as const } : {}),
+    ...(V2?.reglages.formeAvantFond ? { formeAvantFond: true as const } : {}),
     ...(V2?.reglages.heros ? { heros: true as const } : {}),
     ...(couleurUniqueV2 ? { couleurUnique: { budget: !!V2!.reglages.budgetCouleur } } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),

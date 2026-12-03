@@ -16,6 +16,7 @@ const J = "2026-12-03";
 const SOURCE_REFONTE = "audits de l'architecte et du coloriste du 03/12 (refonte du moteur, lot A : L1, L2, L3, L6) ; décisions de Mathias du 03/12 : le clair aux ouvertures, le profond aux seules pages vides, une double profonde sur dix";
 const SOURCE_LOT_B = "audits du DA et du coloriste du 03/12 (refonte du moteur, lot B : L4, L5, L9 ; GEO-01 à GEO-06, TI-01 à TI-12, CH-01, CH-02 ; coloriste c : une page sans photo n'existe que si elle porte un vrai texte) ; constat du 03/12 : photos seules face à une page vide, photo du retour restée en réserve, commune en titre sur la nature, titre de lieu posé sur la photo d'un autre lieu";
 const SOURCE_LOT_C = "audit de l'iconographe du 03/12 (refonte du moteur, lot C : N1 à N8, R-C1 à R-C5 ; lecture v7 « v3-garder » : boîtes à garder, défauts, rôle, personnes du voyage) ; audits du coloriste (règle c : agrandir avant de colorer) et de l'architecte (seule la couverture retenue sort ses photos du corps) ; constat du 03/12 : un ciel lisse noté flou, une photo sale notée forte, une fleur pénalisée comme un objet, une date posée en blanc sur la fleur, un fond sur toute une double derrière de petites photos";
+const SOURCE_LOT_D = "constat du 03/12 sur le banc Martinique (refonte du moteur, lot D) : titre posé sur une photo agitée sans contraste, la même date dite deux fois, une page qui ne porte qu'une date, un fond plein derrière une petite photo, un titre de chapitre au corps d'un texte, un titre de couverture sur un ciel chargé ; WCAG 2.x : 4,5:1 pour un texte, 3:1 pour un grand texte";
 const SOURCE_V3 = "jugement de Mathias sur la v2 du 03/12 (« simples, souvent la même chose, souvent que 2 photos, pas de prise de risque, pas de photos bien mises en avant ») ; ses couvertures et ses doubles de Madère (Porto Moniz, Monte Palace) ; fiche du DA du 02/12 (DA-N01 à DA-N04)";
 
 export const MAGAZINE_AZ_03_12: readonly Regle[] = [
@@ -631,5 +632,69 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     profils: "tous", donnees: ["cadres", "définition", "fonds"],
     statut: "codee", source: SOURCE_LOT_C, depuis: J,
     controle: "compositeur/pose.ts#agrandirPage",
+  },
+  /* ───────── refonte du moteur, lot D (03/12, CG-109 à CG-115) ───────── */
+  {
+    id: "CG-109", domaine: "texte", famille: "interdit",
+    enonce: "Un texte ne se pose sur une photo que sur une zone calme et lisible ; sinon il va sur le papier.",
+    quand: "le réglage `textesLisibles` est présent",
+    alors: "sous le cadre du texte, mesuré sur les pixels de la photo du dessus : ni visage ni boîte à garder, chaleur au plus `COUPE_TEXTE_CHALEUR_MAX`, écart de luminance au plus `LISIBLE_CALME_ECART`, et un contraste (luminance moyenne à `LISIBLE_PIRE_SIGMA` écart type vers la couleur du texte) d'au moins `LISIBLE_CONTRASTE_TEXTE`, `LISIBLE_CONTRASTE_GRAND` dès `LISIBLE_GRAND_PT` ; la couleur est recolorée parmi papier, encre et nuit ; sinon le texte cherche une place calme par pas de `LISIBLE_PAS_MM`, sinon il passe sur le papier, sinon il n'est pas posé ; un texte à cheval sur le bord d'une photo est déplacé ; chaque geste est écrit",
+    profils: "tous", donnees: ["luminance", "carte de chaleur", "visages", "boîtes à garder"],
+    statut: "codee", source: SOURCE_LOT_D, depuis: J,
+    controle: "compositeur/lisibilite.ts#jugerSurPhoto",
+  },
+  {
+    id: "CG-110", domaine: "texte", famille: "interdit",
+    enonce: "Un texte ne déborde jamais de son cadre et n'est jamais rogné.",
+    quand: "le réglage `textesLisibles` est présent",
+    alors: "le texte est mesuré dans sa police et son corps ; s'il ne tient pas, son cadre grandit dans la page sans couvrir une autre photo ni sortir de la zone utile ; sinon il passe sur le papier ; le corps n'est jamais réduit",
+    profils: "tous", donnees: ["textes", "cadres", "police"],
+    statut: "codee", source: SOURCE_LOT_D, depuis: J,
+    controle: "compositeur/lisibilite.ts#cadreQuiTient",
+  },
+  {
+    id: "CG-111", domaine: "typo", famille: "interdit",
+    enonce: "Un titre de chapitre a la taille d'un titre.",
+    quand: "le réglage `textesLisibles` est présent",
+    alors: "le titre d'une ouverture de chapitre, s'il n'est pas géant, est relevé à `TITRE_CHAPITRE_CORPS_MIN` pt au moins, son cadre agrandi pour qu'il tienne (CG-110)",
+    profils: "tous", donnees: ["chapitres", "textes"],
+    statut: "codee", source: SOURCE_LOT_D, depuis: J,
+    controle: "compositeur/lisibilite.ts#textesLisibles",
+  },
+  {
+    id: "CG-112", domaine: "couverture", famille: "interdit",
+    enonce: "Le titre de couverture est lisible : zone calme, contraste et corps minimal.",
+    quand: "le réglage `couverturesLisibles` est présent",
+    alors: "le mot-titre se coupe en `COUV_TITRE_LIGNES_MAX` lignes au plus pour atteindre `COUV_TITRE_CORPS_MIN` pt (cadre long si besoin) ; sur une photo, la zone doit être calme (`COUV_ECART_MAX`, chaleur) et contrastée comme CG-109, en sa couleur, en blanc ou en encre ; sinon l'autre bande, sinon le papier ; chaque essai est écrit",
+    profils: "tous", donnees: ["luminance", "carte de chaleur", "mot-titre"],
+    statut: "codee", source: SOURCE_LOT_D, depuis: J,
+    controle: "compositeur/couvertures.ts#couvertureLisible",
+  },
+  {
+    id: "CG-113", domaine: "texte", famille: "interdit",
+    enonce: "Jamais la même information deux fois sur une double.",
+    quand: "le réglage `uneInfoUneFois` est présent",
+    alors: "deux textes d'une double qui disent la même chose (mêmes mots porteurs, l'un inclus dans l'autre, l'année et les mots de liaison ignorés) : on garde le titre, sinon le plus grand corps, sinon le plus long ; l'autre est vidé et la raison écrite",
+    profils: "tous", donnees: ["textes"],
+    statut: "codee", source: SOURCE_LOT_D, depuis: J,
+    controle: "compositeur/lisibilite.ts#sansRedite",
+  },
+  {
+    id: "CG-114", domaine: "structure", famille: "interdit",
+    enonce: "Une page qui ne porte qu'une date compte comme une page vide et reçoit des photos.",
+    quand: "le réglage `uneInfoUneFois` est présent",
+    alors: "une ouverture dont tous les textes sont des dates : sa photo traverse la double si elle le peut, sinon une photo du même jour vient de la réserve sur la page de titre, sinon la page reste en dernier recours et le journal le dit",
+    profils: "tous", donnees: ["textes", "dates", "réserve"],
+    statut: "codee", source: SOURCE_LOT_D, depuis: J,
+    controle: "compositeur/trame.ts#reserveDuJour",
+  },
+  {
+    id: "CG-115", domaine: "couleur", famille: "interdit",
+    enonce: "Pas de fond plein derrière une petite photo : une autre forme d'abord.",
+    quand: "le réglage `formeAvantFond` est présent",
+    alors: "une page qui porte une petite photo sur un fond que la trame n'a pas voulu, ou qui ne porte qu'une date, essaie dans l'ordre, au plus `FORME_ESSAIS_MAX` poses : une photo de la réserve du même moment ou du même jour, la photo en pleine page, deux pages réunies en double, une photo du même jour prise à une planche du chapitre qui en a trois ; un essai n'est gardé que s'il n'ajoute ni faute, ni cas, ni page vide ; une photo seule couchée prend sinon toute la largeur à fond perdu",
+    profils: "tous", donnees: ["cadres", "fonds", "réserve"],
+    statut: "codee", source: SOURCE_LOT_D, depuis: J,
+    controle: "compositeur/index.ts#formeAvantFond",
   },
 ];

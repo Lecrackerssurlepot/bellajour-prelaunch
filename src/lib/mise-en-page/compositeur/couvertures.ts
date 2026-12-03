@@ -17,14 +17,16 @@
  * Module pur : ni React, ni réseau, ni horloge.
  */
 
-import { cadrer, type Recadrage } from "../recadrage";
-import { cadresPhotoCouverture, cadresTexteCouverture, gabaritAvecFilet, gabaritCouverture, gabaritCouvertureV3, mesureDuTexte, tailleMotTitre, type Couverture } from "../couverture";
+import { RECADRAGE_NEUTRE, cadrer, type Recadrage } from "../recadrage";
+import { cadresPhotoCouverture, cadresTexteCouverture, couvertureAutreBande, couvertureTitreLong, couvertureTitrePapier, gabaritAvecFilet, gabaritCouverture, gabaritCouvertureV3, mesureDuTexte, tailleMotTitre, type Couverture } from "../couverture";
+import { PT_PAR_MM } from "../geometrie";
+import { chaleurDeBoite, contrasteSous, lumaDeBoite, seuilContraste } from "./lisibilite";
 import { contraste, hexDeLch, lchDeHex } from "../nuancier";
 import type { StyleMagazine } from "../style";
 import type { CouvertureTrame } from "./pose";
 import type { Ph } from "./selection";
 import type { Luminance } from "./types";
-import { REGLAGES_MAGAZINE_AZ } from "./reglagesCompositeur";
+import { REGLAGES_MAGAZINE_AZ, REGLAGES_POSE } from "./reglagesCompositeur";
 
 const R = REGLAGES_MAGAZINE_AZ;
 
@@ -361,4 +363,128 @@ export function couvertureV3(cv: Couverture, style: StyleMagazine | null = null)
     `CG-61 : l'année centrée sous le titre, en ${POLICE_ANNEE_V3.id}, au corps du titre divisé par ${R.COUV_RAPPORT_TITRE_ANNEE} (mesuré sur ses couvertures) ; gabarit ${cv.templateId} → ${id}`,
   ];
   return { couverture: { ...cv, templateId: id, textes }, phrases };
+}
+
+/* ─────────────────────────── refonte lot D (03/12 nuit) : CG-112, des couvertures lisibles ─────────────────────────── */
+
+/** CG-112 : les coupes d'un mot-titre en 1 à `COUV_TITRE_LIGNES_MAX` lignes (mots entiers), la plus équilibrée par nombre de lignes. */
+export function coupesDuTitre(contenu: string, mesure: (ligne: string) => number): string[] {
+  const mots = contenu.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const out: string[] = [];
+  for (let n = 1; n <= Math.min(R.COUV_TITRE_LIGNES_MAX, mots.length); n++) {
+    let mieux: { t: string; w: number } | null = null;
+    const essayer = (debut: number, reste: number, lignes: string[]): void => {
+      if (reste === 1) {
+        const ls = [...lignes, mots.slice(debut).join(" ")];
+        const w = Math.max(...ls.map(mesure));
+        if (!mieux || w < mieux.w - 1e-9) mieux = { t: ls.join("\n"), w };
+        return;
+      }
+      for (let k = debut + 1; k <= mots.length - reste + 1; k++) essayer(k, reste - 1, [...lignes, mots.slice(debut, k).join(" ")]);
+    };
+    essayer(0, n, []);
+    if (mieux) out.push((mieux as { t: string }).t);
+  }
+  return out;
+}
+
+export type PhotoCouvertureLisible = PhotoCouleur & { chaleur?: string | null };
+
+/**
+ * CG-112 (réglage `couverturesLisibles`, avec `couverturesV3`) : une couverture v3 dont le mot-titre ne se lit pas change de forme, jamais de
+ * mot. (1) Le mot-titre s'imprime au moins à `COUV_TITRE_CORPS_MIN` : sinon il passe sur deux ou trois lignes dans le cadre large de la même
+ * forme (`couvertureTitreLong`). (2) Posé sur une photo, il exige une zone calme (écart-type de la luminance sous son encre sous
+ * `COUV_ECART_MAX`, chaleur sous `COUPE_TEXTE_CHALEUR_MAX`) et un contraste mesuré sur les pixels dessous (`LISIBLE_CONTRASTE_GRAND`, l'année
+ * à son propre seuil) avec sa couleur, le blanc ou l'encre : sinon l'autre bande de la photo (`couvertureAutreBande`), sinon le papier
+ * (`couvertureTitrePapier`, recadrages remis au neutre). Rend la couverture (copie) et une phrase par décision. Hors v3 : inchangée.
+ */
+export function couvertureLisible(cv: Couverture, photos: ReadonlyMap<string, PhotoCouvertureLisible>, luminances: ReadonlyMap<string, Luminance> | undefined, style: StyleMagazine | null, papier: string): { couverture: Couverture; phrases: string[] } {
+  if (!couvertureTitreLong(cv.templateId)) return { couverture: cv, phrases: [] };
+  const g0 = gabaritCouverture(cv.templateId);
+  if (!g0) return { couverture: cv, phrases: [] };
+  const iT = cadresTexteCouverture(g0).findIndex((c) => c.motTitre);
+  const titre = cv.textes[iT];
+  if (iT < 0 || !titre?.contenu.trim()) return { couverture: cv, phrases: [] };
+  const iA = cadresTexteCouverture(g0).findIndex((c, k) => k !== iT && c.role !== "photo");
+  const annee = iA >= 0 ? cv.textes[iA] : undefined;
+  const mesure = mesureDuTexte(style, titre) ?? ((l: string) => (mesureDuTexte(style, { police: { ...POLICE_MOT_TITRE_V3 } }) ?? ((x: string) => [...x].length * 0.6))(l));
+  const phrases: string[] = [];
+  const encre = style?.couleurs.encre ?? "#2a2a2a";
+  /* (1) le corps : la forme et la coupe qui l'impriment le plus grand, au moins au minimum */
+  const taille = (gid: string): { texte: string; corps: number } => {
+    const g = gabaritCouverture(gid)!;
+    const ct = cadresTexteCouverture(g)[iT];
+    return coupesDuTitre(titre.contenu, mesure).map((t) => ({ texte: t, corps: tailleMotTitre(t, ct, mesure) })).sort((a, b) => b.corps - a.corps || a.texte.split("\n").length - b.texte.split("\n").length)[0];
+  };
+  const dimensionner = (gid: string): { id: string; texte: string; corps: number } => {
+    const court = { id: gid, ...taille(gid) };
+    const une = tailleMotTitre(titre.contenu.replace(/\s*\n\s*/g, " "), cadresTexteCouverture(gabaritCouverture(gid)!)[iT], mesure);
+    if (une >= R.COUV_TITRE_CORPS_MIN) return { id: gid, texte: titre.contenu.replace(/\s*\n\s*/g, " "), corps: une };
+    if (court.corps >= R.COUV_TITRE_CORPS_MIN) return court;
+    const idL = couvertureTitreLong(gid);
+    const long = idL && idL !== gid ? { id: idL, ...taille(idL) } : null;
+    return long && long.corps > court.corps ? long : court;
+  };
+  /* (2) se lit-il là ? la couleur qui passe pour le titre et l'année, ou la raison */
+  const juger = (gid: string, texte: string, corps: number, pl: Couverture["photos"]): { titre: string; annee: string | null } | string => {
+    const g = gabaritCouverture(gid)!;
+    const cT = cadresTexteCouverture(g), cP = cadresPhotoCouverture(g);
+    const couleurs = [...new Set([titre.couleur ?? "#ffffff", "#ffffff", encre].filter((c): c is string => /^#[0-9a-f]{6}$/i.test(c)))];
+    const lignes = texte.split("\n");
+    const pourUn = (k: number, corpsK: number, l: string[]): { ok: string[]; raison: string | null } => {
+      const ct = cT[k];
+      const em = Math.max(...l.map(mesure));
+      const lE = Math.min(ct.l, (em * corpsK) / PT_PAR_MM), hE = Math.min(ct.h, (l.length * 1.2 * corpsK) / PT_PAR_MM);
+      const encreR = { x: ct.x + (ct.l - lE) / 2, y: ct.y + (ct.h - hE) / 2, l: lE, h: hE };
+      const kP = [...cP.keys()].reverse().find((kk) => cP[kk].face === ct.face && pl[kk]?.photoId && cP[kk].x < encreR.x + encreR.l && encreR.x < cP[kk].x + cP[kk].l && cP[kk].y < encreR.y + encreR.h && encreR.y < cP[kk].y + cP[kk].h);
+      const seuil = seuilContraste(corpsK);
+      if (kP === undefined) {
+        const ok = couleurs.filter((c) => contraste(c, papier) + 1e-9 >= seuil);
+        return ok.length ? { ok, raison: null } : { ok: [], raison: "aucune couleur ne se lit sur le papier" };
+      }
+      const a = pl[kP], ph = a.photoId ? photos.get(a.photoId) : undefined, L = a.photoId ? luminances?.get(a.photoId) : undefined;
+      if (!ph || !L) return { ok: couleurs, raison: null };
+      const c = cadrer({ l: ph.l, h: ph.h }, cP[kP], a.recadrage);
+      const f = { x: (encreR.x - cP[kP].x - c.x) / c.l, y: (encreR.y - cP[kP].y - c.y) / c.h, l: encreR.l / c.l, h: encreR.h / c.h };
+      const m = lumaDeBoite(L, f);
+      const ch = chaleurDeBoite(ph.chaleur ?? null, f);
+      if (m && m.ecart > REGLAGES_POSE.COUV_ECART_MAX + 1e-9) return { ok: [], raison: `pas de zone calme sous lui sur ${ph.nom} (écart de luminance ${m.ecart.toFixed(2)}, ${REGLAGES_POSE.COUV_ECART_MAX} au plus)` };
+      if (ch !== null && ch > R.COUPE_TEXTE_CHALEUR_MAX + 1e-9) return { ok: [], raison: `pas de zone calme sous lui sur ${ph.nom} (chaleur ${fmt(ch)} sur 9)` };
+      if (!m) return { ok: couleurs, raison: null };
+      const ok = couleurs.map((x) => ({ x, k: contrasteSous(x, m) })).filter((x) => x.k + 1e-9 >= seuil).sort((p, q) => q.k - p.k).map((x) => x.x);
+      return ok.length ? { ok, raison: null } : { ok: [], raison: `aucune couleur ne s'y lit à ${fmt(seuil)}:1 sur ${ph.nom} (le blanc ${fmt(contrasteSous("#ffffff", m))}:1)` };
+    };
+    const jt = pourUn(iT, corps, lignes);
+    if (jt.raison) return `le mot-titre : ${jt.raison}`;
+    if (iA < 0 || !annee?.contenu.trim()) return { titre: jt.ok[0], annee: null };
+    const corpsA = Math.round((corps / R.COUV_RAPPORT_TITRE_ANNEE) * 2) / 2;
+    const ja = pourUn(iA, corpsA, [annee.contenu]);
+    if (ja.raison) return `l'année : ${ja.raison}`;
+    return { titre: jt.ok[0], annee: ja.ok.includes(jt.ok[0]) ? jt.ok[0] : ja.ok[0] };
+  };
+  const formes: { id: string; photos: Couverture["photos"]; dit: string }[] = [{ id: cv.templateId, photos: cv.photos, dit: "" }];
+  const bande = couvertureAutreBande(cv.templateId);
+  if (bande) formes.push({ id: bande, photos: cv.photos, dit: "dans l'autre bande de la photo" });
+  const pap = couvertureTitrePapier(cv.templateId) ?? couvertureTitrePapier(couvertureAutreBande(cv.templateId) ?? "");
+  if (pap) formes.push({ id: pap, photos: cv.photos.map((a) => ({ ...a, recadrage: { ...RECADRAGE_NEUTRE } })), dit: "sur le papier, la photo de devant en tirage" });
+  const corps0 = titre.taille;
+  for (const [n, fo] of formes.entries()) {
+    const d = dimensionner(fo.id);
+    const j = juger(d.id, d.texte, d.corps, fo.photos);
+    if (typeof j === "string") { phrases.push(`CG-112 : ${n === 0 ? "le titre posé" : `le titre ${fo.dit}`} ne se lit pas : ${j}`); continue; }
+    if (n === 0 && d.id === cv.templateId && d.texte === titre.contenu && j.titre === (titre.couleur ?? "#ffffff") && (iA < 0 || !annee?.contenu.trim() || j.annee === (annee.couleur ?? "#ffffff"))) {
+      phrases.push(`CG-112 : le mot-titre se lit où il est (${fmt(d.corps)} pt, zone calme, contraste tenu)`);
+      return { couverture: cv, phrases };
+    }
+    const corpsA = Math.round((d.corps / R.COUV_RAPPORT_TITRE_ANNEE) * 2) / 2;
+    const textes = cv.textes.map((t, k) => (k === iT ? { ...t, contenu: d.texte, taille: d.corps, couleur: j.titre as `#${string}` } : k === iA && t.contenu.trim() ? { ...t, taille: corpsA, ...(j.annee ? { couleur: j.annee as `#${string}` } : {}) } : t));
+    if (d.id !== fo.id) phrases.push(`CG-112 : le mot-titre ne s'imprimerait qu'à ${fmt(corps0)} pt (${R.COUV_TITRE_CORPS_MIN} pt au moins) : il passe sur ${d.texte.split("\n").length} ligne(s) dans le cadre large (${fo.id.replace(/~.*/, "")} → ${d.id.replace(/~.*/, "")}), ${fmt(d.corps)} pt`);
+    else if (d.texte !== titre.contenu) phrases.push(`CG-112 : le mot-titre passe sur ${d.texte.split("\n").length} ligne(s), ${fmt(d.corps)} pt`);
+    if (n > 0) phrases.push(`CG-112 : le titre va ${fo.dit} (${cv.templateId.replace(/~.*/, "")} → ${d.id.replace(/~.*/, "")}), en ${j.titre}`);
+    else if (j.titre !== titre.couleur) phrases.push(`CG-112 : le mot-titre passe en ${j.titre} (contraste mesuré sur les pixels dessous)`);
+    if (d.corps < R.COUV_TITRE_CORPS_MIN) phrases.push(`CG-112 : même sur trois lignes dans le cadre large, le mot-titre ne dépasse pas ${fmt(d.corps)} pt : à raccourcir par l'atelier`);
+    return { couverture: { ...cv, templateId: d.id, photos: fo.photos, textes }, phrases };
+  }
+  phrases.push("CG-112 : aucune forme ne rend le mot-titre lisible (ni en place, ni dans l'autre bande, ni sur le papier) : la couverture reste telle quelle, à reprendre par l'atelier");
+  return { couverture: cv, phrases };
 }

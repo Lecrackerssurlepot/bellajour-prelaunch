@@ -345,6 +345,18 @@ export const REGLES_MAGAZINE_AZ = {
   /* agrandir avant de colorer (réglage `agrandirAvantFond`, règle c du coloriste) */
   AGRANDIR_DPI_MIN: r(200, "CG-108", "la photo agrandie tient encore la définition d'une pleine page (S-004, 200 dpi) ; sinon elle ne grandit pas", "2026-12-03"),
   AGRANDIR_GAIN_MIN: r(1.05, "CG-108", "réglage de départ : un agrandissement de moins de 5 % ne vaut pas la retouche ; à faire valider par Mathias", "2026-12-03"),
+  /* refonte lot D (03/12 nuit) : des textes lisibles (réglage `textesLisibles`), des couvertures lisibles (`couverturesLisibles`) */
+  LISIBLE_CONTRASTE_TEXTE: r(4.5, "CG-109", "le seuil des textes courants (WCAG 2, AA) : un texte posé sur une photo ou un fond se lit à 4,5:1 au moins sur les pixels sous lui", "2026-12-03"),
+  LISIBLE_CONTRASTE_GRAND: r(3, "CG-109", "le seuil des grands textes (WCAG 2, AA, 18 pt et plus) : 3:1 au moins", "2026-12-03"),
+  LISIBLE_GRAND_PT: r(18, "CG-109", "un texte est GRAND à partir de 18 pt imprimés (la définition WCAG 2 des grands textes)", "2026-12-03"),
+  LISIBLE_CALME_ECART: r(0.12, "CG-109", "réglage de départ, à faire valider par Mathias : sous un texte, la luminance de la photo (0 à 1) a un écart-type de 0,12 au plus (le `LISIBLE_MARGE` de P2-05) : au-delà, des nuages, des palmes ou de l'eau mêlent clair et sombre sous les lettres", "2026-12-03"),
+  LISIBLE_PIRE_SIGMA: r(1, "CG-109", "réglage de départ, à faire valider par Mathias : le contraste se mesure contre la moyenne des pixels sous le texte décalée d'un écart-type vers la couleur du texte (le pire voisinage courant), jamais contre la seule moyenne", "2026-12-03"),
+  LISIBLE_PAS_MM: r(2.5, "CG-109", "le pas de la recherche d'une place calme sur une photo de la planche (celui de `placerTexte`)", "2026-12-03"),
+  TITRE_CHAPITRE_CORPS_MIN: r(40, "CG-111", "réglage de départ, à faire valider par Mathias : un titre de chapitre s'imprime à 40 pt au moins (le titre de l'ouverture gravitas de la v3 sort à 57,5 pt, un titre de gabarit à 30 pt se lit comme une légende sur une pleine double)", "2026-12-03"),
+  COUV_TITRE_CORPS_MIN: r(36, "CG-112", "réglage de départ, à faire valider par Mathias : le mot-titre d'une couverture s'imprime à 36 pt au moins ; plus long, il passe sur deux ou trois lignes dans un cadre large (CV-22 à CV-28)", "2026-12-03"),
+  COUV_TITRE_LIGNES_MAX: r(3, "CG-112", "réglage de départ, à faire valider par Mathias : un mot-titre de couverture tient en trois lignes au plus", "2026-12-03"),
+  /* refonte lot D : une information une fois (réglage `uneInfoUneFois`), une forme avant un fond (`formeAvantFond`) */
+  FORME_ESSAIS_MAX: r(12, "CG-115", "borne de calcul : douze poses entières au plus pour chercher une autre forme qu'un fond derrière une petite photo", "2026-12-03"),
   /* lot 4 : la typo */
   CORPS_INFO_MIN: r(9, "CG-59", "réglage de départ du typographe (TY-N01), à faire valider par Mathias : aucun texte imprimé sous 9 pt", "2026-12-03"),
 } as const satisfies Table;

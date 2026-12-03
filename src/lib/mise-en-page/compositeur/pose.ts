@@ -28,7 +28,7 @@ import {
   GABARITS_COUVERTURE, GABARIT_COUVERTURE_DEFAUT, PROPOSITIONS_COUVERTURE_MAX, cadresPhotoCouverture, cadresTexteCouverture, gabaritCouverture, titreSurLeSujet,
   type Couverture, type CadreCouverture, type GabaritCouverture,
 } from "../couverture";
-import { MARGES as MARGES_PAGE, type Rect } from "../geometrie";
+import { MARGES as MARGES_PAGE, PAGE_L, type Rect } from "../geometrie";
 import { largeurEmPolice, roleDeTeinte, styleValide, texteSousStyle, texteStyle, type StyleMagazine } from "../style";
 import { ROLES_COULEUR, contraste } from "../nuancier";
 import { gabaritsClasses, noterGabarit, partDansLePli, perteCadre } from "../editeur/operations";
@@ -143,6 +143,9 @@ export type Trame = {
   coupesSures?: boolean;
   /** 03/12 nuit (CG-108, réglage `agrandirAvantFond`) : une page peu remplie fait grandir ses photos avant de recevoir un fond. */
   agrandirAvantFond?: boolean;
+  /** 03/12 nuit (CG-115, réglage `formeAvantFond`) : une photo seule et couchée d'une page peu remplie, qu'agrandir dans les marges n'a pas
+   *  sauvée, passe en bandeau à fond perdu (toute la largeur de sa page) avant tout fond. */
+  formeAvantFond?: boolean;
   /** 03/12 nuit (CG-72, réglage `heros`) : les formes qui tiennent les rôles passent devant ; « dernier recours » dit seulement s'il a joué. */
   heros?: boolean;
   /** 03/12 nuit (CG-73 à CG-77, réglage `couleurUnique`) : les fonds de la pose sont des RÔLES de l'accord retenu ; `budget` : le budget
@@ -2214,7 +2217,7 @@ export class Poseur {
    * Aucune photo à cheval sur le pli, aucun texte écrit sur la page. Les cadres de texte vides suivent le bloc. Les bilans et la part imprimée
    * suivent. Rend la phrase, ou null si la page ne peut pas grandir (elle garde alors son fond, M-07).
    */
-  private agrandirPage(pl: Planche, pose: PosePlanche, cote: "gauche" | "droite"): string | null {
+  private agrandirPage(pl: Planche, pose: PosePlanche, cote: "gauche" | "droite", perdu = false): string | null {
     const x0 = cote === "gauche" ? 0 : 210;
     const tous = pose.parties.flatMap((x) => x.photos);
     if (tous.some((b) => pageDuCadre(b.cadre) === null && b.cadre.x < x0 + 210 && b.cadre.x + b.cadre.l > x0)) return null;
@@ -2229,8 +2232,11 @@ export class Poseur {
     const B = { x: Math.min(...ici.map((b) => b.cadre.x)), y: Math.min(...ici.map((b) => b.cadre.y)) } as Rect;
     B.l = Math.max(...ici.map((b) => b.cadre.x + b.cadre.l)) - B.x;
     B.h = Math.max(...ici.map((b) => b.cadre.y + b.cadre.h)) - B.y;
-    const L = zoneUtile(cote);
-    if (B.x < L.x - 0.5 || B.y < L.y - 0.5 || B.x + B.l > L.x + L.l + 0.5 || B.y + B.h > L.y + L.h + 0.5) return null;
+    const Z = zoneUtile(cote);
+    /* CG-115 (`perdu`) : une photo seule et couchée prend toute la largeur de sa page, fond perdu au bord extérieur, jamais au pli */
+    if (perdu && (ici.length !== 1 || B.l <= B.h)) return null;
+    const L: Rect = perdu ? { x: cote === "gauche" ? -3 : PAGE_L, y: Z.y, l: PAGE_L + 3, h: Z.h } : Z;
+    if (B.x < Z.x - 0.5 || B.y < Z.y - 0.5 || B.x + B.l > Z.x + Z.l + 0.5 || B.y + B.h > Z.y + Z.h + 0.5) return null;
     const A = REGLAGES_MAGAZINE_AZ;
     const sDpi = Math.min(...ici.map((b) => b.dpi / A.AGRANDIR_DPI_MIN));
     const s = Math.floor(Math.min(L.l / B.l, L.h / B.h, sDpi) * 100) / 100;
@@ -2271,6 +2277,7 @@ export class Poseur {
     const nouvelle = ici.reduce((t, b) => t + inter(b.cadre, COUPES[cote]), 0);
     let part = 0;
     for (const x of pose.parties) for (const pi of x.pages_imprimees ?? []) if (pi.page === cote) { pi.part = r3(Math.min(1, pi.part + (nouvelle - ancienne) / aire(COUPES[cote]))); part = pi.part; }
+    if (perdu) return `page ${cote} : sa photo couchée passe en bandeau à fond perdu, toute la largeur de la page, plutôt qu'un fond derrière elle (imprimée à ${Math.round(part * 100)} %, ${Math.min(...ici.map((b) => b.dpi))} dpi) (CG-115)`;
     return `page ${cote} : ses ${ici.length} photo(s) grandissent de ${Math.round((s - 1) * 100)} % avant tout fond (imprimée à ${Math.round(part * 100)} %, ${Math.min(...ici.map((b) => b.dpi))} dpi au plus petit) (CG-108)`;
   }
 
@@ -3465,6 +3472,12 @@ export class Poseur {
           const ecrit = (d0?.textes ?? []).some((t) => t.contenu && t.contenu.trim() && !/^(Titre|Texte|Légende)$/.test(t.contenu));
           const dit = ecrit ? null : this.agrandirPage(pl, poses[i], cote);
           if (dit) poses[i].ecarts.push(dit);
+          /* CG-115 (réglage `formeAvantFond`) : toujours trop peu remplie, une photo seule et couchée passe en bandeau à fond perdu */
+          const pi2 = poses[i].parties.flatMap((x) => x.pages_imprimees ?? []).find((x) => x.page === cote);
+          if (this.trame.formeAvantFond && !ecrit && pi2 && pi2.part < REGLAGES_POSE.OCCUPATION_MIN) {
+            const dit2 = this.agrandirPage(pl, poses[i], cote, true);
+            if (dit2) poses[i].ecarts.push(dit2);
+          }
         }
         const mortCg17 = goutAllume(this.trame, "CG-17") && !!pi && pi.part < REGLAGES_BLANC.OCCUPATION_MAX && !pl.fond?.[cote] && this.pageMorte(pl, cote, poses[i]);
         if (!pi || (pi.part >= REGLAGES_POSE.OCCUPATION_MIN && !mortCg17) || pl.fond?.[cote]) continue;

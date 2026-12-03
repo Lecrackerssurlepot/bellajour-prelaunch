@@ -373,6 +373,22 @@ export type ReglagesV2 = {
   /** 03/12 nuit (CG-108, règle c du coloriste) : une page qui porte des photos et qui est peu remplie fait d'abord GRANDIR ses photos ; un
    *  fond n'y est posé que si l'on ne peut pas agrandir, et jamais sur les deux pages d'une double derrière de petites photos. ABSENT = à l'octet. */
   agrandirAvantFond?: boolean;
+  /** 03/12 nuit (CG-109 à CG-111, refonte lot D) : DES TEXTES LISIBLES. Un texte posé sur une photo exige une zone calme (écart-type de la
+   *  luminance sous lui) ET un contraste mesuré sur les pixels dessous (4,5:1, 3:1 pour un grand texte) : sinon une autre couleur, sinon une
+   *  place calme d'une photo de la planche, sinon le papier. Un texte ne déborde jamais de son cadre (le cadre grandit, ou le texte part) et
+   *  un titre de chapitre s'imprime au corps d'un titre. ABSENT = à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts --v3`). */
+  textesLisibles?: boolean;
+  /** 03/12 nuit (CG-112) : DES COUVERTURES LISIBLES (lu seulement avec `couverturesV3`) : mot-titre au corps minimal (sur deux ou trois
+   *  lignes dans un cadre large s'il est long), titre sur photo seulement en zone calme et contrastée, sinon l'autre bande, sinon le
+   *  papier. ABSENT = à l'octet. */
+  couverturesLisibles?: boolean;
+  /** 03/12 nuit (CG-113, CG-114) : UNE INFORMATION UNE FOIS : jamais deux textes qui disent la même chose sur une double ; une page qui ne
+   *  porte qu'une date n'est pas une page de texte (l'ouverture dont le titre est une date reçoit des photos en face). ABSENT = à l'octet. */
+  uneInfoUneFois?: boolean;
+  /** 03/12 nuit (CG-115) : UNE FORME AVANT UN FOND : une page qui recevrait un fond plein derrière une petite photo (agrandir n'a pas
+   *  suffi) cherche d'abord une autre forme : une photo du même moment en plus, une autre photo du moment à la place, ou la planche en
+   *  une double ; dernière page comprise. ABSENT = à l'octet. */
+  formeAvantFond?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */

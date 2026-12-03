@@ -27,6 +27,8 @@ import { signatureHorsProposition } from "@/lib/mise-en-page/signatures";
 import { corpsDe, paireParId } from "@/lib/mise-en-page/style";
 import { regleParId } from "@/lib/mise-en-page/regles";
 import { netteteDuSujet, estFlore, brasLu, defautsNonEnlevables, personnesDuVoyage, estRepliDeNettete } from "@/lib/mise-en-page/compositeur/notesJustes";
+import { estUneDate, memeInformation, contrasteSous, seuilContraste, jugerSurPhoto, lumaDeBoite, sansRedite, type PhotoLisible } from "@/lib/mise-en-page/compositeur/lisibilite";
+import { couvertureTitreLong, couvertureAutreBande, couvertureTitrePapier, GABARITS_COUVERTURE_LISIBLES } from "@/lib/mise-en-page/couverture";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
 
 type Ok = (nom: string, cond: boolean) => void;
@@ -45,6 +47,9 @@ const IDS_B = Array.from({ length: 16 }, (_, k) => `CG-${78 + k}`);
 /** refonte du moteur, lot C (03/12 nuit, CG-94 à CG-108) */
 const CLES_C = ["notesJustes", "coupesSures", "couvertureRetenueSeule", "agrandirAvantFond"] as const;
 const IDS_C = Array.from({ length: 15 }, (_, k) => `CG-${94 + k}`);
+/** refonte du moteur, lot D (03/12, CG-109 à CG-115) */
+const CLES_D = ["textesLisibles", "couverturesLisibles", "uneInfoUneFois", "formeAvantFond"] as const;
+const IDS_D = Array.from({ length: 7 }, (_, k) => `CG-${109 + k}`);
 
 /** CG-78 : les pages intérieures sans photo ET sans texte écrit (« double 4 droite »…) ; page 1 et dernière page à part. */
 export function pagesSansRien(m: Magazine): string[] {
@@ -561,6 +566,64 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   const fondDerrierePetites = (m: Magazine) => m.planches.filter((pl) => pl.fond?.gauche && pl.fond?.droite && pl.mode !== "double" && (pl.gauche?.photos.length ?? 0) > 0 && (pl.droite?.photos.length ?? 0) > 0).length;
   ok(`CG-108 : jamais un fond sur les deux pages d'une double dont les deux pages portent des photos (${fondDerrierePetites(avecAF.jet.magazine)}) ; pas de faute dure de plus, aucune page vide`,
     fondDerrierePetites(avecAF.jet.magazine) === 0 && avecAF.controle.fautes.length <= baseC.controle.fautes.length && pagesSansRien(avecAF.jet.magazine).length === 0);
+
+
+  /* ───────── refonte du moteur, lot D (03/12, CG-109 à CG-115, réglages `textesLisibles`, `couverturesLisibles`, `uneInfoUneFois`, `formeAvantFond`) ───────── */
+  titre("— mise en page, refonte du moteur lot D (03/12, CG-109 à CG-115, réglages `textesLisibles`, `couverturesLisibles`, `uneInfoUneFois`, `formeAvantFond`) —");
+  ok("Lot D : CG-109 à CG-115 au registre, codées, chacune avec son contrôle", IDS_D.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Lot D : aucun des quatre réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_D.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  const A = REGLAGES_MAGAZINE_AZ;
+  ok("Lot D : les seuils sont nommés (4,5:1, 3:1 dès 18 pt, écart 0,12, 1 σ, pas 2,5 mm, chapitre 40 pt, couverture 36 pt sur 3 lignes, 12 essais)",
+    A.LISIBLE_CONTRASTE_TEXTE === 4.5 && A.LISIBLE_CONTRASTE_GRAND === 3 && A.LISIBLE_GRAND_PT === 18 && A.LISIBLE_CALME_ECART === 0.12 && A.LISIBLE_PIRE_SIGMA === 1
+      && A.LISIBLE_PAS_MM === 2.5 && A.TITRE_CHAPITRE_CORPS_MIN === 40 && A.COUV_TITRE_CORPS_MIN === 36 && A.COUV_TITRE_LIGNES_MAX === 3 && A.FORME_ESSAIS_MAX === 12);
+  /* la base : la v3 entière avec les lots A, B et C allumés */
+  const vD0 = { ...vC0, notesJustes: true, coupesSures: true, couvertureRetenueSeule: true, agrandirAvantFond: true } as ReglagesV2;
+  const eD = empreinte(composer(entree(photosC, vD0)));
+  for (const k of CLES_D) {
+    ok(`Lot D : \`${k}\` à false ou undefined = la v3 du lot C, à l'octet ; et l'éditeur, à l'octet`,
+      eD === empreinte(composer(entree(photosC, { ...vD0, [k]: false }))) && eD === empreinte(composer(entree(photosC, { ...vD0, [k]: undefined })))
+        && empreinte(composer(entree(photosC, REGLAGES_EDITEUR))) === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+  }
+  /* CG-113, CG-114 : une information une fois */
+  ok("CG-114 : « 14 mai », « 10 au 13 mai 2025 », « jour 5 » sont des dates ; « Le Diamant », « 14 mai au Diamant » et un texte vide n'en sont pas",
+    estUneDate("14 mai") && estUneDate("10 au 13 mai 2025") && estUneDate("jour 5") && !estUneDate("Le Diamant") && !estUneDate("14 mai au Diamant") && !estUneDate("  "));
+  ok("CG-113 : « 10 au 13 mai » et « 10 au 13 mai 2025 » disent la même chose ; « 14 mai » et « 15 mai », « Le Diamant » et « Sainte-Anne » non",
+    memeInformation("10 au 13 mai", "10 au 13 mai 2025") && memeInformation("Le Diamant", "Diamant") && !memeInformation("14 mai", "15 mai") && !memeInformation("Le Diamant", "Sainte-Anne"));
+  const mD = composer(entree(photosC, vD0)).jet.magazine, avantD = JSON.stringify(mD);
+  const pl0 = mD.planches.findIndex((pl) => !!pl.double && pl.double.textes.length >= 2);
+  if (pl0 >= 0) {
+    const d = mD.planches[pl0].double!;
+    const textes = d.textes.map((t, i) => (i === 0 ? { ...t, contenu: "10 au 13 mai" } : i === 1 ? { ...t, contenu: "10 au 13 mai 2025" } : t));
+    const mR = { ...mD, planches: mD.planches.map((pl, i) => (i === pl0 ? { ...pl, double: { ...d, textes } } : pl)) };
+    const r = sansRedite(mR), dd = r.planches[pl0].double!;
+    ok(`CG-113 : deux textes qui se répètent sur une double, l'un est vidé et la phrase le dit (${r.phrases.length} phrase(s), avant ${d.textes.map((t) => JSON.stringify(t.contenu)).join(" ")} ; ${r.phrases.map((x) => x.phrase.slice(0, 70)).join(" | ")} ; restent ${dd.textes.map((t) => JSON.stringify(t.contenu)).join(" ")})`,
+      dd.textes.filter((t) => /10 au 13 mai/.test(t.contenu)).length === 1 && r.phrases.filter((x) => x.planche === pl0).length === 1 && r.phrases.every((x) => /CG-113/.test(x.phrase)));
+  } else ok("CG-113 : aucune double à deux textes dans le lot fabriqué : test SAUTÉ", true);
+  ok("CG-113 : sans redite, rien ne change et l'entrée n'est pas modifiée", (() => { const r = sansRedite(mD); return JSON.stringify(mD) === avantD && r.planches.length === mD.planches.length; })());
+  /* CG-109 : la mesure sous un texte, sur une luminance fabriquée (moitié haute unie claire, moitié basse en damier) */
+  const W = 8, Hh = 8, s0 = new Float64Array((W + 1) * (Hh + 1)), s2 = new Float64Array((W + 1) * (Hh + 1));
+  const px = (x: number, y: number) => (y < 4 ? 0.85 : (x + y) % 2 ? 0.1 : 0.9);
+  for (let y = 1; y <= Hh; y++) for (let x = 1; x <= W; x++) { const v = px(x - 1, y - 1); s0[y * (W + 1) + x] = v + s0[(y - 1) * (W + 1) + x] + s0[y * (W + 1) + x - 1] - s0[(y - 1) * (W + 1) + x - 1]; s2[y * (W + 1) + x] = v * v + s2[(y - 1) * (W + 1) + x] + s2[y * (W + 1) + x - 1] - s2[(y - 1) * (W + 1) + x - 1]; }
+  const lum: Luminance = { w: W, h: Hh, s: s0, s2 };
+  const haut = { x: 0, y: 0, l: 1, h: 0.5 }, bas = { x: 0, y: 0.5, l: 1, h: 0.5 };
+  const mH = lumaDeBoite(lum, haut)!, mBs = lumaDeBoite(lum, bas)!;
+  ok(`CG-109 : la luminance d'une boîte (haut ${mH.luma.toFixed(2)} ± ${mH.ecart.toFixed(2)}, bas ${mBs.luma.toFixed(2)} ± ${mBs.ecart.toFixed(2)})`, Math.abs(mH.luma - 0.85) < 1e-6 && mH.ecart < 1e-6 && mBs.ecart > 0.3);
+  ok(`CG-109 : l'encre sombre se lit sur le clair (${contrasteSous("#2a344d", mH).toFixed(1)}:1), le blanc non (${contrasteSous("#ffffff", mH).toFixed(1)}:1) ; seuil 4,5 sous 18 pt, 3 au-dessus`,
+    contrasteSous("#2a344d", mH) >= 4.5 && contrasteSous("#ffffff", mH) < 3 && seuilContraste(10) === 4.5 && seuilContraste(40) === 3);
+  const pL: PhotoLisible = { nom: "p", l: 4000, h: 3000, visages: [], chaleur: null, garder: null, lum };
+  const jH = jugerSurPhoto(haut, pL, "#2a344d", 40), jB = jugerSurPhoto(bas, pL, "#2a344d", 40), jW = jugerSurPhoto(haut, pL, "#ffffff", 40), jV = jugerSurPhoto(haut, { ...pL, visages: [{ x: 0.1, y: 0.1, l: 0.3, h: 0.3 }] }, "#2a344d", 40);
+  ok(`CG-109 : sur le calme et en encre, il se lit ; sur le damier, pas calme (${jB.raison}) ; en blanc, calme mais trop pâle (${jW.raison}) ; sur un visage, refusé`,
+    jH.raison === null && !jB.calme && /pas calme/.test(jB.raison ?? "") && jW.calme && /:1/.test(jW.raison ?? "") && jV.raison !== null && !jV.calme
+      && jugerSurPhoto(bas, { ...pL, lum: null }, "#2a344d", 40).raison === null);
+  /* CG-112 : les gabarits de couverture lisibles */
+  ok("CG-112 : CV-22 à CV-28 existent, hors du catalogue proposé ; titre long, autre bande et papier suivent leur gabarit, la teinte gardée",
+    GABARITS_COUVERTURE_LISIBLES.map((g) => g.id).join() === "CV-22,CV-23,CV-24,CV-25,CV-26,CV-27,CV-28" && !GABARITS_COUVERTURE.some((g) => /^CV-2[2-8]/.test(g.id))
+      && couvertureTitreLong("CV-17") === "CV-22" && couvertureTitreLong("CV-27") === "CV-28" && couvertureTitreLong("CV-17~aabbcc") === "CV-22~aabbcc"
+      && couvertureAutreBande("CV-17") === "CV-18" && couvertureAutreBande("CV-26") === "CV-25" && couvertureTitrePapier("CV-18") === "CV-19" && couvertureTitrePapier("CV-21~112233") === "CV-27~112233");
+  /* le tout composé : pas de faute dure de plus, et la phrase de chaque règle */
+  const avecLD = composer(entree(photosC, { ...vD0, textesLisibles: true, couverturesLisibles: true, uneInfoUneFois: true, formeAvantFond: true }));
+  const redites = avecLD.jet.magazine.planches.some((pl) => { const ts = [pl.double, pl.gauche, pl.droite].flatMap((d) => d?.textes ?? []).map((t) => t.contenu.trim()).filter(Boolean); return ts.some((a, i) => ts.some((b, j) => j > i && memeInformation(a, b))); });
+  ok(`Lot D composé : aucune redite sur une double, pas de faute dure de plus (${avecLD.controle.fautes.length} contre ${baseC.controle.fautes.length})`, !redites && avecLD.controle.fautes.length <= baseC.controle.fautes.length);
 
   /* le tout sur le vrai lot de vacances du banc (hors git) : aucune page sans photo et sans texte */
   const maz = await import("./magazine-a-z");

@@ -27,7 +27,8 @@ import { PARAMETRES_PROFIL } from "./reglagesCompositeur";
 import { themeDeLOccasion } from "./fiche";
 import { activiteMontree, coupleDevine, lireDossierClient, pourquoiActivite, pourquoiCouple, pourquoiCoupleDevine, pourquoiTheme, selfieADeux } from "./dossierClient";
 import type { AmbianceFiche, EntreeCompo as Entree, PhotoCompo } from "./types";
-import { ImpasseComposition, construireTrame, phraseAjustement } from "./trame";
+import { ImpasseComposition, construireTrame, phraseAjustement, pleinDef } from "./trame";
+import { pageDuCadre as pageDuCadreLD } from "./place";
 import { motLaissee, motPlace } from "./mots";
 import { REGLAGES_COMPO, REGLAGES_GEOMETRIE, REGLAGES_MAGAZINE_AZ, REGLAGES_V2 } from "./reglagesCompositeur";
 import { bandesResiduelles, tientUneBande } from "./geometrie";
@@ -71,7 +72,8 @@ export function fondreChapitresMinuscules(P: ReadonlyMap<string, Ph>, cand: read
 import { templateParId, type Magazine } from "../magazine";
 import type { Decision, EntreeCompo, EtatPhoto, GabaritRetenu, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
 import { gabaritDuModele, type Couverture } from "../couverture";
-import { POLICE_MOT_TITRE_V3, couvertureV3, encreProfonde, habillerCouverture, lumiereDesPhotos, motTitreDuClient } from "./couvertures";
+import { POLICE_MOT_TITRE_V3, couvertureLisible, couvertureV3, encreProfonde, habillerCouverture, lumiereDesPhotos, motTitreDuClient } from "./couvertures";
+import { estUneDate, sansRedite, textesLisibles } from "./lisibilite";
 import { paireDuMagazine, releverPetitsTextes } from "./typo";
 import { budgetDeCouleur, reteinterTextes } from "./budgetCouleur";
 import { GABARIT_NOM_AU_PLI, cleDeTitre, nomDeLieuPropre, nomsAuPli, titresSurLaPhoto } from "./titres";
@@ -291,6 +293,150 @@ function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, 
     trame = t2; pose = r2; controle = c2;
   }
   return { trame, pose, controle, reprises, essais };
+}
+
+/**
+ * CG-115 (réglage `formeAvantFond`, refonte lot D) : UNE FORME AVANT UN FOND. Une page qui porte des photos et qui a reçu à la pose un fond
+ * plein que la trame ne voulait pas (M-07 : la photo y est restée petite, agrandir n'a pas suffi) cherche une autre forme, dans l'ordre :
+ * (a) une photo de la RÉSERVE du même moment (sinon du même jour) et du même chapitre la rejoint ; (b) une autre photo du moment, qui tient
+ * une pleine page, prend la place de la petite (qui va en réserve) ; (c) la planche en deux pages devient une double. Dernière page
+ * comprise, jamais la page 1. Chaque essai repose le magazine entier ; il n'est gardé que si les fautes dures ne montent pas et que la page
+ * n'a plus de fond. `FORME_ESSAIS_MAX` poses au plus ; une photo reprise ne l'est qu'une fois. Pur, déterministe.
+ */
+function formeAvantFond<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose, P: ReadonlyMap<string, Ph>) {
+  let trame: Tr = trame0, pose = pose0, controle = controle0;
+  const formes: { n: number; i: number; cote: "gauche" | "droite"; sorte: "ajout" | "remplacement" | "double" | "voisine"; photo: string | null; avant: string | null; de?: number }[] = [];
+  const restes: { n: number; cote: string; raison: string }[] = [];
+  let essais = 0;
+  const prises = new Set<string>();
+  const idsDe = (pl: Tr["planches"][number]) => [...(pl.photos ?? []), ...(pl.gauche?.photos ?? []), ...(pl.droite?.photos ?? [])].map((p) => p.id);
+  const cas = (ps: ResultatPose, tr: Tr): { i: number; cote: "gauche" | "droite" }[] => {
+    const out: { i: number; cote: "gauche" | "droite" }[] = [];
+    ps.magazine.planches.forEach((pl, i) => {
+      const pt = tr.planches[i];
+      if (i === 0 || !pt || pt.type === "page1" || ["itineraire"].includes(String(pt.idee ?? ""))) return;
+      const photosIci = ps.planches[i]?.parties.flatMap((x) => x.photos) ?? [];
+      for (const cote of (pt.type === "derniere" ? ["gauche"] : ["gauche", "droite"]) as ("gauche" | "droite")[]) {
+        const avecPhoto = photosIci.some((b) => pageDuCadreLD(b.cadre) === cote || (pageDuCadreLD(b.cadre) === null && pl.mode === "double"));
+        if (pl.fond?.[cote] && !pt.fond?.[cote] && avecPhoto) { out.push({ i, cote }); continue; }
+        /* CG-114 : une page sans photo qui ne porte qu'une date n'est pas une page de texte (l'ouverture que la trame n'a pas pu combler) */
+        if (!avecPhoto && pt.idee === "ouverture") {
+          const ecrits = [pl.double, pl.gauche, pl.droite].flatMap((d) => d?.textes ?? []).map((x) => x.contenu.trim()).filter(Boolean);
+          if (!ecrits.length || ecrits.every(estUneDate)) out.push({ i, cote });
+        }
+      }
+    });
+    return out;
+  };
+  /* une page de photo, sans photo ni texte écrit (pour qu'une forme n'en crée pas une ailleurs) */
+  const vides = (ps: ResultatPose): number => ps.magazine.planches.reduce((n, pl, i) => n + (["gauche", "droite"] as const).filter((cote) => {
+    if ((i === 0 && cote === "gauche") || (i === ps.magazine.planches.length - 1 && cote === "droite")) return false;
+    const photos = (ps.planches[i]?.parties ?? []).flatMap((x) => x.photos).some((b) => pageDuCadreLD(b.cadre) !== (cote === "gauche" ? "droite" : "gauche"));
+    const textes = [pl.double, pl.gauche, pl.droite].some((d) => d?.textes.some((t) => t.contenu.trim()));
+    return !photos && !textes;
+  }).length, 0);
+  /* les fonds derrière une petite photo d'abord (ils prennent la réserve du moment), les pages qui ne portent qu'une date ensuite */
+  const ordre = cas(pose0, trame0).sort((a, b) => Number(trame0.planches[a.i]?.idee === "ouverture") - Number(trame0.planches[b.i]?.idee === "ouverture") || a.i - b.i);
+  for (const c0 of ordre) {
+    const pl = trame.planches[c0.i];
+    if (!pl) continue;
+    const derniere = pl.type === "derniere";
+    const deLaPage = derniere ? (pl.gauche?.photos ?? pl.photos ?? []) : pl.type === "double" ? (pl.photos ?? []) : (pl[c0.cote]?.photos ?? []);
+    const ici = deLaPage.map((p) => p.id);
+    const tous = idsDe(pl);
+    const moments = new Set(tous.map((id) => P.get(id)?.moment).filter((m): m is string => !!m));
+    const jours = new Set(tous.map((id) => P.get(id)?.date?.slice(0, 10)).filter((j): j is string => !!j));
+    const chap = P.get(tous[0] ?? "")?.chap ?? null;
+    const posees = new Set(trame.planches.flatMap(idsDe));
+    const cand = [...P.values()].filter((x) => !!x.reserve && !x.ecart && !x.tropPetite && !x.msg && x.s >= REGLAGES_COMPO.PLANCHER && !posees.has(x.id) && !prises.has(x.id) && !!trame.photos[x.id]
+      && x.chap === chap && ((!!x.moment && moments.has(x.moment)) || (!!x.date && jours.has(x.date.slice(0, 10)))))
+      .sort((a, b) => Number(!!b.moment && moments.has(b.moment)) - Number(!!a.moment && moments.has(a.moment)) || b.s - a.s || (a.id < b.id ? -1 : 1));
+    const essaisIci: { sorte: "ajout" | "remplacement" | "double" | "voisine"; photo: string | null; avant: string | null; t2: Tr; de?: number }[] = [];
+    const versChoisies = (t2: Tr, entre: string | null, sort: string | null) => {
+      if (!t2.tri) return;
+      t2.tri.choisies = [...new Set([...(t2.tri.choisies ?? []).filter((id) => id !== sort), ...(entre ? [entre] : [])])].sort();
+      t2.tri.reserve = [...new Set([...(t2.tri.reserve ?? []).filter((id) => id !== entre), ...(sort ? [sort] : [])])].sort();
+    };
+    /* (a) une photo du même moment en plus */
+    for (const x of cand.slice(0, 2)) {
+      const t2 = structuredClone(trame) as Tr;
+      const q = t2.planches[c0.i];
+      const ajout = { id: x.id, role: "satellite", poids: 0.35 };
+      if (derniere) { if (q.gauche) q.gauche = { ...q.gauche, photos: [...(q.gauche.photos ?? []), ajout] }; else q.photos = [...(q.photos ?? []), ajout]; }
+      else if (q.type === "double") q.photos = [...(q.photos ?? []), ajout];
+      else q[c0.cote] = { ...(q[c0.cote] ?? {}), photos: [...(q[c0.cote]?.photos ?? []), ajout] };
+      versChoisies(t2, x.id, null);
+      essaisIci.push({ sorte: "ajout", photo: x.id, avant: null, t2 });
+    }
+    /* (b) une autre photo du moment, qui tient une pleine page, à la place de la petite */
+    const pleine = cand.find((x) => pleinDef(x));
+    if (ici.length === 1 && pleine) {
+      const t2 = structuredClone(trame) as Tr;
+      const q = t2.planches[c0.i];
+      const rempl = <X extends { id: string; role: string }>(l?: X[]): X[] | undefined => l?.map((p) => (p.id === ici[0] ? { ...p, id: pleine.id, role: derniere || q.type !== "double" ? "pleine" : p.role } : p));
+      q.photos = rempl(q.photos); if (q.gauche) q.gauche = { ...q.gauche, photos: rempl(q.gauche.photos) }; if (q.droite) q.droite = { ...q.droite, photos: rempl(q.droite.photos) };
+      versChoisies(t2, pleine.id, ici[0]);
+      essaisIci.push({ sorte: "remplacement", photo: pleine.id, avant: ici[0], t2 });
+    }
+    /* (c) la planche en deux pages devient une double */
+    if (pl.type === "pages" && (pl.gauche?.photos?.length ?? 0) > 0 && (pl.droite?.photos?.length ?? 0) > 0) {
+      const t2 = structuredClone(trame) as Tr;
+      const q = t2.planches[c0.i];
+      q.type = "double"; q.gabarit = null;
+      q.photos = [...(q.gauche?.photos ?? []), ...(q.droite?.photos ?? [])];
+      q.textes = [...(q.gauche?.textes ?? []), ...(q.droite?.textes ?? [])];
+      q.gauche = null; q.droite = null;
+      essaisIci.push({ sorte: "double", photo: null, avant: null, t2 });
+    }
+    /* CG-114 : l'ouverture unique (SG-06) dont la page de titre ne porte qu'une date : une photo du même moment vient sur cette page */
+    if (pl.idee === "ouverture" && pl.type === "double" && (pl.photos?.length ?? 0) === 1) {
+      essaisIci.length = 0;
+      for (const x of cand.slice(0, 2)) {
+        const t2 = structuredClone(trame) as Tr;
+        const q = t2.planches[c0.i];
+        const o = { ...q.photos![0], role: "pleine" };
+        const nouvelle = { id: x.id, role: pleinDef(x) ? "pleine" : "heros", poids: 1.0 };
+        const avecO = c0.cote === "droite" ? "gauche" : "droite";
+        q.type = "pages"; q.gabarit = null;
+        q[avecO] = { photos: [o], textes: [] };
+        q[c0.cote] = { photos: [nouvelle], textes: q.textes ?? [] };
+        q.photos = undefined; q.textes = undefined;
+        versChoisies(t2, x.id, null);
+        essaisIci.push({ sorte: "ajout", photo: x.id, avant: null, t2 });
+      }
+    }
+    /* (d) une photo du même jour d'une planche voisine du chapitre qui en garde au moins deux la rejoint */
+    const voisines = trame.planches.map((v, j) => ({ v, j })).filter(({ v, j }) => j !== c0.i && j > 0 && v.type !== "page1" && v.type !== "derniere" && !["ouverture", "itineraire"].includes(String(v.idee ?? ""))
+      && (derniere ? j === c0.i - 1 : v.chapitre === pl.chapitre) && idsDe(v).length >= 3).sort((a, b) => Math.abs(a.j - c0.i) - Math.abs(b.j - c0.i));
+    for (const { v, j } of voisines) for (const x of idsDe(v).map((id) => P.get(id)).filter((y): y is Ph => !!y && !!y.date && jours.has(y.date.slice(0, 10)) && !prises.has(y.id))
+      .sort((a, b) => Number(!!b.moment && moments.has(b.moment)) - Number(!!a.moment && moments.has(a.moment)) || a.s - b.s || (a.id < b.id ? -1 : 1)).slice(0, 3)) {
+      const t2 = structuredClone(trame) as Tr;
+      const q = t2.planches[c0.i], w = t2.planches[j];
+      const sans = <X extends { id: string }>(l?: X[] | null): X[] | undefined => l?.filter((p) => p.id !== x.id);
+      w.photos = sans(w.photos); if (w.gauche) w.gauche = { ...w.gauche, photos: sans(w.gauche.photos) }; if (w.droite) w.droite = { ...w.droite, photos: sans(w.droite.photos) };
+      const ajout = { id: x.id, role: "satellite", poids: 0.35 };
+      if (derniere) { if (q.gauche) q.gauche = { ...q.gauche, photos: [...(q.gauche.photos ?? []), ajout] }; else q.photos = [...(q.photos ?? []), ajout]; }
+      else if (q.type === "double") q.photos = [...(q.photos ?? []), ajout];
+      else q[c0.cote] = { ...(q[c0.cote] ?? {}), photos: [...(q[c0.cote]?.photos ?? []), ajout] };
+      essaisIci.push({ sorte: "voisine", photo: x.id, avant: null, t2, de: v.n });
+    }
+    let garde = false;
+    for (const e2 of essaisIci) {
+      if (essais >= REGLAGES_MAGAZINE_AZ.FORME_ESSAIS_MAX) break;
+      essais++;
+      const r2 = poser(e2.t2);
+      const c2 = controler(e2.t2, r2, r2.magazine);
+      const avant = new Set(cas(pose, trame).map((x) => `${x.i}|${x.cote}`));
+      const apres = cas(r2, e2.t2);
+      if (c2.fautes.length > controle.fautes.length || apres.some((x) => x.i === c0.i) || apres.some((x) => !avant.has(`${x.i}|${x.cote}`)) || vides(r2) > vides(pose)) continue;
+      formes.push({ n: pl.n, i: c0.i, cote: c0.cote, sorte: e2.sorte, photo: e2.photo, avant: e2.avant, ...(e2.de !== undefined ? { de: e2.de } : {}) });
+      if (e2.photo) prises.add(e2.photo);
+      trame = e2.t2; pose = r2; controle = c2; garde = true;
+      break;
+    }
+    if (!garde) restes.push({ n: pl.n, cote: c0.cote, raison: essaisIci.length ? `${essaisIci.length} forme(s) essayée(s) (${essaisIci.map((x) => x.sorte).join(", ")}), aucune sans fond ni sans faute de plus` : "aucune photo du même moment en réserve, la planche n'a qu'une page de photos" });
+  }
+  return { trame, pose, controle, formes, restes, essais };
 }
 
 /**
@@ -585,6 +731,25 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     if (r.reprises.length) { t.trame = r.trame; pose = r.pose; }
     else if (r.essais) journal.push({ quoi: "reprise", ou: "magazine", detail: `aucune photo de la réserve ne ferme une bande vide sans faute de plus (${r.essais} essai${r.essais > 1 ? "s" : ""}) (CG-35)`, regles: ["CG-35"] });
   }
+  /* CG-115 (réglage `formeAvantFond`) : une page à fond plein derrière une petite photo cherche d'abord une autre forme */
+  if (e.v2?.formeAvantFond) {
+    const r = formeAvantFond(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P);
+    for (const m of r.formes) {
+      const x = m.photo ? P.get(m.photo) : null;
+      const pv = r.trame.planches[m.i];
+      if (m.photo) { t.place.set(m.photo, `double ${m.n} (${pv?.idee ?? ""})`); t.lieu.set(m.photo, { n: Number(m.n), type: String(pv?.type ?? "double"), idee: String(pv?.idee ?? ""), role: m.sorte === "remplacement" ? "pleine" : "satellite" }); }
+      if (m.avant) { const y = P.get(m.avant); if (y) y.reserve = [`remplacée par ${x?.nom ?? m.photo} : elle restait petite devant un fond plein`, "CG-115"]; t.place.delete(m.avant); t.lieu.delete(m.avant); }
+      const dit = m.sorte === "voisine" ? `${x?.nom ?? m.photo} (même jour) quitte la double ${m.de} pour la page ${m.cote} : une autre forme plutôt qu'un fond plein derrière une petite photo ou une page qui ne porte qu'une date (CG-115)`
+        : m.sorte === "ajout" ? `${x?.nom ?? m.photo} (même moment, de la réserve) rejoint la page ${m.cote} : une autre forme plutôt qu'un fond plein derrière une petite photo ou une page qui ne porte qu'une date (CG-115)`
+        : m.sorte === "remplacement" ? `${x?.nom ?? m.photo} (même moment, pleine page) prend la place de ${P.get(m.avant ?? "")?.nom ?? m.avant} sur la page ${m.cote} : plutôt qu'un fond plein derrière une petite photo (CG-115)`
+          : `les deux pages deviennent une double : plutôt qu'un fond plein derrière une petite photo (CG-115)`;
+      const dd = t.doubles.find((d) => d.planche === m.n);
+      if (dd) { dd.phrase = `${dd.phrase} ; ${dit}`; dd.regles = [...new Set([...dd.regles, "CG-115"])]; }
+      journal.push({ quoi: `planche ${m.n}`, ou: pv?.idee ? String(pv.idee) : "double", detail: dit, regles: ["CG-115"] });
+    }
+    for (const x of r.restes) journal.push({ quoi: `planche ${x.n}`, ou: "fond", detail: `page ${x.cote} : le fond reste derrière une petite photo : ${x.raison} (CG-115, dernier recours)`, regles: ["CG-115"] });
+    if (r.formes.length) { t.trame = r.trame; pose = r.pose; }
+  }
   /* M-13 : les marques de l'atelier restent dans le tri du magazine proposé : ses coups de cœur restent des coups de cœur, ses gardées
      restent gardées (même hors des pages), aucune ne passe en réserve */
   if (e.marques && pose.magazine.tri) {
@@ -713,10 +878,13 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
       const h0 = habillerCouverture(c, photos, e.luminances, papier, v2.couverturesV3 ? encreProfonde : undefined);
       /* CG-60, CG-61 (réglage `couverturesV3`) : la forme v3, police display centrée et année au rapport mesuré */
       const v3 = v2.couverturesV3 ? couvertureV3(h0.couverture, style) : null;
-      const h = v3 ? { couverture: v3.couverture, phrases: [...h0.phrases, ...v3.phrases] } : h0;
+      const h1 = v3 ? { couverture: v3.couverture, phrases: [...h0.phrases, ...v3.phrases] } : h0;
+      /* CG-112 (réglage `couverturesLisibles`, avec `couverturesV3`) : un mot-titre lisible : corps minimal, zone calme, contraste mesuré */
+      const lis = v3 && v2.couverturesLisibles ? couvertureLisible(h1.couverture, new Map(e.photos.map((p) => [p.id, { l: p.l, h: p.h, palette: p.palette, nom: p.nom, chaleur: p.chaleur ?? null }])), e.luminances, style, papier) : null;
+      const h = lis ? { couverture: lis.couverture, phrases: [...h1.phrases, ...lis.phrases] } : h1;
       remplacer(c, h.couverture);
       phrasesCouverture.set(h.couverture, h.phrases);
-      for (const ph of h.phrases) journal.push({ quoi: "couverture", ou: h.couverture.templateId, detail: ph, regles: [/^CG-[456]\d/.exec(ph)?.[0] ?? "CG-46", "CG-48"] });
+      for (const ph of h.phrases) journal.push({ quoi: "couverture", ou: h.couverture.templateId, detail: ph, regles: [/^CG-(?:[456]\d|112)/.exec(ph)?.[0] ?? "CG-46", "CG-48"] });
     }
   }
   /* CG-52 (réglage `titresVrais`, OUV-N01) : une double pleine au lieu de deux mots et au ciel calme porte le nom coupé par le pli */
@@ -789,6 +957,24 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
       avant.p.forEach((c, k) => { const n = r.magazine.couverturesProposees?.[k]; if (n) remplacer(c, n); });
     }
     for (const x of r.releves) journal.push({ quoi: "texte", ou: "corps", detail: x, regles: ["CG-59"] });
+  }
+  /* CG-113 (réglage `uneInfoUneFois`) : jamais deux textes qui disent la même information sur une double */
+  if (v2.uneInfoUneFois) {
+    const r = sansRedite(pose.magazine);
+    pose.magazine.planches = r.planches;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "texte", detail: x.phrase, regles: ["CG-113"] });
+  }
+  /* CG-109 à CG-111 (réglage `textesLisibles`) : la DERNIÈRE passe, fonds et couleurs définitifs : un texte se lit (zone calme, contraste
+     mesuré), ne déborde jamais, et un titre de chapitre est un titre */
+  if (v2.textesLisibles) {
+    const P = new Map(e.photos.map((p) => [p.id, p]));
+    const chapitres = new Set(trame.planches.map((pt, i) => (pt.idee === "ouverture" ? i : -1)).filter((i) => i >= 0));
+    const r = textesLisibles(pose.magazine, (id) => {
+      const p = P.get(id);
+      return p ? { nom: p.nom, l: p.l, h: p.h, visages: p.visages, chaleur: p.chaleur ?? null, garder: p.ia?.garder ? boitesQuiProtegent(p.ia.garder).map((g) => ({ boite: g.boite, rang: g.rang })) : null, lum: e.luminances?.get(id) ?? null } : null;
+    }, chapitres);
+    pose.magazine.planches = r.planches;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "texte", detail: x.phrase, regles: [/CG-11[01]/.exec(x.phrase)?.[0] ?? "CG-109"] });
   }
   return { phrasesCouverture, ...(titresChanges ? { titresChanges } : {}) };
 }

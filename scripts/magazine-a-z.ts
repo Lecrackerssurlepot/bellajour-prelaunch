@@ -70,7 +70,9 @@ export const REGLAGES_A_Z: ReglagesV2 = {
 /** (03/12 nuit, refonte lot B) + `pasDePageVide`, `couverturesDabord`, `recit`, `titresJustes` (CG-78 à CG-93). */
 export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true, doubleEntiere: true, heros: true, couleurUnique: true, pasDePageVide: true, couverturesDabord: true, recit: true, titresJustes: true,
   /* (03/12 nuit, refonte lot C) CG-94 à CG-108 */
-  notesJustes: true, coupesSures: true, couvertureRetenueSeule: true, agrandirAvantFond: true };
+  notesJustes: true, coupesSures: true, couvertureRetenueSeule: true, agrandirAvantFond: true,
+  /* (03/12 nuit, refonte lot D) CG-109 à CG-115 */
+  textesLisibles: true, couverturesLisibles: true, uneInfoUneFois: true, formeAvantFond: true };
 /** `--editeur` (03/12, document « le processus de Madère ») : les réglages de l'éditeur EN LIGNE (`REGLAGES_EDITEUR` : recadrage v2.1 et
  *  `place`, tout le reste éteint), pour montrer ce qu'il compose aujourd'hui sur les mêmes photos. Sans l'option, rien ne change. */
 const EDITEUR = process.argv.includes("--editeur");
