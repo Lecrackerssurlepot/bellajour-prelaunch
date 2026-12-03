@@ -67,6 +67,9 @@ export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => voi
       && templateParId("ST-22")!.decor!.filter((a) => a.teinte === "aplatClair").length === 35
       && (() => { const t = templateParId("ST-24")!, ph = t.cadres[0]; return (t.decor ?? []).every((a) => a.x >= PAGE_L && (a.x + a.l <= ph.x || a.x >= ph.x + ph.l || a.y + a.h <= ph.y || a.y >= ph.y + ph.h)); })());
 
+  ok("audit 03/12 : un aplat qui touche la coupe de gauche ou de droite va jusqu'au fond perdu (Store, Demi-cercles, Losanges ; plus de liseré blanc)",
+    TEMPLATES_STYLES.every((t) => (t.decor ?? []).every((a) => !(Math.abs(a.x) < 0.01 || Math.abs(a.x + a.l - 2 * PAGE_L) < 0.01) || a.chemin !== undefined))
+      && ["ST-30", "ST-32"].every((id) => (templateParId(id)!.decor ?? []).some((a) => a.x === -FOND_PERDU && a.chemin !== undefined)));
   /* 03/12 : les motifs à FORMES (pin 37, 43, 45, 49, 50), essai Affinity FIDÈLE du 03/12 (D28, DECISIONS.md) */
   const FORMES = ["ST-29", "ST-30", "ST-31", "ST-32", "ST-33"];
   ok("styles, les FORMES (03/12) : pois, demi-cercles, vagues, losanges, diagonales ; chaque aplat du motif a un chemin bien formé, aucun ne passe le pli ; aucune double d'avant ST-29 n'a de chemin",

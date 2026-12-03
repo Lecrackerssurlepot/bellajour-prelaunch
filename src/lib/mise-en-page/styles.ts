@@ -135,7 +135,8 @@ const PATCHWORK: Aplat[] = [
 /* ST-27 · le liteau (pin 48) : deux groupes de trois filets (2, 1 et 2 mm) le long des bords de la page gauche, comme un torchon */
 const LITEAU: Aplat[] = [14, 186].flatMap((x) => [aplat(rect(x, HAUT, 2, TOUTE_H), "aplatSourd"), aplat(rect(x + 4.5, HAUT, 1, TOUTE_H), "aplatSourd"), aplat(rect(x + 8, HAUT, 2, TOUTE_H), "aplatSourd")]);
 /* ST-28 · le store (pin 39, 46) : de larges rayures de 20 mm tous les 40 mm en haut de toute la double, comme un store de café */
-const STORE: Aplat[] = suite(11).map((i) => aplat(rect(i === 0 ? -FP : i * 40, HAUT, i === 0 ? 20 + FP : 20, 64 + FP), "aplatSourd"));
+/* 03/12 (audit) : la dernière bande finissait pile à la coupe droite (x = 420) : elle va au fond perdu, comme la première */
+const STORE: Aplat[] = suite(11).map((i) => aplat(rect(i === 0 ? -FP : i * 40, HAUT, i === 0 || i === 10 ? 20 + FP : 20, 64 + FP), "aplatSourd"));
 
 /* ─── Les motifs à FORMES (03/12, pin 37, 43, 45, 49, 50 du tableau « Couleurs ») : des aplats à chemin (formes.ts), même boîte, même rôle ─── */
 const forme = (r: Rect, teinte: Teinte, chemin: Chemin): Aplat => ({ ...r, teinte, chemin });
@@ -144,10 +145,14 @@ const POIS: Aplat[] = suite(4).flatMap((l) => suite(l % 2 === 0 ? 7 : 6).map((c)
 /* ST-30 · les demi-cercles (pin 37) : trois rangs de dômes de 42 × 27 mm au bas de la page gauche, un rang sur deux décalé d'un demi ;
  * le rang décalé finit par un QUART de dôme à chaque bord (jamais un dôme à cheval sur le pli) */
 const QUART_DOME: Chemin = [{ a: [0, 0], d: [KAPPA, 0] }, { a: [1, 1], g: [1, 1 - KAPPA] }, { a: [0, 1] }];
+/* le même quart, sa boîte élargie de `FP` à gauche : la bande de fond perdu, puis la courbe intacte */
+const F_DOME = FP / (21 + FP);
+const QUART_DOME_FP: Chemin = [{ a: [0, 0] }, { a: [F_DOME, 0], d: [F_DOME + KAPPA * (1 - F_DOME), 0] }, { a: [1, 1], g: [1, 1 - KAPPA] }, { a: [0, 1] }];
 const DOMES: Aplat[] = suite(3).flatMap((l) => {
   const y = 219 + l * 27;
   if (l % 2 === 0) return suite(5).map((c) => forme(rect(c * 42, y, 42, 27), "aplatSourd", demiDisque("haut")));
-  return [forme(rect(0, y, 21, 27), "aplatSourd", QUART_DOME), ...suite(4).map((c) => forme(rect(21 + c * 42, y, 42, 27), "aplatSourd", demiDisque("haut"))),
+  /* 03/12 (audit) : le quart de dôme de gauche a un côté droit sur la coupe : sa boîte part du fond perdu (sinon liseré blanc) */
+  return [forme(rect(-FP, y, 21 + FP, 27), "aplatSourd", QUART_DOME_FP), ...suite(4).map((c) => forme(rect(21 + c * 42, y, 42, 27), "aplatSourd", demiDisque("haut"))),
     forme(rect(189, y, 21, 27), "aplatSourd", miroirChemin(QUART_DOME))];
 });
 /* ST-31 · les vagues (pin 43) : six bandes de 8 mm qui ondulent de haut en bas (12 mm d'amplitude, quatre ondulations) sur la page gauche */
@@ -155,10 +160,13 @@ const VAGUES: Aplat[] = suite(6).map((i) => forme(rect(4 + i * 35, HAUT, 20, TOU
 /* ST-32 · les losanges (pin 45) : trois rangs de losanges de 30 × 42 mm au bas de la page gauche, un rang sur deux décalé, en arlequin ;
  * le rang décalé finit par un DEMI-losange (un triangle) à chaque bord */
 const DEMI_LOSANGE: Chemin = polygone([[0, 0], [1, 0.5], [0, 1]]);
+const F_LOS = FP / (15 + FP);
+const DEMI_LOSANGE_FP: Chemin = polygone([[0, 0], [F_LOS, 0], [1, 0.5], [F_LOS, 1], [0, 1]]);
 const LOSANGES: Aplat[] = suite(3).flatMap((l) => {
   const y = 171 + l * 42;
   if (l % 2 === 0) return suite(7).map((c) => forme(rect(c * 30, y, 30, 42), "aplatSourd", losange()));
-  return [forme(rect(0, y, 15, 42), "aplatSourd", DEMI_LOSANGE), ...suite(6).map((c) => forme(rect(15 + c * 30, y, 30, 42), "aplatSourd", losange())),
+  /* 03/12 (audit) : le demi-losange de gauche a un côté droit sur la coupe : sa boîte part du fond perdu (sinon liseré blanc) */
+  return [forme(rect(-FP, y, 15 + FP, 42), "aplatSourd", DEMI_LOSANGE_FP), ...suite(6).map((c) => forme(rect(15 + c * 30, y, 30, 42), "aplatSourd", losange())),
     forme(rect(195, y, 15, 42), "aplatSourd", miroirChemin(DEMI_LOSANGE))];
 });
 /* ST-33 · les diagonales (pin 49) : des bandes de 12 mm tous les 30 mm à 45°, coupées aux bords (fond perdu compris) de la page gauche */
