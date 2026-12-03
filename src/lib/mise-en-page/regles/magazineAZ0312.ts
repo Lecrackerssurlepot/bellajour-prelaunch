@@ -13,6 +13,7 @@ const SOURCE_TITRES = "constat du 03/12 (noms bruts de points d'intérêt, panne
 const SOURCE_COULEUR = "fiche du coloriste du 02/12 (CB-N01 à CB-N04, CB-N06, CB-N10) ; goût dit de Mathias : plein de blanc, le bleu avec le beige";
 const SOURCE_TYPO = "fiche du typographe du 02/12 (TY-N01) ; constat du 03/12 : une seule paire pour tous les profils";
 const J = "2026-12-03";
+const SOURCE_REFONTE = "audits de l'architecte et du coloriste du 03/12 (refonte du moteur, lot A : L1, L2, L3, L6) ; décisions de Mathias du 03/12 : le clair aux ouvertures, le profond aux seules pages vides, une double profonde sur dix";
 const SOURCE_V3 = "jugement de Mathias sur la v2 du 03/12 (« simples, souvent la même chose, souvent que 2 photos, pas de prise de risque, pas de photos bien mises en avant ») ; ses couvertures et ses doubles de Madère (Porto Moniz, Monte Palace) ; fiche du DA du 02/12 (DA-N01 à DA-N04)";
 
 export const MAGAZINE_AZ_03_12: readonly Regle[] = [
@@ -283,5 +284,69 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     profils: "tous", donnees: ["personnes lues"],
     statut: "codee", source: SOURCE_V3, depuis: J,
     controle: "compositeur/gestes.ts#CG-70",
+  },
+  /* ───────── refonte du moteur, lot A (03/12 nuit) : audits de l'architecte (L1, L2, L3, L6) et du coloriste ───────── */
+  {
+    id: "CG-71", domaine: "pose", famille: "preference", poids: 1,
+    enonce: "Une photo seule face à une page unie est aussi posée en double entière ; la meilleure des deux reste.",
+    quand: "le réglage `doubleEntiere` est présent et la trame pose une planche en deux pages",
+    alors: "les mêmes photos et textes, réunis, sont posés en double entière sans rien compter (un essai) ; la double entière gagne si elle a moins de fautes dures, puis, à égalité, moins de pages unies (une page imprimée sous `OCCUPATION_MIN` sans texte, que M-07 habillerait), puis une meilleure note ; seuls les compteurs de la forme retenue s'écrivent ; la phrase dit le bilan",
+    profils: "tous", donnees: ["structure", "DPI", "VIS"],
+    statut: "codee", source: SOURCE_REFONTE, depuis: J,
+    controle: "compositeur/pose.ts#pagesUnies",
+  },
+  {
+    id: "CG-72", domaine: "pose", famille: "preference", poids: 1,
+    enonce: "Une forme qui tient les rôles de la trame passe avant celles qui ne les tiennent pas ; « dernier recours » n'est dit que s'il a joué.",
+    quand: "le réglage `heros` est présent",
+    alors: "quand au moins une forme ouverte tient les rôles (le héros dans le plus grand cadre, la pleine en pleine page, la double au pli), les autres ne concourent que si toutes celles-là laissent une faute dure ; la phrase « dernier recours (CG-13) » n'est écrite que si la forme posée vient des formes rouvertes par CG-13",
+    profils: "tous", donnees: ["rôles de la trame", "note"],
+    statut: "codee", source: SOURCE_REFONTE, depuis: J,
+    controle: "compositeur/pose.ts#rouvertes13",
+  },
+  {
+    id: "CG-73", domaine: "couleur", famille: "preference", poids: 1,
+    enonce: "Le goût du client fixe les niveaux d'accord permis ; la note choisit parmi eux.",
+    quand: "le réglage `couleurUnique` est présent et l'accord est choisi automatiquement",
+    alors: "sobre : sobre ; rien dit ou équilibré : sobre et éditorial ; stylisé : éditorial et affirmé ; l'accord retenu est le mieux noté de ces niveaux (les photos gardées votent, pas la réserve) ; la phrase nomme le retenu, sa note et les autres",
+    profils: "tous", donnees: ["goût", "palettes"],
+    statut: "codee", source: SOURCE_REFONTE, depuis: J,
+    controle: "compositeur/index.ts#NIVEAUX_PAR_AMBIANCE",
+  },
+  {
+    id: "CG-74", domaine: "couleur", famille: "interdit",
+    enonce: "Un seul plan de couleur : chaque fond posé est un rôle de l'accord retenu, jamais une teinte de photo ni un autre accord.",
+    quand: "le réglage `couleurUnique` est présent et un accord est retenu",
+    alors: "la page d'en face d'une photo seule n'est plus teintée par la trame ; M-07 et le budget posent le profond de l'accord (`aplatSourd`) sur une page vide tant que le magazine en a moins d'une double sur `PROFOND_UNE_SUR`, sinon son clair (`aplatClair`) ; une ouverture, le sommet, une respiration prennent le clair ; sous le budget, CG-26 décrit sans poser",
+    profils: "tous", donnees: ["accord retenu"],
+    statut: "codee", source: SOURCE_REFONTE, depuis: J,
+    controle: "compositeur/budgetCouleur.ts#roleDeFond",
+  },
+  {
+    id: "CG-75", domaine: "couleur", famille: "interdit",
+    enonce: "Jamais un fond à côté d'un ciel ou d'une mer de presque la même couleur.",
+    quand: "le réglage `couleurUnique` est présent",
+    alors: "une couleur lourde d'une photo de la double (ses `FOND_CIEL_RANGS` premières, teinte entre `FOND_CIEL_H_MIN` et `FOND_CIEL_H_MAX`, saturation au moins `FOND_CIEL_C_MIN`) à 45° au plus du fond et à moins de 25 de clarté (les seuils du faux ami) refuse ce fond : page blanche, code B-CLAIR ; une page vide garde le profond (M-07 prime)",
+    profils: "tous", donnees: ["palettes"],
+    statut: "codee", source: SOURCE_REFONTE, depuis: J,
+    controle: "compositeur/budgetCouleur.ts#fondContreCiel",
+  },
+  {
+    id: "CG-76", domaine: "couleur", famille: "preference", poids: 0.5,
+    enonce: "La trace d'un fond dit vrai : l'accord, le rôle et la raison ; jamais « profond » pour une teinte pâle.",
+    quand: "le réglage `couleurUnique` est présent",
+    alors: "chaque fond écrit l'accord (id et nom), le rôle (clair ou profond) et le lieu (page vide, ouverture, sommet, respiration) ; un fond qui n'est pas une couleur de l'accord est dit « teinte de photo »",
+    profils: "tous", donnees: ["accord retenu"],
+    statut: "codee", source: SOURCE_REFONTE, depuis: J,
+    controle: "compositeur/pose.ts#sorteM07",
+  },
+  {
+    id: "CG-77", domaine: "texte", famille: "interdit",
+    enonce: "Chaque texte reprend une couleur lisible sur son fond définitif, après la dernière décision de fond.",
+    quand: "le réglage `couleurUnique` est présent",
+    alors: "après le budget de couleur, chaque texte écrit hors photo qui ne tient pas 4,5:1 (3:1 pour un titre) sur son fond passe à l'encre sur un fond clair, au clair de l'accord (sinon au papier) sur un fond profond ; une phrase par texte changé",
+    profils: "tous", donnees: ["fond", "contraste"],
+    statut: "codee", source: SOURCE_REFONTE, depuis: J,
+    controle: "compositeur/budgetCouleur.ts#reteinterTextes",
   },
 ];

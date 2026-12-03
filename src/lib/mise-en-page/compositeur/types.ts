@@ -293,6 +293,18 @@ export type ReglagesV2 = {
    *  sur une ouverture couchée (OUV-N01), les deux pleines et l'incrustation (OUV-N02), le texte derrière le sujet (à détourer dans
    *  l'éditeur), un gabarit de niveau 3 de la bibliothèque au sommet. ABSENT = la v2, à l'octet. Allumé NULLE PART. */
   gestesForts?: boolean;
+  /** 03/12 nuit (CG-71, refonte lot A, L1) : une planche « pages » (une photo seule et la page d'en face) est AUSSI posée en double entière,
+   *  les mêmes photos réunies ; la meilleure reste : moins de fautes dures, puis moins de pages unies (M-07), puis la note. ABSENT = la
+   *  pose d'avant, à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts --v3` le joue). */
+  doubleEntiere?: boolean;
+  /** 03/12 nuit (CG-72, L3) : « dernier recours » n'est écrit que si la forme posée vient des formes rouvertes par CG-13 ; une forme qui
+   *  tient les rôles de la trame (le héros dans le plus grand cadre) passe avant celles qui ne les tiennent pas. ABSENT = à l'octet. */
+  heros?: boolean;
+  /** 03/12 nuit (CG-73 à CG-77, L6 et L2, audit du coloriste) : UN SEUL PLAN DE COULEUR, l'accord retenu. Le goût de la fiche fixe les
+   *  niveaux d'accord permis et la note choisit parmi eux ; les fonds de la trame, de M-07, de CG-26 et du budget sont des RÔLES de cet
+   *  accord (jamais une teinte de photo ni un autre accord) ; jamais un fond clair contre un ciel ou une mer de même teinte ; chaque texte
+   *  reprend une couleur lisible sur son fond définitif. Ne joue qu'avec un accord retenu (`accords.nuancier`). ABSENT = à l'octet. */
+  couleurUnique?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -412,7 +424,7 @@ export type ResultatCompo = {
 export type ResultatAccords = {
   candidats?: { id: string; nom: string; niveau: string; famille: string; note: number; raison: string; inversionTient: boolean; roles: Record<string, string> }[];
   retenu?: string | null;
-  fonds?: { planche: number; cote: "gauche" | "droite" | null; sorte: "aucun" | "clair" | "profond" | "inversé"; raison: string }[];
+  fonds?: { planche: number; cote: "gauche" | "droite" | null; sorte: "aucun" | "clair" | "profond" | "inversé" | "teinte de photo"; raison: string }[];
   retours?: { photo: string; de: number; vers: number | "réserve"; faute: string; fautesAvant: number; fautesApres: number }[];
 };
 

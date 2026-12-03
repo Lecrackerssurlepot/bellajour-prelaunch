@@ -952,6 +952,8 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
      paysage, moment important), plafonnées. Elles ne sont PAS protégées de la taille (au banc du voyage en famille, les protéger
      déplaçait les doubles voisines : 10 → 15 fautes) : une photo sortie pour la place ne force rien */
   const accordsR = V2?.reglages.niveauGraphique ? V2.reglages.accords : undefined;
+  /* CG-74 (réglage `couleurUnique`) : un seul plan de couleur, seulement quand le magazine retient un accord (`accords.nuancier`) */
+  const couleurUniqueV2 = !!V2?.reglages.couleurUnique && !!accordsR?.nuancier;
   const pleinEcran = new Map<string, CausePleinEcran>();
   if (V2 && accordsR?.pleinEcran) {
     const pe = choisirPleinEcran(milieu.filter((x) => !ouverturesProtegees.has(x.id)).map((x) => ({ id: x.id, tags: tagsDe(x.v2?.ia, x.nbPers), note: x.s, coeur: !!x.v2?.coeur, chapitre: x.chap, pleinDef: pleinDef(x) })), V2.groupe, milieu.length);
@@ -1469,7 +1471,9 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         }
         if (spec.serie) pl.serie = true;
         /* N-36, M-07 : la page d'en face d'une photo seule n'est jamais un vide complet : elle prend la couleur de la photo */
-        if (spec.idee === "seule") pl.fond = { gauche: teinteDe(g[0]) ?? "aplatClair" };
+        /* CG-74 (réglage `couleurUnique`) : plus de teinte tirée de la photo : la page d'en face reste au papier ici, M-07 (pose) et le budget
+           lui donnent, s'il le faut, un RÔLE de l'accord retenu */
+        if (spec.idee === "seule" && !couleurUniqueV2) pl.fond = { gauche: teinteDe(g[0]) ?? "aplatClair" };
         const cote = (pl.gauche.photos?.length ?? 0) >= (pl.droite.photos?.length ?? 0) ? "gauche" : "droite";
         pl[cote] = { ...pl[cote], textes };
       }
@@ -1529,7 +1533,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   for (const x of tous_) {
     photosT[x.id] = {
       fichier: x.nom, l: x.l, h: x.h, visages: x.visages.length ? x.visages : null, zone: (x.v2?.zone21?.coeur ?? x.zone) as Boite4 | null, corps: x.corps.length ? x.corps : null,
-      personnes: x.nbPers, teinte: teinteDe(x), ...(V2?.reglages.niveauGraphique && V2.reglages.gout?.includes("CG-20") ? { teinteProfonde: teinteProfondeDe(x) } : {}), ...(x.date ? { date: x.date } : {}),
+      personnes: x.nbPers, teinte: teinteDe(x), ...(couleurUniqueV2 ? { palette: [...x.palette] } : {}), ...(V2?.reglages.niveauGraphique && V2.reglages.gout?.includes("CG-20") ? { teinteProfonde: teinteProfondeDe(x) } : {}), ...(x.date ? { date: x.date } : {}),
       ...(x.v2?.proteges ? { proteges: { gauche: x.v2.proteges.gauche, droite: x.v2.proteges.droite, haut: x.v2.proteges.haut, bas: x.v2.proteges.bas } } : {}),
       /* 01/12 (CG-07) : la carte de chaleur, pour qu'une photo posée par-dessus ne cache jamais un sujet */
       ...(x.v2?.chaleur ? { chaleur: x.v2.chaleur } : {}),
@@ -1566,6 +1570,10 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     ...(geometrieV2 ? { geometrie: true as const } : {}),
     /* CG-64 (03/12 soir, v3) : la variété des découpes se tient aussi à la POSE (famille de types de pages dans une fenêtre) */
     ...(V2?.reglages.rythme ? { rythme: true as const } : {}),
+    /* refonte lot A (03/12 nuit) : CG-71, CG-72, CG-74, chacun sous son réglage */
+    ...(V2?.reglages.doubleEntiere ? { doubleEntiere: true as const } : {}),
+    ...(V2?.reglages.heros ? { heros: true as const } : {}),
+    ...(couleurUniqueV2 ? { couleurUnique: { budget: !!V2!.reglages.budgetCouleur } } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),
   };
   const chapitres: ChapitreCompo[] = chaps.map((c) => ({ numero: c, titre: titreDe.get(c)!, statut: statutDe.get(c)!, repli: ctx.chapNom.get(c) ?? `Chapitre ${c}` }));

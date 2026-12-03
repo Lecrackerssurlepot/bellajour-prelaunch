@@ -299,6 +299,12 @@ export const REGLES_MAGAZINE_AZ = {
   OUV_PLI_DPI_MIN: r(150, "CG-68", "réglage de départ : la photo qui traverse la double doit la tenir à 150 dpi au moins (le seuil de la « belle » en double, `dpiDouble150`) ; à faire valider par Mathias", "2026-12-03"),
   INCRUSTATION_SUITE_MIN: r(2, "CG-69", "réglage de départ : une ouverture ne prend deux photos de plus à son chapitre que s'il lui en reste au moins autant pour ses doubles ; à faire valider par Mathias", "2026-12-03"),
   INCRUSTATION_CHALEUR_MAX: r(1.5, "CG-69", "réglage de départ (OUV-N02) : la petite photo encadrée de blanc ne chevauche que le haut d'une pleine page dont la bande du haut est calme (moyenne de la carte de chaleur au plus) ; à faire valider par Mathias", "2026-12-03"),
+  /* refonte lot A (03/12 nuit) : un seul plan de couleur (réglage `couleurUnique`) */
+  PROFOND_UNE_SUR: r(10, "CG-74", "réglage de départ du coloriste (CB-N08), confirmé par Mathias le 03/12 : un fond PROFOND de l'accord sur une double sur dix au plus ; la page vide (M-07) passe d'abord, une ouverture prend le clair", "2026-12-03"),
+  FOND_CIEL_H_MIN: r(185, "CG-75", "réglage de départ : la plage de teinte (h, LCh) du ciel et de la mer, celle que `noterAccord` lit déjà comme un ciel (CIEL_RAPPEL) ; à faire valider par Mathias", "2026-12-03"),
+  FOND_CIEL_H_MAX: r(295, "CG-75", "réglage de départ : borne haute de la même plage du ciel et de la mer ; à faire valider par Mathias", "2026-12-03"),
+  FOND_CIEL_C_MIN: r(8, "CG-75", "réglage de départ : une couleur de photo ne compte comme ciel ou mer qu'à partir de cette saturation (C*), le CHROMA_MIN des accords ; en dessous, un gris", "2026-12-03"),
+  FOND_CIEL_RANGS: r(2, "CG-75", "réglage de départ : seules les deux couleurs les plus présentes de la palette d'une photo disent un ciel ou une mer LOURDS (une famille lourde, au sens du faux ami) ; à faire valider par Mathias", "2026-12-03"),
   /* lot 4 : la typo */
   CORPS_INFO_MIN: r(9, "CG-59", "réglage de départ du typographe (TY-N01), à faire valider par Mathias : aucun texte imprimé sous 9 pt", "2026-12-03"),
 } as const satisfies Table;

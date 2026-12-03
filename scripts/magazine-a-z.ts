@@ -60,7 +60,9 @@ export const REGLAGES_A_Z: ReglagesV2 = {
   gout: [...GOUT_BANC], accords: VARIANTES.tous,
 };
 /** v3 : les mêmes, plus les trois réglages du jugement de Mathias sur la v2. */
-export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true };
+/** v3 : les mêmes, plus les trois réglages du jugement de Mathias sur la v2, et (03/12 nuit, refonte lot A) `doubleEntiere`, `heros`,
+ *  `couleurUnique` (CG-71 à CG-77). */
+export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true, doubleEntiere: true, heros: true, couleurUnique: true };
 /** `--editeur` (03/12, document « le processus de Madère ») : les réglages de l'éditeur EN LIGNE (`REGLAGES_EDITEUR` : recadrage v2.1 et
  *  `place`, tout le reste éteint), pour montrer ce qu'il compose aujourd'hui sur les mêmes photos. Sans l'option, rien ne change. */
 const EDITEUR = process.argv.includes("--editeur");

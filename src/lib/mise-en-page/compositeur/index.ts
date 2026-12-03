@@ -15,7 +15,7 @@ import { FORMAT_PREMIER_JET, VERSION_PREMIER_JET, lirePremierJet, type PremierJe
 import { controler } from "./controle";
 import { PAIRE_DU_PROFIL, chapitrer, devinerFiche, ficheEffective, lieuDuVoyage, profilDe, sobreDe, tailleACompose } from "./fiche";
 import { Poseur, type Resultat as ResultatPose, type Trame } from "./pose";
-import { candidatDuCatalogue, nuancierDeLAccord, proposerAccords, type CandidatAccord } from "../accordsCouleurs";
+import { candidatDuCatalogue, nuancierDeLAccord, proposerAccords, type CandidatAccord, type NiveauAccord } from "../accordsCouleurs";
 import { REGLAGES_ACCORDS } from "./accords";
 import type { Controle, ResultatAccords } from "./types";
 import { enMotsSimples } from "./choixGabarit";
@@ -24,7 +24,7 @@ import { entonnoirV2 } from "./selectionV2";
 import { PARAMETRES_PROFIL } from "./reglagesCompositeur";
 import { themeDeLOccasion } from "./fiche";
 import { activiteMontree, coupleDevine, lireDossierClient, pourquoiActivite, pourquoiCouple, pourquoiCoupleDevine, pourquoiTheme, selfieADeux } from "./dossierClient";
-import type { EntreeCompo as Entree, PhotoCompo } from "./types";
+import type { AmbianceFiche, EntreeCompo as Entree, PhotoCompo } from "./types";
 import { ImpasseComposition, construireTrame, phraseAjustement } from "./trame";
 import { motLaissee, motPlace } from "./mots";
 import { REGLAGES_COMPO, REGLAGES_GEOMETRIE, REGLAGES_V2 } from "./reglagesCompositeur";
@@ -71,7 +71,7 @@ import type { Decision, EntreeCompo, EtatPhoto, GabaritRetenu, IssueCompo, Photo
 import { gabaritDuModele, type Couverture } from "../couverture";
 import { POLICE_MOT_TITRE_V3, couvertureV3, encreProfonde, habillerCouverture, lumiereDesPhotos, motTitreDuClient } from "./couvertures";
 import { paireDuMagazine, releverPetitsTextes } from "./typo";
-import { budgetDeCouleur } from "./budgetCouleur";
+import { budgetDeCouleur, reteinterTextes } from "./budgetCouleur";
 import { GABARIT_NOM_AU_PLI, nomDeLieuPropre, nomsAuPli } from "./titres";
 import { policeDesGestes } from "./gestes";
 import { T, dateFr } from "./selection";
@@ -117,14 +117,31 @@ const reglesDe = (s: string, defaut: string): string[] => { const m = s.match(RE
 
 /** CG-25 (C25, réglage `accords.nuancier`, sous `niveauGraphique`) : les nuanciers candidats du catalogue et le retenu (« auto » = le
  *  premier ; un id du catalogue = celui-là, calé sur le lot). Null hors réglage : rien ne change. */
-function accordsDeCouleur(e: EntreeCompo): { candidats: CandidatAccord[]; retenu: CandidatAccord | null } | null {
+function accordsDeCouleur(e: EntreeCompo, gout?: { ambiance: AmbianceFiche | undefined; gardees: ReadonlySet<string> }): { candidats: CandidatAccord[]; retenu: CandidatAccord | null; raison?: string } | null {
   const n = e.v2?.niveauGraphique ? e.v2.accords?.nuancier : undefined;
   if (!n) return null;
-  const photos = e.photos.filter((p) => p.palette.length && !p.ecart).map((p) => ({ palette: p.palette }));
-  const { candidats } = proposerAccords(photos);
+  /* CG-73 (réglage `couleurUnique`) : seules les photos GARDÉES votent (la réserve ne choisit pas la couleur du magazine) */
+  const votent = (p: PhotoCompo) => p.palette.length > 0 && !p.ecart && (!gout || gout.gardees.has(p.id));
+  const photos = e.photos.filter(votent).map((p) => ({ palette: p.palette }));
+  const { candidats } = proposerAccords(photos.length ? photos : e.photos.filter((p) => p.palette.length && !p.ecart).map((p) => ({ palette: p.palette })));
+  if (gout && n === "auto") {
+    /* CG-73 : le goût du client fixe les NIVEAUX permis, la note choisit parmi eux (jamais l'ordre des niveaux à la place de la note) */
+    const niveaux = NIVEAUX_PAR_AMBIANCE[gout.ambiance ?? "equilibre"];
+    const permis = candidats.filter((c) => niveaux.includes(c.niveau));
+    const retenu = permis.reduce<CandidatAccord | null>((m, c) => (!m || c.note > m.note ? c : m), null) ?? candidats[0] ?? null;
+    const autres = candidats.filter((c) => c !== retenu).map((c) => `${c.id}, ${c.niveau}, ${c.note}`).join(" ; ");
+    const dit = gout.ambiance ? `goût « ${gout.ambiance} »` : "aucun goût dit";
+    const raison = retenu ? (permis.length ? `${retenu.id} retenu : la mieux notée (${retenu.note}) parmi ${niveaux.join(" et ")} (${dit}) ; ${autres || "aucun autre candidat"}` : `aucun candidat ${niveaux.join(" ni ")} (${dit}) : ${retenu.id}, le premier, retenu`) : "aucun accord candidat";
+    return { candidats, retenu, raison };
+  }
   const retenu = n === "auto" ? candidats[0] ?? null : candidats.find((c) => c.id === n) ?? candidatDuCatalogue(n, photos);
   return { candidats, retenu };
 }
+
+/** CG-73 : les niveaux d'accord permis par le goût dit dans la fiche (l'affirmé jamais en automatique pour un magazine sobre ou équilibré). */
+const NIVEAUX_PAR_AMBIANCE: Readonly<Record<AmbianceFiche, readonly NiveauAccord[]>> = {
+  sobre: ["sobre"], equilibre: ["sobre", "éditorial"], stylise: ["éditorial", "affirmé"],
+};
 
 /** Le style proposé quand l'atelier n'en impose pas : la paire du profil, le nuancier tiré des couleurs réelles des photos (R-C-01). */
 function styleDe(e: EntreeCompo, paire: string, accord: CandidatAccord | null = null): StyleMagazine | null {
@@ -438,7 +455,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
       `${cand.length} candidates sur ${tous.length} (minimum ${REGLAGES_COMPO.PHOTOS_MIN})`,
     );
   }
-  const couleurs = accordsDeCouleur(e);
+  const couleurs = accordsDeCouleur(e, e.v2?.couleurUnique ? { ambiance: fiche.ambiance, gardees: new Set(cand.map((x) => x.id)) } : undefined);
   /* CG-58 (réglage `typoProfil`) : la paire d'après le profil et le niveau graphique ; sinon la paire du profil (T-13), à l'octet */
   const choixPaire = e.v2?.typoProfil ? paireDuMagazine(profil, e.v2.niveauGraphique, PAIRE_DU_PROFIL[profil]) : null;
   if (choixPaire) journal.push({ quoi: "style", ou: "paire", detail: choixPaire.raison, regles: ["CG-58"] });
@@ -466,6 +483,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     const r = couleurs.retenu;
     t.trame.accords = { ...(t.trame.accords ?? {}), couleur: { id: r.id, nom: r.nom, clair: r.roles.clair, profond: r.roles.profond, fondClair: !!e.v2?.accords?.fondClair } };
     journal.push({ quoi: "couleurs", ou: "magazine", detail: `accord « ${r.nom} » (${r.id}, ${r.niveau}) retenu parmi ${couleurs.candidats.map((c) => c.id).join(", ")} : ${r.raison}`, regles: ["CG-25"] });
+    if (couleurs.raison) journal.push({ quoi: "couleurs", ou: "goût", detail: couleurs.raison, regles: ["CG-73"] });
   }
   const poserTrame = (tr: Trame): ResultatPose => { const r = new Poseur(tr, e.luminances, e.quand).poser(); sansCadreVidePage1(r.magazine); return r; };
   let pose = poserTrame(t.trame);
@@ -655,10 +673,18 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
   /* CG-68, CG-69 (réglages `gestesForts` et `couverturesV3`) : les géants des gestes forts dans la capitale display du mot-titre */
   if (v2.gestesForts && v2.couverturesV3) pose.magazine.planches = policeDesGestes(pose.magazine, POLICE_MOT_TITRE_V3);
   if (v2.budgetCouleur && v2.niveauGraphique) {
-    const b = budgetDeCouleur(pose.magazine, trame, e.photos, v2.niveauGraphique);
+    /* CG-74 (réglage `couleurUnique`) : le budget prend ses fonds dans l'accord RETENU (ses rôles), plus jamais dans un autre accord */
+    const cu = trame.couleurUnique && trame.accords?.couleur ? trame.accords.couleur : null;
+    const b = budgetDeCouleur(pose.magazine, trame, e.photos, v2.niveauGraphique, cu ? { id: cu.id, nom: cu.nom, clair: cu.clair, profond: cu.profond } : null);
     pose.magazine.planches = b.planches;
     for (const d of b.decisions) journal.push({ quoi: `planche ${d.planche}`, ou: d.code, detail: d.phrase, regles: d.regles });
     journal.push({ quoi: "couleurs", ou: "budget", detail: b.bilan, regles: ["CG-53"] });
+  }
+  /* CG-77 (réglage `couleurUnique`) : la dernière passe de couleur : chaque texte reprend une couleur lisible sur son fond définitif */
+  if (trame.couleurUnique) {
+    const r = reteinterTextes(pose.magazine, style);
+    pose.magazine.planches = r.planches;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "texte", detail: x.phrase, regles: ["CG-77"] });
   }
   if (v2.typoProfil) {
     const avant = { c: pose.magazine.couverture, p: [...(pose.magazine.couverturesProposees ?? [])] };

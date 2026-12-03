@@ -13,7 +13,8 @@ import { GABARITS_COUVERTURE_V3, gabaritCouvertureV3 } from "@/lib/mise-en-page/
 import { policeParId } from "@/lib/mise-en-page/style";
 import { nomDeLieuPropre, casseDeLieu, titreDOuverture, nomsAuPli, cielCalmeDesDeuxCotes, photoPleineDouble, GABARIT_NOM_AU_PLI } from "@/lib/mise-en-page/compositeur/titres";
 import { paireDuMagazine, releverPetitsTextes, PAIRE_PAR_PROFIL } from "@/lib/mise-en-page/compositeur/typo";
-import { fondDeLaDouble } from "@/lib/mise-en-page/compositeur/budgetCouleur";
+import { fondDeLaDouble, fondContreCiel, roleDeFond, reteinterTextes, type AccordDuMagazine } from "@/lib/mise-en-page/compositeur/budgetCouleur";
+import { contraste } from "@/lib/mise-en-page/nuancier";
 import { REGLAGES_MAGAZINE_AZ } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
 import type { Ph } from "@/lib/mise-en-page/compositeur/selection";
 import type { Luminance } from "@/lib/mise-en-page/compositeur/types";
@@ -30,6 +31,9 @@ const IDS = Array.from({ length: 18 }, (_, k) => `CG-${42 + k}`);
 /** v3 du 03/12 au soir (CG-60 à CG-70) */
 const CLES_V3 = ["couverturesV3", "rythme", "gestesForts"] as const;
 const IDS_V3 = Array.from({ length: 11 }, (_, k) => `CG-${60 + k}`);
+/** refonte du moteur, lot A (03/12 nuit, CG-71 à CG-77) */
+const CLES_A = ["doubleEntiere", "heros", "couleurUnique"] as const;
+const IDS_A = Array.from({ length: 7 }, (_, k) => `CG-${71 + k}`);
 
 /** Un lot fabriqué de 54 photos sur 9 jours : paysages, un tiers à deux, des couchers, des noms lus (un panneau de rue, une cascade sans cascade). */
 function lot(): PhotoCompo[] {
@@ -275,6 +279,68 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     pol[1].double!.textes[1].police?.id === POLICE_MOT_TITRE_V3.id && pol[1].double!.textes[2].police?.id === POLICE_MOT_TITRE_V3.id && !pol[1].double!.textes[0].police && pol.every((pl, i) => pl === mPol.planches[i] || [GABARIT_NOM_AU_PLI, GABARIT_DEUX_PLEINES_TIRAGE].includes(pl.double?.templateId ?? "")));
   ok("CG-67 : `seules` : une double pleine hors des ouvertures voulues ne prend pas le nom au pli",
     nomsAuPli(pleine, () => ({ nom: "Porto Moniz", chaleur: calme256, surtitre: null }), new Set(["autre"])).planches[1] === pleine.planches[1]);
+
+  /* ───────── refonte du moteur, lot A (03/12 nuit, CG-71 à CG-77, réglages `doubleEntiere`, `heros`, `couleurUnique`) ───────── */
+  titre("— mise en page, refonte du moteur lot A (03/12 nuit, CG-71 à CG-77, réglages `doubleEntiere`, `heros`, `couleurUnique`) —");
+  ok("Lot A : CG-71 à CG-77 au registre, codées, chacune avec son contrôle", IDS_A.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Lot A : aucun des trois réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_A.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  /* la base : la v3 entière avec un accord retenu (sans lui, `couleurUnique` ne joue pas) */
+  const vA0 = { ...v3, accords: { nuancier: "auto" } } as ReglagesV2;
+  const baseA = composer(entree(photos, vA0));
+  const eBase = empreinte(baseA);
+  for (const k of CLES_A) {
+    ok(`Lot A : \`${k}\` à false ou undefined = la v3 avec accord, à l'octet ; et l'éditeur, à l'octet`,
+      eBase === empreinte(composer(entree(photos, { ...vA0, [k]: false }))) && eBase === empreinte(composer(entree(photos, { ...vA0, [k]: undefined })))
+        && eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+  }
+  ok("Lot A : `couleurUnique` sans accord retenu ne change rien (il ne joue qu'avec `accords.nuancier`)", eV2 === empreinte(composer(entree(photos, { ...v2, couleurUnique: true }))));
+
+  /* CG-71 */
+  const avecD = composer(entree(photos, { ...vA0, doubleEntiere: true }));
+  ok(`CG-71 : la double entière est essayée sur chaque planche « pages » et le bilan est dit ; pas de faute dure de plus (${baseA.controle.fautes.length} sans, ${avecD.controle.fautes.length} avec)`,
+    avecD.decisions.some((d) => /CG-71/.test(d.detail)) && avecD.controle.fautes.length <= baseA.controle.fautes.length);
+  /* CG-72 */
+  const avecH = composer(entree(photos, { ...vA0, heros: true }));
+  ok(`CG-72 : « dernier recours » n'est dit que si la forme posée vient des formes rouvertes ; pas de faute dure de plus (${avecH.controle.fautes.length})`,
+    avecH.decisions.filter((d) => /^dernier recours \(CG-13\) : aucune forme/.test(d.detail)).every((d) => /CG-72/.test(d.detail)) && avecH.controle.fautes.length <= baseA.controle.fautes.length);
+
+  /* CG-73 à CG-77 sur le lot fabriqué */
+  const avecC = composer(entree(photos, { ...vA0, couleurUnique: true }));
+  const fonds = avecC.jet.magazine.planches.flatMap((pl) => Object.values(pl.fond ?? {}));
+  ok(`CG-74 : chaque fond posé est un RÔLE de l'accord (${fonds.length} fond(s) : ${[...new Set(fonds)].join(", ") || "aucun"}), jamais un hexa`, fonds.every((f) => f === "aplatClair" || f === "aplatSourd"));
+  ok("CG-73 : le choix de l'accord par le goût et la note est dit", avecC.decisions.some((d) => d.regles.includes("CG-73") && /mieux notée|aucun candidat/.test(d.detail)));
+  const st = avecC.jet.magazine.style!;
+  ok("CG-77 : sur le magazine composé, aucun texte hors photo ne reste sous 3:1 sur son fond", !!st && reteinterTextes(avecC.jet.magazine, st).phrases.every((x) => /aucune couleur du nuancier/.test(x.phrase)));
+  /* CG-75 : un fond contre un ciel */
+  const ciel = [["#7fa6d6", "#e9e4da", "#2b2b2b"]];
+  ok("CG-75 : un clair bleuté contre un ciel de même teinte est refusé ; un profond, un fond neutre ou un ciel absent passent",
+    !!fondContreCiel("#9fb8dc", ciel) && fondContreCiel("#1f2b45", ciel) === null && fondContreCiel("#f1ece2", ciel) === null && fondContreCiel("#9fb8dc", [["#b85c3c", "#efe3cf"]]) === null);
+  const acc: AccordDuMagazine = { id: "V999", nom: "Essai", clair: "#9fb8dc", profond: "#1f2b45" };
+  const rv = roleDeFond("vide", acc, ciel, true), rv2 = roleDeFond("vide", acc, ciel, false), rl = roleDeFond("lieu", acc, ciel, true), rl2 = roleDeFond("lieu", acc, [], true);
+  ok("CG-74 : page vide = profond tant que la part le permet ; au-delà le clair, sauf contre un ciel où le profond reste (M-07 prime) ; une ouverture prend le clair, rien contre un ciel",
+    rv.role === "aplatSourd" && rv2.role === "aplatSourd" && /M-07 prime/.test(rv2.raison) && rl.role === null && /CG-75/.test(rl.raison) && rl2.role === "aplatClair" && /V999/.test(rl2.raison)
+      && roleDeFond("vide", acc, [], false).role === "aplatClair");
+  /* CG-77 : un texte clair sur le papier repasse à l'encre ; sur un fond profond, l'encre passe au clair */
+  const mT: Magazine = { ...avecC.jet.magazine, planches: avecC.jet.magazine.planches.map((pl) => ({ ...pl })) };
+  const kT = mT.planches.findIndex((pl, i) => i > 0 && pl.mode === "pages" && [pl.gauche, pl.droite].some((d) => d?.textes.some((t) => t.contenu.trim())));
+  if (kT > 0) {
+    const pl = mT.planches[kT];
+    const cote = pl.gauche?.textes.some((t) => t.contenu.trim()) ? "gauche" : "droite";
+    const d = pl[cote]!;
+    mT.planches[kT] = { ...pl, fond: undefined, [cote]: { ...d, textes: d.textes.map((t) => ({ ...t, couleur: "papier" as const })) } };
+    const { fond: _f, ...sansFond } = mT.planches[kT];
+    void _f;
+    mT.planches[kT] = sansFond;
+    const r1 = reteinterTextes(mT, st);
+    const sur = r1.planches[kT][cote]!.textes.filter((t) => t.contenu.trim());
+    ok(`CG-77 : un texte « papier » sur le papier (planche ${kT}) passe à l'encre, la phrase le dit ; l'entrée n'est pas modifiée`,
+      r1.phrases.some((x) => x.planche === kT && /CG-77/.test(x.phrase)) && mT.planches[kT][cote]!.textes.every((t) => !t.contenu.trim() || t.couleur === "papier")
+        && sur.every((t) => contraste(st.couleurs[t.couleur as "encre"] ?? st.couleurs.encre, st.couleurs.papier) >= 3));
+    const mP: Magazine = { ...mT, planches: mT.planches.map((x, i) => (i === kT ? { ...x, fond: { [cote]: "aplatSourd" }, [cote]: { ...d, textes: d.textes.map((t) => ({ ...t, couleur: "encre" as const })) } } : x)) };
+    const r2 = reteinterTextes(mP, st);
+    ok("CG-77 : l'encre sur le profond de l'accord passe au clair (ou au papier), lisible", r2.planches[kT][cote]!.textes.filter((t) => t.contenu.trim()).every((t) => t.couleur === "aplatClair" || t.couleur === "papier" || contraste(st.couleurs.encre, st.couleurs.aplatSourd) >= 3));
+  } else ok("CG-77 : le lot fabriqué porte un texte sur une planche en deux pages (pour éprouver la re-teinte)", false);
+  ok("CG-77 : sans style, rien", reteinterTextes(mT, null).planches === mT.planches);
 }
 
 if (process.argv[1]?.endsWith("verif-mep-magazine-az.ts")) {
