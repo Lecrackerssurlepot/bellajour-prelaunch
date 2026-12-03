@@ -115,7 +115,15 @@ ceux de l'Édition collective, et les campagnes de Noël N2 à N4 déjà program
 | mode sombre | M2b dans Gmail sombre | ![sombre](visuels/mails/simple-sombre.jpg) |
 
 - **Tout mail qui parle de la carte la montre** (Mathias, 02/12) : GC2b, « Elle est arrivée », porte
-  la carte depuis le 02/12. Exceptions voulues : GC5 (remboursée, la carte n'existe plus), GC4b
+  la carte depuis le 02/12.
+- **La carte des mails EST la carte du site** (Mathias, 03/12 : « le visuel de la carte, avec le
+  magazine dedans ») : face nuit, la couverture Lisbonne inclinée qui dépasse en bas à droite
+  (emplacement `offrir.carte`), texte dans la moitié gauche comme `Carte.tsx` (signature, pour qui,
+  la phrase, le mot, le montant, la validité). Le magazine est cuit dans une image de fond,
+  `public/images/mails/charte/carte-cadeau-800.jpg`, fabriquée par `node scripts/image-carte-mail.mjs`
+  avec les valeurs de `carte.css` : **si la carte du site change de visuel, relancer ce script.**
+  Outlook sur Windows ne lit pas l'image de fond : il montre la carte nuit, sans magazine.
+  Le montant passe en bas, comme sur /offrir (le haut à droite est au magazine). Exceptions voulues : GC5 (remboursée, la carte n'existe plus), GC4b
   (il reste un crédit, pas une carte), GC6 et GC7 (des magazines : le cadeau a servi ou doit servir).
 - **La pile est un PNG transparent** (`structures/pile.png`, 256 couleurs, 101 Ko) : Gmail sombre
   inverse le fond du mail mais pas les images, un JPEG à fond blanc y faisait un rectangle blanc.
