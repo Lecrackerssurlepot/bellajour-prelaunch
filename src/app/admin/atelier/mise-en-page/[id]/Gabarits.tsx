@@ -9,7 +9,8 @@ import { enregistrerGabarit } from "./gabaritsClient";
 import { PAGE_H, PAGE_L, PLANCHE_L } from "@/lib/mise-en-page/geometrie";
 import { legendesDistinctes } from "@/lib/mise-en-page/genere";
 import type { Template } from "@/lib/mise-en-page/types";
-import { cls, pc, pluriel, useEd } from "./contexte";
+import { cls, formeCss, pc, pluriel, useEd } from "./contexte";
+import type { Chemin } from "@/lib/mise-en-page/formes";
 import { Ico } from "./icones";
 import { vignetteDe } from "./images";
 
@@ -54,7 +55,7 @@ function cadresMini(p: Planche): CadreMini[] {
 }
 
 /** Lot C : les aplats d'une planche en petit (repère planche), pour que la miniature suive le style. */
-function aplatsMini(p: Planche): { x: number; y: number; l: number; h: number; teinte: string }[] {
+function aplatsMini(p: Planche): { x: number; y: number; l: number; h: number; teinte: string; chemin?: Chemin }[] {
   const un = (d: Planche["double"], cible: Cible) => (d ? decorDe(d, cible) : []);
   return p.mode === "double" ? un(p.double, "double") : [...un(p.gauche, "gauche"), ...un(p.droite, "droite")];
 }
@@ -70,7 +71,7 @@ export function Mini({ planche, seule }: { planche: Planche; seule?: CoteSeul | 
         <i key={`f${f.cote}`} className="ed-mini-a" style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
       ))}
       {etat.magazine.style ? aplatsMini(planche).map((a, i) => (
-        <i key={`a${i}`} className={`ed-mini-a ed-aplat--${a.teinte}`} style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H) }} />
+        <i key={`a${i}`} className={`ed-mini-a ed-aplat--${a.teinte}`} style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a) }} />
       )) : null}
       {cadresMini(planche).map((c, i) => {
         const st = { left: pc(c.x, PLANCHE_L), top: pc(c.y, PAGE_H), width: pc(c.l, PLANCHE_L), height: pc(c.h, PAGE_H) };
@@ -88,7 +89,7 @@ export function DessinGab({ t, l }: { t: Template; l: number }) {
   return (
     <span className="ed-gab-dessin" style={{ width: l, height: l * (PAGE_H / larg) }}>
       {(t.decor ?? []).map((a, i) => (
-        <i key={`a${i}`} className={`a a--${a.teinte}`} style={{ left: pc(a.x, larg), top: pc(a.y, PAGE_H), width: pc(a.l, larg), height: pc(a.h, PAGE_H) }} />
+        <i key={`a${i}`} className={`a a--${a.teinte}`} style={{ left: pc(a.x, larg), top: pc(a.y, PAGE_H), width: pc(a.l, larg), height: pc(a.h, PAGE_H), ...formeCss(a) }} />
       ))}
       {t.cadres.map((c, i) => (
         <i key={i} className={c.role === "photo" ? (c.bord ? "b" : undefined) : "t"}

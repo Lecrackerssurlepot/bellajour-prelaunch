@@ -1,6 +1,6 @@
 /**
  * Le harnais des DOUBLES STYLE (02/12, styles.ts), appelé par verif-atelier.ts.
- *   1. le catalogue : vingt-huit doubles aux ids stables ST-01 à ST-28, d'origine « style », relues par `templateParId`, à la suite des dessinés ;
+ *   1. le catalogue : trente-trois doubles aux ids stables ST-01 à ST-33, d'origine « style », relues par `templateParId`, à la suite des dessinés ;
  *   2. la couleur : rien que des RÔLES du nuancier (aucun alias, aucune teinte), et jamais un aplat qui tient lieu de fond de page
  *      (T-209 : un fond uni se pose par `Template.fond`, en couleur libre) ; l'inversion (un texte sur le profond prend le clair) ;
  *   3. la géométrie : décors dans la boîte du fond perdu, textes à 10 mm du bord rogné et du pli (R185) ;
@@ -15,6 +15,11 @@ import { fondPropose } from "@/lib/mise-en-page/signatures";
 import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L } from "@/lib/mise-en-page/geometrie";
 import { ROLES_COULEUR, type RoleCouleur } from "@/lib/mise-en-page/nuancier";
 import { MALUS_STYLE } from "@/lib/mise-en-page/editeur/outils";
+import { cheminValide, clipDeChemin } from "@/lib/mise-en-page/formes";
+import { construireIdml } from "@/lib/mise-en-page/idml";
+import { planPdf } from "@/lib/mise-en-page/pdf";
+import type { Magazine } from "@/lib/mise-en-page/magazine";
+import { COULEURS_ORIGINE } from "@/lib/mise-en-page/style";
 
 type Rapporter = (nom: string, reussi: boolean) => void;
 const estRole = (v: unknown): v is RoleCouleur => (ROLES_COULEUR as readonly string[]).includes(v as string);
@@ -23,10 +28,10 @@ export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => voi
   titre("— mise en page, doubles style (02/12) : demi-page, bandeau, damier, rayures… des fonds qui ne sont pas que des aplats —");
   const ids = TEMPLATES_STYLES.map((t) => t.id);
 
-  ok(`styles : ${ids.length} doubles aux ids stables ST-01 à ST-28, uniques, d'origine « style », relues par templateParId, à la suite des autres dessinés`,
-    ids.length === 28 && ids.every((id, i) => id === `ST-${String(i + 1).padStart(2, "0")}`) && new Set(ids).size === 28
+  ok(`styles : ${ids.length} doubles aux ids stables ST-01 à ST-33, uniques, d'origine « style », relues par templateParId, à la suite des autres dessinés`,
+    ids.length === 33 && ids.every((id, i) => id === `ST-${String(i + 1).padStart(2, "0")}`) && new Set(ids).size === 33
       && TEMPLATES_STYLES.every((t) => t.portee === "double" && t.origine === "style" && t.attribut === "original" && templateParId(t.id) === t)
-      && TEMPLATES_DESSINES.slice(-28).every((t, i) => t === TEMPLATES_STYLES[i]));
+      && TEMPLATES_DESSINES.slice(-33).every((t, i) => t === TEMPLATES_STYLES[i]));
   ok("styles : le compte des photos et la signature sont ceux des cadres ; une à deux photos, un titre dans chacune",
     TEMPLATES_STYLES.every((t) => t.nbPhotos === t.cadres.filter((c) => c.role === "photo").length && t.nbPhotos >= 1 && t.nbPhotos <= 2 && t.cadres.some((c) => c.role === "titre")));
 
@@ -60,6 +65,34 @@ export async function verifierMepStyles(ok: Rapporter, titre: (t: string) => voi
     ["ST-22", "ST-23", "ST-24", "ST-25", "ST-26", "ST-27", "ST-28"].every((id) => { const t = templateParId(id)!; return t.nbPhotos === 1 && (t.decor ?? []).filter((a) => a.teinte !== "papier").length >= 6; })
       && templateParId("ST-22")!.decor!.filter((a) => a.teinte === "aplatClair").length === 35
       && (() => { const t = templateParId("ST-24")!, ph = t.cadres[0]; return (t.decor ?? []).every((a) => a.x >= PAGE_L && (a.x + a.l <= ph.x || a.x >= ph.x + ph.l || a.y + a.h <= ph.y || a.y >= ph.y + ph.h)); })());
+
+  /* 03/12 : les motifs à FORMES (pin 37, 43, 45, 49, 50), essai Affinity FIDÈLE du 03/12 (D28, DECISIONS.md) */
+  const FORMES = ["ST-29", "ST-30", "ST-31", "ST-32", "ST-33"];
+  ok("styles, les FORMES (03/12) : pois, demi-cercles, vagues, losanges, diagonales ; chaque aplat du motif a un chemin bien formé, aucun ne passe le pli ; aucune double d'avant ST-29 n'a de chemin",
+    FORMES.every((id) => { const d = (templateParId(id)!.decor ?? []).filter((a) => a.teinte !== "papier"); return d.length >= 6 && d.every((a) => !!a.chemin && cheminValide(a.chemin) && a.x + a.l <= PAGE_L + 1e-9); })
+      && TEMPLATES_STYLES.slice(0, 28).every((t) => (t.decor ?? []).every((a) => a.chemin === undefined))
+      && templateParId("ST-29")!.decor!.length === 26 && templateParId("ST-30")!.decor!.length === 16 && templateParId("ST-31")!.decor!.filter((a) => !!a.chemin).length === 6
+      && templateParId("ST-32")!.decor!.length === 22 && templateParId("ST-33")!.decor!.filter((a) => !!a.chemin).length === 17);
+  ok("styles, les FORMES : le clip-path de l'écran est un polygon en pourcentages de la boîte (un pois : 48 points)",
+    /^polygon\(/.test(clipDeChemin(templateParId("ST-29")!.decor![0].chemin!)) && clipDeChemin(templateParId("ST-29")!.decor![0].chemin!).split(",").length === 48);
+  const sansPhoto = (id: string, miroir: boolean) => {
+    const t = templateParId(id)!;
+    return { templateId: id, photos: t.cadres.filter((c) => c.role === "photo").map(() => ({ photoId: null, recadrage: { zoom: 1, dx: 0, dy: 0 } })),
+      textes: t.cadres.filter((c) => c.role !== "photo").map(() => ({ contenu: "x", taille: 11, gras: false })), ...(miroir ? { miroir: true as const } : {}) };
+  };
+  const magFormes: Magazine = { version: 1, id: "f", titre: "f", creeLe: "x", modifieLe: "x", style: { paire: "T-01", couleurs: { ...COULEURS_ORIGINE } }, planches: [
+    { id: "pl-1", mode: "pages", double: null, gauche: null, droite: null },
+    { id: "pl-2", mode: "double", gauche: null, droite: null, double: sansPhoto("ST-29", false) },
+    { id: "pl-3", mode: "double", gauche: null, droite: null, double: sansPhoto("ST-33", true) },
+  ] };
+  const spreads = construireIdml(magFormes, new Map(), { liens: { mode: "relatif" } }).filter((f) => /^Spreads\//.test(f.chemin)).map((f) => f.contenu);
+  const nPoly = (x: string) => (x.match(/<Polygon /g) ?? []).length;
+  ok("styles, les FORMES à l'export IDML : un Polygon par aplat à chemin (26 pois, 17 diagonales), porté par le calque, sans contour ; la double en miroir pose ses bandes sur la page droite",
+    nPoly(spreads[1] ?? "") === 26 && nPoly(spreads[2] ?? "") === 17 && /<Polygon [^>]*ItemLayer="[^"]+"[^>]*StrokeWeight="0"/.test(spreads[1] ?? "")
+      && (spreads[2] ?? "").split("<Polygon ").slice(1).every((p) => [...p.split("</Polygon>")[0].matchAll(/Anchor="(-?[\d.]+) /g)].every((m) => Number(m[1]) >= -1e-6)));
+  const plan = planPdf(magFormes);
+  ok("styles, les FORMES au PDF : le plan porte le chemin de chaque forme (26 pois sur la première double)",
+    JSON.stringify(plan).split('"chemin"').length - 1 >= 26 + 17);
 
   const FP = FOND_PERDU;
   ok("styles : chaque décor tient dans la boîte du fond perdu, sans rectangle vide ; un motif a 72 rectangles au plus (l'écossais)",

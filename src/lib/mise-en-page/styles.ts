@@ -1,7 +1,8 @@
 /**
  * Les doubles STYLE (02/12) : des fonds qui ne sont pas (que) des aplats unis. Demi-page, bandeau, bloc décalé, damier, rayures,
  * marinière, ruban, affiche : chacun n'est fait que de RECTANGLES et de textes, ce que l'export sait déjà rendre (D28 : aplats et
- * fonds de page relus fidèlement par Affinity). Recherche d'origine et planche : `design-explorations/couleurs-2026-12-02/`
+ * fonds de page relus fidèlement par Affinity). Depuis le 03/12, ST-29 à ST-33 posent aussi des FORMES (`Aplat.chemin`, formes.ts ; essai Affinity
+ * FIDÈLE du 03/12). Recherche d'origine et planche : `design-explorations/couleurs-2026-12-02/`
  * (`STYLES-HORS-APLATS.md`, styles S02, S04, S05, S08 à S10, S18, S20 ; le 02/12 au soir, les FORMES : S03, S06, S07, S16, S21 et le médaillon ; le 03/12, les MOTIFS : quadrillage, vichy, barres, carrés, croix, escalier, puis ceux des épingles de motifs du tableau « Couleurs »). Fiche : `docs/moteur/couches/C24-doubles-style.md`.
  *
  * Un style ne connaît que des RÔLES du nuancier (jamais une teinte) : appliqué sous un accord du catalogue (accords.ts), l'aplat clair
@@ -18,6 +19,7 @@
 
 import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L, type Rect } from "./geometrie";
 import { signatureDe, type Aplat, type Cadre, type Teinte, type Template } from "./types";
+import { KAPPA, couperParRect, demiDisque, losange, miroirChemin, ovale, polygone, vague, type Chemin, type PointForme } from "./formes";
 
 const FP = FOND_PERDU;
 const rect = (x: number, y: number, l: number, h: number): Rect => ({ x, y, l, h });
@@ -134,6 +136,44 @@ const PATCHWORK: Aplat[] = [
 const LITEAU: Aplat[] = [14, 186].flatMap((x) => [aplat(rect(x, HAUT, 2, TOUTE_H), "aplatSourd"), aplat(rect(x + 4.5, HAUT, 1, TOUTE_H), "aplatSourd"), aplat(rect(x + 8, HAUT, 2, TOUTE_H), "aplatSourd")]);
 /* ST-28 · le store (pin 39, 46) : de larges rayures de 20 mm tous les 40 mm en haut de toute la double, comme un store de café */
 const STORE: Aplat[] = suite(11).map((i) => aplat(rect(i === 0 ? -FP : i * 40, HAUT, i === 0 ? 20 + FP : 20, 64 + FP), "aplatSourd"));
+
+/* ─── Les motifs à FORMES (03/12, pin 37, 43, 45, 49, 50 du tableau « Couleurs ») : des aplats à chemin (formes.ts), même boîte, même rôle ─── */
+const forme = (r: Rect, teinte: Teinte, chemin: Chemin): Aplat => ({ ...r, teinte, chemin });
+/* ST-29 · les pois (pin 50) : quatre rangs de pois de 12 mm tous les 30 mm au bas de la page gauche, un rang sur deux décalé */
+const POIS: Aplat[] = suite(4).flatMap((l) => suite(l % 2 === 0 ? 7 : 6).map((c) => forme(rect(9 + c * 30 + (l % 2 === 0 ? 0 : 15), 186 + l * 26, 12, 12), "aplatSourd", ovale())));
+/* ST-30 · les demi-cercles (pin 37) : trois rangs de dômes de 42 × 27 mm au bas de la page gauche, un rang sur deux décalé d'un demi ;
+ * le rang décalé finit par un QUART de dôme à chaque bord (jamais un dôme à cheval sur le pli) */
+const QUART_DOME: Chemin = [{ a: [0, 0], d: [KAPPA, 0] }, { a: [1, 1], g: [1, 1 - KAPPA] }, { a: [0, 1] }];
+const DOMES: Aplat[] = suite(3).flatMap((l) => {
+  const y = 219 + l * 27;
+  if (l % 2 === 0) return suite(5).map((c) => forme(rect(c * 42, y, 42, 27), "aplatSourd", demiDisque("haut")));
+  return [forme(rect(0, y, 21, 27), "aplatSourd", QUART_DOME), ...suite(4).map((c) => forme(rect(21 + c * 42, y, 42, 27), "aplatSourd", demiDisque("haut"))),
+    forme(rect(189, y, 21, 27), "aplatSourd", miroirChemin(QUART_DOME))];
+});
+/* ST-31 · les vagues (pin 43) : six bandes de 8 mm qui ondulent de haut en bas (12 mm d'amplitude, quatre ondulations) sur la page gauche */
+const VAGUES: Aplat[] = suite(6).map((i) => forme(rect(4 + i * 35, HAUT, 20, TOUTE_H), "aplatSourd", vague(4, 0.4)));
+/* ST-32 · les losanges (pin 45) : trois rangs de losanges de 30 × 42 mm au bas de la page gauche, un rang sur deux décalé, en arlequin ;
+ * le rang décalé finit par un DEMI-losange (un triangle) à chaque bord */
+const DEMI_LOSANGE: Chemin = polygone([[0, 0], [1, 0.5], [0, 1]]);
+const LOSANGES: Aplat[] = suite(3).flatMap((l) => {
+  const y = 171 + l * 42;
+  if (l % 2 === 0) return suite(7).map((c) => forme(rect(c * 30, y, 30, 42), "aplatSourd", losange()));
+  return [forme(rect(0, y, 15, 42), "aplatSourd", DEMI_LOSANGE), ...suite(6).map((c) => forme(rect(15 + c * 30, y, 30, 42), "aplatSourd", losange())),
+    forme(rect(195, y, 15, 42), "aplatSourd", miroirChemin(DEMI_LOSANGE))];
+});
+/* ST-33 · les diagonales (pin 49) : des bandes de 12 mm tous les 30 mm à 45°, coupées aux bords (fond perdu compris) de la page gauche */
+const ZONE_DIAG: Rect = rect(-FP, HAUT, PAGE_L + FP, TOUTE_H);
+const DIAGONALES: Aplat[] = suite(18).flatMap((i) => {
+  const x0 = -310 + i * 30, e = 12 * Math.SQRT2;
+  const brute = couperParRect([[x0, 310], [x0 + e, 310], [x0 + e + 320, -10], [x0 + 320, -10]], ZONE_DIAG);
+  const coupe = brute?.map(([px, py]): PointForme => [Math.round(px * 1000) / 1000, Math.round(py * 1000) / 1000]);
+  if (!coupe) return [];
+  /* au millième de mm : la coupe ne doit pas sortir du fond perdu d'un bruit de virgule flottante */
+  const xs = coupe.map((p) => p[0]), ys = coupe.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys), l = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  if (l < 1 || h < 1) return [];
+  return [forme(rect(x, y, l, h), "aplatSourd", polygone(coupe.map(([px, py]): PointForme => [(px - x) / l, (py - y) / h])))];
+});
 
 export const TEMPLATES_STYLES: readonly Template[] = [
   /* La demi-page : le profond à gauche, le clair à droite, la photo à cheval sur les deux ; chaque texte dans la couleur d'en face. */
@@ -327,4 +367,37 @@ export const TEMPLATES_STYLES: readonly Template[] = [
     titre(rect(20, 100, 170, 40), 38, SUR_CLAIR),
     texte(rect(20, 156, 150, 60), 11),
   ], { decor: STORE }),
+
+  /* Les pois : le titre en haut, quatre rangs de pois au bas de la page. */
+  st("ST-29", "Pois", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 100, 50), 11),
+  ], { decor: POIS }),
+
+  /* Les demi-cercles : le titre sur le clair en haut, trois rangs de dômes au bas de la page. */
+  st("ST-30", "Demi-cercles", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 100, 50), 11, SUR_CLAIR),
+  ], { fond: { gauche: "aplatClair" }, decor: DOMES }),
+
+  /* Les vagues : la page gauche sur le clair, traversée de vagues, le titre dans un cartouche papier. */
+  st("ST-31", "Vagues", [
+    photo(PLEINE_D),
+    titre(rect(40, 125, 125, 32), 34, SUR_CLAIR),
+  ], { fond: { gauche: "aplatClair" }, decor: [...VAGUES, aplat(rect(30, 110, 145, 62), "papier")] }),
+
+  /* Les losanges : le titre en haut, trois rangs de losanges en arlequin au bas de la page. */
+  st("ST-32", "Losanges", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 100, 50), 11),
+  ], { decor: LOSANGES }),
+
+  /* Les diagonales : la page gauche rayée en biais sur le clair, le titre dans un cartouche papier. */
+  st("ST-33", "Diagonales", [
+    photo(PLEINE_D),
+    titre(rect(36, 125, 138, 32), 34, SUR_CLAIR),
+  ], { fond: { gauche: "aplatClair" }, decor: [...DIAGONALES, aplat(rect(26, 110, 158, 62), "papier")] }),
 ];

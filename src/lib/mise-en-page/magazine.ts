@@ -26,7 +26,7 @@ import { TEMPLATES_STYLES } from "./styles";
 import { MAX_PHOTOS_DOUBLE, MAX_PHOTOS_PAGE, grillesDouble, grillesPage, toutesLesGrilles } from "./grilles";
 import { genereParId, genereesPour } from "./genere";
 import { genereDoubleParId } from "./genereDouble";
-import { decorPourCote, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
+import { decorPourCote, miroirAplat, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
 import type { StyleMagazine } from "./style";
 import type { CouleurLibre, FondPlanche } from "./couleursLibres";
 import type { Couverture } from "./couverture";
@@ -194,7 +194,7 @@ export function decorDe(disposition: Disposition, cible: Cible): Aplat[] {
   if (cible === "double") {
     if (t.portee !== "double") return [];
     const a = decorPourCote(t, "droite");
-    return disposition.miroir ? a.map((x) => ({ ...x, x: PLANCHE_L - x.x - x.l })) : a;
+    return disposition.miroir ? a.map((x) => miroirAplat(x, PLANCHE_L)) : a;
   }
   if (t.portee !== "page") return [];
   return decorPourCote(t, cible).map((a) => (cible === "droite" ? { ...a, x: a.x + PAGE_L } : a));

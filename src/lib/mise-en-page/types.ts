@@ -8,6 +8,7 @@
  *     coin haut gauche de la planche (page gauche de x = 0 à 210).
  */
 
+import { miroirChemin, type Chemin } from "./formes";
 import { PAGE_L, type Cote, type Rect } from "./geometrie";
 import { ROLES_COULEUR, type RoleCouleur } from "./nuancier";
 
@@ -66,8 +67,12 @@ export type SorteFait = (typeof SORTES_FAIT)[number];
 export const TEINTES = ["aplat", "noir", "blanc", ...ROLES_COULEUR] as const;
 export type Teinte = (typeof TEINTES)[number];
 
-/** Un rectangle de couleur sous les cadres (fond de page, bandeau). Ni photo ni texte : il ne compte dans aucun rang. */
-export type Aplat = Rect & { teinte: Teinte };
+/** Un rectangle de couleur sous les cadres (fond de page, bandeau). Ni photo ni texte : il ne compte dans aucun rang.
+ *  `chemin` (03/12, formes.ts) : sa FORME dans sa boîte (ovale, demi-disque, losange, vague…), absente = le rectangle d'avant. */
+export type Aplat = Rect & { teinte: Teinte; chemin?: Chemin };
+
+/** Le miroir d'un aplat autour d'une largeur (page 210 ou planche 420) : la boîte ET la forme. */
+export const miroirAplat = (a: Aplat, largeur: number): Aplat => ({ ...a, x: largeur - a.x - a.l, ...(a.chemin ? { chemin: miroirChemin(a.chemin) } : {}) });
 
 export type Portee = "page" | "double";
 
@@ -116,5 +121,5 @@ export function pourCote(t: Template, cote: Cote): Cadre[] {
 export function decorPourCote(t: Template, cote: Cote): Aplat[] {
   const decor = t.decor ?? [];
   if (t.portee === "double" || cote === "droite") return decor.map((a) => ({ ...a }));
-  return decor.map((a) => ({ ...a, x: PAGE_L - a.x - a.l }));
+  return decor.map((a) => miroirAplat(a, PAGE_L));
 }
