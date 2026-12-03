@@ -25,6 +25,8 @@ export function originDeConfiance(brut: string | null): string {
       h === "bellajour.fr" ||
       h === "www.bellajour.fr" ||
       (h.endsWith(".vercel.app") && h.startsWith("bellajour-prelaunch")) ||
-      (h === "localhost" && process.env.NODE_ENV !== "production"));
+      /* 02/12 — la machine locale hors de Vercel (une recette locale tourne en
+         `next start`, NODE_ENV=production). Même règle que /api/atelier/checkout. */
+      (h === "localhost" && !process.env.VERCEL));
   return connu ? u.origin : SITE_URL;
 }

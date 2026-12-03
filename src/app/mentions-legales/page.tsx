@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import LegalPage from '../legal/LegalPage'
 import { MENTIONS_LEGALES } from '../legal/content/mentions-legales'
-import { legalAlternates, legalOpenGraph } from '../legal/resolve'
+import { legalAlternates, legalOpenGraph, legalPartage } from '../legal/resolve'
 
 export const metadata: Metadata = {
   title: 'Mentions légales · Bellajour',
@@ -12,6 +12,7 @@ export const metadata: Metadata = {
      l'ACCUEIL : Next hérite l'openGraph entier du layout racine
      (piège D6). Le titre et l'adresse suffisent à dire la vérité. */
   openGraph: legalOpenGraph('mentions-legales', 'fr', 'Mentions légales'),
+  twitter: legalPartage('fr', 'Mentions légales').twitter,
 }
 
 /* ⚠️ AUCUN `searchParams` — c'est ce qui garde cette page FIGÉE (09/09/2026).
