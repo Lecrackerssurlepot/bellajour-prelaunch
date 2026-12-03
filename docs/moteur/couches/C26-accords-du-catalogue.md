@@ -4,8 +4,8 @@
 Recherche d'origine, planches et critique du DA : `design-explorations/couleurs-2026-12-02/` (hors git).
 
 ## Ce qu'elle fait
-- **Tient** un catalogue FERMÉ de 137 accords (`VARIANTES`, ids stables `V001` à `V137`) : un clair, un profond, un accent. 101 viennent
-  des 32 épingles « Couleurs » de Mathias ou de ses mots (« beige et marron », « bleu foncé et marron »), les autres des accords A-xx
+- **Tient** un catalogue FERMÉ de 157 accords (`VARIANTES`, ids stables `V001` à `V157`) : un clair, un profond, un accent. 121 viennent
+  des 50 épingles « Couleurs » de Mathias ou de ses mots (« beige et marron », « bleu foncé et marron »), les autres des accords A-xx
   de `couleur.md` ou des relations E-04 et E-05.
 - **Choisit** d'après les palettes des photos (C09) trois accords : un sobre, un éditorial, un affirmé (ou trois du niveau que le
   client a dit, quand le questionnaire existera). La couleur d'accompagnement n'a pas besoin d'être dans les photos.
@@ -66,3 +66,4 @@ couleurs rôle par rôle, mêmes variantes écartées.
 - 02/12 : portage du banc (`design-explorations/couleurs-2026-12-02/outils/derive.py`), branché dans les combos du panneau Style.
   Critique du DA du 01/12 intégrée (E-06 élargi, profonds distincts).
 - 02/12 (soir) : V113 à V137 ajoutées, d'après les onze épingles que Mathias a ajoutées au tableau « Couleurs » (prune, mûre, obsidienne, nuit violette, cacaos, rouge vif ; hex écrits sur l'épingle ou mesurés sur l'image). Une treizième famille, F13 « Prunes et roses pâles ». Fixture du rejeu régénérée (`outils/rejeu.py` du banc) : l'affirmé de Madère passe de V112 à V128, celui du Japon de V055 à V130, le troisième sobre de Madère de V108 à V117 ; le lot de nuit ne bouge pas.
+- 03/12 : V138 à V157 ajoutées, d'après les dix-huit épingles de MOTIFS (écossais, damiers, rayures, pois…) que Mathias a mises en tête du tableau « Couleurs » : leurs couleurs seulement (griotte, sang de bœuf, ciel d'été, matcha vif, vieux rose, kaki, bleu-gris, rose vif) ; les motifs eux-mêmes sont des doubles style (C27). Les propositions des trois lots du rejeu ne bougent pas.

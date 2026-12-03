@@ -116,8 +116,9 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
   const rDess = repart(TEMPLATES_DESSINES), rBib = repart(gabaritsBibliotheque());
   /* 01/12 après-midi : avec les textes remis sur photo, 37 gabarits de plus passent au niveau 3 (« un texte posé sur une photo ») */
   /* 03/12 (fusion de la PR 419) : les 21 doubles style (C27) entrent dans les dessinés : 15 de niveau 2, 6 de niveau 3, toutes reconnaissables */
-  ok(`étiquettes : répartition figée des niveaux 1/2/3/reconnaissables : dessinés ${rDess} (attendu 23/40/30/53), bibliothèque ${rBib} (attendu 208/144/144/230)`,
-    rDess === "23/40/30/53" && rBib === "208/144/144/230");
+  /* 03/12 (seconde fusion) : les sept motifs des épingles (ST-22 à ST-28) : 2 de niveau 2, 5 de niveau 3, toutes reconnaissables */
+  ok(`étiquettes : répartition figée des niveaux 1/2/3/reconnaissables : dessinés ${rDess} (attendu 23/42/35/60), bibliothèque ${rBib} (attendu 208/144/144/230)`,
+    rDess === "23/42/35/60" && rBib === "208/144/144/230");
   ok("étiquettes : mémoïsées (le même objet rend la même réponse) et déterministes", etiquettesDe(templateParId("E-S1")!) === es1);
 
   /* ── 2. la bibliothèque ── */
