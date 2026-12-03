@@ -2,7 +2,7 @@
  * Les doubles STYLE (02/12) : des fonds qui ne sont pas (que) des aplats unis. Demi-page, bandeau, bloc décalé, damier, rayures,
  * marinière, ruban, affiche : chacun n'est fait que de RECTANGLES et de textes, ce que l'export sait déjà rendre (D28 : aplats et
  * fonds de page relus fidèlement par Affinity). Recherche d'origine et planche : `design-explorations/couleurs-2026-12-02/`
- * (`STYLES-HORS-APLATS.md`, styles S02, S04, S05, S08 à S10, S18, S20 ; le 02/12 au soir, les FORMES : S03, S06, S07, S16, S21 et le médaillon). Fiche : `docs/moteur/couches/C24-doubles-style.md`.
+ * (`STYLES-HORS-APLATS.md`, styles S02, S04, S05, S08 à S10, S18, S20 ; le 02/12 au soir, les FORMES : S03, S06, S07, S16, S21 et le médaillon ; le 03/12, les MOTIFS : quadrillage, vichy, barres, carrés, croix, escalier). Fiche : `docs/moteur/couches/C24-doubles-style.md`.
  *
  * Un style ne connaît que des RÔLES du nuancier (jamais une teinte) : appliqué sous un accord du catalogue (accords.ts), l'aplat clair
  * est le CLAIR de l'accord et l'aplat sourd son PROFOND ; il change donc de couleurs avec lui, et un texte posé sur l'un prend la couleur
@@ -66,6 +66,37 @@ const autour = (r: Rect, ecart: number): Rect => rect(r.x - ecart, r.y - ecart, 
 /* ST-10 · les traits fins : six filets de 1,2 mm tous les 12 mm au pied de la page gauche */
 const TRAITS: Aplat[] = [0, 1, 2, 3, 4, 5].map((i) => aplat(rect(20, 204 + i * 12, 170, FILET), "accent"));
 const PHOTO_FILETS: Rect = rect(245, 50, 140, 196), PHOTO_AZUR: Rect = rect(240, 42, 150, 200);
+
+/* ─── Les MOTIFS (03/12, « formes, ce sont les motifs ») : toujours des rectangles, répétés. Chacun tient sur la page gauche, le titre
+   dans un cartouche papier quand le motif couvre la page ; la photo en pleine page en face. ─── */
+const suite = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+/* ST-16 · le quadrillage : des filets fins tous les 30 mm */
+const QUADRILLAGE: Aplat[] = [
+  ...suite(6).map((i) => aplat(rect(30 + i * 30, HAUT, FILET_FIN, TOUTE_H), "aplatSourd")),
+  ...suite(9).map((i) => aplat(rect(-FP, 30 + i * 30, PAGE_L + FP, FILET_FIN), "aplatSourd")),
+];
+/* ST-17 · le vichy : des bandes du clair de 21 mm tous les 42 mm dans les deux sens, leurs croisements dans le profond */
+const PAS_VICHY = 42, BANDE_VICHY = 21;
+const VICHY: Aplat[] = [
+  ...suite(5).map((c) => aplat(rect(c === 0 ? -FP : c * PAS_VICHY, HAUT, c === 0 ? BANDE_VICHY + FP : BANDE_VICHY, TOUTE_H), "aplatClair")),
+  ...suite(7).map((l) => aplat(rect(-FP, l === 0 ? -FP : l * PAS_VICHY, PAGE_L + FP, l === 0 ? BANDE_VICHY + FP : BANDE_VICHY), "aplatClair")),
+  ...suite(7).flatMap((l) => suite(5).map((c) => aplat(rect(c === 0 ? -FP : c * PAS_VICHY, l === 0 ? -FP : l * PAS_VICHY, c === 0 ? BANDE_VICHY + FP : BANDE_VICHY, l === 0 ? BANDE_VICHY + FP : BANDE_VICHY), "aplatSourd"))),
+];
+/* ST-18 · les barres décalées (son épingle de papeterie rayée) : dix barres de 15 mm au pied de la page, de hauteurs inégales, deux couleurs */
+const HAUTS_BARRES = [170, 200, 150, 215, 185];
+const BARRES: Aplat[] = suite(10).map((i) => {
+  const y = HAUTS_BARRES[i % HAUTS_BARRES.length];
+  return aplat(rect(i === 0 ? -FP : i * 21, y, i === 0 ? 15 + FP : 15, PAGE_H + FP - y), i % 2 === 0 ? "aplatSourd" : "accent");
+});
+/* ST-19 · les carrés semés : des carrés de 12 mm en quinconce, trois rangs au pied de la page */
+const CARRES: Aplat[] = suite(3).flatMap((l) => suite(l % 2 === 0 ? 6 : 5).map((c) => aplat(rect(20 + c * 30 + (l % 2 === 0 ? 0 : 15), 190 + l * 30, 12, 12), "accent")));
+/* ST-20 · les croix : des petites croix (deux rectangles de 10 × 2 mm) tous les 35 mm, trois rangs au pied de la page */
+const CROIX: Aplat[] = suite(3).flatMap((l) => suite(5).flatMap((c) => {
+  const x = 35 + c * 35, y = 196 + l * 35;
+  return [aplat(rect(x - 5, y - 1, 10, 2), "aplatSourd"), aplat(rect(x - 1, y - 5, 2, 10), "aplatSourd")];
+}));
+/* ST-21 · l'escalier : cinq marches de 42 mm qui montent vers le pli */
+const ESCALIER: Aplat[] = suite(5).map((i) => aplat(rect(i === 0 ? -FP : i * 42, PAGE_H - (i + 1) * 42, i === 0 ? 42 + FP : 42, (i + 1) * 42 + FP), "aplatSourd"));
 
 export const TEMPLATES_STYLES: readonly Template[] = [
   /* La demi-page : le profond à gauche, le clair à droite, la photo à cheval sur les deux ; chaque texte dans la couleur d'en face. */
@@ -172,4 +203,44 @@ export const TEMPLATES_STYLES: readonly Template[] = [
     titre(rect(20, 200, 170, 34), 34, SUR_PROFOND),
     texte(rect(35, 244, 140, 30), 10, SUR_PROFOND),
   ], { fond: { gauche: "aplatSourd" } }),
+
+  /* Le quadrillage : la page gauche quadrillée de filets fins, le titre dans un cartouche papier calé sur la grille. */
+  st("ST-16", "Quadrillage", [
+    photo(PLEINE_D),
+    titre(rect(40, 134, 130, 32), 34, SUR_CLAIR),
+  ], { decor: [...QUADRILLAGE, aplat(rect(30, 120, 150 + FILET_FIN, 60 + FILET_FIN), "papier")] }),
+
+  /* Le vichy : la page gauche à carreaux, le titre dans un cartouche papier. */
+  st("ST-17", "Vichy", [
+    photo(PLEINE_D),
+    titre(rect(31, 121, 148, 32), 34, SUR_CLAIR),
+  ], { decor: [...VICHY, aplat(rect(21, 105, 168, 63), "papier")] }),
+
+  /* Les barres décalées : le titre en haut, les barres de deux couleurs au pied de la page. */
+  st("ST-18", "Barres décalées", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 100, 50), 11),
+  ], { decor: BARRES }),
+
+  /* Les carrés semés : le titre en haut, un semis de carrés d'accent au pied de la page. */
+  st("ST-19", "Carrés semés", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 100, 50), 11),
+  ], { decor: CARRES }),
+
+  /* Les croix : le titre en haut, trois rangs de petites croix au pied de la page. */
+  st("ST-20", "Croix", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 100, 50), 11),
+  ], { decor: CROIX }),
+
+  /* L'escalier : le titre en haut à gauche, cinq marches du profond qui montent vers le pli. */
+  st("ST-21", "Escalier", [
+    photo(PLEINE_D),
+    titre(rect(20, 36, 170, 34), 38, SUR_CLAIR),
+    texte(rect(20, 84, 100, 50), 11),
+  ], { decor: ESCALIER }),
 ];
