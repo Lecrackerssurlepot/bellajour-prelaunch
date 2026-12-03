@@ -143,6 +143,16 @@ export type { CouvertureClassee, ExpressionIA, RegardVersIA, TypeClassementIA, Y
 export { MOTIF_MOTS_MAX, MOTIF_SIGNES_MAX, VERSION_LECTURE_IA_6, normaliserMotif } from "./lectureIA";
 export { CONSIGNE_B7, CONSIGNE_MOTIF, SCHEMA_B7, SCHEMA_MOTIF, corpsMotif, corpsPlanche7, lireReponseMotif, lireReponsePlanche7 } from "./lireLesPhotos";
 export { versionPour } from "./lireLesPhotos";
+/* 03/12 (refonte du moteur, lot C) : la consigne « v3-garder » et la lecture IA v7 (boîtes, défauts, rôle narratif, lumière, endroit, activité) */
+export {
+  ACTIVITES_IA, BOITE_TOLERANCE, CLES_V7, DEFAUTS_MAX, GARDER_MAX, LUMIERES_IA, PORTEES_TEXTE_IA, QUOI_GARDER_IA, RANGS_GARDER_IA, ROLES_NARRATIFS_IA, TEXTES_LIEU_MAX,
+  TYPES_DEFAUT_IA, TYPES_ENDROIT_IA, VERSION_LECTURE_IA_7, boiteIA, lireChampsV7,
+} from "./lectureIA";
+export type {
+  ActiviteIA, BoiteIA, DefautIA, GarderIA, LumiereIA, PorteeTexteIA, QuoiGarderIA, RangGarderIA, RecadrageProposeIA, RoleNarratifIA, TexteLieuIA, TypeDefautIA, TypeEndroitIA,
+} from "./lectureIA";
+export { CONSIGNES_LECTURE, CONSIGNE_B8, SCHEMA_B8, SCHEMA_C3, consigneRegardV3, estConsigneLecture } from "./lireLesPhotos";
+export type { ConsigneLecture } from "./lireLesPhotos";
 export {
   BANC_18_11_COMPLEMENT, CLASSEMENT_MIN, CONSIGNE_K, CONSIGNE_P, CONSIGNE_P10, CONSIGNE_R, ETAPES_COMPLEMENT, MAX_PX_COMPLEMENT, REGARD_COMPLEMENT_MAX,
   SCHEMA_K, SCHEMA_P, SCHEMA_P10, SCHEMA_R, appliquerComplement, classementVersPhotos, corpsClassement, corpsComplement, corpsRegardComplement,

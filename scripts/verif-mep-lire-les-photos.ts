@@ -8,6 +8,7 @@
  *   6. la GARDE de la route (création libre seulement, sans clé 503), la demande bornée, D29, `maxDuration` littéral.
  */
 
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as O from "@/lib/mise-en-page/editeur";
@@ -123,9 +124,9 @@ export async function verifierMepLireLesPhotos(ok: (nom: string, reussi: boolean
   const v1 = O.lireLectureIA(exemple);
   const v1Ex = JSON.parse(exemple) as { photos: Record<string, Record<string, unknown>> };
   const avecSujet = { ...v1Ex, photos: { ...v1Ex.photos, "IMG_0101.JPG": { ...v1Ex.photos["IMG_0101.JPG"], sujet: "personnes" } } };
-  ok("la v1 est toujours lue (l'exemple de la doc, version 1) ; un champ de la v2 dans un fichier v1 reste un champ en trop ; la v2 l'accepte ; une version inconnue (7) est refusée (la v3, la v4 et la v5 existent depuis le 18/11, la v6 depuis le 01/12)",
+  ok("la v1 est toujours lue (l'exemple de la doc, version 1) ; un champ de la v2 dans un fichier v1 reste un champ en trop ; la v2 l'accepte ; une version inconnue (8) est refusée (la v3, la v4 et la v5 existent depuis le 18/11, la v6 depuis le 01/12, la v7 depuis le 03/12)",
     v1.ok && v1.lecture.version === 1 && !O.lireLectureIA(avecSujet).ok && O.lireLectureIA({ ...avecSujet, version: 2 }).ok
-      && !O.lireLectureIA({ ...v1Ex, version: 7 }).ok && !O.lireLectureIA({ ...v1Ex, lecture: { modeles: [], dollars: 0, quand: "2026-11-17" } }).ok);
+      && !O.lireLectureIA({ ...v1Ex, version: 8 }).ok && !O.lireLectureIA({ ...v1Ex, lecture: { modeles: [], dollars: 0, quand: "2026-11-17" } }).ok);
   ok("v2 refusée : un sujet inconnu, un moment de 7 mots, une correction vide ou d'un rôle inconnu",
     !O.lireLectureIA({ ...v2, photos: { "A.JPG": { sujet: "chat" } } }).ok
       && !O.lireLectureIA({ ...v2, photos: { "A.JPG": { regard: { moment: "un deux trois quatre cinq six sept", idee: "", recadrage: "", plat: "" } } } }).ok
@@ -258,4 +259,85 @@ export async function verifierMepLireLesPhotos(ok: (nom: string, reussi: boolean
   ok("M-13 : « Composer le magazine » propose de RELIRE une lecture douteuse au lieu de composer sur du faux (« Lecture douteuse », « Relire N photos · ≈ X $ », « Relire tout » toujours là) ; une lecture qui vient d'être lue douteuse ne paie ni regard, ni voyage, ni lieux",
     ecranCompo.includes("Lecture douteuse") && /Relire \{pluriel\(aRelire, "photo"\)\} · ≈ \{motDollars\(est\.dollars\)\}/.test(ecranCompo) && ecranCompo.includes(">Relire tout<")
       && ecranCompo.includes("!douteuseLue && (!base?.voyage") && ecranLire.includes("Lecture douteuse"));
+
+
+  /* ── 7. la consigne « v3-garder » (03/12, refonte du moteur, lot C) : absente = la production à l'octet ── */
+  titre("— mise en page, consigne « v3-garder » (03/12) : boîtes, défauts, rôle narratif, endroit, activité ; absente = la production à l'octet —");
+  /* JSON aux clés triées : la relecture range les champs dans son ordre, la valeur doit être la même */
+  const canonique = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+  const empreinte = (v: unknown): string => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
+  const im3 = "data:image/jpeg;base64,AAAA";
+  /* empreintes relevées le 03/12 sur HEAD (5ffb82e8) AVANT la consigne, par la même fonction : une requête de production qui bouge les casse */
+  ok("v3 : consigne ABSENTE = requête de production identique à l'octet (empreintes de HEAD 5ffb82e8 : planche B6, regard « pleine » avec indice, regard « panneau » sans indice) ; passer undefined ne change rien",
+    empreinte(O.corpsPlanche6(im3)) === "7e37b8879e7ac8bd" && empreinte(O.corpsRegard(im3, "pleine", "un festival")) === "754d2be244354349"
+      && empreinte(O.corpsRegard(im3, "panneau", "")) === "298be0bff7bff5a8" && JSON.stringify(O.corpsPlanche6(im3, undefined)) === JSON.stringify(O.corpsPlanche6(im3))
+      && JSON.stringify(O.corpsRegard(im3, "pleine", "x", "none", undefined)) === JSON.stringify(O.corpsRegard(im3, "pleine", "x")));
+  const e6 = { numero: 1, role: "heros", sujet: "personnes", candidate: "pleine", interet: 0.7, texte_lisible: true, plan: "moyen", moment_journee: "jour", ambiance: "vivant", personnes: "2", personnes_nombre: 2, sujet_special: "aucun", force_image: 0.6, pose: "pose", geste: false, insolite: false };
+  const rgC = { couverture: true, type_couverture: "groupe", lieu_lu: "Clube Naval", plat: "", moment: "le port", idee: "pleine page", recadrage: "bord gauche" };
+  ok("v3 : consigne ABSENTE = relecture de production identique (empreintes de HEAD 5ffb82e8 : planche B6, regard C)",
+    empreinte(O.lireReponsePlanche6({ photos: [e6] }, 1, 1)) === "005591887de0dfc9" && empreinte(O.lireReponseRegard(rgC)) === "971f121c0d22c09a"
+      && !O.lireReponsePlanche6({ photos: [{ ...e6, lumiere: "douce" }] }, 1, 1).ok && !O.lireReponseRegard({ ...rgC, garder: [] }).ok);
+  const c8 = O.corpsPlanche6(im3, "v3-garder"), c3 = O.corpsRegard(im3, "pleine", "un festival", "none", "v3-garder");
+  const t8 = c8.input[0].content[0], t3 = c3.input[0].content[0];
+  ok("v3 : la consigne « v3-garder » ne change que le texte et le schéma (même modèle, même effort, même nom de schéma) ; le regard remplace la ligne du recadrage en mots, garde l'indice et l'interdit (D29)",
+    O.estConsigneLecture("v3-garder") && !O.estConsigneLecture("v3") && c8.model === "gpt-5.4" && c8.reasoning.effort === "low" && c8.text.format.name === "lecture_planche" && c8.text.format.schema === O.SCHEMA_B8
+      && t8.type === "input_text" && t8.text === O.CONSIGNE_B8 && O.CONSIGNE_B8.startsWith(O.CONSIGNE_B6) && O.CONSIGNE_B8.includes("Compte, n'identifie jamais.")
+      && c3.model === "gpt-5.1" && c3.reasoning.effort === "none" && c3.text.format.name === "regard_fin" && c3.text.format.schema === O.SCHEMA_C3
+      && t3.type === "input_text" && t3.text === O.consigneRegardV3("pleine", "un festival") && !t3.text.includes("- recadrage :") && t3.text.includes("- garder :")
+      && t3.text.includes("Indice donné par le client") && t3.text.includes("Interdit : identifier ou nommer une personne"));
+  const champs3 = [...Object.keys(O.SCHEMA_B8.properties.photos.items.properties), ...Object.keys(O.SCHEMA_C3.properties)];
+  ok("v3 : D29 : aucun champ d'identité dans B8 ni C3 (nom, prénom, identité, qui, genre, âge) ; les deux schémas sont stricts et fermés ; le recadrage en mots n'est plus demandé",
+    !champs3.some((k) => /^nom|prenom|identit|^qui$|genre|^age$/i.test(k)) && O.SCHEMA_B8.properties.photos.items.additionalProperties === false && O.SCHEMA_C3.additionalProperties === false
+      && !("recadrage" in O.SCHEMA_C3.properties) && O.SCHEMA_B8.properties.photos.items.required.length === Object.keys(O.SCHEMA_B8.properties.photos.items.properties).length
+      && O.SCHEMA_C3.required.length === Object.keys(O.SCHEMA_C3.properties).length);
+
+  /* une réponse FABRIQUÉE avec tous les champs nouveaux */
+  const v3e = (o: Record<string, unknown> = {}) => ({ ...e6, role_narratif: "arrivee", personnes_voyage: 2, de_dos: 1, lumiere: "doree", type_endroit: "port", activite: "promenade", meme_endroit_que: 2, ...o });
+  const pl8 = O.lireReponsePlanche6({ photos: [v3e(), v3e({ numero: 2, sujet_special: "flore", meme_endroit_que: 0, role_narratif: "aucun" })] }, 1, 2, "v3-garder");
+  const rg3 = {
+    couverture: true, type_couverture: "groupe", lieu_lu: "Clube Naval do Seixal", plat: "", moment: "la barque au port", idee: "pleine page",
+    garder: [{ quoi: "personne", boite: [0.2, 0.3, 0.25, 0.6], rang: "principal" }, { quoi: "texte", boite: [0.55, 0.62, 0.3, 0.08], rang: "secondaire" }],
+    defauts: [{ type: "bras_premier_plan", boite: [0, 0.7, 0.12, 0.3], enlevable: true }],
+    recadrage_propose: { boite: [0.12, 0, 0.88, 1.005], raison: "bras_premier_plan" }, taille_personne: 0.6,
+    textes_lieu: [{ texte: "Clube Naval do Seixal", portee: "ici" }, { texte: "Igreja da Ponta Delgada", portee: "represente" }],
+  };
+  const lr3 = O.lireReponseRegard(JSON.stringify(rg3), "v3-garder");
+  const l8a = pl8.ok ? pl8.valeur.photos[0] : null, l8b = pl8.ok ? pl8.valeur.photos[1] : null;
+  ok("v3 : une planche fabriquée est lue : rôle narratif, personnes du voyage, de dos, lumière, type d'endroit, activité, « même endroit que » (numéro) ; « flore » devient sujet_special « aucun » + flore vrai ; 0 = aucun autre endroit",
+    !!l8a && !!l8b && l8a.role_narratif === "arrivee" && l8a.personnes_voyage === 2 && l8a.de_dos === 1 && l8a.lumiere === "doree" && l8a.type_endroit === "port"
+      && l8a.activite === "promenade" && l8a.meme_endroit_que === 2 && l8a.flore === false && l8a.personnes_nombre === 2
+      && l8b.sujet_special === "aucun" && l8b.flore === true && l8b.meme_endroit_que === undefined && l8b.role_narratif === "aucun");
+  const v3r = lr3.ok ? lr3.valeur : null;
+  ok("v3 : un regard fabriqué est lu : boîtes à garder, défaut enlevable, recadrage proposé (débord de 0,005 ramené dans la photo), taille de la personne, textes de lieu et leur portée ; le recadrage en mots vaut \"\"",
+    !!v3r && v3r.garder?.length === 2 && v3r.garder[0].quoi === "personne" && v3r.garder[1].rang === "secondaire" && v3r.defauts?.[0].enlevable === true
+      && v3r.recadrage_propose?.boite.join() === "0.12,0,0.88,1" && v3r.recadrage_propose.raison === "bras_premier_plan" && v3r.taille_personne === 0.6
+      && v3r.textes_lieu?.[1].portee === "represente" && v3r.recadrage === "" && v3r.lieu === "Clube Naval do Seixal");
+  const cat3 = new Map<string, PhotoMaq>([["a", photo("a", "A.JPG")], ["b", photo("b", "B.JPG", { date: "2026-06-12T10:05:00" })]]);
+  const lu7 = pl8.ok && lr3.ok ? O.versLectureIA(null, cat3, { planche: new Map([["a", pl8.valeur.photos[0]], ["b", pl8.valeur.photos[1]]]), regard: new Map([["a", lr3.valeur]]), dollars: 0.02, modeles: ["gpt-5.4", "gpt-5.1"], quand: "2026-12-03" }) : null;
+  const relu7 = lu7 ? O.lireLectureIA(JSON.parse(JSON.stringify(lu7)) as unknown) : null;
+  ok("v3 : la lecture devient une VERSION 7 ; « même endroit que » devient le NOM DE FICHIER de l'autre photo ; le fichier se relit à l'identique par `lireLectureIA` (mêmes valeurs, clés triées)",
+    !!lu7 && lu7.version === 7 && lu7.photos["A.JPG"]?.meme_endroit_que === "B.JPG" && lu7.photos["A.JPG"]?.garder?.length === 2 && lu7.photos["B.JPG"]?.flore === true
+      && lu7.photos["A.JPG"]?.recadrage_propose?.raison === "bras_premier_plan" && !!relu7?.ok && canonique(relu7.lecture) === canonique(lu7));
+  ok("v3 : absence tolérée : une planche ou un regard v3 SANS les champs nouveaux se lit (champs absents = pas lus, jamais zéro) ; une lecture sans champ v7 reste v6 ou moins",
+    (() => { const a = O.lireReponsePlanche6({ photos: [e6] }, 1, 1, "v3-garder"); return a.ok && a.valeur.photos[0].lumiere === undefined && a.valeur.photos[0].role_narratif === undefined; })()
+      && (() => { const { recadrage: _x, ...sans } = rgC; void _x; const a = O.lireReponseRegard(sans, "v3-garder"); return a.ok && a.valeur.garder === undefined && a.valeur.recadrage_propose === undefined; })()
+      && O.versionPour({ "A.JPG": { motif: "port" } }) === 6 && O.versionPour({ "A.JPG": { lumiere: "douce" } }) === 7);
+
+  /* une valeur hors liste est rejetée */
+  const refusPl = (o: Record<string, unknown>) => !O.lireReponsePlanche6({ photos: [v3e(o), v3e({ numero: 2, meme_endroit_que: 0 })] }, 1, 2, "v3-garder").ok;
+  const refusRg = (o: Record<string, unknown>) => !O.lireReponseRegard({ ...rg3, ...o }, "v3-garder").ok;
+  ok("v3 : hors liste REJETÉ (planche) : lumière « magique », type d'endroit « plage_isolee », activité « shopping », rôle narratif « fete », sujet spécial « vehicule », 8 personnes, « même endroit » hors planche ou soi-même, un champ inconnu",
+    refusPl({ lumiere: "magique" }) && refusPl({ type_endroit: "plage_isolee" }) && refusPl({ activite: "shopping" }) && refusPl({ role_narratif: "fete" }) && refusPl({ sujet_special: "vehicule" })
+      && refusPl({ personnes_voyage: 8 }) && refusPl({ de_dos: -1 }) && refusPl({ meme_endroit_que: 5 }) && refusPl({ meme_endroit_que: 1 }) && refusPl({ ambiance_nouvelle: "x" }));
+  ok("v3 : hors liste REJETÉ (regard) : défaut « ombre », quoi « visage_de_marie », rang « tertiaire », portée « partout », boîte hors de la photo ou à 3 nombres, 7 boîtes, taille 1,4, un champ inconnu (« qui »)",
+    refusRg({ defauts: [{ type: "ombre", boite: [0, 0, 0.1, 0.1], enlevable: true }] }) && refusRg({ garder: [{ quoi: "visage_de_marie", boite: [0, 0, 0.1, 0.1], rang: "principal" }] })
+      && refusRg({ garder: [{ quoi: "personne", boite: [0, 0, 0.1, 0.1], rang: "tertiaire" }] }) && refusRg({ textes_lieu: [{ texte: "Funchal", portee: "partout" }] })
+      && refusRg({ garder: [{ quoi: "personne", boite: [0.5, 0.5, 0.7, 0.2], rang: "principal" }] }) && refusRg({ recadrage_propose: { boite: [0, 0, 1], raison: "fil" } })
+      && refusRg({ garder: Array.from({ length: 7 }, () => ({ quoi: "objet", boite: [0, 0, 0.1, 0.1], rang: "secondaire" })) }) && refusRg({ taille_personne: 1.4 }) && refusRg({ qui: "x" }));
+  const base7 = lu7 ? (JSON.parse(JSON.stringify(lu7)) as { version: number; photos: Record<string, Record<string, unknown>> }) : null;
+  const fichier = (v: number, ph: Record<string, unknown>) => base7 ? { ...base7, version: v, photos: { "A.JPG": ph } } : null;
+  ok("v3 : le FICHIER v7 refuse une valeur hors liste (lumière, activité), « même endroit » qui se désigne lui-même, une boîte illisible ; un champ v7 dans un fichier v6 reste un champ en trop",
+    !!base7 && !O.lireLectureIA(fichier(7, { lumiere: "magique" })).ok && !O.lireLectureIA(fichier(7, { activite: "shopping" })).ok
+      && !O.lireLectureIA(fichier(7, { meme_endroit_que: "a.jpg" })).ok && !O.lireLectureIA(fichier(7, { garder: [{ quoi: "objet", boite: [0, 0, 0, 0.1], rang: "principal" }] })).ok
+      && !O.lireLectureIA(fichier(6, { lumiere: "douce" })).ok && O.lireLectureIA(fichier(7, { lumiere: "douce" })).ok);
 }
