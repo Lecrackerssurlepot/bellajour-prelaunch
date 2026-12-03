@@ -2584,3 +2584,29 @@
 .mep-editeur .ed-detour-barre { flex: 0 0 auto; padding: var(--m-espace-2) var(--m-espace-3); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); }
 .mep-editeur .ed-detour-dit { min-width: 150px; padding: 0 var(--m-espace-2); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
 .mep-editeur .ed-detour-barre .ed-detour-ok { background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); }
+
+/* ── Lots 2 et 3 de la refonte UX (03/12) : la colonne du réglage ──
+   À droite de la planche : en tête le réglage de la photo choisie (`BarrePhoto`, posé par portail dans `.ed-col-sel`), dessous la
+   palette. Largeur FIXE : choisir une photo ne fait pas sauter la planche. */
+.mep-editeur .ed-col { display: flex; flex-direction: column; width: 288px; min-height: 0; border-left: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-col > .ed-pal { flex: 1 1 auto; width: auto; border-left: 0; }
+.mep-editeur .ed-col-sel:empty { display: none; }
+.mep-editeur .ed-col-sel { flex: 0 1 auto; max-height: 64%; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-fond); scrollbar-width: thin; }
+.mep-editeur .ed-rp { display: flex; flex-direction: column; gap: var(--m-espace-3); padding: var(--m-espace-3); font-family: var(--m-police-texte-famille); }
+.mep-editeur .ed-rp-t { font-size: var(--m-taille-petit); font-weight: 600; }
+.mep-editeur .ed-rp-styles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--m-espace-1); }
+.mep-editeur .ed-rp-styles button { appearance: none; display: flex; flex-direction: column; align-items: center; gap: var(--m-espace-1); min-height: 44px; padding: var(--m-espace-1) 0; border: 0; border-radius: var(--m-rayon-champ); background: none; color: var(--m-couleur-papier-texte-doux); font-family: inherit; font-size: var(--m-taille-etiquette); cursor: pointer; }
+.mep-editeur .ed-rp-styles button:hover:not(:disabled) { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-rp-styles button[aria-pressed="true"] { color: var(--m-couleur-papier-texte); font-weight: 600; box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
+.mep-editeur .ed-rp-styles button:disabled { opacity: 0.35; cursor: default; }
+/* la vignette de chaque style : une photo stylisée, dessinée en CSS */
+.mep-editeur .ed-rp-st { display: block; width: 34px; height: 26px; background: linear-gradient(160deg, var(--m-couleur-papier-pointille), var(--m-couleur-papier-texte-doux)); }
+.mep-editeur .ed-rp-st--filet { outline: 1.5px solid var(--m-couleur-papier-texte); outline-offset: -1.5px; }
+.mep-editeur .ed-rp-st--cadre { outline: 4px solid var(--m-couleur-papier-fond); outline-offset: -4px; box-shadow: 0 0 0 1px var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-rp-st--arrondi { border-radius: 7px; }
+.mep-editeur .ed-rp-st--ombre { box-shadow: 0 4px 6px -2px rgba(0, 0, 0, 0.45); }
+.mep-editeur .ed-rp-sec { display: flex; flex-direction: column; gap: var(--m-espace-1); padding-top: var(--m-espace-3); border-top: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-rp .ed-nuances--compact { flex-wrap: wrap; max-width: 100%; border-radius: var(--m-rayon-champ); }
+.mep-editeur .ed-rp-portee { display: flex; align-items: center; gap: var(--m-espace-2); margin-top: var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-rp-portee span { min-width: 52px; padding: 0 var(--m-espace-1); }
+.mep-editeur .ed-rp-portee select { flex: 1 1 auto; min-height: 32px; padding: 0 var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); font-family: inherit; font-size: var(--m-taille-etiquette); }

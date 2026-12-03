@@ -395,8 +395,6 @@ function Selections({ frames }: { frames: CadrePlanche[] }) {
 
 function BarreCadre({ f }: { f: CadrePhoto }) {
   const { etat, envoyer, majUi, ui } = useEd();
-  /* habillage (01/12 soir) : le volet du bord, de l'image et des doublons, sous la barre */
-  const [habiller, setHabiller] = useState(false);
   const refC = f.ref, hes = f.hesitation, indispo = f.indisponible;
   const rang = rangCalque(etat.magazine, refC);
   /* le menu « Position » appartient à CE cadre : il ne s'ouvre pas sur un autre */
@@ -428,9 +426,9 @@ function BarreCadre({ f }: { f: CadrePhoto }) {
       ) : null}
       {hes?.ouverte ? <button type="button" title="Double-clic sur le cadre" onClick={() => majUi({ confronter: refC })}>Comparer</button> : null}
       {hes && !hes.ouverte ? <button type="button" title={`Hésiter de nouveau avec ${hes.nom}`} onClick={() => envoyer({ type: "hesiter", ref: refC, action: "rouvrir" })}>Hésiter encore</button> : null}
-      {indispo ? null : <button type="button" aria-expanded={habiller} onClick={() => setHabiller(!habiller)}>Habiller</button>}
       <button type="button" onClick={() => envoyer({ type: "retirer", ref: refC })}>Retirer</button>
-      {habiller && !indispo ? <BarrePhoto f={f} /> : null}
+      {/* lots 2 et 3 UX (03/12) : le réglage de la photo vit dans la colonne de droite, dès qu'elle est choisie */}
+      {indispo ? null : <BarrePhoto f={f} />}
     </span>
   );
 }

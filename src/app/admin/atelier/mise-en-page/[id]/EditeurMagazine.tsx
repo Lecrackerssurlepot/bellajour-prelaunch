@@ -411,7 +411,9 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
           </div>
           {ui.confronter && !ui.grand ? <Confrontation /> : null}
           {/* T-209 : la palette à côté du magazine (vue planche et couverture) ; ni en confrontation ni en tri plein écran */}
-          {ui.confronter || ui.grand ? null : <Palette />}
+          {/* lot 2 UX (03/12) : la COLONNE du réglage. En tête, le réglage de la photo choisie (BarrePhoto s'y pose par portail) ;
+              dessous, la palette, toujours là pour glisser une couleur */}
+          {ui.confronter || ui.grand ? null : <div className="ed-col"><div className="ed-col-sel" /><Palette /></div>}
         </div>
         <div className="ed-sr" aria-live="polite">{annonce}</div>
         {d ? <Pile x={pos.x} y={pos.y} /> : null}

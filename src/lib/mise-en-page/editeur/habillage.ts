@@ -49,7 +49,15 @@ export const REGLAGES_HABILLAGE = {
 /** La couleur du bord proposée d'abord : le papier (le bord blanc d'avant). */
 export const COULEUR_BORD_DEFAUT: CouleurLibre = "papier";
 
-export type PorteeHabillage = "cadre" | "planche" | "magazine";
+/**
+ * Où va un réglage de bord (lot 3 UX, 03/12, « Appliquer à ») : la photo (`cadre`), sa PAGE (`page` : le côté du cadre ; sur une double,
+ * toute la double), sa planche (`planche`), tout le magazine (`magazine`), ou les photos SUPERPOSÉES de tout le magazine (`superposees` :
+ * celles qui chevauchent une autre photo de leur disposition, hors fenêtres d'un même groupe et hors doublon voulu, `photosSuperposees`).
+ */
+export type PorteeHabillage = "cadre" | "page" | "planche" | "magazine" | "superposees";
+export const PORTEES_HABILLAGE: readonly PorteeHabillage[] = ["cadre", "page", "planche", "magazine", "superposees"];
+/** Deux cadres se chevauchent quand leur intersection dépasse ce côté, en mm (un filet de contact n'est pas une superposition). */
+export const CHEVAUCHEMENT_MIN_MM = 0.5;
 /** Ce qu'un geste change au bord : une clé absente ne change pas ; `null` (ou 0, ou `false`) la retire. */
 export type ReglageBord = { bord?: number | null; couleurBord?: CouleurLibre | null; rayon?: number | null; ombre?: boolean };
 export type ActionImage = "pivoter" | "retourner" | "flou";
@@ -114,6 +122,23 @@ export function bordApplique(c: Cadre, r: ReglageBord): Cadre {
   return n;
 }
 
+/**
+ * Les numéros de photo d'une disposition qui en chevauchent une autre (rectangles, repère du gabarit), hors fenêtres d'un même groupe et hors
+ * doublon voulu (le fond flouté couvre tout par construction : il n'est pas « superposé »).
+ */
+export function photosSuperposees(d: Disposition, cible: RefCadre["cible"]): number[] {
+  const propres = cadresPropres(d, cible);
+  if (!propres) return [];
+  const photos = propres.filter((c) => c.role === "photo").map((c, k) => ({ c, k })).filter(({ k }) => d.photos[k]?.doublon !== true);
+  const sur = (a: Cadre, b: Cadre) => {
+    if (a.groupe && a.groupe === b.groupe) return false;
+    const l = Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x);
+    const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return l > CHEVAUCHEMENT_MIN_MM && h > CHEVAUCHEMENT_MIN_MM;
+  };
+  return photos.filter(({ c, k }) => photos.some((o) => o.k !== k && sur(c, o.c))).map(({ k }) => k);
+}
+
 /** Une disposition dont les cadres photo visés (`ks` : leurs numéros de photo, null = tous) prennent ce bord ; la même si rien ne change. */
 function habillerDisposition(d: Disposition, cible: RefCadre["cible"], ks: readonly number[] | null, r: ReglageBord): Disposition {
   const propres = cadresPropres(d, cible);
@@ -129,23 +154,27 @@ function habillerDisposition(d: Disposition, cible: RefCadre["cible"], ks: reado
 }
 
 /**
- * Le bord d'une photo : celle du cadre visé (`cadre`), toutes celles de sa planche (`planche`) ou de tout le magazine (`magazine`). La
+ * Le bord d'une photo : celle du cadre visé (`cadre`), toutes celles de sa page (`page`), de sa planche (`planche`), de tout le magazine
+ * (`magazine`), ou les photos superposées de tout le magazine (`superposees`). La
  * couverture n'est pas concernée (ses gabarits ont leurs bords). Une disposition qui change devient retouchée (ses cadres sont à elle,
  * comme après « Retoucher le cadre ») : un changement de gabarit lui rend ceux du gabarit.
  */
 export function habillerPhotos(m: Magazine, ref: RefCadre, portee: PorteeHabillage, r: ReglageBord): Issue {
   if (!ref || estCouverture(ref) || !CIBLES.includes(ref.cible)) return issue(m, "rien");
-  if (!["cadre", "planche", "magazine"].includes(portee)) return issue(m, "rien");
+  if (!PORTEES_HABILLAGE.includes(portee)) return issue(m, "rien");
   const i0 = indexPlanche(m, ref.plancheId);
   if (i0 < 0) return issue(m, "rien");
+  const toutes = portee === "magazine" || portee === "superposees";
   const planches: Planche[] = m.planches.map((p, i) => {
-    if (portee !== "magazine" && i !== i0) return p;
+    if (!toutes && i !== i0) return p;
     let q = p;
     for (const cible of CIBLES) {
       const d = dispositionDe(q, cible);
       if (!d || (p.mode === "double") !== (cible === "double")) continue;
-      if (portee === "cadre" && cible !== ref.cible) continue;
-      const n = habillerDisposition(d, cible, portee === "cadre" ? [ref.index] : null, r);
+      if ((portee === "cadre" || portee === "page") && cible !== ref.cible) continue;
+      const ks = portee === "cadre" ? [ref.index] : portee === "superposees" ? photosSuperposees(d, cible) : null;
+      if (ks && !ks.length) continue;
+      const n = habillerDisposition(d, cible, ks, r);
       if (n !== d) q = avecDispo(q, cible, n);
     }
     return q;
