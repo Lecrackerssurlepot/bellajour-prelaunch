@@ -202,9 +202,49 @@ Ce qui n'est pas tenu (banc du 02/12 soir, `design-explorations/banc-ab-2026-12-
 - Les cascades : changer une forme change les comptes de répétition des planches suivantes (variante « tous », planche 26 : page
   droite 85 → 67 %).
 
+## 12. La géométrie des cadres (CG-33 à CG-36, 02/12 nuit, réglage `geometrie`, ÉTEINT PARTOUT)
+
+Règles du maquettiste du 02/12 (MQ-N01 à MQ-N06), lues sur les paires du banc de la place. Réglage `ReglagesV2.geometrie`, qui ne joue
+qu'avec `place` et le recadrage v2.1 ; il n'est allumé NULLE PART (ni `REGLAGES_EDITEUR`, ni le banc A/B) : seul `scripts/banc-geometrie.ts`
+le joue. Sans lui, le magazine d'avant à l'octet (harnais). Géométrie pure dans `compositeur/geometrie.ts`, seuils dans `REGLES_GEOMETRIE`
+(`reglagesCompositeur.ts`), TOUS des réglages de départ à faire valider par Mathias. Au registre : `regles/geometrie0212.ts`.
+
+- **CG-33, le cadre du héros se cale sur sa photo** (MQ-N01, MQ-N02). Perte de rapport = 1 − petit rapport / grand rapport (bandeau
+  voulu exempté au-delà de `BANDEAU_RAPPORT`). Quand le plus grand cadre fait perdre plus que `PERTE_SOUPLE` à sa photo, la gouttière qui
+  le sépare de ses voisins se déplace (`deplacerGouttiere`) : toute sa colonne ou sa rangée grandit, celle d'en face rétrécit du même pas,
+  jamais à cheval sur le pli. Le calage est gardé s'il gagne au moins `GAIN_MIN`, laisse chaque voisin à `MODULE_MIN_MM`, à sa taille M-08,
+  à `PART_MIN_CADRE`, sous `PERTE_DURE`, sans texte recouvert, et si le héros en sort SAIN (aucun visage ni personne coupés, zone sous
+  `ZONE_ENTAMEE_MAX`, jamais aveugle). Il se fait AVANT les échanges : un héros qui tient son cadre ne le cède plus à un paysage (CG-30).
+  Au score, chaque point au-delà du plafond souple coûte `POIDS_PERTE`.
+- **CG-34, ni alignement cassé ni « presque aligné »** (MQ-N04, MQ-N05). Deux bords homologues de la même page : alignés sous `ALIGNE_MM`,
+  « presque alignés » jusqu'à `PRESQUE_MM`. Une croissance CG-31 ou CG-32 qui casse un alignement ou en crée un presque n'a pas lieu ; un
+  cadre plié par M-31 se pose contre un bord de sa case (`ancrer`) quand le centre le laisse presque aligné, sauf si l'ancrage ouvre un trou
+  blanc que le centre n'ouvrait pas. Les presque-alignés des gabarits eux-mêmes restent un signal.
+- **CG-35, le blanc du pied a un rôle** (MQ-N03). Une bande sans photo ni texte posé de `BANDE_PIED_MIN` de la hauteur utile, après CG-32 :
+  (1) une photo de la réserve, même chapitre et même moment, couchée (`REPRISE_RAPPORT_MIN` à `REPRISE_RAPPORT_MAX`), jamais faible, la
+  rejoint (magazine reposé, gardé seulement sans faute dure de plus, si la bande disparaît et si la photo du plus grand cadre de la double y reste la plus grande, `REPRISE_ESSAIS_MAX`) ; (2) sinon le bloc se
+  recentre, marge du bas plus grande de `RECENTRE_BAS_MM` (MEP-016 retenu contre la formule inverse du maquettiste), les deux pages d'une
+  double alignées bougeant du même pas. Le reste est un signal.
+- **CG-36, une vue ne finit pas en bande résiduelle** (MQ-N06, paire 13). Un cadre couché de `RESIDUELLE_RAPPORT` ou plus, sous
+  `RESIDUELLE_PART` de la page, à côté d'une verticale de `VERTICALE_RAPPORT`, pèse `POIDS_PLACE` au choix quand une vue large (CG-30) y
+  est posée ; si aucune forme de sa double ne l'en sort, elle passe sur la double voisine du même chapitre (magazine reposé, gardé seulement
+  sans faute dure de plus et si la photo du plus grand cadre de la double qui la reçoit y reste la plus grande). La première version élargissait aussi la vue ouverte au recadrage de CG-28 (une ville en plan large sans
+  personne = aucun sujet à garder) : au banc, deux sujets entamés de plus à Madère (double 15). Retiré : la vue garde toute la garde du sujet.
+- Le recentrage CG-35 TRANSLATE les cadres sans refaire leur recadrage (refaire celui d'un cadre plié par M-31 coupait la personne
+  qu'il gardait : « personne coupée » au banc, double 12, variante tous).
+
+Ce qui n'est pas tenu (banc du 02/12 nuit, `design-explorations/banc-ab-2026-12-03/geometrie-02-12/`, `mesures.md`) : aucune variante ne
+gagne de faute dure, aucune double non plus ; mais :
+- La ville en vignette (joelle, planche 19) reste à 83 × 40 mm sous la verticale (signal CG-36) : la seule double voisine qui la prend sans
+  faute de plus réduisait à une bande le panorama qui la commandait ; la garde du plus grand cadre l'a refusée.
+- Joelle, planche 14 (témoin) : la page gauche garde 64 mm de blanc au pied, sous `BANDE_PIED_MIN` (65,5 mm) : ni reprise ni recentrage.
+- La perte de rapport MOYENNE monte un peu à Madère (10 → 10,3 % en témoin) : le héros gagne, son voisin perd ; la perte maximale baisse
+  (41,1 → 33,8 %).
+
 ## Tests
 `scripts/verif-mep-choix-gabarit.ts` et `scripts/verif-mep-reglages-gabarit.ts` (dans `verif-atelier.ts`). CG-28 : section 8 du premier ;
-CG-29 à CG-32 : section 9 (`verifierPlace`). Banc : `scripts/banc-place.ts`.
+CG-29 à CG-32 : section 9 (`verifierPlace`) ; CG-33 à CG-36 : section 10 (`verifierGeometrie`, dont l'octet identique sans la clé).
+Bancs : `scripts/banc-place.ts`, `scripts/banc-geometrie.ts`.
 
 ## Historique
 - 01/12/2026 : couche créée (branche `feat/madere-retours-da`), rejouée sur un voyage réel en A, D, E (niveau 2), F (niveau 3).
@@ -213,3 +253,4 @@ CG-29 à CG-32 : section 9 (`verifierPlace`). Banc : `scripts/banc-place.ts`.
 - 02/12/2026 : CG-28, le sujet reste entier (section 10), rejoué sur le banc A/B (`design-explorations/banc-ab-2026-12-03/recadrage-02-12/`, hors git).
 - 02/12/2026 (seconde passe) : plus aucun cadre rétréci, le voisin cède sa place, forme jugée après M-31, sujet « touché » par la zone lue, faute seulement au-delà de 34 % hors paysage large, crâne au-dessus des visages (`passe2/`).
 - 02/12/2026 (soir) : CG-29 à CG-32, la place des photos (section 11), réglage `place` allumé dans l'éditeur, rejoué sur les deux bancs dans les six variantes (`place-02-12/`).
+- 02/12/2026 (nuit) : CG-33 à CG-36, la géométrie des cadres (section 12), réglage `geometrie` éteint partout, rejoué au banc (`design-explorations/banc-ab-2026-12-03/geometrie-02-12/`, hors git).

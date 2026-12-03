@@ -20,6 +20,7 @@ import { CHOIX_GABARIT_01_12 } from "./choixGabarit0112";
 import { ACCORDS_03_12 } from "./accords0312";
 import { RECADRAGE_02_12 } from "./recadrage0212";
 import { PLACE_02_12 } from "./place0212";
+import { GEOMETRIE_02_12 } from "./geometrie0212";
 import { DOMAINES, STATUTS, type Domaine, type IdRegle, type Regle, type Statut } from "./types";
 
 /** Une règle reprise, avec sa retouche. */
@@ -28,7 +29,7 @@ const retouchee = (r: Regle): Regle => {
   return s ? { ...r, ...s, id: r.id } : r;
 };
 
-export const REGISTRE: readonly Regle[] = [...RETOURS_MATHIAS, ...DECISIONS_V2, ...DECISIONS_SOCLE, ...RETOURS_21_11, ...REVUE_DA_01_12, ...CHOIX_GABARIT_01_12, ...ACCORDS_03_12, ...RECADRAGE_02_12, ...PLACE_02_12, ...INTERDITS_DURS, ...REGLES_DU_BANC, ...REGLES_DEFINITION_V2, ...REPRISE.map(retouchee)];
+export const REGISTRE: readonly Regle[] = [...RETOURS_MATHIAS, ...DECISIONS_V2, ...DECISIONS_SOCLE, ...RETOURS_21_11, ...REVUE_DA_01_12, ...CHOIX_GABARIT_01_12, ...ACCORDS_03_12, ...RECADRAGE_02_12, ...PLACE_02_12, ...GEOMETRIE_02_12, ...INTERDITS_DURS, ...REGLES_DU_BANC, ...REGLES_DEFINITION_V2, ...REPRISE.map(retouchee)];
 
 const PAR_ID: ReadonlyMap<IdRegle, Regle> = new Map(REGISTRE.map((r) => [r.id, r]));
 

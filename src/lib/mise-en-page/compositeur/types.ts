@@ -251,6 +251,11 @@ export type ReglagesV2 = {
    *  jamais dans le plus petit cadre, un cadre a une taille minimale, les cadres prennent la place disponible. Lu seulement avec le
    *  recadrage v2.1. ABSENT = la pose d'avant, à l'octet. Allumé dans `REGLAGES_EDITEUR`. */
   place?: boolean;
+  /** 02/12 nuit (CG-33 à CG-36, `compositeur/geometrie.ts`) : LA GÉOMÉTRIE du maquettiste : le cadre du héros se cale sur sa photo (la
+   *  gouttière se déplace), une croissance ne casse aucun alignement, la bande vide du pied a un rôle, une vue ouverte ne finit pas en bande
+   *  résiduelle. Lu seulement avec `place` ET le recadrage v2.1. ABSENT = la pose d'avant, à l'octet. Allumé NULLE PART (seul le banc le
+   *  joue : `scripts/banc-geometrie.ts`). */
+  geometrie?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */

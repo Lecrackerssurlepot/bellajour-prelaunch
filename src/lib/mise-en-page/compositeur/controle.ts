@@ -13,6 +13,8 @@ import type { Magazine } from "../magazine";
 import { REGLAGES_POSE } from "./reglagesCompositeur";
 import { CARTE_ABSENTE } from "./choixGabarit";
 import { trouEnveloppe, type PlancheTrame, type Resultat, type Trame } from "./pose";
+import { REGLAGES_GEOMETRIE } from "./reglagesCompositeur";
+import { bandesResiduelles, bordsPresqueAlignes, perteRapport } from "./geometrie";
 import type { Controle, Faute } from "./types";
 
 const TEXTES_PAR_DEFAUT = /^(Titre|Texte|Légende)$/;
@@ -85,6 +87,9 @@ export function controler(trame: Trame & { faits: string[] }, pose: Resultat, ma
         /* CG-30, CG-31 (réglage `place`) : signaux, jamais des fautes dures : la pose les a évités quand une forme le permettait */
         if (trame.place && b.paysage_en_detail) signal("paysage en vignette", ou, `${nom(b.id)} : un plan large dans le plus petit cadre de la ${x.cible === "double" ? "double" : "page"}`, "CG-30");
         if (trame.place && b.cadre_petit) signal("cadre sous la taille minimale", ou, `${nom(b.id)} dans ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm (${Math.round((b.cadre.l * b.cadre.h) / (210 * 297) * 100)} % de la page)`, "CG-31");
+        /* CG-33 (réglage `geometrie`) : un signal, jamais une faute dure : la pose a calé le héros et pesé la forme */
+        const px = trame.photos[b.id];
+        if (trame.geometrie && trame.place && px && perteRapport(b.cadre, px) > REGLAGES_GEOMETRIE.PERTE_DURE + 1e-9) signal("cadre trop étroit pour sa photo", ou, `${nom(b.id)} perd ${Math.round(perteRapport(b.cadre, px) * 100)} % de son rapport dans ${Math.round(b.cadre.l)} × ${Math.round(b.cadre.h)} mm`, "CG-33");
         const ph = trame.photos[b.id];
         if (!trame.recadrage && ph && ph.l / ph.h >= 1.9 && (b.cadre.l / b.cadre.h < 1.19 || b.coupe.part > 0.45)) dur("21:9 mal posée", ou, `${nom(b.id)} coupée de ${Math.round(b.coupe.part * 100)} %`, "S-098");
       }
@@ -104,6 +109,15 @@ export function controler(trame: Trame & { faits: string[] }, pose: Resultat, ma
         else if (trame.recadrage && pi.part < PAGE_PRESQUE_VIDE && !texteEcrit(i, cote)) dur("page presque vide, même colorée", ou, `${cote} imprimée à ${Math.round(pi.part * 100)} %`, "M-07");
         else if (pi.part < REGLAGES_POSE.OCCUPATION_MIN) signal("page maigre, habillée", ou, `${cote} à ${Math.round(pi.part * 100)} %`, "M-07");
       }
+    }
+    /* CG-34, CG-35, CG-36 (réglage `geometrie`) : des SIGNAUX (mesures du banc), jamais des fautes dures : un bord presque aligné sur un
+       voisin, une bande vide de pied restée, une vue ouverte en bande résiduelle sous une grande verticale */
+    if (trame.geometrie && trame.place && i > 0 && i < pose.planches.length - 1) {
+      const bs = p.parties.flatMap((x) => x.photos);
+      const presque = bordsPresqueAlignes(bs.map((b) => b.cadre));
+      if (presque.length) signal("bords presque alignés", ou, `${presque.length} couple(s) de bords à moins de ${REGLAGES_GEOMETRIE.PRESQUE_MM} mm sans être alignés`, "CG-34");
+      for (const x of p.parties) for (const bp of x.bande_pied ?? []) signal("bande vide du pied", ou, `page ${bp.page} : ${bp.h} mm de blanc ${bp.cote === "haut" ? "en haut" : "en bas"}`, "CG-35");
+      for (const j of bandesResiduelles(bs.map((b) => b.cadre))) if (trame.photos[bs[j].id]?.large) signal("vue en bande résiduelle", ou, `${nom(bs[j].id)} dans ${Math.round(bs[j].cadre.l)} × ${Math.round(bs[j].cadre.h)} mm, sous une grande verticale`, "CG-36");
     }
     /* DA-5 : pas de trou blanc dans le bloc de photos d'une page */
     if (i > 0 && i < pose.planches.length - 1 && !["ouverture", "itineraire"].includes(String(idee(p.n))) && !pt.get(p.n)?.respiration) {

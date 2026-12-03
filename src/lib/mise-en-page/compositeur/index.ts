@@ -26,7 +26,8 @@ import { themeDeLOccasion } from "./fiche";
 import type { EntreeCompo as Entree, PhotoCompo } from "./types";
 import { ImpasseComposition, construireTrame, phraseAjustement } from "./trame";
 import { motLaissee, motPlace } from "./mots";
-import { REGLAGES_COMPO, REGLAGES_V2 } from "./reglagesCompositeur";
+import { REGLAGES_COMPO, REGLAGES_GEOMETRIE, REGLAGES_V2 } from "./reglagesCompositeur";
+import { bandesResiduelles, tientUneBande } from "./geometrie";
 import type { Ph } from "./selection";
 import type { Profil } from "./types";
 
@@ -209,6 +210,110 @@ function retourSelection<Tr extends Trame & { faits: string[] }>(trame0: Tr, pos
   return { trame, pose, controle, retours, essais };
 }
 
+/**
+ * CG-35 (MQ-N03, premier levier, réglage `geometrie`) : la REPRISE d'une photo de la réserve. Pour chaque page dont la pose rend une bande
+ * vide (`bande_pied` : CG-32 ne l'a pas prise ; la pose a déjà recentré le bloc en attendant) : la meilleure photo de la réserve du même
+ * chapitre et du même moment qu'une photo de la planche, couchée (`tientUneBande`), jamais faible (`PLANCHER`), écartée ni trop petite,
+ * rejoint cette page. Chaque essai repose le magazine entier ; il n'est gardé que si les fautes dures ne montent pas et que la page n'a plus
+ * de bande. `REPRISE_ESSAIS_MAX` essais au plus ; une photo reprise ne l'est qu'une fois. Pur, déterministe.
+ */
+/** CG-35, CG-36 : la photo du plus grand cadre d'une double y reste la plus grande quand une photo la rejoint (au banc, la reprise et la
+ *  vue déplacée réduisaient le panorama qui commandait la double voisine à une bande). */
+function herosGarde(avant: ResultatPose, apres: ResultatPose, i: number): boolean {
+  const plus = (ps: ResultatPose) => [...(ps.planches[i]?.parties ?? []).flatMap((x) => x.photos)].sort((a, b) => b.cadre.l * b.cadre.h - a.cadre.l * a.cadre.h);
+  const a = plus(avant)[0], b = plus(apres);
+  if (!a || !b.length) return true;
+  const ici = b.find((x) => x.id === a.id);
+  return !!ici && ici.cadre.l * ici.cadre.h >= b[0].cadre.l * b[0].cadre.h - 1e-6;
+}
+
+function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose, P: ReadonlyMap<string, Ph>) {
+  let trame: Tr = trame0, pose = pose0, controle = controle0;
+  const reprises: { photo: string; vers: number; n: number; page: "gauche" | "droite"; bande: number }[] = [];
+  let essais = 0;
+  const prises = new Set<string>();
+  const idsDe = (pl: Tr["planches"][number]) => [...(pl.photos ?? []), ...(pl.gauche?.photos ?? []), ...(pl.droite?.photos ?? [])].map((p) => p.id);
+  const bandes = pose0.planches.flatMap((pp, i) => pp.parties.flatMap((x) => (x.bande_pied ?? []).map((b) => ({ i, ...b }))));
+  for (const bd of bandes) {
+    if (essais >= REGLAGES_GEOMETRIE.REPRISE_ESSAIS_MAX) break;
+    const pl = trame.planches[bd.i];
+    if (!pl || pl.type === "page1" || pl.type === "derniere") continue;
+    const posees = new Set(trame.planches.flatMap(idsDe));
+    const ici = idsDe(pl);
+    const moments = new Set(ici.map((id) => P.get(id)?.moment).filter((m): m is string => !!m));
+    const chap = P.get(ici[0] ?? "")?.chap ?? null;
+    const cand = [...P.values()].filter((x) => !!x.reserve && !x.ecart && !x.tropPetite && x.s >= REGLAGES_COMPO.PLANCHER && !posees.has(x.id) && !prises.has(x.id)
+      && !!x.moment && moments.has(x.moment) && x.chap === chap && !!trame.photos[x.id] && tientUneBande({ l: x.l, h: x.h }))
+      .sort((a, b) => b.s - a.s || (a.id < b.id ? -1 : 1));
+    if (!cand.length) continue;
+    const photo = cand[0].id;
+    essais++;
+    prises.add(photo);
+    const t2 = structuredClone(trame) as Tr;
+    const q = t2.planches[bd.i];
+    const ajout = { id: photo, role: "satellite", poids: 0.35 };
+    if (q.type === "double" || (!q.gauche && !q.droite)) q.photos = [...(q.photos ?? []), ajout];
+    else q[bd.page] = { ...(q[bd.page] ?? {}), photos: [...(q[bd.page]?.photos ?? []), ajout] };
+    if (t2.tri) { t2.tri.reserve = (t2.tri.reserve ?? []).filter((id) => id !== photo); t2.tri.choisies = [...new Set([...(t2.tri.choisies ?? []), photo])].sort(); }
+    const r2 = poser(t2);
+    const c2 = controler(t2, r2, r2.magazine);
+    const reste = r2.planches[bd.i]?.parties.some((x) => (x.bande_pied ?? []).some((b) => b.page === bd.page));
+    if (c2.fautes.length > controle.fautes.length || reste || !herosGarde(pose, r2, bd.i)) continue;
+    reprises.push({ photo, vers: bd.i, n: pl.n, page: bd.page, bande: bd.h });
+    trame = t2; pose = r2; controle = c2;
+  }
+  return { trame, pose, controle, reprises, essais };
+}
+
+/**
+ * CG-36 (MQ-N06, réglage `geometrie`) : une VUE OUVERTE restée dans la bande résiduelle d'une grande verticale (aucune forme de sa double ne
+ * la tient sans faute de plus) part sur la double VOISINE du même chapitre (avant, puis après), seulement si le magazine n'a pas plus de
+ * fautes dures et qu'elle n'y est plus en bande résiduelle ni en vignette. Une double qui a cédé ou reçu ne bouge plus. Pur, déterministe.
+ */
+function deplacerLesVues<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose) {
+  let trame: Tr = trame0, pose = pose0, controle = controle0;
+  const deplacees: { photo: string; de: number; vers: number }[] = [];
+  const intouchables = new Set<number>();
+  let essais = 0;
+  const idsDe = (pl: Tr["planches"][number]) => [...(pl.photos ?? []), ...(pl.gauche?.photos ?? []), ...(pl.droite?.photos ?? [])].map((p) => p.id);
+  const libre = (pl: Tr["planches"][number] | undefined) => !!pl && pl.type !== "page1" && pl.type !== "derniere" && !["ouverture", "itineraire"].includes(String(pl.idee ?? ""));
+  const residuelle = (ps: ResultatPose, i: number, id: string): boolean => {
+    const bs = (ps.planches[i]?.parties ?? []).flatMap((x) => x.photos);
+    const k = bs.findIndex((b) => b.id === id);
+    return k >= 0 && (bandesResiduelles(bs.map((b) => b.cadre)).includes(k) || bs[k].cadre.aire_rel < REGLAGES_ACCORDS.AIRE_DETAIL - 1e-9);
+  };
+  const cas = pose0.planches.flatMap((pp, i) => { const bs = pp.parties.flatMap((x) => x.photos); return bandesResiduelles(bs.map((b) => b.cadre)).map((k) => ({ i, id: bs[k].id })); })
+    .filter((c) => !!trame0.photos[c.id]?.large);
+  for (const c of cas) {
+    if (essais >= REGLAGES_GEOMETRIE.REPRISE_ESSAIS_MAX || intouchables.has(c.i)) continue;
+    const pl = trame.planches[c.i];
+    if (!libre(pl) || idsDe(pl).length < 3) continue;
+    const voisines = [c.i - 1, c.i + 1].filter((j) => libre(trame.planches[j]) && trame.planches[j].chapitre === pl.chapitre && !intouchables.has(j) && idsDe(trame.planches[j]).length < REGLAGES_V2.PHOTOS_MAX_DOUBLE);
+    for (const vers of voisines) {
+      if (essais >= REGLAGES_GEOMETRIE.REPRISE_ESSAIS_MAX) break;
+      essais++;
+      const t2 = structuredClone(trame) as Tr;
+      const p2 = t2.planches[c.i];
+      const sans = <X extends { id: string }>(l?: X[]): X[] => (l ?? []).filter((p) => p.id !== c.id);
+      if (p2.photos) p2.photos = sans(p2.photos);
+      if (p2.gauche?.photos) p2.gauche.photos = sans(p2.gauche.photos);
+      if (p2.droite?.photos) p2.droite.photos = sans(p2.droite.photos);
+      const q = t2.planches[vers];
+      const ajout = { id: c.id, role: "satellite", poids: 0.35 };
+      if (q.type === "double" || (!q.gauche && !q.droite)) q.photos = vers < c.i ? [...(q.photos ?? []), ajout] : [ajout, ...(q.photos ?? [])];
+      else { const cote = vers < c.i ? "droite" : "gauche"; q[cote] = { ...(q[cote] ?? {}), photos: vers < c.i ? [...(q[cote]?.photos ?? []), ajout] : [ajout, ...(q[cote]?.photos ?? [])] }; }
+      const r2 = poser(t2);
+      const c2 = controler(t2, r2, r2.magazine);
+      if (c2.fautes.length > controle.fautes.length || residuelle(r2, vers, c.id) || !herosGarde(pose, r2, vers)) continue;
+      deplacees.push({ photo: c.id, de: c.i, vers });
+      intouchables.add(c.i); intouchables.add(vers);
+      trame = t2; pose = r2; controle = c2;
+      break;
+    }
+  }
+  return { trame, pose, controle, deplacees, essais };
+}
+
 /** M-14 : le compositeur ne jette JAMAIS à l'écran : une issue, ou une phrase qui dit la cause et le geste. */
 export function composerSur(e: EntreeCompo): IssueCompo {
   try {
@@ -330,6 +435,37 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
         journal.push({ quoi: `planche ${m.de}`, ou: pt?.idee ? String(pt.idee) : "double", detail: dit, regles: ["CG-27"] });
       }
     } else journal.push({ quoi: "retour", ou: "magazine", detail: `aucun retour ne baisse les fautes (${r.essais} essai${r.essais > 1 ? "s" : ""})`, regles: ["CG-27"] });
+  }
+  /* CG-36 (réglage `geometrie`) : une vue ouverte en bande résiduelle part sur la double voisine, si le magazine y gagne */
+  if (t.trame.geometrie) {
+    const r = deplacerLesVues(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame);
+    for (const m of r.deplacees) {
+      const x = P.get(m.photo);
+      const pv = r.trame.planches[m.vers], pd = r.trame.planches[m.de];
+      t.place.set(m.photo, `double ${pv?.n ?? m.vers} (${pv?.idee ?? ""})`);
+      t.lieu.set(m.photo, { n: Number(pv?.n ?? m.vers), type: String(pv?.type ?? "double"), idee: String(pv?.idee ?? ""), role: "satellite" });
+      const dit = `${x?.nom ?? m.photo} : vue ouverte en bande résiduelle sous une grande verticale ; elle passe sur la double ${pv?.n ?? m.vers} (CG-36)`;
+      for (const n of [pd?.n, pv?.n]) { const dd = t.doubles.find((d) => d.planche === n); if (dd) { dd.phrase = `${dd.phrase} ; ${dit}`; dd.regles = [...new Set([...dd.regles, "CG-36"])]; } }
+      journal.push({ quoi: `planche ${pd?.n ?? m.de}`, ou: pd?.idee ? String(pd.idee) : "double", detail: dit, regles: ["CG-36"] });
+    }
+    if (r.deplacees.length) { t.trame = r.trame; pose = r.pose; }
+    else if (r.essais) journal.push({ quoi: "vues", ou: "magazine", detail: `aucune double voisine ne prend la vue en bande résiduelle sans faute de plus (${r.essais} essai${r.essais > 1 ? "s" : ""}) (CG-36)`, regles: ["CG-36"] });
+  }
+  /* CG-35 (réglage `geometrie`) : une bande vide qu'aucun cadre n'a prise reçoit une photo de la réserve, si le magazine y gagne */
+  if (t.trame.geometrie) {
+    const r = repriseDeLaReserve(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P);
+    for (const m of r.reprises) {
+      const x = P.get(m.photo);
+      const pv = r.trame.planches[m.vers];
+      t.place.set(m.photo, `double ${m.n} (${pv?.idee ?? ""})`);
+      t.lieu.set(m.photo, { n: Number(m.n), type: String(pv?.type ?? "double"), idee: String(pv?.idee ?? ""), role: "satellite" });
+      const dd = t.doubles.find((d) => d.planche === m.n);
+      const dit = `${x?.nom ?? m.photo} reprise de la réserve pour les ${m.bande} mm de blanc de la page ${m.page} (CG-35)`;
+      if (dd) { dd.phrase = `${dd.phrase} ; ${dit}`; dd.regles = [...new Set([...dd.regles, "CG-35"])]; }
+      journal.push({ quoi: `planche ${m.n}`, ou: pv?.idee ? String(pv.idee) : "double", detail: dit, regles: ["CG-35"] });
+    }
+    if (r.reprises.length) { t.trame = r.trame; pose = r.pose; }
+    else if (r.essais) journal.push({ quoi: "reprise", ou: "magazine", detail: `aucune photo de la réserve ne ferme une bande vide sans faute de plus (${r.essais} essai${r.essais > 1 ? "s" : ""}) (CG-35)`, regles: ["CG-35"] });
   }
   /* M-13 : les marques de l'atelier restent dans le tri du magazine proposé : ses coups de cœur restent des coups de cœur, ses gardées
      restent gardées (même hors des pages), aucune ne passe en réserve */

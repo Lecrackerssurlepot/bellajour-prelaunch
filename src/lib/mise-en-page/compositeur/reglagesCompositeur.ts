@@ -231,6 +231,30 @@ export const REGLES_PLACE = {
   POIDS_PLACE: r(0.5, "CG-30", "à faire valider par Mathias : au choix de la forme, un paysage en vignette (CG-30) ou un cadre trop petit (CG-31) pèse ce demi-point ; il départage deux formes sans faute dure de plus, et seulement si aucune page ne s'imprime moins", "2026-12-02"),
 } as const satisfies Table;
 export const REGLAGES_PLACE = valeurs(REGLES_PLACE);
+/**
+ * 02/12 nuit : LA GÉOMÉTRIE (CG-33 à CG-36), règles du maquettiste du 02/12 (MQ-N01 à MQ-N06, `design-explorations/regles-2026-12-02/`).
+ * Lus seulement sous le réglage `ReglagesV2.geometrie` (avec `place` et le recadrage v2.1), éteint partout (seul le banc le joue).
+ * TOUS des réglages de départ, à faire valider par Mathias : lus sur les paires du banc, jamais sur un projet.
+ */
+export const REGLES_GEOMETRIE = {
+  PERTE_SOUPLE: r(0.25, "CG-33", "réglage de départ, à faire valider par Mathias : une photo perd au plus 25 % de son rapport dans son cadre (1 − petit rapport / grand rapport) sans que rien ne bouge ; au-delà, le cadre du héros se cale (MQ-N01)", "2026-12-02"),
+  PERTE_DURE: r(0.45, "CG-33", "réglage de départ, à faire valider par Mathias : au-delà de 45 % de rapport perdu, le cadre est trop étroit pour sa photo (signal, et `POIDS_PLACE` au choix de la forme) (MQ-N01)", "2026-12-02"),
+  BANDEAU_RAPPORT: r(2.2, "CG-33", "réglage de départ, à faire valider par Mathias : une photo de rapport 2,2 ou plus dans un cadre de 2,2 ou plus est un bandeau voulu, sa perte ne compte pas (MQ-N01)", "2026-12-02"),
+  POIDS_PERTE: r(1, "CG-33", "réglage de départ, à faire valider par Mathias : au score d'une forme, chaque point de rapport perdu au-delà de `PERTE_SOUPLE` coûte autant (un recadrage de 20 % de trop : 0,2, le prix d'un quart de zoom)", "2026-12-02"),
+  MODULE_MIN_MM: r(25, "CG-33", "réglage de départ, à faire valider par Mathias : quand la gouttière du héros se déplace, un cadre voisin garde au moins un module de la grille (25 mm, `GRILLE.moduleL`) de côté (MQ-N02)", "2026-12-02"),
+  GAIN_MIN: r(0.03, "CG-33", "réglage de départ, à faire valider par Mathias : la gouttière ne bouge que si la perte du héros baisse d'au moins 3 points (MQ-N02)", "2026-12-02"),
+  ALIGNE_MM: r(0.6, "CG-34", "réglage de départ, à faire valider par Mathias : deux bords homologues à 0,6 mm l'un de l'autre sont alignés (MQ-N04)", "2026-12-02"),
+  PRESQUE_MM: r(12, "CG-34", "réglage de départ, à faire valider par Mathias : de 0,6 à 12 mm, deux bords homologues sont « presque alignés », une faute de l'œil ; au-delà, un décalage franc (MQ-N04)", "2026-12-02"),
+  BANDE_PIED_MIN: r(0.25, "CG-35", "réglage de départ, à faire valider par Mathias : une bande vide d'au moins 25 % de la hauteur utile (67 mm) que CG-32 n'a pas fermée a un rôle : une photo de la réserve, sinon le bloc se recentre (MQ-N03)", "2026-12-02"),
+  RECENTRE_BAS_MM: r(5, "CG-35", "réglage de départ, à faire valider par Mathias : un bloc recentré garde 5 mm de plus en bas qu'en haut (MEP-016 : la marge du bas est la plus grande ; le maquettiste écrivait l'inverse, MEP-016 est retenu)", "2026-12-02"),
+  REPRISE_RAPPORT_MIN: r(1.5, "CG-35", "réglage de départ, à faire valider par Mathias : une photo reprise de la réserve pour une bande de pied est couchée, de rapport 1,5 au moins (MQ-N03)", "2026-12-02"),
+  REPRISE_RAPPORT_MAX: r(3, "CG-35", "réglage de départ, à faire valider par Mathias : et de rapport 3 au plus (MQ-N03)", "2026-12-02"),
+  REPRISE_ESSAIS_MAX: r(3, "CG-35", "réglage de départ, à faire valider par Mathias : au plus trois photos reprises par magazine (chaque essai repose le magazine entier)", "2026-12-02"),
+  VERTICALE_RAPPORT: r(1.6, "CG-36", "réglage de départ, à faire valider par Mathias : un cadre une fois et six dixièmes plus haut que large est une grande verticale (MQ-N06)", "2026-12-02"),
+  RESIDUELLE_RAPPORT: r(1.8, "CG-36", "réglage de départ, à faire valider par Mathias : sous une grande verticale, un cadre couché de rapport 1,8 ou plus (MQ-N06)", "2026-12-02"),
+  RESIDUELLE_PART: r(0.12, "CG-36", "réglage de départ, à faire valider par Mathias : et de moins de 12 % de la page est une bande résiduelle (paire 13 : 82 × 39 mm, 5 %) (MQ-N06)", "2026-12-02"),
+} as const satisfies Table;
+export const REGLAGES_GEOMETRIE = valeurs(REGLES_GEOMETRIE);
 
 /** DA-21 (01/12) : le gabarit d'une horizontale en dernière page : la grille de secours « Grille 1 · bandeau » (175 × 128,5 mm, rapport
  *  1,36 : une photo 4:3 n'y perd que 2 % de sa hauteur), du blanc autour. Un gabarit qui EXISTE (`grilles.ts`), aucun dessiné neuf. */

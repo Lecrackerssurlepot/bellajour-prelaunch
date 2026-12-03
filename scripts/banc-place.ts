@@ -30,7 +30,7 @@ function parts(m: Magazine): Map<string, number> {
   return out;
 }
 
-async function paire(a: string, b: string, titreA: string, titreB: string, sortie: string): Promise<void> {
+export async function paire(a: string, b: string, titreA: string, titreB: string, sortie: string): Promise<void> {
   const [ma, mb] = await Promise.all([sharp(a).metadata(), sharp(b).metadata()]);
   const L = ma.width ?? 700, H = ma.height ?? 500, Lb = mb.width ?? L, Hb = mb.height ?? H;
   const bandeau = 40, ecart = 20;

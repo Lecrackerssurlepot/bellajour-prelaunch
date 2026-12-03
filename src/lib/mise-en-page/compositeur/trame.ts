@@ -1381,6 +1381,8 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   const nommees = new Set(posees);
   for (const p of props) for (const id of [...p.premiere, ...(p.quatrieme ?? [])]) nommees.add(id);
   const placeV2 = !!V2?.reglages.place && modeRec !== "aucun";
+  /* 02/12 nuit (CG-33 à CG-36) : la géométrie ne joue qu'avec la place */
+  const geometrieV2 = placeV2 && !!V2?.reglages.geometrie;
   const photosT: Trame["photos"] = {};
   for (const x of tous_) {
     photosT[x.id] = {
@@ -1419,6 +1421,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     ...(accordsR?.table ? { accords: { table: { type: typeDuMagazine(accordsR.type, V2!.reglages.niveauGraphique!, ctx.sobre), tags: Object.fromEntries(tous_.map((x): [string, TagsAccord] => [x.id, tagsDe(x.v2?.ia, x.nbPers)])) } } } : {}),
     ...(V2?.reglages.niveauGraphique ? { choix: { niveau: V2.reglages.niveauGraphique, notes: Object.fromEntries(tous_.map((x) => [x.id, x.s])), ...(V2.reglages.gout?.length ? { gout: [...V2.reglages.gout] } : {}) } } : {}),
     ...(placeV2 ? { place: true as const } : {}),
+    ...(geometrieV2 ? { geometrie: true as const } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),
   };
   const chapitres: ChapitreCompo[] = chaps.map((c) => ({ numero: c, titre: titreDe.get(c)!, statut: statutDe.get(c)!, repli: ctx.chapNom.get(c) ?? `Chapitre ${c}` }));

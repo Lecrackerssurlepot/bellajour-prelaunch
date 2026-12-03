@@ -34,6 +34,8 @@ import { REGLAGES_EDITEUR } from "@/lib/mise-en-page/compositeur/types";
 import { REGLAGES_PLACE, REGLES_PLACE } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
 import { agrandirSansDeformer, aireMinCadre, bandesVides, cadreCouche, cadreDansLaBande, cadreDetail, cadreTropPetit, enPied, enPiedCoupe, pageDuCadre, pageSansCadreVertical, paysageEnDetail, zoneUtile } from "@/lib/mise-en-page/compositeur/place";
 import { MARGES } from "@/lib/mise-en-page/geometrie";
+import { REGLAGES_GEOMETRIE, REGLES_GEOMETRIE } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
+import { alignementsTenus, ancrer, bandePied, bandesResiduelles, bordsPresqueAlignes, cadresChanges, cotesPourLaPhoto, croissanceVisee, deplacerGouttiere, hauteurUtile, perteRapport, recentrer, tientUneBande, vueOuverte } from "@/lib/mise-en-page/compositeur/geometrie";
 
 type Ok = (nom: string, reussi: boolean) => void;
 
@@ -309,6 +311,9 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
   /* ── 9. la place des photos (02/12 soir, CG-29 à CG-32, réglage `place`) ── */
   verifierPlace(ok, photos);
 
+  /* ── 10. la géométrie des cadres (02/12 nuit, CG-33 à CG-36, réglage `geometrie`) ── */
+  verifierGeometrie(ok, photos);
+
   /* ── 7. les libellés courts du registre ── */
   ok("registre : libellé court tiré de l'énoncé (borné, jamais inventé : null hors registre)",
     libelleRegle("DA-5") === "Pas de trou blanc dans une page" && (libelleRegle("S-088") ?? "").length <= 70 && libelleRegle("P-08") === null && libelleRegle("CG-07") !== null);
@@ -537,4 +542,103 @@ function verifierPlace(ok: Ok, photos: PhotoCompo[]): void {
     for (const c of ph) if (c.x < -FOND_PERDU - 1e-6 || c.y < -FOND_PERDU - 1e-6 || c.x + c.l > PLANCHE_L + FOND_PERDU + 1e-6 || c.y + c.h > PAGE_H + FOND_PERDU + 1e-6) sorties++;
   }
   ok("CG-31, CG-32 : aucun cadre retouché ne sort de la planche (fond perdu compris)", sorties === 0);
+}
+
+/** CG-33 à CG-36 (02/12 nuit, réglage `ReglagesV2.geometrie`, allumé NULLE PART : seul le banc le joue) : la géométrie pure de
+ *  `geometrie.ts`, le réglage éteint = le magazine d'avant à l'octet, et ce que la pose et le contrôle en disent sur un lot fabriqué. */
+function verifierGeometrie(ok: Ok, photos: PhotoCompo[]): void {
+  ok("géométrie : seize seuils nommés (CG-33 à CG-36), datés du 02/12, chacun « réglage de départ, à faire valider par Mathias » ; `REGLAGES_GEOMETRIE` les relit",
+    Object.keys(REGLES_GEOMETRIE).length === 16 && Object.values(REGLES_GEOMETRIE).every((x) => /^CG-3[3-6]$/.test(x.regle) && x.depuis === "2026-12-02" && (/^réglage de départ, à faire valider par Mathias/.test(x.raison)))
+      && REGLAGES_GEOMETRIE.PERTE_SOUPLE === REGLES_GEOMETRIE.PERTE_SOUPLE.valeur);
+  ok("géométrie : le réglage n'est allumé NULLE PART (ni dans l'éditeur, ni par défaut)", REGLAGES_EDITEUR.geometrie === undefined && REGLAGES_V2_DEFAUT.geometrie === undefined);
+  ok("géométrie : CG-33 à CG-36 au registre, codées, chacune avec son contrôle dans `compositeur/geometrie.ts`",
+    ["CG-33", "CG-34", "CG-35", "CG-36"].every((id) => { const r = regleParId(id); return !!r && r.statut === "codee" && /^compositeur\/geometrie\.ts#/.test(r.controle ?? ""); }));
+
+  /* CG-33 : la perte de rapport */
+  ok("CG-33 : la perte de rapport = 1 − petit rapport / grand rapport ; nulle dans son rapport ; une 3:4 dans un couloir de 104 × 258 mm perd 46 % ; un bandeau voulu (2,2 et plus des deux côtés) ne perd rien",
+    perteRapport({ l: 100, h: 75 }, { l: 4032, h: 3024 }) < 1e-9 && Math.abs(perteRapport({ l: 104, h: 258 }, { l: 3024, h: 4032 }) - (1 - (104 / 258) / 0.75)) < 1e-9
+      && Math.round(perteRapport({ l: 104, h: 258 }, { l: 3024, h: 4032 }) * 100) === 46 && perteRapport({ l: 175, h: 60 }, { l: 4000, h: 1500 }) === 0 && perteRapport({ l: 175, h: 60 }, { l: 4032, h: 3024 }) > 0.5);
+  ok("CG-33 : un cadre plus étroit que sa photo s'élargit (droite, gauche), un cadre plus couché qu'elle s'allonge (bas, haut) ; la croissance visée ramène la perte au plafond",
+    cotesPourLaPhoto({ l: 104, h: 258 }, { l: 3024, h: 4032 })[0] === "droite" && cotesPourLaPhoto({ l: 175, h: 128.5 }, { l: 3024, h: 4032 })[0] === "bas"
+      && Math.abs(perteRapport({ l: 104 + croissanceVisee({ l: 104, h: 258 }, { l: 3024, h: 4032 }, "droite", 0.25), h: 258 }, { l: 3024, h: 4032 }) - 0.25) < 1e-6);
+  /* une page droite : le héros en couloir au pli, deux satellites empilés à droite */
+  const heros = { x: 210, y: -3, l: 105, h: 303 }, s1 = { x: 320, y: 15, l: 85, h: 128.5 }, s2 = { x: 320, y: 148.5, l: 85, h: 128.5 };
+  const dg = deplacerGouttiere([heros, s1, s2], 0, "droite", 20);
+  ok("CG-33 : la gouttière du héros se déplace : il grandit, les deux satellites d'en face rétrécissent du même pas (égaux, autre bord gardé), la gouttière garde ses 5 mm",
+    !!dg && dg[0].l === 125 && dg[0].x === 210 && dg[1].x === 340 && dg[1].l === 65 && dg[2].x === 340 && dg[2].l === 65 && dg[1].x + dg[1].l === 405 && dg[1].x - (dg[0].x + dg[0].l) === 5
+      && cadresChanges([heros, s1, s2], dg).join() === "0,1,2");
+  ok("CG-33 : pas de gouttière sans cadre en face (null), ni au-delà du cadre voisin, ni avec un cadre à cheval sur le pli",
+    deplacerGouttiere([heros, s1, s2], 0, "gauche", 10) === null && deplacerGouttiere([heros, s1, s2], 0, "droite", 90) === null
+      && deplacerGouttiere([{ x: 15, y: 15, l: 85, h: 262 }, { x: 105, y: 15, l: 85, h: 262 }, { x: 150, y: 100, l: 100, h: 50 }], 0, "droite", 10) === null);
+  const bloque = deplacerGouttiere([{ x: 15, y: 15, l: 85, h: 120 }, { x: 105, y: 15, l: 85, h: 120 }, { x: 15, y: 140, l: 175, h: 100 }], 0, "droite", 10);
+  ok("CG-33 : la colonne entière bouge : un cadre qui tient toute la largeur sous la gouttière n'est pas touché, et rien ne se chevauche",
+    !!bloque && bloque[2].x === 15 && bloque[2].l === 175 && bloque[0].l === 95 && bloque[1].x === 115);
+
+  /* CG-34 : presque aligné */
+  ok("CG-34 : deux bords homologues à 0,6 mm sont alignés, de 0,6 à 12 mm « presque alignés », au-delà un décalage franc ; deux pages différentes ne se comparent pas",
+    bordsPresqueAlignes([{ x: 15, y: 15, l: 85, h: 100 }, { x: 15.4, y: 120, l: 85, h: 100 }]).length === 0
+      && bordsPresqueAlignes([{ x: 7.8, y: 15, l: 81.4, h: 128.5 }, { x: -3, y: 148.5, l: 103, h: 128.5 }]).includes("0-1:gauche")
+      && bordsPresqueAlignes([{ x: 15, y: 18, l: 113, h: 214 }, { x: 15, y: 38 + 220, l: 50, h: 20 }]).every((x) => !x.endsWith(":haut"))
+      && bordsPresqueAlignes([{ x: 15, y: 15, l: 85, h: 100 }, { x: 225, y: 20, l: 85, h: 100 }]).length === 0);
+  const col = [{ x: 15, y: 15, l: 85, h: 120 }, { x: 15, y: 140, l: 85, h: 120 }];
+  ok("CG-34 : un ajustement qui garde les alignements passe ; un cadre qui grandit seul hors de sa colonne (bord gauche cassé, ou à 5 mm de son voisin) non",
+    alignementsTenus(col, [{ ...col[0], y: 10, h: 125 }, col[1]]) && !alignementsTenus(col, [{ ...col[0], x: 5, l: 95 }, col[1]]) && !alignementsTenus(col, [{ ...col[0], l: 90 }, col[1]]));
+  const caseR = { x: -3, y: 15, l: 103, h: 128.5 }, plie = { x: 7.78, y: 15, l: 81.44, h: 128.5 };
+  const an = ancrer(caseR, plie, [{ x: -3, y: 148.5, l: 103, h: 128.5 }, { x: 105, y: 15, l: 105, h: 262 }]);
+  ok("CG-34 : un cadre plié dans sa case (M-31) se pose contre le bord qui le garde aligné (gouttière de 5 mm, bord droit égal à celui du dessous) plutôt qu'au centre",
+    Math.abs(an.x + an.l - 100) < 1e-6 && bordsPresqueAlignes([an, { x: -3, y: 148.5, l: 103, h: 128.5 }]).length === 0
+      && ancrer({ x: 15, y: 15, l: 175, h: 100 }, { x: 40, y: 15, l: 125, h: 100 }, []).x === 40);
+
+  /* CG-35 : la bande du pied */
+  const hu = hauteurUtile();
+  const bp = bandePied([{ x: 15, y: 15, l: 175, h: 150 }], [], "gauche");
+  ok(`CG-35 : une bande vide de pied (au moins \`BANDE_PIED_MIN\` des ${hu} mm utiles) est vue ; un texte posé dedans la tient ; une bande plus courte n'en est pas une`,
+    !!bp && bp.cote === "bas" && Math.abs(bp.h - (PAGE_H - MARGES.bas - 165)) < 1e-6 && bandePied([{ x: 15, y: 15, l: 175, h: 150 }], [{ x: 15, y: 200, l: 100, h: 20 }], "gauche") === null
+      && bandePied([{ x: 15, y: 15, l: 175, h: 230 }], [], "gauche") === null);
+  const dy = recentrer([{ x: 15, y: 15, l: 175, h: 150 }], "gauche");
+  ok("CG-35 : le bloc se recentre dans la hauteur utile, la marge du bas plus grande de `RECENTRE_BAS_MM` (MEP-016) ; un bloc au fond perdu ne bouge pas",
+    Math.abs((15 + dy - MARGES.haut) + REGLAGES_GEOMETRIE.RECENTRE_BAS_MM - (PAGE_H - MARGES.bas - (165 + dy))) < 0.02 && recentrer([{ x: -3, y: -3, l: 213, h: 150 }], "gauche") === 0);
+  ok("CG-35 : une photo reprise pour une bande est couchée, de rapport 1,5 à 3", tientUneBande({ l: 4032, h: 2268 }) && !tientUneBande({ l: 4032, h: 3024 }) && !tientUneBande({ l: 4000, h: 1000 }));
+
+  /* CG-36 : la vue ouverte */
+  ok("CG-36 : une vue ouverte : paysage, ou lieu en plan large SANS personne ; un lieu avec des gens, ou en plan moyen, non",
+    vueOuverte("lieu", "large", 0) && vueOuverte("paysage", "large", 0) && !vueOuverte("lieu", "large", 2) && !vueOuverte("lieu", "moyen", 0) && !vueOuverte("personne", "large", 0));
+  ok("CG-36 : sous une grande verticale (113 × 214 mm), un cadre couché de 82 × 39 mm est une bande résiduelle ; sans verticale, ou un cadre plus grand, non",
+    bandesResiduelles([{ x: 230, y: 15, l: 115, h: 217.5 }, { x: 246.5, y: 237.5, l: 82.5, h: 39.5 }]).join() === "1"
+      && bandesResiduelles([{ x: 230, y: 15, l: 175, h: 130 }, { x: 246.5, y: 237.5, l: 82.5, h: 39.5 }]).length === 0
+      && bandesResiduelles([{ x: 230, y: 15, l: 115, h: 200 }, { x: 230, y: 220, l: 175, h: 57 }]).length === 0);
+
+  /* le réglage éteint : le magazine d'avant à l'octet */
+  const base = { ...REGLAGES_EDITEUR };
+  const avant = composer(entree(photos, base));
+  ok("géométrie : réglage absent, à false ou undefined = le magazine, les états et les raisons d'avant à l'octet (éditeur d'aujourd'hui, avec `place`)",
+    empreinteMag(avant) === empreinteMag(composer(entree(photos, { ...base, geometrie: false }))) && empreinteMag(avant) === empreinteMag(composer(entree(photos, { ...base, geometrie: undefined }))));
+  const { place: _p, ...sansPlace } = REGLAGES_EDITEUR;
+  void _p;
+  ok("géométrie : sans `place`, le réglage ne joue pas (le magazine sans la place, à l'octet)",
+    empreinteMag(composer(entree(photos, sansPlace))) === empreinteMag(composer(entree(photos, { ...sansPlace, geometrie: true }))));
+
+  /* sur un lot fabriqué : verticales à personnes, panoramas, des 3:4 dans tous les sens */
+  const mele = photos.map((p, i): PhotoCompo => i % 4 === 1
+    ? { ...p, l: 1848, h: 4000, visages: [{ x: 0.42, y: 0.12, l: 0.12, h: 0.06 }], zone: { x: 0.3, y: 0.08, l: 0.4, h: 0.85 }, ...(p.ia ? { ia: { ...p.ia, sujet: "personne", plan: "moyen", personnes: "1", personnesNombre: 1 } } : {}) }
+    : i % 4 === 2 ? { ...p, l: 4000, h: 1848, ...(p.ia ? { ia: { ...p.ia, sujet: "lieu", plan: "large", personnes: "0", personnesNombre: 0 } } : {}) } : p);
+  const sans = composer(entree(mele, REGLAGES_EDITEUR)), avec = composer(entree(mele, { ...REGLAGES_EDITEUR, geometrie: true }));
+  ok(`géométrie : sur un lot de verticales, de panoramas et de vues, aucune faute dure de plus avec le réglage (${sans.controle.fautes.length} sans, ${avec.controle.fautes.length} avec)`,
+    avec.controle.fautes.length <= sans.controle.fautes.length);
+  const d33 = avec.decisions.filter((d) => /\(CG-33\)/.test(d.detail)), d35 = avec.decisions.filter((d) => /\(CG-35\)/.test(d.detail));
+  ok(`CG-33, CG-35 : la trace dit chaque gouttière déplacée et chaque bloc recentré, avec ses mesures (${d33.length} + ${d35.length} décision(s)) ; rien de cela sans le réglage`,
+    d33.every((d) => /gouttière de son cadre se déplace de \d+ mm .* perd \d+ % de son rapport au lieu de \d+ %/.test(d.detail))
+      && d35.every((d) => /le bloc se recentre de [\d.]+ mm|reprise de la réserve|aucune photo de la réserve/.test(d.detail))
+      && !sans.decisions.some((d) => /\(CG-3[3-6]\)/.test(d.detail)) && !sans.controle.signaux.some((x) => /^CG-3[3-6]$/.test(x.regle)));
+  const etroits = avec.controle.signaux.filter((x) => x.regle === "CG-33");
+  ok(`CG-33 : chaque signal « cadre trop étroit » dit une perte au-delà de \`PERTE_DURE\` (${etroits.length} signal(aux))`,
+    etroits.every((x) => { const m = /perd (\d+) % de son rapport/.exec(x.detail); return !!m && Number(m[1]) >= Math.round(REGLAGES_GEOMETRIE.PERTE_DURE * 100); }));
+  /* aucun cadre calé ou recentré ne sort de la planche, et le magazine se relit (la sauvegarde l'accepte) */
+  let sorties = 0;
+  for (const pl of avec.jet.magazine.planches) for (const [cible, d] of [["double", pl.double], ["gauche", pl.gauche], ["droite", pl.droite]] as const) {
+    if (!d?.cadres) continue;
+    for (const c of cadresDe(d, cible).filter((x) => x.role === "photo")) if (c.x < -FOND_PERDU - 1e-6 || c.y < -FOND_PERDU - 1e-6 || c.x + c.l > PLANCHE_L + FOND_PERDU + 1e-6 || c.y + c.h > PAGE_H + FOND_PERDU + 1e-6) sorties++;
+  }
+  ok("CG-33, CG-35 : aucun cadre retouché ne sort de la planche, et le magazine composé passe la sauvegarde (`contenuValide`)",
+    sorties === 0 && contenuValide(avec.jet.magazine));
 }
