@@ -33,7 +33,8 @@ import { largeurEmPolice, roleDeTeinte, styleValide, texteSousStyle, texteStyle,
 import { ROLES_COULEUR, contraste } from "../nuancier";
 import { gabaritsClasses, noterGabarit, partDansLePli, perteCadre } from "../editeur/operations";
 import { PENALITE_PLI, POIDS_GRANDE_COUPE, SEUIL_DPI, TAILLE_DEFAUT } from "../editeur/outils";
-import { REGLAGES_PLACE, REGLAGES_POSE, REGLAGES_V2 } from "./reglagesCompositeur";
+import { REGLAGES_MAGAZINE_AZ, REGLAGES_PLACE, REGLAGES_POSE, REGLAGES_V2 } from "./reglagesCompositeur";
+import { typeDeGabarit } from "../typesGabarits";
 import { REGLAGES_GEOMETRIE } from "./reglagesCompositeur";
 import { alignementsTenus, ancrer, bandePied, bandesResiduelles, cadresChanges, cotesPourLaPhoto, croissanceVisee, deplacerGouttiere, perteRapport, recentrer, type Cote } from "./geometrie";
 import { agrandirSansDeformer, aireMinCadre, bandesVides, type BandeVide, cadreCouche, cadreDansLaBande, cadreDetail, cadreTropPetit, enPied, enPiedCoupe, pageDuCadre, paysageEnDetail, zoneUtile } from "./place";
@@ -42,6 +43,7 @@ import { MELANGE_NIVEAUX, REGLAGES_ACCORDS, coutEmplacement, coutTable, type Tag
 import { REGLAGES_BLANC, REGLAGES_CHOIX, REGLAGES_GOUT, aContreSens, blancMort, goutAllume, enMotsSimples, etatVisage, margesConstantes, sujetCache, texteSurZoneCalme, zonePerdueDe } from "./choixGabarit";
 import { empreinteCadre, idRegle } from "../reglagesGabarit";
 import { etiquettesDe } from "../etiquettes";
+import { signatureHorsProposition } from "../signatures";
 import { bibliothequePour, entreeBibliotheque, estIdBibliotheque, photosVontAuGabarit } from "../bibliotheque";
 import type { Luminance } from "./types";
 
@@ -123,6 +125,9 @@ export type Trame = {
   choix?: { niveau: 1 | 2 | 3; notes: Record<string, number>; /** 03/12 : les règles de goût allumées (`REGLES_GOUT`) */ gout?: string[] };
   /** 02/12 soir (CG-29 à CG-32, `place.ts`) : LA PLACE des photos, avec le recadrage v2.1 seulement. Absent = la pose d'avant, à l'identique. */
   place?: boolean;
+  /** 03/12 soir (CG-64, v3 du magazine de A à Z) : jamais la même FAMILLE DE TYPES de pages (`typeDeGabarit` de chaque page, une pleine
+   *  page comprise) deux fois dans une fenêtre de `FENETRE_VARIETE` planches ; relâchable comme la répétition. Absent = la pose d'avant. */
+  rythme?: boolean;
   /** 02/12 nuit (CG-33 à CG-36, `geometrie.ts`) : LA GÉOMÉTRIE du maquettiste, avec la place seulement. Absent = la pose d'avant, à l'identique. */
   geometrie?: boolean;
   /** 03/12 (C25) : les ACCORDS photos ↔ gabarits, chacun présent seulement sous son réglage (`ReglagesV2.accords`). `table` (CG-22, CG-23) :
@@ -341,6 +346,10 @@ export class Poseur {
   private readonly trame: Trame;
   private readonly infos = new Map<string, InfoPhoto>();
   private readonly usages = new Map<string, number[]>();
+  /** CG-64 : où chaque famille de types de pages a été posée (sous `trame.rythme` seulement) */
+  private readonly usagesTypes = new Map<string, number[]>();
+  /** CG-64 : le type de la page gauche posée sur la planche en cours (une forme « pages » de la trame se pose en deux parties) */
+  private gaucheIci: { index: number; type: string } | null = null;
   private readonly ecartsGlobaux: string[] = [];
   private readonly cacheGabarits = new Map<string, InfoGabarit>();
   private readonly style: StyleMagazine | null;
@@ -479,6 +488,18 @@ export class Poseur {
     const compte = (t: Template) => !!this.trame.choix || !this.neutre(t);
     if (g.pages) return [g.pages.gauche, g.pages.droite].filter(compte).map((t) => this.famille(t));
     return compte(g.t) ? [this.famille(g.t)] : [];
+  }
+
+  /** CG-64 : la famille de types d'une forme : le type de chaque page (`typeDeGabarit`), triés, joints ; une double : son type. */
+  private familleTypes(g: InfoGabarit): string {
+    return Poseur.templatesDe(g).map((t) => typeDeGabarit(t)).sort().join("+");
+  }
+  /** CG-64 : la famille de la DOUBLE que cette forme achève : une double, la sienne ; une page droite, avec la gauche déjà posée sur la même
+   *  planche ; sinon aucune (une page gauche attend sa droite, une page seule n'est pas une découpe de double). */
+  private familleIci(g: InfoGabarit, partie: Partie): string | null {
+    if (partie.cible === "double") return this.familleTypes(g);
+    if (partie.cible === "droite" && this.gaucheIci?.index === partie.index) return [this.gaucheIci.type, ...Poseur.templatesDe(g).map((t) => typeDeGabarit(t))].sort().join("+");
+    return null;
   }
 
   /** La forme « deux pages » de ces deux gabarits de page : cadres en repère planche (gauche en miroir, droite décalée). */
@@ -1025,7 +1046,9 @@ export class Poseur {
     const tagsIci = tb && !partie.force ? partie.photos.map((p) => tb.tags[p.id] ?? {}) : null;
     const coteDe = (j: number): "gauche" | "droite" | "pli" => (g.croisePli[j] ? "pli" : g.photos[j].x + g.photos[j].l / 2 < 210 ? "gauche" : "droite");
     if (tagsIci && n > 1) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const c = coutEmplacement(tagsIci[i], g.aireRel[j], coteDe(j)).cout; C[i][j] += c; E[i][j] += c; }
-    const perm = n === 1 ? [0] : hongrois(C);
+    /* CG-69 : une signature hors proposition voulue par la trame reçoit ses photos DANS L'ORDRE (l'ouverture, la page d'en face, le tirage) */
+    const dansLOrdre = !!partie.force && g.t.id === partie.force && !!signatureHorsProposition(partie.force) && g.photos.length === n;
+    const perm = n === 1 ? [0] : dansLOrdre ? partie.photos.map((_, i) => i) : hongrois(C);
     const parCadre: PhotoRef[] = new Array(n);
     perm.forEach((j, i) => { parCadre[j] = infos[i].ref; });
     const note = g.pages
@@ -1164,8 +1187,15 @@ export class Poseur {
   /* ───── la répétition (P-13, P2-01) ───── */
 
   /** Les règles de répétition pour ces clés : jamais sur la planche voisine (dure) ; pas deux fois en trois planches ; 15 % au plus. */
-  private repetition(cles: string[], partie: Partie): string | null {
+  private repetition(cles: string[], partie: Partie, g?: InfoGabarit): string | null {
     if (partie.repetitionVoulue) return null;
+    /* CG-64 (sous `rythme`) : une DOUBLE (gabarit de double, forme « deux pages », ou page droite qui achève sa gauche) dont la famille de
+       types de pages revient dans la fenêtre de variété : relâchable (« répétition ») */
+    const ft = this.trame.rythme && g ? this.familleIci(g, partie) : null;
+    if (ft) {
+      const proche = (this.usagesTypes.get(ft) ?? []).find((k) => k !== partie.index && Math.abs(k - partie.index) < REGLAGES_MAGAZINE_AZ.FENETRE_VARIETE);
+      if (proche !== undefined) return `répétition : la découpe « ${ft} » déjà posée en planche ${proche} (CG-64, fenêtre de ${REGLAGES_MAGAZINE_AZ.FENETRE_VARIETE})`;
+    }
     /* DA-7, rendu général (M-01) : 4 emplois par 48 pages, au prorata des pages */
     const max = Math.ceil((REGLAGES_POSE.MAX_FOIS * 2 * (this.nbPlanches - 1)) / 48);
     for (const id of cles) {
@@ -2201,7 +2231,11 @@ export class Poseur {
     /* compositeur, règle DA 1 : la forme d'ouverture unique (la trame nomme le gabarit) */
     if (partie.force) {
       const f = classes.filter((c) => c.template.id === partie.force);
-      if (f.length) classes = f; else ecarts.push(`gabarit voulu ${partie.force} hors du classement de l'éditeur : forme libre`);
+      /* CG-68, CG-69 (03/12 soir, réglage `gestesForts`) : une signature HORS PROPOSITION (SG-12, SG-13) ne se pose que voulue par la trame */
+      const hors = f.length ? null : signatureHorsProposition(partie.force);
+      if (f.length) classes = f;
+      else if (hors) classes = [{ template: hors, note: this.M.ops.noterGabarit(hors, refs, precedent) }];
+      else ecarts.push(`gabarit voulu ${partie.force} hors du classement de l'éditeur : forme libre`);
     }
     /* C23 (sous `niveauGraphique`) : la BIBLIOTHÈQUE (relevé Pinterest, ossatures) concourt avec les gabarits de l'éditeur, sur la même note */
     if (this.trame.choix && !partie.force) {
@@ -2249,7 +2283,8 @@ export class Poseur {
        par le moteur de page de l'éditeur (`gabaritsClasses("page", …)`, ses dix premiers) */
     const infosG: InfoGabarit[] = classes.map(({ template }) => this.infoGabarit(template, p2.cible));
     const nEditeur = infosG.length;
-    if (p2.cible === "double" && !R && photos.length >= 2) {
+    /* CG-69 : une signature hors proposition voulue par la trame (SG-13 porte deux pleines) n'a pas de forme « deux pages » à côté d'elle */
+    if (p2.cible === "double" && !R && photos.length >= 2 && !(partie.force && signatureHorsProposition(partie.force))) {
       const iP = photos.findIndex((p) => p.role === "pleine");
       const reste = photos.filter((_, i) => i !== iP);
       if (iP >= 0 && reste.length <= 6) {
@@ -2312,7 +2347,7 @@ export class Poseur {
     /* premier tour */
     const cands: Candidat[] = infosG.map((g, rang) => {
       const f = filtre(g);
-      const exclu = f.exclu ?? this.choixSurGabarit(g, p2) ?? this.repetition(this.clesForme(g), p2);
+      const exclu = f.exclu ?? this.choixSurGabarit(g, p2) ?? this.repetition(this.clesForme(g), p2, g);
       if (exclu) return { g, rang, perm: [], note: 0, s1: Infinity, raisons: [], exclu, aplat: f.aplat };
       const r = this.premierTour(p2, g, precedent);
       /* CG-02, CG-08 : l'affectation des photos aux cadres */
@@ -2468,7 +2503,7 @@ export class Poseur {
       for (const c of cands) {
         if (avecDecor(c.g.t)) continue;
         const r = this.premierTour(p2, c.g, precedent);
-        Object.assign(c, { perm: r.perm, note: r.note, s1: r.s1, raisons: r.raisons, exclu: this.repetition(this.clesForme(c.g), p2), aplat: null, pagesS1: r.pagesS1 });
+        Object.assign(c, { perm: r.perm, note: r.note, s1: r.s1, raisons: r.raisons, exclu: this.repetition(this.clesForme(c.g), p2, c.g), aplat: null, pagesS1: r.pagesS1 });
       }
     }
     let ouverts = cands.filter((c) => !c.exclu);
@@ -2832,6 +2867,11 @@ export class Poseur {
       u.push(p2.index);
       this.usages.set(cle, u);
     }
+    if (this.trame.rythme && !partie.repetitionVoulue) {
+      if (p2.cible === "gauche") this.gaucheIci = { index: p2.index, type: this.familleTypes(c.g) };
+      const ft = this.familleIci(c.g, p2);
+      if (ft) this.usagesTypes.set(ft, [...(this.usagesTypes.get(ft) ?? []), p2.index]);
+    }
     return { disposition: k.disposition, ...(k.pages ? { pages: k.pages } : {}), pose, ajoutes: k.ajoutes };
   }
 
@@ -3090,7 +3130,7 @@ export class Poseur {
     planchesT.forEach((pt, i) => {
       const premiere = i === 0, derniere = aDerniere && i === planchesT.length - 1;
       let force = pt.gabarit ?? null;
-      if (force && goutAllume(this.trame, "CG-19")) {
+      if (force && !signatureHorsProposition(force) && goutAllume(this.trame, "CG-19")) {
         if (ouvertureForcee) { this.ecartsGlobaux.push(`CG-19 : planche ${i + 1}, la forme d'ouverture ${force} ne s'impose pas deux ouvertures de suite`); force = null; ouvertureForcee = false; }
         else ouvertureForcee = true;
       }

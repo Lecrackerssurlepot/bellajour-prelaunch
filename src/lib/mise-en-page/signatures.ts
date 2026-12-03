@@ -233,6 +233,19 @@ export const SIGNATURES_HORS_PROPOSITION: readonly Template[] = [
     geant(rect(20, 40, 180, 70), BLANC),
     geant(rect(220, 40, 180, 70), BLANC),
   ]),
+  /* SG-13 « Deux pleines et un tirage » (03/12 soir, CG-69, OUV-N02, la double « Monte Palace » de Mathias) : deux pleines pages, le nom
+     du lieu en géant à mi-hauteur de la gauche (sinon de la droite, là où il se lit), et un petit tirage bordé de blanc posé sur le ciel calme du haut de la droite. Mesures
+     relevées sur sa double (2000 × 1414 px), à faire valider par Mathias. */
+  sg("SG-13", "Deux pleines et un tirage", [
+    photo(PLEINE_G),
+    photo(PLEINE_D),
+    photo(rect(282, 13, 65, 86), { bord: BORD_TIRAGE }),
+    geant(rect(14, 140, 182, 30), { taille: 60 }),
+    /* le nom se lit mal sur la gauche (fond chargé, une silhouette) : la même place sur la droite ; le cadre resté vide n'est pas exporté (D2) */
+    geant(rect(224, 140, 182, 30), { taille: 60 }),
+    /* les dates, sous le tirage comme la légende d'un tirage, sur le ciel calme qui le porte */
+    texte(rect(282, 103, 110, 7), 9),
+  ]),
 ];
 const HORS = new Map(SIGNATURES_HORS_PROPOSITION.map((t) => [t.id, t]));
 export const signatureHorsProposition = (id: string): Template | null => HORS.get(id) ?? null;

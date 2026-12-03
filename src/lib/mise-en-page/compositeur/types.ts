@@ -280,6 +280,19 @@ export type ReglagesV2 = {
   /** 03/12 (CG-58, CG-59, lot 4) : LA TYPO SELON LE MAGAZINE : la paire choisie d'après le profil et le niveau graphique (parmi les paires
    *  fermées de `style.ts`), et aucun texte sous 9 pt. ABSENT = la paire du profil (`PAIRE_DU_PROFIL`, T-13), à l'octet. Allumé NULLE PART. */
   typoProfil?: boolean;
+  /** 03/12 soir (CG-60 à CG-63, v3 lot A, `compositeur/couvertures.ts`) : LES COUVERTURES D'APRÈS LE JUGEMENT DE MATHIAS SUR LA V2 : le
+   *  mot-titre dans une capitale display très large et très grasse (Gravitas One, la plus proche de la sienne), centré sur la page de
+   *  devant, l'année centrée dessous au rapport mesuré, l'encre profonde tirée de la photo (assombrie et désaturée), le paysage ÉCLAIRÉ en
+   *  pleine page et le contre-jour en tirage. Lu seulement avec `couvertures`. ABSENT = la v2, à l'octet. Allumé NULLE PART. */
+  couverturesV3?: boolean;
+  /** 03/12 soir (CG-64 à CG-66, v3 lot B, `compositeur/rythme.ts`) : DES DOUBLES VARIÉES ET RYTHMÉES : jamais la même famille de découpe
+   *  deux fois en quatre doubles, moins de doubles à deux photos, le pic de chaque chapitre seul en grand et la double d'avant calme.
+   *  ABSENT = la v2, à l'octet. Allumé NULLE PART. */
+  rythme?: boolean;
+  /** 03/12 soir (CG-67 à CG-70, v3 lot C) : LES GESTES FORTS aux temps forts seulement (un par chapitre au plus) : le nom coupé par le pli
+   *  sur une ouverture couchée (OUV-N01), les deux pleines et l'incrustation (OUV-N02), le texte derrière le sujet (à détourer dans
+   *  l'éditeur), un gabarit de niveau 3 de la bibliothèque au sommet. ABSENT = la v2, à l'octet. Allumé NULLE PART. */
+  gestesForts?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */

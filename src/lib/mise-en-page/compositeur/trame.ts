@@ -22,7 +22,9 @@ import { cotesProteges, recadrable, zoneV2 } from "./recadrageV2";
 import type { StyleMagazine } from "../style";
 import { cadresPhotoSurFace, gabaritCouverture, gabaritsTournes, ordreGabaritsProposes } from "../couverture";
 import { MOT_HUMEUR, horsDuCorps, troisCouvertures } from "./couvertures";
-import { nomDeLieuPropre, titreDOuverture } from "./titres";
+import { GABARIT_DEUX_PLEINES_TIRAGE, gesteDOuverture, gesteDansLeBudget, pliLibre, type GesteOuverture, type PhotoGeste } from "./gestes";
+import { GABARIT_NOM_AU_PLI, nomDeLieuPropre, titreDOuverture } from "./titres";
+import { coutDeRythme, picDuChapitre, varierLesDoubles, type DoubleAVarier } from "./rythme";
 
 /** Le banc du tunnel donne deux photos à la 4e d'une couverture (CV-01, CV-03 et CV-04 en ont deux cadres). */
 const QUATRIEME_DU_BANC = 2;
@@ -466,6 +468,9 @@ export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode:
   const groupes = imposes ?? (cd.motifs ? groupesMotif(seq) : []);
   const coupeInterdite = groupes.length ? coupuresMotif(n, groupes) : null;
   const memo = new Map<string, [number, Spec] | null>();
+  /* CG-66 (réglage `rythme`) : le pic de CE chapitre (sa suite telle qu'elle est découpée : sans les photos parties en couverture) */
+  const picR = cd.rythme ? picDuChapitre(seq, (x) => pleinDef(x) || tientDouble(x)) : null;
+  const pics: ReadonlySet<string> = new Set(picR ? [picR.id] : []);
   const coupe = (j: number): number => {
     if (j <= 0 || j >= n) return 0;
     const a = seq[j - 1], b = seq[j];
@@ -499,7 +504,9 @@ export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode:
         /* N-49 : une double à une ou deux photos dont aucune ne tient une page (ni pleine page, ni très large en double) reste presque vide */
         const petiteRespiration = g.length <= 2 && !g.some((x) => pleinDef(x) || tientDouble(x) || (!!x.v2?.recadrable && x.dpi.demi >= 200)) ? R2.PEN_SEULE_PETITE * (cd.recadrage ? 3 : 1) : 0;
         /* v2.1 (M-07 dure) : une photo seule sur sa page, la page d'en face vide : jamais */
-        const pageVide = (x: Recette) => (cd.recadrage && x[1].type === "pages" && (!(x[1].gauche?.photos?.length) || !(x[1].droite?.photos?.length)) ? 6 : 0);
+        /* CG-66 (réglage `rythme`) : le pic du chapitre seul sur sa page, la page d'en face habillée de sa couleur, est la respiration voulue */
+        const picSeul = (x: Recette) => !!cd.rythme && x[1].idee === "seule" && g.length === 1 && pics.has(g[0].id);
+        const pageVide = (x: Recette) => (cd.recadrage && x[1].type === "pages" && (!(x[1].gauche?.photos?.length) || !(x[1].droite?.photos?.length)) && !picSeul(x) ? 6 : 0);
         const toutCadre = (x: Recette) => (cd.recadrage && (x[1].idee === "libre" || x[1].idee === "dense") && g.some((y) => y.v2?.zone21?.toutLeCadre) ? 3 : 0);   // N-57 : une photo dont tout le cadre compte va en bande ou en grand, pas dans un gabarit libre
         /* N-46, N-57 : une très large qui ne se recadre pas ne tient une page qu'en BANDES (deux ou trois, seules) : seule sur sa page, ou mêlée à
            d'autres formats, elle serait rognée en largeur ou laisserait la page à moitié vide */
@@ -550,6 +557,8 @@ export function decouperV2(seq: Ph[], nd: number, sommetId: string | null, mode:
         if (g.every(estDetail) && g.length < 4) c += R2.PEN_DETAIL_SEUL;
         if (g.length >= 2) { const [a, b] = moities(g, best[1]); if (!echoOuContraste(a, b)) c += R2.PEN_NI_ECHO_NI_CONTRASTE; }
         c += coupe(j);
+        /* CG-65, CG-66 (réglage `rythme`) : moins de doubles à deux photos, le pic seul en grand, la double d'avant le pic calme */
+        if (cd.rythme) { let paire = false; for (let q = 0; q + 1 < g.length; q++) if (paires.has(`${g[q].id}|${g[q + 1].id}`)) paire = true; c += coutDeRythme(g, j < n ? seq[j] : null, pics, paire); }
         memo.set(k, [c, best[1]]);
       }
     }
@@ -767,7 +776,7 @@ export type Contexte = {
   couple?: boolean;
   /** 03/12 (CG-42 à CG-48, réglage `couvertures`) : le mot-titre et l'année des couvertures vues chez Mathias ; présent = les trois humeurs
    *  (`couvertures.ts`) remplacent les couvertures du banc, et aucune photo de couverture ne revient dans le corps. Absent = la règle d'avant. */
-  couvertures?: { mot: string; annee: string | null } | null;
+  couvertures?: { mot: string; annee: string | null; /** v3 (CG-63) : la lumière des photos, sous `couverturesV3` seulement */ lumiere?: { eclairees: ReadonlySet<string>; contreJour: ReadonlySet<string> } } | null;
   /** v2 (absent = v1) : les réglages, les paramètres du profil, l'ordre de sortie et la taille du groupe comptée. */
   v2?: { reglages: ReglagesV2; profil: ParametresProfil; groupe: number; ordreDeSortie: (l: readonly Ph[]) => Ph[]; stylise: boolean } | null;
 };
@@ -1070,6 +1079,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         moyenne: moyenneV2, plafond: V2.profil.plafond, maxDouble: Math.min(V2.profil.maxDouble, REGLAGES_V2.PHOTOS_MAX_DOUBLE), maxSerie: Math.min(V2.profil.maxSerie, REGLAGES_V2.PHOTOS_MAX_SERIE),
         serree: V2.reglages.densite === "serree", momentTaille: parMoment, medianeMoment: tailles.length ? tailles[Math.floor(tailles.length / 2)] : 1,
         sommetId: sommet?.id ?? null, dpiDouble150: V2.reglages.dpiDouble150, recadrage: modeRec !== "aucun", ...(V2.reglages.place && modeRec !== "aucun" ? { place: true } : {}), ...(V2.reglages.paireMinute ? { paireMinute: true } : {}), ...(V2.reglages.motifs ? { motifs: true } : {}),
+        ...(V2.reglages.rythme ? { rythme: { actif: true as const } } : {}),
         seuilTopImage: (() => { const v = cand.map((x) => x.v2?.notes?.image.valeur ?? 0).sort((a, b) => b - a); return v.length ? v[Math.max(0, Math.ceil(v.length * REGLAGES_V2.PART_TOP_IMAGE) - 1)] : 0; })(),
       };
     }
@@ -1173,7 +1183,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   }
   /* CG-43, CG-44 (réglage `couvertures`) : trois humeurs, le côté à fond perdu qui alterne ; la couverture choisie par l'atelier (M-10) prime */
   if (ctx.couvertures && !props.length) {
-    const r = troisCouvertures({ cand, tous: tous_, pleinDef, exclues: new Set([page1?.id, derniere?.id].filter((x): x is string => !!x)), groupe: G, titre: ctx.couvertures.mot, annee: ctx.couvertures.annee });
+    const r = troisCouvertures({ cand, tous: tous_, pleinDef, exclues: new Set([page1?.id, derniere?.id].filter((x): x is string => !!x)), groupe: G, titre: ctx.couvertures.mot, annee: ctx.couvertures.annee, ...(ctx.couvertures.lumiere ? { lumiere: ctx.couvertures.lumiere } : {}) });
     for (const p of r.props) { props.push(p); for (const id of [...p.premiere, ...(p.quatrieme ?? [])]) pris.add(id); journal.push({ quoi: "couverture", ou: MOT_HUMEUR[p.humeur], detail: p.raison ?? "", regles: ["CG-43", "CG-44", "CG-45", "CG-48"] }); }
     for (const ph of r.phrases) journal.push({ quoi: "couverture", ou: "humeurs", detail: ph, regles: ["CG-43", "CG-48"] });
     candidates = [];
@@ -1234,6 +1244,31 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   const ajustement = (pagesVoulues !== null ? pages !== pagesVoulues : ajustee) ? { demandee: (pagesVoulues ?? "tout") as "tout" | number, obtenue: pages, photos: garde.size } : null;
   if (ajustement) journal.push({ quoi: "taille", ou: "magazine", detail: phraseAjustement(ajustement.demandee, ajustement.obtenue, ajustement.photos), regles: ["M-14"] });
 
+  /* CG-64 (réglage `rythme`) : la passe de variété, dans l'ordre du magazine : une famille de découpe ne revient pas dans une fenêtre de
+     quatre doubles ; les mêmes photos changent de recette (jamais de place) quand une autre ne coûte pas trop de plus */
+  if (V2?.reglages.rythme && cdV2) {
+    const cd = cdV2 as CtxDensite;
+    const liste: (DoubleAVarier<Spec> & { c: number; k: number; g: Ph[] })[] = [];
+    const picsDuMag = new Set(chaps.map((c) => picDuChapitre(repartition.get(c)![1].flatMap(([g]) => g), (x) => pleinDef(x) || tientDouble(x))?.id).filter((x): x is string => !!x));
+    const R3 = (g: Ph[], c: number): Recette[] => recettesV2(g, sommet?.id ?? null, cd.dpiDouble150, memoire.modes.get(c) ?? "banc", !!cd.recadrage)
+      .map(([v, sp]): Recette => [v + (cd.recadrage && sp.type === "pages" && (!(sp.gauche?.photos?.length) || !(sp.droite?.photos?.length)) && !(sp.idee === "seule" && picsDuMag.has(g[0].id)) ? 6 : 0), sp]);
+    for (const c of chaps) {
+      const o = ouvertures.get(c);
+      if (o) liste.push({ planche: `l'ouverture du chapitre ${c}`, n: 1, spec: { idee: "ouverture", classe: "G", perdu: true, type: "double", regles: [], pourquoi: "" }, cout: 0, fixe: true, c, k: -1, g: [o] });
+      repartition.get(c)![1].forEach(([g, spec], k) => {
+        const rs = R3(g, c);
+        const meme = rs.filter(([, sp]) => sp.idee === spec.idee).map(([v]) => v);
+        liste.push({ planche: `la double ${k + 1} du chapitre ${c}`, n: g.length, spec, cout: meme.length ? Math.min(...meme) : Math.min(0, ...rs.map(([v]) => v)), fixe: !!sommet && g.includes(sommet), c, k, g });
+      });
+    }
+    const v = varierLesDoubles(liste, (i) => R3(liste[i].g, liste[i].c));
+    v.specs.forEach((sp, i) => { const d = liste[i]; if (d.k >= 0 && sp !== d.spec) repartition.get(d.c)![1][d.k] = [d.g, { ...sp, regles: [...new Set([...sp.regles, "CG-64"])] }]; });
+    for (const ph of v.phrases) journal.push({ quoi: "rythme", ou: "variété", detail: ph, regles: ["CG-64"] });
+    journal.push({ quoi: "rythme", ou: "magazine", detail: `CG-64 : ${v.phrases.filter((x) => !/répétition reste/.test(x)).length} double(s) changée(s) de forme pour la variété ; ${v.repetitions} répétition(s) restée(s) dans une fenêtre de quatre`, regles: ["CG-64"] });
+    const picsDits = [...picsDuMag].map((id) => P.get(id)?.nom ?? id);
+    journal.push({ quoi: "rythme", ou: "pics", detail: `CG-66 : le pic de chaque chapitre (sa photo la mieux notée qui tient une pleine page ou la double) : ${picsDits.join(", ") || "aucun"}`, regles: ["CG-66"] });
+  }
+
   /* 9. les planches */
   const planches: PlancheTrame[] = [];
   let numero = 0;
@@ -1259,6 +1294,42 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     }
   }
   const titreDuChap = (c: number): string => (titresVrais ? titreOuv.get(c) ?? "" : titreDe.get(c)!);
+
+  /* CG-67 à CG-70 (réglage `gestesForts`) : le GESTE FORT de chaque ouverture (le temps fort du chapitre) : la photo qui traverse la double
+     avec le nom coupé par le pli (SG-12), sinon deux pleines et un tirage (SG-13, deux photos de plus prises au chapitre, recomposé sans
+     elles dans le même nombre de doubles) ; au plus un par chapitre */
+  const gestesOuv = new Map<number, GesteOuverture>();
+  if (V2?.reglages.gestesForts) {
+    const versGeste = (x: Ph): PhotoGeste => ({ id: x.id, nom: x.nom, l: x.l, h: x.h, s: x.s, nbPers: x.nbPers, chaleur: x.v2?.chaleur ?? null, dpiDouble: x.dpi.double, dpiPleine: x.dpi.pleine, pliLibre: pliLibre([...x.visages, ...x.corps], x.nbPers), zone: x.zone });
+    let precedent: "pli" | "incrustation" | null = null;
+    const redecouper = (c: number, k: number, seq: Ph[]): [number, [Ph[], Spec][]] | null => {
+      const nD = k - 1;
+      const mode = memoire.modes.get(c) ?? "banc";
+      let r = nD >= 1 && seq.length ? dec(seq, nD, sommet && seq.includes(sommet) ? sommet.id : null, mode) : null;
+      if (r === null && nD >= 1 && seq.length) r = dec(seq, nD, null, mode);
+      return r === null ? null : [k, r[1]];
+    };
+    for (const c of chaps) {
+      const o = ouvertures.get(c);
+      if (!o || !gesteDansLeBudget(0)) continue;
+      const [k, res] = repartition.get(c)!;
+      const suite = res.flatMap(([g]) => g);
+      let geste = gesteDOuverture(versGeste(o), titreDuChap(c), suite.filter((x) => !sommet || x.id !== sommet.id).map(versGeste), precedent);
+      if (geste.sorte === "incrustation" || (geste.sorte === "pli" && geste.photo !== o.id)) {
+        const pris = new Set(geste.sorte === "incrustation" ? [geste.droite, geste.tirage] : [geste.photo]);
+        const seq = [...suite.filter((x) => !pris.has(x.id)), ...(geste.sorte === "pli" ? [o] : [])].sort((a, b) => rang.get(a.id)! - rang.get(b.id)!);
+        const r = redecouper(c, k, seq);
+        if (r === null) geste = { sorte: null, phrase: `CG-67 : ${o.nom} : le chapitre ne se redécoupe pas en ${k - 1} double(s) avec ce geste (${[...pris].map((i) => P.get(i)?.nom ?? i).join(", ")}) : ouverture classique` };
+        else {
+          repartition.set(c, r);
+          if (geste.sorte === "pli") ouvertures.set(c, P.get(geste.photo)!);
+        }
+      }
+      precedent = geste.sorte;
+      gestesOuv.set(c, geste);
+      journal.push({ quoi: `chapitre ${c}`, ou: "geste fort", detail: geste.phrase, regles: geste.sorte === "pli" ? ["CG-67", "CG-68", "CG-52"] : geste.sorte === "incrustation" ? ["CG-67", "CG-69", ...(o.nbPers > 0 ? ["CG-70"] : [])] : ["CG-67"] });
+    }
+  }
   if (carte) {
     numero++;
     const lignes = chaps.map((c) => { const dc = datesDuChap(c); return `${c} · ${titreDuChap(c) || (dc.length ? "" : `chapitre ${c}`)}${dc.length ? `${titreDuChap(c) ? " · " : ""}${plageFr(dc[0], dc[dc.length - 1])}` : ""}`; });
@@ -1297,17 +1368,30 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     const dc = datesDuChap(c);
     const datesTxt = dc.length ? plageFr(dc[0], dc[dc.length - 1]) : "";
     if (titreDuChap(c)) faits.add(titreDuChap(c));
+    /* CG-68 : le nom coupé par le pli écrit ses deux mots chacun dans sa page : chacun est le fait (le lieu) coupé en deux */
+    if (gestesOuv.get(c)?.sorte === "pli") {
+      for (const m of titreDuChap(c).split(/\s+/).filter(Boolean)) faits.add(m);
+      /* et son surtitre, le jour de la photo (CG-52) */
+      const d = ouvertures.get(c)?.date;
+      if (d) faits.add(dateFr(T(d)));
+    }
     if (datesTxt) faits.add(datesTxt);
     const o = ouvertures.get(c);
     if (o) {
       numero++;
-      if (V2) { doubles.push({ planche: numero, chapitre: c, photos: 1, phrase: "1 photo : l'ouverture du chapitre, le titre en grand", regles: ["DA-1", "S-059", "N-44"] }); chargeesDeSuite = 0; }
+      const geste = gestesOuv.get(c);
+      if (V2) { doubles.push({ planche: numero, chapitre: c, photos: geste?.sorte === "incrustation" ? 3 : 1, phrase: geste?.sorte ? geste.phrase : "1 photo : l'ouverture du chapitre, le titre en grand", regles: ["DA-1", "S-059", "N-44", ...(geste?.sorte === "pli" ? ["CG-68"] : geste?.sorte === "incrustation" ? ["CG-69"] : [])] }); chargeesDeSuite = 0; }
+      const gestePose = geste?.sorte === "pli"
+        ? { gabarit: GABARIT_NOM_AU_PLI, raison: "ouverture en geste fort : la photo traverse la double, le nom coupé par le pli (CG-68, OUV-N01)", photos: [{ id: o.id, role: "double", poids: 1.0 }] }
+        : geste?.sorte === "incrustation"
+          ? { gabarit: GABARIT_DEUX_PLEINES_TIRAGE, raison: "ouverture en geste fort : deux pleines pages et un tirage (CG-69, OUV-N02)", photos: [{ id: o.id, role: "pleine", poids: 1.0 }, { id: geste.droite, role: "pleine", poids: 0.9 }, { id: geste.tirage, role: "detail", poids: 0.5 }] }
+          : null;
       planches.push({
-        n: numero, type: "double", idee: "ouverture", gabarit: "SG-06", repetition_voulue: true,
-        raison: "ouverture unique : pleine page, le lieu en grand, les dates (DA-1, M-05)",
-        photos: [{ id: o.id, role: "pleine", poids: 1.0 }],
+        n: numero, type: "double", idee: "ouverture", gabarit: gestePose?.gabarit ?? "SG-06", repetition_voulue: true,
+        raison: gestePose?.raison ?? "ouverture unique : pleine page, le lieu en grand, les dates (DA-1, M-05)",
+        photos: gestePose?.photos ?? [{ id: o.id, role: "pleine", poids: 1.0 }],
         textes: [...(titreDuChap(c) ? [{ role: "titre", contenu: titreDuChap(c), lie_a: null, source: titresVrais ? "lieu-vrai" : "ia-lieux", couleur: "accent" }] : []), ...(datesTxt ? [{ role: "texte", contenu: datesTxt, lie_a: null, source: "dates", couleur: "accent" }] : [])],
-        chapitre: c, classe: "G", perdu: true, regles: ["DA-1", "M-05", "S-059", "DA-10"],
+        chapitre: c, classe: "G", perdu: true, regles: ["DA-1", "M-05", "S-059", "DA-10", ...(geste?.sorte === "pli" ? ["CG-68"] : geste?.sorte === "incrustation" ? ["CG-69"] : [])],
       });
       const rOuv = reglesOuverture.get(c);
       journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: `ouverture : ${o.nom} en pleine page, « ${titreDuChap(c)} »${rOuv === "DA-20" ? " ; prise dans les premiers moments du chapitre" : rOuv === "DA-20 repli" ? " ; aucune photo forte au début : la meilleure pleine page du début" : rOuv === "DA-20 rupture" ? " ; aucune pleine page au début du chapitre : le choix d'avant, le temps est rompu" : ""}`, regles: ["DA-1", "M-05", "S-059", "DA-10", ...(rOuv ? ["DA-20"] : [])] });
@@ -1480,6 +1564,8 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     ...(V2?.reglages.niveauGraphique ? { choix: { niveau: V2.reglages.niveauGraphique, notes: Object.fromEntries(tous_.map((x) => [x.id, x.s])), ...(V2.reglages.gout?.length ? { gout: [...V2.reglages.gout] } : {}) } } : {}),
     ...(placeV2 ? { place: true as const } : {}),
     ...(geometrieV2 ? { geometrie: true as const } : {}),
+    /* CG-64 (03/12 soir, v3) : la variété des découpes se tient aussi à la POSE (famille de types de pages dans une fenêtre) */
+    ...(V2?.reglages.rythme ? { rythme: true as const } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),
   };
   const chapitres: ChapitreCompo[] = chaps.map((c) => ({ numero: c, titre: titreDe.get(c)!, statut: statutDe.get(c)!, repli: ctx.chapNom.get(c) ?? `Chapitre ${c}` }));

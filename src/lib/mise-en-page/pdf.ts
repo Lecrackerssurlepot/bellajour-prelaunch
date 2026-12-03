@@ -217,6 +217,9 @@ export function planPdfCouverture(couverture: Couverture, dosMm: number, style?:
       const t = couverture.textes[iT++];
       const contenu = contenuImprime(t?.contenu ?? "", { repeter }), taille = t?.taille ?? cadre.taille ?? 10, gras = t?.gras ?? cadre.gras ?? false;
       if (!contenu.trim()) continue; /* lot R (D2) : un cadre de texte vide n'est jamais exporté (la couverture non plus) */
+      /* 03/12 v3 (CG-60, réglage `couverturesV3`) : un texte de couverture qui porte une forme ou une police (le mot-titre centré dans sa
+         police display) prend le chemin des textes déformés de l'intérieur ; sans elles, celui d'avant, octet pour octet */
+      if (t && (t.forme || t.police)) { objets.push({ ...objetTexteForme(sty, cadre, t, contenu, taille, gras), interligne: INTERLIGNE_COUVERTURE }); continue; }
       const ts = sty ? texteStyle(sty, cadre.role, taille, t?.couleur ?? cadre.couleur) : null;
       objets.push(ts
         ? { type: "texte", cadre, contenu: texteSousStyle(contenu, ts), taille, gras, interligne: INTERLIGNE_COUVERTURE, style: { police: ts.police.id, graisse: ts.graisse, corps: ts.corps, interligne: ts.interligne, capitales: ts.capitales, approche: ts.approche, couleur: ts.couleur } }

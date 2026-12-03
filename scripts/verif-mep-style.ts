@@ -133,8 +133,8 @@ export async function verifierMepStyle(ok: Rapporter, titre: (t: string) => void
   ok("catalogue : dix-huit paires, T-01 à T-17 SANS T-04 (Cormorant Garamond, la police du site), plus TW-1 et TW-2, ids uniques",
     PAIRES.length === 18 && new Set(ids).size === 18 && !ids.includes("T-04")
       && ids.join() === "T-01,T-02,T-03,T-05,T-06,T-07,T-08,T-09,T-10,T-11,T-12,T-13,T-14,T-15,T-16,T-17,TW-1,TW-2" && paireParId("T-04") === null);
-  ok("catalogue : trente familles Google Fonts, aucune Cormorant, DM Sans ni Playfair (les polices du site), noms uniques",
-    POLICES.length === 30 && new Set(POLICES.map((p) => p.famille)).size === 30 && new Set(POLICES.map((p) => p.id)).size === 30
+  ok("catalogue : trente et une familles Google Fonts (Gravitas One depuis le 03/12, C29 v3), aucune Cormorant, DM Sans ni Playfair (les polices du site), noms uniques",
+    POLICES.length === 31 && new Set(POLICES.map((p) => p.famille)).size === 31 && new Set(POLICES.map((p) => p.id)).size === 31
       && !POLICES.some((p) => /cormorant|dm sans|playfair/i.test(p.famille)));
   ok("catalogue : chaque paire met en jeu une ou deux familles, jamais trois (R-T-01) ; chaque niveau (famille, graisse) existe au catalogue",
     PAIRES.every((p) => {
@@ -181,8 +181,8 @@ export async function verifierMepStyle(ok: Rapporter, titre: (t: string) => void
     ok("polices : les métriques du catalogue (unités em, montée, descente) sont celles des fichiers", metriquesOk);
     /* Les trous connus, listés : Italiana n'a ni « œ » ni l'espace insécable ; aucune police n'a l'espace fine insécable (U+202F, non testée ici).
        Le PDF les ramène à « oe » et à l'espace (`textePourPoliceStyle`). Tout autre trou fait échouer le harnais. */
-    ok(`polices : toutes les lettres du français sont là (É È Ê À Ç Ù Œ œ « » ’ … – —), sauf le trou connu d'Italiana (œ, Œ) : ${trous.length ? trous.join(" ; ") : "aucun"}`,
-      trous.every((t) => t.startsWith("Italiana") && /[œŒ]$/.test(t)));
+    ok(`polices : toutes les lettres du français sont là (É È Ê À Ç Ù Œ œ « » ’ … – —), sauf les trous connus d'Italiana (œ, Œ) et de Gravitas One (…, ramené à « ... » par le PDF) : ${trous.length ? trous.join(" ; ") : "aucun"}`,
+      trous.every((t) => (t.startsWith("Italiana") && /[œŒ]$/.test(t)) || t === "Gravitas One 400 : …"));
     ok("polices : un seul dossier d'octets, jamais assets/typo (licences qui interdisent de redistribuer), licences OFL ou Apache jointes",
       !lire("scripts/polices-pdf.ts").split("\n").some((l) => /^\s*(import|const|export).*assets\/typo/.test(l)) && /SIL Open Font License|Apache License/.test(lire(`${DOSSIER_COPIE}/LICENCES.md`)));
   }
@@ -212,11 +212,11 @@ export async function verifierMepStyle(ok: Rapporter, titre: (t: string) => void
     const appels = [...pol.matchAll(/\b([A-Z][A-Za-z_0-9]*)\(\{([^}]*)\}\)/g)];
     const STATIQUES: Record<string, number[]> = {
       "alegreya-sans": [400], anton: [400], barlow: [400], "barlow-condensed": [900], "ibm-plex-mono": [400], "ibm-plex-sans-condensed": [400, 600],
-      "instrument-serif": [400], italiana: [400], "libre-caslon-display": [400], marcellus: [400], "permanent-marker": [400], yellowtail: [400],
+      "instrument-serif": [400], italiana: [400], "libre-caslon-display": [400], marcellus: [400], "permanent-marker": [400], yellowtail: [400], "gravitas-one": [400],
     };
     const parVariable = new Map(appels.map((m) => [/variable: "([^"]+)"/.exec(m[2])?.[1] ?? "", m[2]]));
-    ok("polices.ts : une ligne next/font/google LITTÉRALE par famille du catalogue (30), la variable CSS qu'en nomme le catalogue, preload: false, latin",
-      appels.length === 30 && POLICES.every((p) => parVariable.has(p.variable) && /preload: false/.test(parVariable.get(p.variable) ?? "") && /subsets: \["latin"\]/.test(parVariable.get(p.variable) ?? ""))
+    ok("polices.ts : une ligne next/font/google LITTÉRALE par famille du catalogue (31), la variable CSS qu'en nomme le catalogue, preload: false, latin",
+      appels.length === 31 && POLICES.every((p) => parVariable.has(p.variable) && /preload: false/.test(parVariable.get(p.variable) ?? "") && /subsets: \["latin"\]/.test(parVariable.get(p.variable) ?? ""))
         && /from "next\/font\/google"/.test(pol) && !/\.\.\.|\$\{/.test(appels.map((m) => m[2]).join("")));
     ok("polices.ts : une famille NON variable déclare les graisses que le catalogue emploie (Archivo en Black, Plex en SemiBold…), une famille variable aucune (toutes disponibles)",
       POLICES.every((p) => {

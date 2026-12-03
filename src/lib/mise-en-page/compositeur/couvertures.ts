@@ -18,8 +18,9 @@
  */
 
 import { cadrer, type Recadrage } from "../recadrage";
-import { cadresPhotoCouverture, cadresTexteCouverture, gabaritAvecFilet, gabaritCouverture, type Couverture } from "../couverture";
+import { cadresPhotoCouverture, cadresTexteCouverture, gabaritAvecFilet, gabaritCouverture, gabaritCouvertureV3, mesureDuTexte, tailleMotTitre, type Couverture } from "../couverture";
 import { contraste, hexDeLch, lchDeHex } from "../nuancier";
+import type { StyleMagazine } from "../style";
 import type { CouvertureTrame } from "./pose";
 import type { Ph } from "./selection";
 import type { Luminance } from "./types";
@@ -108,6 +109,8 @@ export type ContexteCouvertures = {
   groupe: number;
   titre: string;
   annee: string | null;
+  /** 03/12 v3 (CG-63, réglage `couverturesV3`) : les photos ÉCLAIRÉES par leur lumière et les CONTRE-JOURS (`lumiereDesPhotos`). Absent = la v2. */
+  lumiere?: { eclairees: ReadonlySet<string>; contreJour: ReadonlySet<string> } | null;
 };
 
 /** CG-47 : les photos du même motif le même jour qu'une photo (elle comprise). */
@@ -165,17 +168,22 @@ export function troisCouvertures(c: ContexteCouvertures): { props: (CouvertureTr
 
   /* (2) le paysage en lumière : pleine devant ; au dos, un coucher (sinon le meilleur paysage) en tirage encadré */
   const paysage = (x: Ph) => x.nbPers === 0 && (x.sujet === "paysage" || x.sujet === "lieu");
-  const p2 = c.cand.filter((x) => libre(x) && c.pleinDef(x) && paysage(x)).sort((a, b) => Number(dore(b)) - Number(dore(a)) || parNote(a, b))[0];
+  /* CG-63 (v3) : la pleine page va au paysage ÉCLAIRÉ par sa lumière au ciel calme ; le contre-jour (un coucher, le sujet en silhouette) va
+     en tirage encadré sur le papier, comme chez Mathias */
+  const L = c.lumiere ?? null;
+  const eclaire = (x: Ph) => (L ? Number(L.eclairees.has(x.id) && (chaleurDesRangs(x.v2?.chaleur, 0, 5) ?? 9) <= R.COUV_CHALEUR_CALME_MAX) : 0);
+  const contre = (x: Ph) => (L ? Number(L.contreJour.has(x.id)) : 0);
+  const p2 = c.cand.filter((x) => libre(x) && c.pleinDef(x) && paysage(x)).sort((a, b) => eclaire(b) - eclaire(a) || Number(dore(b)) - Number(dore(a)) || parNote(a, b))[0];
   if (p2) {
     prendre(p2);
-    const dos = c.cand.filter((x) => libre(x) && x.nbPers === 0 && !x.couchee).sort((a, b) => Number(dore(b)) - Number(dore(a)) || parNote(a, b))[0];
+    const dos = c.cand.filter((x) => libre(x) && x.nbPers === 0 && !x.couchee).sort((a, b) => contre(b) - contre(a) || Number(dore(b)) - Number(dore(a)) || parNote(a, b))[0];
     if (dos) {
       prendre(dos);
       const b = bandeDuTitre({ ...p2, chaleur: p2.v2?.chaleur });
       props.push({
         humeur: "paysage", type: "lieu", premiere: [p2.id], quatrieme: [dos.id], gabarits: b.ou === "haut" ? ["CV-12", "CV-13"] : ["CV-13", "CV-12"],
         titre, sous_titre: c.annee,
-        raison: `CG-43 : ${MOT_HUMEUR.paysage}, ${nomCourt(p2)} (${dore(p2) ? "lumière dorée" : "aucun paysage en lumière dorée : le plus fort"}) ; CG-44 : pleine devant, au dos ${nomCourt(dos)} ${dore(dos) ? "(un coucher)" : "(le meilleur paysage restant)"} en tirage encadré sur le papier ; CG-45 : ${b.raison}`,
+        raison: `CG-43 : ${MOT_HUMEUR.paysage}, ${nomCourt(p2)} (${dore(p2) ? "lumière dorée" : "aucun paysage en lumière dorée : le plus fort"}${L ? (eclaire(p2) ? ", éclairé par sa lumière, ciel calme : la pleine page (CG-63)" : ", aucun paysage éclairé au ciel calme : le plus fort (CG-63)") : ""}) ; CG-44 : pleine devant, au dos ${nomCourt(dos)} ${L && contre(dos) ? "(un contre-jour : il va en tirage, CG-63)" : dore(dos) ? "(un coucher)" : "(le meilleur paysage restant)"} en tirage encadré sur le papier ; CG-45 : ${b.raison}`,
       });
     } else phrases.push(`CG-43 : « ${MOT_HUMEUR.paysage} » sans photo verticale pour le dos : sautée`);
   } else phrases.push(`CG-43 : « ${MOT_HUMEUR.paysage} » sautée : aucun paysage sans personne ne tient une pleine page`);
@@ -184,7 +192,7 @@ export function troisCouvertures(c: ContexteCouvertures): { props: (CouvertureTr
   const p3 = avecReserve.filter((x) => libre(x) && c.pleinDef(x) && x.nbPers >= 1).sort((a, b) => Number(dore(b)) - Number(dore(a)) || Number(b.nbPers === 1) - Number(a.nbPers === 1) || parNote(a, b))[0];
   if (p3) {
     prendre(p3);
-    const coucher = c.cand.filter((x) => libre(x) && x.nbPers === 0 && !x.couchee).sort((a, b) => Number(dore(b)) - Number(dore(a)) || parNote(a, b))[0];
+    const coucher = c.cand.filter((x) => libre(x) && x.nbPers === 0 && !x.couchee).sort((a, b) => contre(b) - contre(a) || Number(dore(b)) - Number(dore(a)) || parNote(a, b))[0];
     if (coucher) {
       prendre(coucher);
       props.push({
@@ -248,17 +256,17 @@ const fmt = (x: number) => x.toFixed(1).replace(".", ",");
  * - le filet d'un tirage (bord épais) : la même teinte foncée ; le filet fin d'une grille : la teinte claire de ses photos.
  * Rend la couverture (copie) et une phrase par décision. Un gabarit d'avant (sans filet teinté) n'est jamais touché.
  */
-export function habillerCouverture(cv: Couverture, photos: ReadonlyMap<string, PhotoCouleur>, luminances: ReadonlyMap<string, Luminance> | undefined, papier: string): { couverture: Couverture; phrases: string[] } {
+export function habillerCouverture(cv: Couverture, photos: ReadonlyMap<string, PhotoCouleur>, luminances: ReadonlyMap<string, Luminance> | undefined, papier: string, encre?: (teinte: string) => string): { couverture: Couverture; phrases: string[] } {
   const g = gabaritCouverture(cv.templateId);
-  if (!g || !/^CV-1[2-6]$/.test(g.id)) return { couverture: cv, phrases: [] };
+  if (!g || !/^CV-(1[2-9]|2[01])$/.test(g.id)) return { couverture: cv, phrases: [] };
   const cadresP = cadresPhotoCouverture(g), cadresT = cadresTexteCouverture(g);
   const phrases: string[] = [];
   const iPleine = cadresP.findIndex((c) => !c.bord);
   const source = cv.photos[iPleine >= 0 ? iPleine : 0]?.photoId ?? null;
   const ps = source ? photos.get(source) : undefined;
   const teinte = ps ? teinteDeLaPalette(ps.palette) : null;
-  const fonce = teinte ? aLaClarte(teinte, R.COUV_TITRE_L_SOMBRE) : null;
-  if (ps) phrases.push(teinte ? `CG-46 : la teinte de la couverture ${fonce} vient de ${ps.nom} (sa couleur la plus saturée, ${teinte}, ramenée à une clarté de titre)` : `CG-46 : ${ps.nom} n'a que des gris : titre en blanc sur la photo, à l'encre sur le papier`);
+  const fonce = teinte ? (encre ? encre(teinte) : aLaClarte(teinte, R.COUV_TITRE_L_SOMBRE)) : null;
+  if (ps) phrases.push(teinte ? (encre ? `CG-62 : l'encre de la couverture ${fonce} vient de ${ps.nom} (sa couleur la plus saturée, ${teinte}, assombrie à L* ${R.COUV_ENCRE_L} et désaturée à C* ${R.COUV_ENCRE_C_MAX} au plus, sa teinte gardée ; la v2 l'aurait posée en ${aLaClarte(teinte, R.COUV_TITRE_L_SOMBRE)})` : `CG-46 : la teinte de la couverture ${fonce} vient de ${ps.nom} (sa couleur la plus saturée, ${teinte}, ramenée à une clarté de titre)`) : `CG-46 : ${ps.nom} n'a que des gris : titre en blanc sur la photo, à l'encre sur le papier`);
   const textes = cv.textes.map((t) => ({ ...t }));
   cadresT.forEach((ct, i) => {
     const t = textes[i];
@@ -295,4 +303,61 @@ export function habillerCouverture(cv: Couverture, photos: ReadonlyMap<string, P
   }
   const templateId = filet ? gabaritAvecFilet(cv.templateId, filet) : cv.templateId;
   return { couverture: { ...cv, templateId, textes }, phrases };
+}
+
+/* ─────────────────────────── v3 (03/12 soir) : CG-60 à CG-63 ─────────────────────────── */
+
+/** CG-60 : la police du mot-titre (Gravitas One, la plus proche de celle de Mathias sur `v3/TYPOS-TITRE.jpg`) et celle de l'année (Lora,
+ *  le serif fin de ses couvertures). Deux facettes du catalogue fermé (`style.ts`). */
+export const POLICE_MOT_TITRE_V3 = { id: "gravitas-one", graisse: 400 } as const;
+export const POLICE_ANNEE_V3 = { id: "lora", graisse: 400 } as const;
+
+/** CG-62 : l'encre profonde d'une teinte de photo : sa teinte gardée, sa clarté ramenée à `COUV_ENCRE_L`, sa saturation plafonnée. */
+export const encreProfonde = (teinte: string): string => { const l = lchDeHex(teinte); return hexDeLch(R.COUV_ENCRE_L, Math.min(l.C, R.COUV_ENCRE_C_MAX), l.h); };
+
+/**
+ * CG-63 : la LUMIÈRE d'une photo, mesurée sur ses luminances (images intégrales, la mesure de P2-05) : ÉCLAIRÉE quand la moyenne des 60 %
+ * du bas atteint `COUV_ECLAIRE_BAS_MIN` (le sujet est dans la lumière) ; CONTRE-JOUR quand le bas est plus sombre ET le haut plus clair
+ * que lui (un coucher, la silhouette). Une photo sans luminance n'est ni l'une ni l'autre.
+ */
+export function lumiereDesPhotos(photos: readonly { id: string }[], luminances: ReadonlyMap<string, Luminance> | undefined): { eclairees: Set<string>; contreJour: Set<string> } {
+  const eclairees = new Set<string>(), contreJour = new Set<string>();
+  for (const p of photos) {
+    const L = luminances?.get(p.id);
+    if (!L || L.w < 1 || L.h < 2) continue;
+    const W = L.w + 1;
+    const moy = (f0: number, f1: number) => { const y0 = Math.floor(f0 * L.h), y1 = Math.max(y0 + 1, Math.ceil(f1 * L.h)); return (L.s[y1 * W + L.w] - L.s[y0 * W + L.w] - L.s[y1 * W] + L.s[y0 * W]) / ((y1 - y0) * L.w); };
+    const bas = moy(0.4, 1), haut = moy(0, 0.3);
+    if (bas >= R.COUV_ECLAIRE_BAS_MIN) eclairees.add(p.id);
+    else if (haut - bas >= R.COUV_CONTRE_JOUR_ECART) contreJour.add(p.id);
+  }
+  return { eclairees, contreJour };
+}
+
+/**
+ * CG-60, CG-61 : une couverture d'aperçu (CV-12 à CV-16, déjà habillée par CG-45/CG-46) passe à sa forme v3 (CV-17 à CV-21) : le mot-titre
+ * dans `POLICE_MOT_TITRE_V3`, centré, son corps recalculé sur cette police pour remplir son cadre ; l'année dans `POLICE_ANNEE_V3`, centrée,
+ * au corps du titre divisé par `COUV_RAPPORT_TITRE_ANNEE`. Les couleurs et les affectations sont gardées. Une couverture qui n'est pas
+ * d'aperçu n'est jamais touchée.
+ */
+export function couvertureV3(cv: Couverture, style: StyleMagazine | null = null): { couverture: Couverture; phrases: string[] } {
+  const id = gabaritCouvertureV3(cv.templateId);
+  const g = id ? gabaritCouverture(id) : null;
+  if (!id || !g) return { couverture: cv, phrases: [] };
+  const cadresT = cadresTexteCouverture(g);
+  const iTitre = cadresT.findIndex((x) => x.motTitre);
+  const titre = cv.textes[iTitre];
+  const forme = { aligne: "centre" as const };
+  const tTitre = titre ? { ...titre, police: { ...POLICE_MOT_TITRE_V3 }, forme } : null;
+  const corps = tTitre && tTitre.contenu.trim() ? tailleMotTitre(tTitre.contenu, cadresT[iTitre], mesureDuTexte(style, tTitre)) : null;
+  const textes = cv.textes.map((t, i) => {
+    if (i === iTitre && tTitre) return { ...tTitre, ...(corps ? { taille: corps } : {}) };
+    if (cadresT[i] && !cadresT[i].motTitre && t.contenu.trim()) return { ...t, police: { ...POLICE_ANNEE_V3 }, forme, ...(corps ? { taille: Math.round((corps / R.COUV_RAPPORT_TITRE_ANNEE) * 2) / 2 } : {}) };
+    return t;
+  });
+  const phrases = [
+    `CG-60 : le mot-titre « ${titre?.contenu ?? ""} » en ${POLICE_MOT_TITRE_V3.id} (capitale display très large et très grasse, la plus proche de celle de Mathias), centré sur la page de devant${corps ? `, ${corps} pt` : ""}`,
+    `CG-61 : l'année centrée sous le titre, en ${POLICE_ANNEE_V3.id}, au corps du titre divisé par ${R.COUV_RAPPORT_TITRE_ANNEE} (mesuré sur ses couvertures) ; gabarit ${cv.templateId} → ${id}`,
+  ];
+  return { couverture: { ...cv, templateId: id, textes }, phrases };
 }

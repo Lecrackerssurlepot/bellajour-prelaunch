@@ -102,13 +102,15 @@ export function cielCalmeDesDeuxCotes(chaleur: string | null | undefined): boole
  * CG-52 : pose le nom coupé par le pli sur chaque double pleine qui le permet : un lieu de DEUX mots (CG-50 passé, ou la ville), un ciel
  * calme des deux côtés. Rend les planches (copie de celles qui changent) et une phrase par double. Le recadrage de la photo est gardé.
  */
-export function nomsAuPli(m: Magazine, lieuDe: (photoId: string) => { nom: string | null; chaleur: string | null; surtitre: string | null }): { planches: Planche[]; phrases: { planche: number; phrase: string }[] } {
+/** `seules` (03/12 soir, réglage `gestesForts`, CG-67) : les seules photos qui portent le nom au pli (les ouvertures voulues par la trame) ;
+ *  une double pleine du corps reste une photo pleine, sans titre (un geste fort par chapitre). Absent = toute double pleine, comme avant. */
+export function nomsAuPli(m: Magazine, lieuDe: (photoId: string) => { nom: string | null; chaleur: string | null; surtitre: string | null }, seules?: ReadonlySet<string>): { planches: Planche[]; phrases: { planche: number; phrase: string }[] } {
   const planches = [...m.planches];
   const phrases: { planche: number; phrase: string }[] = [];
   for (let i = 1; i < m.planches.length - 1; i++) {
     const pl = m.planches[i];
     const id = photoPleineDouble(pl);
-    if (!id || !pl.double) continue;
+    if (!id || !pl.double || (seules && !seules.has(id))) continue;
     const l = lieuDe(id);
     const mots = (l.nom ?? "").split(" ").filter(Boolean);
     if (mots.length !== 2) { if (l.nom) phrases.push({ planche: i, phrase: `CG-52 : « ${l.nom} » n'a pas deux mots : pas de nom coupé par le pli` }); continue; }

@@ -69,10 +69,11 @@ export function fondreChapitresMinuscules(P: ReadonlyMap<string, Ph>, cand: read
 import { templateParId, type Magazine } from "../magazine";
 import type { Decision, EntreeCompo, EtatPhoto, GabaritRetenu, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
 import { gabaritDuModele, type Couverture } from "../couverture";
-import { habillerCouverture, motTitreDuClient } from "./couvertures";
+import { POLICE_MOT_TITRE_V3, couvertureV3, encreProfonde, habillerCouverture, lumiereDesPhotos, motTitreDuClient } from "./couvertures";
 import { paireDuMagazine, releverPetitsTextes } from "./typo";
 import { budgetDeCouleur } from "./budgetCouleur";
-import { nomDeLieuPropre, nomsAuPli } from "./titres";
+import { GABARIT_NOM_AU_PLI, nomDeLieuPropre, nomsAuPli } from "./titres";
+import { policeDesGestes } from "./gestes";
 import { T, dateFr } from "./selection";
 
 export * from "./types";
@@ -456,7 +457,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
   const t = construireTrame({
     P, cand, chapNom: chap.nom, chapFiche: chap.fiche, parLieux, lieux: lieux ? { chapitres: lieux.chapitres, ancre: lieux.ancre } : null,
     fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele, ...(enCouple ? { couple: true } : {}),
-    ...(motCouv ? { couvertures: { mot: motCouv.mot, annee: motCouv.annee } } : {}),
+    ...(motCouv ? { couvertures: { mot: motCouv.mot, annee: motCouv.annee, ...(e.v2?.couverturesV3 ? { lumiere: lumiereDesPhotos(e.photos, e.luminances) } : {}) } } : {}),
     v2: e.v2 && selV2 ? { reglages: e.v2, profil: PARAMETRES_PROFIL[profil], groupe: selV2.groupe, ordreDeSortie: selV2.ordreDeSortie, stylise: fiche.ambiance === "stylise" } : null,
   }, journal);
 
@@ -624,23 +625,35 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
     const papier = style?.couleurs.papier ?? "#ffffff";
     for (const c of [pose.magazine.couverture, ...(pose.magazine.couverturesProposees ?? [])]) {
       if (!c) continue;
-      const h = habillerCouverture(c, photos, e.luminances, papier);
+      const h0 = habillerCouverture(c, photos, e.luminances, papier, v2.couverturesV3 ? encreProfonde : undefined);
+      /* CG-60, CG-61 (réglage `couverturesV3`) : la forme v3, police display centrée et année au rapport mesuré */
+      const v3 = v2.couverturesV3 ? couvertureV3(h0.couverture, style) : null;
+      const h = v3 ? { couverture: v3.couverture, phrases: [...h0.phrases, ...v3.phrases] } : h0;
       remplacer(c, h.couverture);
       phrasesCouverture.set(h.couverture, h.phrases);
-      for (const ph of h.phrases) journal.push({ quoi: "couverture", ou: h.couverture.templateId, detail: ph, regles: [/^CG-4\d/.exec(ph)?.[0] ?? "CG-46", "CG-48"] });
+      for (const ph of h.phrases) journal.push({ quoi: "couverture", ou: h.couverture.templateId, detail: ph, regles: [/^CG-[456]\d/.exec(ph)?.[0] ?? "CG-46", "CG-48"] });
     }
   }
   /* CG-52 (réglage `titresVrais`, OUV-N01) : une double pleine au lieu de deux mots et au ciel calme porte le nom coupé par le pli */
   if (v2.titresVrais) {
     const P = new Map(e.photos.map((p) => [p.id, p]));
+    /* CG-68 (réglage `gestesForts`) : une ouverture qui traverse la double garde le titre de son chapitre (celui que la trame a jugé) */
+    const titreDuGeste = new Map<string, string>();
+    if (v2.gestesForts) for (const pt of trame.planches) {
+      if (pt.gabarit !== GABARIT_NOM_AU_PLI || !pt.photos?.[0]) continue;
+      const t = (pt.textes ?? []).find((x) => x.role === "titre")?.contenu?.trim();
+      if (t) titreDuGeste.set(pt.photos[0].id, t);
+    }
     const r = nomsAuPli(pose.magazine, (id) => {
       const p = P.get(id);
       const lu = nomDeLieuPropre(p?.ia?.lieuLu, p?.ia);
-      return { nom: lu.nom ?? p?.ville ?? null, chaleur: p?.chaleur ?? null, surtitre: p?.date ? dateFr(T(p.date)) : null };
-    });
+      return { nom: titreDuGeste.get(id) ?? lu.nom ?? p?.ville ?? null, chaleur: p?.chaleur ?? null, surtitre: p?.date ? dateFr(T(p.date)) : null };
+    }, v2.gestesForts ? new Set(titreDuGeste.keys()) : undefined);
     pose.magazine.planches = r.planches;
     for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "nom au pli", detail: x.phrase, regles: ["CG-52"] });
   }
+  /* CG-68, CG-69 (réglages `gestesForts` et `couverturesV3`) : les géants des gestes forts dans la capitale display du mot-titre */
+  if (v2.gestesForts && v2.couverturesV3) pose.magazine.planches = policeDesGestes(pose.magazine, POLICE_MOT_TITRE_V3);
   if (v2.budgetCouleur && v2.niveauGraphique) {
     const b = budgetDeCouleur(pose.magazine, trame, e.photos, v2.niveauGraphique);
     pose.magazine.planches = b.planches;

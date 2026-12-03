@@ -32,7 +32,9 @@ import { completerChaleur, entreeDuBanc, luminancesDuBanc, ouvrirBanc } from "./
 import { gabaritVu, mesuresPlanche } from "./banc-ab-mesures";
 import { rendrePageJpeg } from "./banc-ab-rendu";
 
-const SORTIE_DEFAUT = "/Users/mathiasdurand/bellajour-prelaunch/design-explorations/magazine-a-z-2026-12-03/v2";
+/** v3 (03/12 soir) : `--v3` allume aussi `couverturesV3`, `rythme`, `gestesForts` (CG-60 à CG-70) et écrit dans `…/v3/`. */
+const V3 = process.argv.includes("--v3");
+const SORTIE_DEFAUT = `/Users/mathiasdurand/bellajour-prelaunch/design-explorations/magazine-a-z-2026-12-03/${V3 ? "v3" : "v2"}`;
 /** Les trois couvertures faites à la main par Mathias pour ce voyage (02/12), posées sous celles de la machine dans `COUVERTURES.jpg`. */
 const COUVERTURES_MATHIAS = "/Users/mathiasdurand/bellajour-prelaunch/design-explorations/regles-2026-12-02/apercu-madere";
 /** Ce que le client a écrit (03/12, donné par Mathias) : occasion (les cases cochées) et histoire. */
@@ -54,6 +56,9 @@ export const REGLAGES_A_Z: ReglagesV2 = {
   couvertures: true, titresVrais: true, budgetCouleur: true, typoProfil: true,
   gout: [...GOUT_BANC], accords: VARIANTES.tous,
 };
+/** v3 : les mêmes, plus les trois réglages du jugement de Mathias sur la v2. */
+export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true };
+const REGLAGES = V3 ? REGLAGES_A_Z_V3 : REGLAGES_A_Z;
 
 const nomPlanche = (i: number, n: number) => (i === 0 ? "page 1" : i === n - 1 ? "dernière page" : `double ${i}`);
 const fichierPlanche = (i: number, n: number) => (i === 0 ? "page-1" : i === n - 1 ? "derniere-page" : `double-${String(i).padStart(2, "0")}`);
@@ -74,6 +79,8 @@ const police = (id: string) => id;
 
 async function main(): Promise<void> {
   const dossier = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : SORTIE_DEFAUT;
+  /* une sortie propre : les images d'un passage précédent (numérotées autrement) ne restent pas mêlées à celles-ci */
+  if (fs.existsSync(dossier)) for (const f of fs.readdirSync(dossier)) if (/^\d\d-.*\.jpg$/.test(f)) fs.rmSync(path.join(dossier, f));
   if (!path.resolve(dossier).includes(`${path.sep}design-explorations${path.sep}`)) throw new Error("sortie refusée : les photos de clients ne s'écrivent que sous design-explorations/ (hors git)");
   fs.mkdirSync(dossier, { recursive: true });
   const images = !process.argv.includes("--sans-images");
@@ -86,7 +93,7 @@ async function main(): Promise<void> {
   const lum = await luminancesDuBanc(b, e0.photos.map((p) => p.id));
   const fiche = ficheAvecDossier({ ...b.ficheDeBase, taille: "machine" }, DOSSIER_MADERE);
   const t0 = Date.now();
-  const { resultat: r, trame } = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: REGLAGES_A_Z, corrections: null });
+  const { resultat: r, trame } = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: REGLAGES, corrections: null });
   console.log(`composé en ${((Date.now() - t0) / 1000).toFixed(1)} s : ${r.pages} pages, profil ${r.profil}, ${r.controle.fautes.length} faute(s) dure(s)`);
 
   const m = r.jet.magazine;
@@ -223,7 +230,7 @@ async function main(): Promise<void> {
   const clientDit = r.decisions.filter((d) => d.regles.some((x) => /^CG-(3[7-9]|4[01])$/.test(x)));
   const bilan = [
     "# Madère de A à Z : pourquoi chaque chose", "",
-    `Composé le 03/12/2026 par \`scripts/magazine-a-z.ts\` sur les lectures déjà payées du banc (aucun appel d'IA). Réglages : \`${JSON.stringify(REGLAGES_A_Z)}\`.`, "",
+    `Composé le 03/12/2026 par \`scripts/magazine-a-z.ts\` sur les lectures déjà payées du banc (aucun appel d'IA). Réglages : \`${JSON.stringify(REGLAGES)}\`.`, "",
     "## Bilan", "",
     `- ${n - 2} doubles intérieures, page 1 et dernière page, ${couvertures.length} couverture(s) (${r.pages} pages), profil **${r.profil}**${r.sobre ? ", sobre" : ""}.`,
     `- Pages intérieures et pages seules (${pagesTotal}) : ${pagesBlanches} sur fond blanc non pleines (${Math.round((100 * pagesBlanches) / pagesTotal)} %), ${pagesColorees} à fond coloré (${Math.round((100 * pagesColorees) / pagesTotal)} %), ${pagesPleines} pleines pages imprimées à 90 % (${Math.round((100 * pagesPleines) / pagesTotal)} %).`,
@@ -246,6 +253,15 @@ async function main(): Promise<void> {
   if (sansRaisonFond) manques.push(`${sansRaisonFond} fond(s) posé(s) sans raison rendue par les accords ni par la trame.`);
   if (!r.accords?.retenu) manques.push("Aucun accord de couleur retenu (CG-25).");
   if (!codesCouleur.size) manques.push("Le budget de couleur (CG-53 à CG-57) n'a laissé aucun code : réglage éteint ou niveau graphique absent.");
+  if (V3) {
+    /* v3 (03/12 soir) : ce que les trois réglages du jugement de Mathias ne savent pas encore faire */
+    const detourer = r.decisions.filter((d) => d.regles.includes("CG-70")).length;
+    manques.push(`Texte derrière le sujet (CG-70) : le détourage ne se calcule que dans le navigateur (MediaPipe, \`[id]/detourageClient.ts\`) ; la machine ne le fait pas hors éditeur. ${detourer} ouverture(s) le demandent à l'atelier (« à détourer dans l'éditeur »), le titre y reste devant le sujet.`);
+    manques.push("Le nom coupé par le pli (SG-12) : les deux mots prennent chacun le corps qui remplit leur cadre ; un mot court (« SÃO ») sort plus grand qu'un mot long (« VICENTE »), là où Mathias les pose au même corps. À régler (un corps commun) avant de proposer le geste.");
+    manques.push("Les gabarits de la bibliothèque au niveau 3 ne sont pas posés aux temps forts : le niveau graphique reste 2 sur ce banc et seules les signatures SG-12 et SG-13 portent les gestes forts (CG-67 à CG-69).");
+    manques.push("Le nombre de photos par double reste près de 2 (45 photos pour 21 doubles) : plus de variété (CG-65) fait des doubles d'une seule photo, posées en pleine page face à une page unie ; une photo seule qui ne tient pas la double n'a pas encore de meilleure forme.");
+    manques.push("Deux chapitres portent le même titre « Porto Moniz » (la ville du GPS de leur ouverture) : CG-49 garde le titre vrai de chacun ; la machine ne sait pas encore nommer autrement le chapitre de la côte nord.");
+  }
   manques.push("Les 28 doubles style et motifs (C27) ne sont jamais posées par le compositeur (`horsCompositeur`) : aucune règle ne sait quand une double à motif conviendrait. Le budget de couleur ne pose que des fonds unis tirés des 157 accords.");
   if (policesVues.size <= 1) manques.push(`La typographie ne varie pas : ${policesVues.size} police(s) pour tout le magazine (${[...policesVues.keys()].join(", ")}).`);
   manques.push("La paire de polices se choisit par profil et niveau (CG-58), d'après une table de l'atelier : ni les photos, ni le goût, ni l'occasion ne la font varier dans un même profil.");
@@ -255,7 +271,7 @@ async function main(): Promise<void> {
   manques.push(`Les couvertures (CG-42 à CG-48) : ${couvertures.length} rendue(s). Elles ne passent ni par le goût ni par les accords ; la couleur du titre et du filet vient de la seule palette de la photo. Les visages ne sont pas mesurés sur ce banc (liste vide) : « jamais sur une personne » s'appuie sur le nombre de personnes lu et la zone importante.`);
   manques.push("Le « pourquoi » d'un texte par défaut (lieu ou fait posé par `avecLieuxParDefaut` à l'export) n'est pas dans la trace du compositeur : il est reconstitué ici comme « texte par défaut du gabarit ».");
   fs.writeFileSync(path.join(dossier, "MANQUES.md"), ["# Ce que la machine n'a pas su décider ou expliquer (Madère de A à Z, 03/12)", "", ...manques.map((x) => `- ${x}`), ""].join("\n"));
-  fs.writeFileSync(path.join(dossier, "magazine.json"), JSON.stringify({ reglages: REGLAGES_A_Z, magazine: m, decisions: r.decisions, doubles: r.doubles, gabarits: r.gabarits, accords: r.accords, controle: r.controle, selection: r.selection, propositionsCouverture: r.propositionsCouverture }, null, 1));
+  fs.writeFileSync(path.join(dossier, "magazine.json"), JSON.stringify({ reglages: REGLAGES, magazine: m, decisions: r.decisions, doubles: r.doubles, gabarits: r.gabarits, accords: r.accords, controle: r.controle, selection: r.selection, propositionsCouverture: r.propositionsCouverture }, null, 1));
 
   /* ── la planche contact : 4 par ligne ── */
   if (images) {

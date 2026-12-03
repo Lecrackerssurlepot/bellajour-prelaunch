@@ -1,5 +1,5 @@
 /**
- * « MAGAZINE DE A À Z » (03/12, CG-42 à CG-59) au registre : les couvertures vues chez Mathias (CG-42 à CG-48, réglage `couvertures`), des
+ * « MAGAZINE DE A À Z » (03/12, CG-42 à CG-59 ; v3 du soir, CG-60 à CG-70 sous `couverturesV3`, `rythme`, `gestesForts`) au registre : les couvertures vues chez Mathias (CG-42 à CG-48, réglage `couvertures`), des
  * titres vrais (CG-49 à CG-52, `titresVrais`), le budget de couleur (CG-53 à CG-57, `budgetCouleur`), la typo selon le magazine (CG-58,
  * CG-59, `typoProfil`). Chaque réglage est ALLUMÉ NULLE PART (seul `scripts/magazine-a-z.ts` les joue). Seuils dans
  * `compositeur/reglagesCompositeur.ts` (`REGLAGES_MAGAZINE_AZ`), réglages de départ à faire valider par Mathias. Règles GÉNÉRALES (M-01).
@@ -13,6 +13,7 @@ const SOURCE_TITRES = "constat du 03/12 (noms bruts de points d'intérêt, panne
 const SOURCE_COULEUR = "fiche du coloriste du 02/12 (CB-N01 à CB-N04, CB-N06, CB-N10) ; goût dit de Mathias : plein de blanc, le bleu avec le beige";
 const SOURCE_TYPO = "fiche du typographe du 02/12 (TY-N01) ; constat du 03/12 : une seule paire pour tous les profils";
 const J = "2026-12-03";
+const SOURCE_V3 = "jugement de Mathias sur la v2 du 03/12 (« simples, souvent la même chose, souvent que 2 photos, pas de prise de risque, pas de photos bien mises en avant ») ; ses couvertures et ses doubles de Madère (Porto Moniz, Monte Palace) ; fiche du DA du 02/12 (DA-N01 à DA-N04)";
 
 export const MAGAZINE_AZ_03_12: readonly Regle[] = [
   /* ───────── les couvertures (réglage `couvertures`) ───────── */
@@ -180,5 +181,107 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     profils: "tous", donnees: ["style"],
     statut: "codee", source: SOURCE_TYPO, depuis: J,
     controle: "compositeur/typo.ts#releverPetitsTextes",
+  },
+  /* ───────── v3 du 03/12 au soir : les couvertures (réglage `couverturesV3`) ───────── */
+  {
+    id: "CG-60", domaine: "couverture", famille: "preference", poids: 1,
+    enonce: "Le mot-titre de la couverture est une capitale display très large et très grasse, centrée sur la page de devant.",
+    quand: "le réglage `couverturesV3` est présent",
+    alors: "les gabarits d'aperçu passent en CV-17 à CV-21 (titre centré sur la 1re) ; le mot-titre prend la police du catalogue la plus proche de celle des couvertures de Mathias (Gravitas One), centré, au corps mesuré sur ses chasses ; la phrase dit la police",
+    profils: "tous", donnees: ["titre"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/couvertures.ts#couvertureV3",
+  },
+  {
+    id: "CG-61", domaine: "couverture", famille: "preference", poids: 1,
+    enonce: "L'année se centre sous le mot-titre, dans un serif fin, au corps du titre divisé par `COUV_RAPPORT_TITRE_ANNEE`.",
+    quand: "le réglage `couverturesV3` est présent",
+    alors: "l'année est centrée sous le titre, en Lora, au rapport mesuré sur les couvertures de Mathias",
+    profils: "tous", donnees: ["DATE"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/couvertures.ts#POLICE_ANNEE_V3",
+  },
+  {
+    id: "CG-62", domaine: "couleur", famille: "preference", poids: 1,
+    enonce: "L'encre de la couverture garde la teinte de la photo, assombrie et désaturée en encre profonde.",
+    quand: "le réglage `couverturesV3` est présent et le titre ne se pose pas en blanc",
+    alors: "la couleur la plus saturée de la photo garde sa teinte, sa clarté descend à `COUV_ENCRE_L` et sa chroma est plafonnée à `COUV_ENCRE_C_MAX` ; la phrase dit l'hexa de la v2 qu'elle remplace",
+    profils: "tous", donnees: ["palette"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/couvertures.ts#encreProfonde",
+  },
+  {
+    id: "CG-63", domaine: "couverture", famille: "preference", poids: 1,
+    enonce: "Un paysage en pleine lumière va en pleine page ; le coucher en contre-jour se pose encadré.",
+    quand: "le réglage `couverturesV3` est présent et les luminances des photos sont connues",
+    alors: "une photo est éclairée quand le bas de l'image (60 %) est clair d'au moins `COUV_ECLAIRE_BAS_MIN` ; le paysage de la 2e humeur préfère une photo éclairée au ciel calme ; le dos et le coucher préfèrent le contre-jour",
+    profils: "tous", donnees: ["luminance"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/couvertures.ts#lumiereDesPhotos",
+  },
+  /* ───────── v3 : variété et rythme des doubles (réglage `rythme`) ───────── */
+  {
+    id: "CG-64", domaine: "structure", famille: "preference", poids: 1,
+    enonce: "Jamais la même famille de découpe deux fois dans une fenêtre de `FENETRE_VARIETE` doubles.",
+    quand: "le réglage `rythme` est présent",
+    alors: "au découpage, une double qui répète la famille d'une des trois précédentes prend une autre recette pour les mêmes photos si elle ne coûte pas plus de `VARIETE_COUT_MAX` ; à la pose, une double dont la famille de types de pages (une pleine page comprise) revient dans la fenêtre est écartée comme une répétition, relâchable quand aucune autre forme ne tient ; la trace dit chaque répétition restée",
+    profils: "tous", donnees: ["structure", "gabarit"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/rythme.ts#varierLesDoubles",
+  },
+  {
+    id: "CG-65", domaine: "structure", famille: "preference", poids: 1,
+    enonce: "Une double de deux photos sans paire ni pic coûte : le banal se pose dense, l'exceptionnel large.",
+    quand: "le réglage `rythme` est présent",
+    alors: "au découpage, une double de deux photos sans paire (N-50) ni pic de chapitre coûte `PEN_DEUX_PHOTOS` ; le nombre de photos par double s'étale (seules, trois, quatre)",
+    profils: "tous", donnees: ["nombre de photos"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/rythme.ts#PEN_DEUX_PHOTOS",
+  },
+  {
+    id: "CG-66", domaine: "structure", famille: "preference", poids: 1,
+    enonce: "Le pic de chaque chapitre monte seul sur sa double ; la double d'avant reste calme.",
+    quand: "le réglage `rythme` est présent",
+    alors: "la photo la mieux notée du chapitre qui tient une pleine page ou la double gagne `BONUS_PIC_SEUL` à être seule ; la double juste avant elle qui porte plus de deux photos coûte `PEN_AVANT_PIC`",
+    profils: "tous", donnees: ["note", "DPI"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/rythme.ts#picDuChapitre",
+  },
+  /* ───────── v3 : les gestes forts (réglage `gestesForts`) ───────── */
+  {
+    id: "CG-67", domaine: "structure", famille: "interdit",
+    enonce: "Au plus `GESTES_PAR_CHAPITRE` geste fort par chapitre, à son ouverture, jamais le même geste deux ouvertures de suite.",
+    quand: "le réglage `gestesForts` est présent",
+    alors: "le geste fort se joue à l'ouverture (le temps fort du chapitre) ; une double pleine du corps ne porte pas le nom au pli ; deux ouvertures qui se suivent n'ont pas le même geste ; chaque geste porte sa phrase « pourquoi »",
+    profils: "tous", donnees: ["structure"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/gestes.ts#gesteDansLeBudget",
+  },
+  {
+    id: "CG-68", domaine: "pose", famille: "preference", poids: 1,
+    enonce: "L'ouverture traverse la double, son nom coupé par le pli, quand une photo de ses premiers moments le permet.",
+    quand: "le réglage `gestesForts` est présent et le titre du chapitre a deux mots",
+    alors: "l'ouverture, sinon une photo de la première moitié du chapitre, couchée d'au moins `OUV_PLI_RAPPORT_MIN`, tenant la double à `OUV_PLI_DPI_MIN` dpi, au ciel calme des deux côtés, sans personne dans la bande du pli, se pose sur SG-12 (CG-52) ; elle prend la place de l'ouverture, qui rejoint le chapitre, recomposé dans le même nombre de doubles",
+    profils: "tous", donnees: ["DPI", "chaleur", "VIS", "titre"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/gestes.ts#manquesAuPli",
+  },
+  {
+    id: "CG-69", domaine: "pose", famille: "preference", poids: 1,
+    enonce: "Sinon l'ouverture s'ouvre sur deux pleines pages et un petit tirage bordé de blanc posé sur un ciel calme.",
+    quand: "le réglage `gestesForts` est présent, le pli ne tient pas et le chapitre garde `INCRUSTATION_SUITE_MIN` photos",
+    alors: "la page droite prend la meilleure photo en hauteur du chapitre dont le haut est calme (`INCRUSTATION_CHALEUR_MAX`) hors de sa zone importante, le tirage la meilleure photo sans personne ; le nom se pose en géant là où il se lit (gauche, sinon droite), les dates sous le tirage (SG-13)",
+    profils: "tous", donnees: ["chaleur", "zone importante", "personnes lues"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/gestes.ts#SG13_TIRAGE",
+  },
+  {
+    id: "CG-70", domaine: "texte", famille: "preference", poids: 0.5,
+    enonce: "Un titre posé sur une photo où l'on voit quelqu'un passerait derrière le sujet : la double le dit, à détourer dans l'éditeur.",
+    quand: "le réglage `gestesForts` est présent et l'ouverture en deux pleines montre une personne",
+    alors: "le détourage ne se calcule que dans le navigateur (MediaPipe) : la machine ne le fait pas, le titre reste devant et la phrase demande le détourage à l'atelier",
+    profils: "tous", donnees: ["personnes lues"],
+    statut: "codee", source: SOURCE_V3, depuis: J,
+    controle: "compositeur/gestes.ts#CG-70",
   },
 ];

@@ -31,17 +31,36 @@ des fonds posés sans budget ni rythme. Référence visuelle : les trois couvert
 - **Typo** (`compositeur/typo.ts`) : paire par profil et niveau parmi les 18 paires fermées (CG-58, table de l'atelier à valider) ;
   aucun texte écrit sous 9 pt (CG-59).
 
+## v3 du 03/12 au soir (CG-60 à CG-70), le jugement de Mathias sur la v2
+Trois réglages de plus, ALLUMÉS NULLE PART (seul `scripts/magazine-a-z.ts --v3` les joue), seuils dans `REGLAGES_MAGAZINE_AZ`
+(réglages de départ, à faire valider par Mathias). Chaque clé absente rend la v2 à l'octet (harnais, et rejeu Madère v2 identique).
+- **`couverturesV3`** (`couvertures.ts`, `couverture.ts`) : gabarits CV-17 à CV-21 (titre centré sur la 1re, mesuré sur ses couvertures :
+  48 % de la largeur, écart assumé avec la règle des 60 % du catalogue), mot-titre en Gravitas One (ajoutée au catalogue, OFL ; la plus
+  proche à la planche `v3/TYPOS-TITRE.jpg`), année en Lora au corps / 2,7 (CG-60, CG-61) ; encre profonde L* 24, C* ≤ 26, teinte gardée
+  (CG-62) ; lumière des photos : le paysage éclairé en pleine page, le contre-jour encadré (CG-63). Le PDF de couverture passe un texte à
+  police par `objetTexteForme` (sans police ni forme : le chemin d'avant).
+- **`rythme`** (`rythme.ts`, `trame.ts`, `pose.ts`) : variété (CG-64, à la trame par recette et à la pose par famille de types de pages dans
+  une fenêtre de 4), deux photos banales coûtent (CG-65), le pic du chapitre seul et la double d'avant calme (CG-66).
+- **`gestesForts`** (`gestes.ts`, signatures SG-12 et SG-13 hors proposition) : un geste par chapitre à l'ouverture, jamais le même deux
+  ouvertures de suite (CG-67) ; la photo qui traverse la double avec le nom coupé par le pli, prise au besoin dans la première moitié du
+  chapitre (CG-68, c'est ce qui fait enfin jouer CG-52) ; sinon deux pleines et un tirage (CG-69, SG-13) ; texte derrière le sujet non
+  calculé hors navigateur : dit « à détourer dans l'éditeur » (CG-70).
+
 ## Rejeu
 `scripts/magazine-a-z.ts` sur Madère (lectures déjà payées, aucun appel d'IA) : sortie dans
 `design-explorations/magazine-a-z-2026-12-03/v2/` (hors git), avec `COUVERTURES.jpg` (machine au-dessus, Mathias en dessous).
 
 ## Ce qui ne joue pas encore, ou mal
-- CG-52 ne s'est pas déclenché sur Madère (aucune double pleine d'une seule photo) : prouvé au harnais seulement.
+- CG-52 ne s'est pas déclenché sur Madère en v2 (aucune double pleine d'une seule photo) ; en v3, CG-68 le fait jouer (São Vicente, Porto Moniz).
+- v3 : SG-12 pose les deux mots chacun au corps qui remplit son cadre (un mot court sort plus grand) ; SG-13 peut poser le nom sur un
+  sujet que la lecture ne voit pas (la statue de Monte) ; plus de variété fait des doubles d'une photo face à une page unie (5 pages
+  presque vides, 2 en v2) ; les gabarits de bibliothèque de niveau 3 ne sont pas posés aux temps forts.
 - Les visages ne sont pas mesurés sur le banc de Madère : CG-45 s'appuie sur le nombre de personnes lu et la zone importante.
 - Deux chapitres dans la même ville portent le même titre (vrai, mais répété) ; le retirer laissait une page d'ouverture vide.
 
 ## Tests
-`scripts/verif-mep-magazine-az.ts` (32 vérifications), branché dans `verif-atelier.ts`.
+`scripts/verif-mep-magazine-az.ts` (32 vérifications, plus 33 pour la v3), branché dans `verif-atelier.ts`.
 
 ## Historique
 - 03/12 : création.
+- 03/12 soir : v3 (CG-60 à CG-70), sortie `design-explorations/magazine-a-z-2026-12-03/v3/`.

@@ -8,7 +8,7 @@
  *   2. le geste : forme, police, contour et plan en UNE entrée ; annuler ; retirer ; couverture refusée ; le plan derrière / devant ;
  *   3. écran = PDF = IDML, geste par geste : échelle X, échelle Y, approche, interligne, biais, vertical, casse, empilé, alignement, calage ;
  *   4. le titre ajusté dans sa boîte virtuelle : le même corps aux trois ;
- *   5. la police d'un texte : les 34 facettes du catalogue embarquées dans le PDF, nommées dans l'IDML ;
+ *   5. la police d'un texte : les 35 facettes du catalogue embarquées dans le PDF, nommées dans l'IDML ;
  *   6. les dispositions : un catalogue de données, proposées selon le texte et la page, appliquées puis rendues ;
  *   7. la lisibilité : « Trop petit », « Hors page », rien n'est bloqué.
  */
@@ -274,8 +274,8 @@ export async function verifierMepFormeTexte(ok: Ok, titre: (t: string) => void):
       const st = texteIdml(xml, /Mad/)!;
       if (r.alertes.length || !r.polices.some((x) => x.startsWith(p.nom.split(" ")[0])) || !fonts.includes(`FontFamily Self="dt1"`) || !st.plage.includes("FontStyle=")) ratees.push(p.nom);
     }
-    ok(`police d'un texte : les ${facettes.length} facettes du catalogue (30 familles) sont EMBARQUÉES dans le PDF (aucune alerte) et nommées dans l'IDML (Fonts.xml, FontStyle, AppliedFont)${ratees.length ? ` — ratées : ${ratees.join(", ")}` : ""}`,
-      facettes.length === 34 && new Set(facettes.map((f) => f.id)).size === 30 && ratees.length === 0);
+    ok(`police d'un texte : les ${facettes.length} facettes du catalogue (31 familles depuis Gravitas One, C29 v3) sont EMBARQUÉES dans le PDF (aucune alerte) et nommées dans l'IDML (Fonts.xml, FontStyle, AppliedFont)${ratees.length ? ` — ratées : ${ratees.join(", ")}` : ""}`,
+      facettes.length === 35 && new Set(facettes.map((f) => f.id)).size === 31 && ratees.length === 0);
     const e = O.appliquer(O.creerEtat({ magazine: magazineBanc(T01), catalogue: CATALOGUE }), { type: "formerTexte", ref: refT, reglage: { police: { id: "anton", graisse: 400 } } });
     const ecr = O.cadresPlanche(e, "pl-2").find((f): f is CadreTexte => f.role !== "photo" && f.ref.cible === "droite" && f.ref.index === 0)!;
     ok("police d'un texte sous un style : l'écran lit sa variable (--pf-anton), l'export dit de l'installer (Anton), la police du style reste aux autres textes",
