@@ -386,8 +386,9 @@ function planifierBrut(e: EtatEditeur, g: GesteModifiant): Plan | null {
     /* habillage (01/12 soir) : une entrée d'historique chacun ; la couverture n'en a pas */
     case "habillerPhotos": {
       if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
-      const n = g.portee === "magazine" ? "toutes les photos" : g.portee === "planche" ? "la double" : "la photo";
-      return { op: "habillerPhotos", libelle: `Bord de ${n}`, plancheId: g.ref.plancheId, issue: habillerPhotos(m, g.ref, g.portee, g.reglage ?? {}), args: { ref: g.ref, plancheId: g.portee === "magazine" ? undefined : g.ref.plancheId } };
+      const n = g.portee === "magazine" ? "toutes les photos" : g.portee === "superposees" ? "toutes les photos superposées" : g.portee === "planche" ? "la double" : g.portee === "page" ? "la page" : "la photo";
+      const partout = g.portee === "magazine" || g.portee === "superposees";
+      return { op: "habillerPhotos", libelle: `Bord de ${n}`, plancheId: g.ref.plancheId, issue: habillerPhotos(m, g.ref, g.portee, g.reglage ?? {}), args: { ref: g.ref, plancheId: partout ? undefined : g.ref.plancheId } };
     }
     case "reglerImage": {
       if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);

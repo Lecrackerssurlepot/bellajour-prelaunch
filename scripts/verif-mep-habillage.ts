@@ -156,6 +156,28 @@ export async function verifierMepHabillage(ok: Ok, titre: (t: string) => void): 
     ok("« Sur tout le magazine » : chaque photo de chaque planche (7) prend le bord, en un seul geste annulable, sauvegarde relue",
       toutes.length === 7 && toutes.every((x) => x.bord === 5 && x.couleurBord === "#ffffff" && x.ombre === true) && relu(eMag.magazine)
         && json(O.appliquer(eMag, { type: "annuler" }).magazine) === json(e0.magazine));
+    /* lot 3 UX (03/12) : « Appliquer à » la page, et aux photos superposées de tout le magazine */
+    const ePage = jouer(e0, { type: "habillerPhotos", ref, portee: "page", reglage: { rayon: 8 } });
+    const gPh = dispoDe(ePage.magazine, R("pl-3", "gauche", 0)).cadres!.filter((x) => x.role === "photo");
+    const dPh = (dispoDe(ePage.magazine, R("pl-3", "droite", 0)).cadres ?? []).filter((x) => x.role === "photo");
+    ok("« Cette page » : les photos du côté du cadre prennent le réglage, la page d'en face et les autres planches intactes, un geste",
+      gPh.length >= 1 && gPh.every((x) => x.rayon === 8) && dPh.every((x) => !x.rayon)
+        && json(ePage.magazine.planches.filter((p) => p.id !== "pl-3")) === json(e0.magazine.planches.filter((p) => p.id !== "pl-3"))
+        && ePage.historique.passe.length === e0.historique.passe.length + 1);
+    /* deux photos qui se chevauchent sur la page gauche de pl-3 (cadres retouchés), le reste du magazine sans chevauchement */
+    const mS: Magazine = JSON.parse(json(e1.magazine));
+    const gS = dispoDe(mS, ref).cadres!.filter((x) => x.role === "photo");
+    const superposable = gS.length >= 2;
+    if (superposable) { gS[1].x = gS[0].x + 5; gS[1].y = gS[0].y + 5; }
+    const eS0 = O.creerEtat({ magazine: mS, catalogue: CATALOGUE });
+    const ksS = O.photosSuperposees(dispoDe(mS, ref), "gauche");
+    const eS = jouer(eS0, { type: "habillerPhotos", ref: R("pl-1", "droite", 0), portee: "superposees", reglage: { ombre: true, bord: 1 } });
+    const gS2 = dispoDe(eS.magazine, ref).cadres!.filter((x) => x.role === "photo");
+    const ailleurs = eS.magazine.planches.filter((p) => p.id !== "pl-3");
+    ok("« Photos superposées » : seules les photos qui en chevauchent une autre prennent le réglage, où que soit le cadre choisi ; le reste du magazine intact",
+      superposable && ksS.length === 2 && gS2[0].ombre === true && gS2[1].ombre === true && gS2[0].bord === 1
+        && json(ailleurs) === json(eS0.magazine.planches.filter((p) => p.id !== "pl-3")) && relu(eS.magazine));
+    ok("une disposition sans chevauchement n'a aucune photo superposée (filet de contact compris)", O.photosSuperposees(dispoDe(e0.magazine, ref), "gauche").length === 0);
     /* écran, PDF, IDML */
     const fE = photosEcran(e1, "pl-3").find((f) => f.ref.cible === "gauche" && f.ref.index === 0)!;
     const oPdf = planPdf(e1.magazine).flatMap((p) => p.objets).filter((o): o is Photo => o.type === "photo" && o.photoId === "p3")[0];
