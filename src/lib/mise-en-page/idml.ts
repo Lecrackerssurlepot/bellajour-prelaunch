@@ -27,6 +27,7 @@ import {
 import { hexVersRgb } from "./nuancier";
 import { cadresCouverture, contenuImprime, decorCouverture, idsCouverture, type Couverture } from "./couverture";
 import { nuanceIdml, piecesDuFond, type CouleurLibre, type PieceFond } from "./couleursLibres";
+import { piecesDeCoupe, reservesDuTexte } from "./fondsRegles";
 import { aplatsMotifsPlanche } from "./motifsFond";
 import { OMBRE_DOUCE } from "./signatures";
 import { ECHELLE_TEXTE_IDML, INTERLIGNE_TEXTE_IDML, attributsIdml, contenuIdml, facetteDe, rotationTexte, texteStyleDuTexte } from "./formeTexte";
@@ -583,7 +584,8 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
   /** Lot G : le fond de couleur d'une page ou d'une double, sous les aplats du gabarit, rempli de sa nuance NOMMÉE (le rôle ou « Libre »). */
   const fondXml = (f: PieceFond): string => {
     const r = convertir(f.rect);
-    const nom = f.cote === "double" ? "Fond" : f.cote === "gauche" ? "Fond gauche" : "Fond droite";
+    const base = f.nature === "coupe" ? "Couleur coupée" : f.nature === "reserve" ? "Réserve du texte" : "Fond";
+    const nom = f.cote === "double" ? base : f.cote === "gauche" ? `${base} gauche` : `${base} droite`;
     return `<Rectangle Self="${nid()}" Name="${nom}" ItemLayer="${CALQUE}" ContentType="Unassigned" StoryTitle="$ID/" FillColor="${nuance(f.couleur)}" StrokeWeight="0" ItemTransform="1 0 0 1 0 0">${geom(r.x, r.y, r.w, r.h)}</Rectangle>`;
   };
 
@@ -698,12 +700,16 @@ export function construireIdml(magazine: Magazine, photos: Map<string, PhotoExpo
     }
     /* lot G : le fond de couleur de la planche, au-dessus du papier, sous les aplats du gabarit ; une page seule s'arrête au pli, comme le papier */
     for (const f of piecesDuFond(p.fond, seul, { perdu: true })) corps += fondXml(f);
+    /* 04/12 : la couleur coupée sur le bord d'une photo, au-dessus du fond, sous le motif (un rectangle uni, comme le fond) */
+    for (const f of piecesDeCoupe(p, seul, { perdu: true })) corps += fondXml(f);
     let nA = 0;
     /* 04/12 : le motif de fond, au-dessus du fond de couleur, sous les aplats du gabarit (rectangles et formes déjà relus, D28) */
     for (const a of aplatsMotifsPlanche(p.motif, seul)) {
       nA += 1;
       corps += aplatXml(a, nA);
     }
+    /* 04/12 : la réserve unie sous chaque texte écrit d'une page à motif (CG-132) */
+    for (const f of reservesDuTexte(p, seul)) corps += fondXml(f);
     for (const { d, cible } of partsDe(p, seul)) {
       for (const a of decorDe(d, cible)) {
         nA += 1;

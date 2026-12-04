@@ -13,6 +13,7 @@ import { grossirSansStyle, placeDuTexte, type TexteStyle } from "../style";
 import { alertesForme, contenuForme, echellesDe, miseDuTexte, rotationTexte, texteStyleDuTexte, type AlerteForme, type FormeDuTexte, type MiseDuTexte, type PoliceTexte } from "../formeTexte";
 import { PLANCHE_L } from "../geometrie";
 import { piecesDuFond, type CouleurLibre, type PieceFond } from "../couleursLibres";
+import { piecesDeCoupe, reservesDuTexte } from "../fondsRegles";
 import { rangerParTypes, type TypeDeGabarits } from "../typesGabarits";
 import { corpsAffiche, largeurArialGras, lieuxParDefaut } from "./lieuxTextes";
 import { dansFamille, dpi, estPleine, partDansLePliPose, gabaritsClasses, pagesDe, photosIndisponibles, precedentDe, refPour } from "./operations";
@@ -296,7 +297,17 @@ export function fondsPlanche(e: EtatEditeur, plancheId?: string): PieceFond[] {
   const id = courante(e, plancheId);
   const i = indexPlanche(e.magazine, id);
   const p = e.magazine.planches[i];
-  return p ? piecesDuFond(p.fond, coteSeul(e.magazine, i), { perdu: false }) : [];
+  if (!p) return [];
+  const seul = coteSeul(e.magazine, i);
+  /* 04/12 : la couleur coupée sur le bord d'une photo, au-dessus du fond (fondsRegles.ts) */
+  return [...piecesDuFond(p.fond, seul, { perdu: false }), ...piecesDeCoupe(p, seul, { perdu: false })];
+}
+
+/** 04/12 (CG-132) : la réserve unie sous chaque texte écrit d'une page à motif, au-dessus du motif. */
+export function reservesPlanche(e: EtatEditeur, plancheId?: string): PieceFond[] {
+  const i = indexPlanche(e.magazine, courante(e, plancheId));
+  const p = e.magazine.planches[i];
+  return p ? reservesDuTexte(p, coteSeul(e.magazine, i)) : [];
 }
 
 /** Les aplats d'une planche (repère PLANCHE, mm), sous les cadres. */

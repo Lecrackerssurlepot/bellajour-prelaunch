@@ -12,6 +12,7 @@ import { COULEURS_ORIGINE, REGLAGES_NUANCIER, contraste, deltaE00, estHex, lchDe
 import type { Combo } from "../combos";
 import { couvertureDe, estCouverture, estEntier, indexPlanche } from "./outils";
 import { encreDuMotif, motifParId, type MotifsPlanche } from "../motifsFond";
+import { coupeValide, lirePage, rectCoupe, type CoupeFond, type CoupesPlanche } from "../fondsRegles";
 
 /** Le fond d'une planche, sans clé vide. */
 function avecFond(p: Planche, f: FondPlanche): Planche {
@@ -94,6 +95,34 @@ export function poserMotif(m: Magazine, plancheId: string, cible: Cible, motif: 
   planches[i] = apres.gauche || apres.droite ? { ...reste, motif: apres } : reste;
   return { ...m, planches };
 }
+
+/**
+ * 04/12 : la COULEUR COUPÉE sur le bord d'une photo (fondsRegles.ts) d'une page ; `null` la retire. Seule l'intention s'écrit ; une
+ * coupe que le gabarit du moment ne permet pas (`rectCoupe` null) ne se pose pas. Rien ne change pour une planche inconnue, une
+ * coupe illisible ou déjà posée.
+ */
+export function couperFond(m: Magazine, plancheId: string, cote: "gauche" | "droite", coupe: CoupeFond | null): Magazine {
+  if (cote !== "gauche" && cote !== "droite") return m;
+  if (coupe !== null && !coupeValide(coupe)) return m;
+  const i = indexPlanche(m, plancheId);
+  if (i < 0) return m;
+  const p = m.planches[i];
+  const seul = coteSeul(m, i);
+  if (seul && cote !== seul) return m;
+  if (coupe && !rectCoupe(lirePage(p, cote, seul), coupe)) return m;
+  const avant = p.coupe?.[cote] ?? null;
+  if (JSON.stringify(avant) === JSON.stringify(coupe)) return m;
+  const apres: CoupesPlanche = { ...(p.coupe ?? {}) };
+  if (coupe) apres[cote] = { couleur: coupe.couleur, photo: coupe.photo, ligne: coupe.ligne, vers: coupe.vers };
+  else delete apres[cote];
+  const { coupe: _c, ...reste } = p;
+  void _c;
+  const planches = m.planches.slice();
+  planches[i] = apres.gauche || apres.droite ? { ...reste, coupe: apres } : reste;
+  return { ...m, planches };
+}
+
+export const libelleCoupe = (coupe: CoupeFond | null): string => (coupe === null ? "Coupe retirée" : "Couleur coupée");
 
 export const libelleMotif = (motif: string | null): string => (motif === null ? "Motif retiré" : `Motif · ${motifParId(motif)?.nom ?? motif}`);
 
