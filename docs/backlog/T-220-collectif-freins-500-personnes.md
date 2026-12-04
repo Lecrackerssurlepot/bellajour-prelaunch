@@ -27,9 +27,14 @@ dépôt pour 300 à 500 personnes (session du 04/12/2026).
    `cf-ray`) : l'adresse du client est `cf-connecting-ip` (celle du lieu), et le frein large (1 200 par
    minute) compte l'adresse d'un serveur de Cloudflare, que les téléphones d'un même lieu peuvent tous
    partager. Il aurait donc coupé lui aussi (1 000 lectures d'album + 1 000 présentations, par route).
-4. NON MESURÉ. `depot/presign`, `participant`, `album`, `supprimer` ne déclarent pas `maxDuration` (seule
-   `complete` : 60). Leur durée réelle demande une édition de test dans la vraie base : le banc sait le
-   faire (`--durees --vraiment`), mais écrire en base attend l'accord de Mathias. Rien n'a été changé.
+4. MESURÉ le 04/12 à petite échelle (accord de Mathias ; `--durees --vraiment`, 20 personnes EN MÊME TEMPS,
+   serveur local à Lisbonne contre la vraie base, édition de test e502365b créée puis supprimée, personnes
+   restantes : 0). Médiane / 95 % en millisecondes : présentation de l'adresse 456 / 551 ; création
+   (prénom et nom) 878 / 1 459 ; album 1 383 / 1 722 ; « Mes photos » 1 333 / 1 514 ; presign d'une photo
+   404 / 674 ; sondage de l'album 213 / 305 ; `qui` 355 / 440. Aucun 429, aucune erreur. Tout est très loin
+   d'une limite de durée : aucun `maxDuration` n'a été ajouté. ⚠️ Ces durées comptent l'aller-retour
+   Lisbonne → base ; sur Vercel (Dublin) elles devraient être plus courtes, ce n'est pas mesuré. L'album
+   est la route la plus lourde (1,4 s à 20 personnes) : c'est elle à surveiller à 500.
 5. T-168 : voir sa fiche (ligne du 04/12). Côté participant, plus rien ne relit toutes les photos.
 
 ## Ce qui a été fait (branche `fix/depot-500-personnes-meme-adresse`)
@@ -46,7 +51,7 @@ dépôt pour 300 à 500 personnes (session du 04/12/2026).
   1 201 ; un autre lien, une autre adresse et « qui » passent pendant ce temps.
 
 ## Ce qui reste
-- Les DURÉES des routes sous charge (point 4) et la tenue de la base : `--durees --vraiment`, avec Mathias.
+- Les durées à 500 personnes (mesurées à 20 seulement, point 4) : monter `--personnes` par paliers, avec Mathias.
 - La charge réelle sur Vercel et Supabase à 500 téléphones (instances, connexions à la base, R2) : non
   prouvée, aucun banc local ne la donne.
 - Le harnais collectif a 29 contrôles en échec sur `main` (CSS de la charte V2, sans rapport), et il
