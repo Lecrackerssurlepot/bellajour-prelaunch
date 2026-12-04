@@ -205,6 +205,23 @@ function lignesA(contenu: string, ts: TexteStyle, corps: number, l: number): { n
   }
   return { n, large: (large * corps) / PT_PAR_MM };
 }
+/**
+ * CG-117 (04/12) : ce que les LETTRES couvrent dans leur cadre (repère planche), élargi de `LISIBLE_ENCRE_MARGE_MM` et borné au cadre : la
+ * largeur de la plus longue ligne, la hauteur des lignes, à l'alignement et au calage du texte (gauche et haut par défaut, comme le PDF).
+ * Un texte sans style, géant, déformé (échelle, biais, lettres empilées) ou qu'on ne sait pas mesurer garde tout son cadre.
+ */
+export function encreDuTexte(T: Rect, t: TexteCadre, ts: TexteStyle | null, corps: number, geant = false): Rect {
+  const f = t.forme;
+  if (!ts || geant || (f && (f.echelleX !== undefined || f.echelleY !== undefined || f.biais || f.empile))) return T;
+  const li = lignesA(t.contenu, ts, corps, T.l - 2 * RETRAIT_MM);
+  if (!li) return T;
+  const m = A.LISIBLE_ENCRE_MARGE_MM;
+  const l = Math.min(T.l, li.large + 2 * RETRAIT_MM + 2 * m);
+  const h = Math.min(T.h, (li.n * ts.interligne * corps) / PT_PAR_MM + 2 * m);
+  const x = f?.aligne === "centre" ? T.x + (T.l - l) / 2 : f?.aligne === "droite" ? T.x + T.l - l : T.x;
+  const y = f?.calage === "milieu" ? T.y + (T.h - h) / 2 : f?.calage === "bas" ? T.y + T.h - h : T.y;
+  return { x, y, l, h };
+}
 /** CG-110, CG-111 : le cadre (planche) qui tient ce texte à ce corps dans la zone utile de sa page, le plus étroit d'abord ; null sinon. */
 function cadreQuiTient(T: Rect, contenu: string, ts: TexteStyle, corps: number): Rect | null {
   const page = pageDuCadre(T) ?? (T.x + T.l / 2 < 210 ? "gauche" : "droite");
@@ -297,7 +314,10 @@ export function textesLisibles(m: Magazine, photoDe: (id: string) => PhotoLisibl
       if (!me.tient) { auPapier.set(`${i}|${cible}|${kt}`, "il déborde de son cadre et aucun cadre de sa page ne le tient (CG-110)"); continue; }
       /* CG-109 : la photo vraiment dessous */
       const photos = photosDe(pl);
-      const sous = photos.filter((x) => inter(T, x.F)).reverse();
+      /* CG-117 : la zone calme et le contraste se jugent sous les LETTRES, pas sous le cadre entier */
+      const encre = (R: Rect, c: number): Rect => encreDuTexte(R, t, me.ts, c, !!cadre.geant);
+      const E = encre(T, me.corps);
+      const sous = photos.filter((x) => inter(E, x.F)).reverse();
       const hex = me.ts?.couleur ?? hexDe(t.couleur ?? cadre.couleur, style);
       if (!sous.length) continue;
       const haut = sous[0];
@@ -305,16 +325,16 @@ export function textesLisibles(m: Magazine, photoDe: (id: string) => PhotoLisibl
       if (!p) continue;
       let raison: string | null = null;
       let calme = false;
-      if (!dedans(T, haut.F) || sous.slice(1).some((x) => !dedans(T, x.F) && inter(T, x.F))) raison = "il est à cheval sur le bord d'une photo";
+      if (!dedans(E, haut.F) || sous.slice(1).some((x) => !dedans(E, x.F) && inter(E, x.F))) raison = "il est à cheval sur le bord d'une photo";
       else {
-        const f = versPhoto(T, haut.F, p, haut.r);
+        const f = versPhoto(E, haut.F, p, haut.r);
         const j = f ? jugerSurPhoto(f, p, hex, me.corps) : { raison: null, calme: true, contraste: null };
         raison = j.raison; calme = j.calme;
       }
       if (!raison) continue;
       /* une autre couleur, à la même place */
       if (calme) {
-        const f = versPhoto(T, haut.F, p, haut.r)!;
+        const f = versPhoto(E, haut.F, p, haut.r)!;
         const ok = COULEURS_ESSAYEES.map((c) => ({ c, j: jugerSurPhoto(f, p, hexDe(c, style), me.corps) })).filter((x) => !x.j.raison).sort((a, b) => (b.j.contraste ?? 0) - (a.j.contraste ?? 0))[0];
         if (ok) {
           planches[i] = { ...pl, [cible]: { ...pl[cible]!, textes: pl[cible]!.textes.map((x, k) => (k === kt ? { ...x, couleur: ok.c } : x)) } };
@@ -338,7 +358,7 @@ export function textesLisibles(m: Magazine, photoDe: (id: string) => PhotoLisibl
               if (autres.some((o) => inter(R, grossir(o, 3)))) continue;
               const s = Math.hypot(xx - T.x, y - T.y) + (cadre.role === "titre" ? (y - Z.y) * 0.2 : 0);
               if (mieux && s >= mieux.s) continue;
-              const f = versPhoto(R, x.F, px, x.r);
+              const f = versPhoto(encre(R, corpsR), x.F, px, x.r);
               if (!f) continue;
               const ok = [t.couleur ?? cadre.couleur ?? "encre", ...COULEURS_ESSAYEES].map((c) => ({ c, j: jugerSurPhoto(f, px, hexDe(c, style), corpsR) })).find((z) => !z.j.raison);
               if (ok) mieux = { R: { x: r2(xx), y: r2(y), l: r2(Lr), h: r2(Hr) }, c: ok.c, s, nom: px.nom, contraste: ok.j.contraste };

@@ -251,7 +251,7 @@ export type ReglagesV2 = {
    *  « prudent » (beaucoup d'air, aucun resserrement : le réglage d'un profil sobre), « normal », « franc » (peu d'air, resserrement fort). */
   recadrage?: "aucun" | "prudent" | "normal" | "franc";
   /* ── 01/12 : les changements de la revue du directeur artistique (DA-11 à DA-18), chacun derrière son réglage. ABSENT = le comportement
-     d'avant, à l'identique : rien ne change dans l'éditeur tant que Mathias n'a pas dit oui (`REGLAGES_EDITEUR` ne les porte pas). ── */
+     d'avant, à l'identique : allumés dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). ── */
   /** DA-11 (H-01) : les passants ne sont pas des personnes du voyage ; un profil « couple » vaut un groupe de deux. */
   passants?: boolean;
   /** DA-12 (H-02) : une photo sous le plancher de note (`PLANCHER_PAGE_SEULE`) ne prend jamais une page à elle : en réserve. */
@@ -282,10 +282,10 @@ export type ReglagesV2 = {
    *  (`choixGabarit.ts`) et la bibliothèque (`bibliotheque/`) est proposée. ABSENT = le comportement d'avant, à l'octet. */
   niveauGraphique?: 1 | 2 | 3;
   /** 03/12 (banc A/B, `REGLES_GOUT` de `choixGabarit.ts`) : les règles de GOÛT allumées, par leur id (CG-16…). Ne jouent que sous
-   *  `niveauGraphique` (le choix en liste ordonnée). ABSENT ou vide = le comportement d'avant, à l'octet. Jamais lu par l'éditeur. */
+   *  `niveauGraphique` (le choix en liste ordonnée). ABSENT ou vide = le comportement d'avant, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias. */
   gout?: readonly string[];
   /** 03/12 (fiche C25, règles CG-22 à CG-28) : les ACCORDS photos ↔ gabarits, chacun derrière sa clé. Ne jouent que sous
-   *  `niveauGraphique`. ABSENT (ou chaque clé absente) = le comportement d'avant, à l'octet. Jamais lu par l'éditeur. */
+   *  `niveauGraphique`. ABSENT (ou chaque clé absente) = le comportement d'avant, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias. */
   accords?: ReglagesAccords;
   /** 02/12 soir (CG-29 à CG-32, `compositeur/place.ts`) : LA PLACE des photos : une personne en pied a son cadre vertical, un paysage ne va
    *  jamais dans le plus petit cadre, un cadre a une taille minimale, les cadres prennent la place disponible. Lu seulement avec le
@@ -293,47 +293,46 @@ export type ReglagesV2 = {
   place?: boolean;
   /** 02/12 nuit (CG-33 à CG-36, `compositeur/geometrie.ts`) : LA GÉOMÉTRIE du maquettiste : le cadre du héros se cale sur sa photo (la
    *  gouttière se déplace), une croissance ne casse aucun alignement, la bande vide du pied a un rôle, une vue ouverte ne finit pas en bande
-   *  résiduelle. Lu seulement avec `place` ET le recadrage v2.1. ABSENT = la pose d'avant, à l'octet. Allumé NULLE PART (seul le banc le
-   *  joue : `scripts/banc-geometrie.ts`). */
+   *  résiduelle. Lu seulement avec `place` ET le recadrage v2.1. ABSENT = la pose d'avant, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   geometrie?: boolean;
   /** 03/12 (CG-37 à CG-41, `compositeur/dossierClient.ts`) : CE QUE LE CLIENT A DIT : le dossier de /composer remplit la fiche (occasion,
    *  titre, histoire ; `entreeDepuisEditeur`), l'occasion se lit case par case, le COUPLE écrit par le client (sinon deviné) fixe le profil,
    *  deux personnes attendues, la dernière page aux deux ensemble, un selfie à deux vaut une photo de personnes, et les activités écrites
-   *  deviennent des indices. ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts` le joue). */
+   *  deviennent des indices. ABSENT = le comportement d'avant, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   dossierClient?: boolean;
   /** 03/12 (CG-42 à CG-48, lot 1 de « magazine de A à Z », `compositeur/couvertures.ts`) : LES COUVERTURES vues chez Mathias : le mot-titre
    *  tiré du titre du client (sinon le lieu le plus juste) et l'année à part, trois humeurs (les personnes, le paysage en lumière, une
    *  personne et un coucher), le côté à fond perdu qui alterne avec le côté crème, le titre dans la zone calme et à la couleur de la photo,
    *  le filet de la même teinte, aucune photo de couverture (ni de son motif du jour) dans le corps. ABSENT = le comportement d'avant, à
-   *  l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts` le joue). */
+   *  l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   couvertures?: boolean;
   /** 03/12 (CG-49 à CG-52, lot 2) : DES TITRES VRAIS : un titre est un lieu nommé que la double MONTRE (panneau, lieu lu, ville du GPS),
    *  un nom brut de point d'intérêt se nettoie, jamais un titre d'ambiance (M-39) ; l'ouverture au nom coupé par le pli (OUV-N01).
-   *  ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART. */
+   *  ABSENT = le comportement d'avant, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   titresVrais?: boolean;
   /** 03/12 (CG-53 à CG-57, lot 3) : LE BUDGET DE COULEUR du coloriste (CB-N01 à CB-N04, CB-N06) : le blanc par défaut, la couleur aux
    *  ouvertures, au sommet et aux respirations, tirée des 157 accords (`accords.ts`) d'après la double, chaque fond et chaque page blanche
-   *  avec son code de raison. Ne joue que sous `niveauGraphique`. ABSENT = le comportement d'avant, à l'octet. Allumé NULLE PART. */
+   *  avec son code de raison. Ne joue que sous `niveauGraphique`. ABSENT = le comportement d'avant, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   budgetCouleur?: boolean;
   /** 03/12 (CG-58, CG-59, lot 4) : LA TYPO SELON LE MAGAZINE : la paire choisie d'après le profil et le niveau graphique (parmi les paires
-   *  fermées de `style.ts`), et aucun texte sous 9 pt. ABSENT = la paire du profil (`PAIRE_DU_PROFIL`, T-13), à l'octet. Allumé NULLE PART. */
+   *  fermées de `style.ts`), et aucun texte sous 9 pt. ABSENT = la paire du profil (`PAIRE_DU_PROFIL`, T-13), à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   typoProfil?: boolean;
   /** 03/12 soir (CG-60 à CG-63, v3 lot A, `compositeur/couvertures.ts`) : LES COUVERTURES D'APRÈS LE JUGEMENT DE MATHIAS SUR LA V2 : le
    *  mot-titre dans une capitale display très large et très grasse (Gravitas One, la plus proche de la sienne), centré sur la page de
    *  devant, l'année centrée dessous au rapport mesuré, l'encre profonde tirée de la photo (assombrie et désaturée), le paysage ÉCLAIRÉ en
-   *  pleine page et le contre-jour en tirage. Lu seulement avec `couvertures`. ABSENT = la v2, à l'octet. Allumé NULLE PART. */
+   *  pleine page et le contre-jour en tirage. Lu seulement avec `couvertures`. ABSENT = la v2, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   couverturesV3?: boolean;
   /** 03/12 soir (CG-64 à CG-66, v3 lot B, `compositeur/rythme.ts`) : DES DOUBLES VARIÉES ET RYTHMÉES : jamais la même famille de découpe
    *  deux fois en quatre doubles, moins de doubles à deux photos, le pic de chaque chapitre seul en grand et la double d'avant calme.
-   *  ABSENT = la v2, à l'octet. Allumé NULLE PART. */
+   *  ABSENT = la v2, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   rythme?: boolean;
   /** 03/12 soir (CG-67 à CG-70, v3 lot C) : LES GESTES FORTS aux temps forts seulement (un par chapitre au plus) : le nom coupé par le pli
    *  sur une ouverture couchée (OUV-N01), les deux pleines et l'incrustation (OUV-N02), le texte derrière le sujet (à détourer dans
-   *  l'éditeur), un gabarit de niveau 3 de la bibliothèque au sommet. ABSENT = la v2, à l'octet. Allumé NULLE PART. */
+   *  l'éditeur), un gabarit de niveau 3 de la bibliothèque au sommet. ABSENT = la v2, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   gestesForts?: boolean;
   /** 03/12 nuit (CG-71, refonte lot A, L1) : une planche « pages » (une photo seule et la page d'en face) est AUSSI posée en double entière,
    *  les mêmes photos réunies ; la meilleure reste : moins de fautes dures, puis moins de pages unies (M-07), puis la note. ABSENT = la
-   *  pose d'avant, à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts --v3` le joue). */
+   *  pose d'avant, à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   doubleEntiere?: boolean;
   /** 03/12 nuit (CG-72, L3) : « dernier recours » n'est écrit que si la forme posée vient des formes rouvertes par CG-13 ; une forme qui
    *  tient les rôles de la trame (le héros dans le plus grand cadre) passe avant celles qui ne les tiennent pas. ABSENT = à l'octet. */
@@ -346,7 +345,7 @@ export type ReglagesV2 = {
   /** 03/12 nuit (CG-78 à CG-80, refonte lot B, L4 et la règle c du coloriste) : une page sans photo n'existe que si elle porte un vrai
    *  texte (ouverture, itinéraire). Une photo seule face à une page vide traverse la double si elle la tient, sinon se réunit à une voisine
    *  du chapitre, sinon reçoit en face une photo de la réserve du même moment ; deux doubles d'une seule photo ne se suivent jamais (l'état
-   *  passe d'un chapitre à l'autre). ABSENT = à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts --v3` le joue). */
+   *  passe d'un chapitre à l'autre). ABSENT = à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   pasDePageVide?: boolean;
   /** 03/12 nuit (CG-81, CG-82, L5) : les couvertures se choisissent AVANT la taille (la taille se calcule sur le corps restant), la dernière
    *  page APRÈS elles ; le dernier moment du voyage (DA-17) ne finit pas en réserve. ABSENT = à l'octet. */
@@ -376,7 +375,7 @@ export type ReglagesV2 = {
   /** 03/12 nuit (CG-109 à CG-111, refonte lot D) : DES TEXTES LISIBLES. Un texte posé sur une photo exige une zone calme (écart-type de la
    *  luminance sous lui) ET un contraste mesuré sur les pixels dessous (4,5:1, 3:1 pour un grand texte) : sinon une autre couleur, sinon une
    *  place calme d'une photo de la planche, sinon le papier. Un texte ne déborde jamais de son cadre (le cadre grandit, ou le texte part) et
-   *  un titre de chapitre s'imprime au corps d'un titre. ABSENT = à l'octet. Allumé NULLE PART (seul `scripts/magazine-a-z.ts --v3`). */
+   *  un titre de chapitre s'imprime au corps d'un titre. ABSENT = à l'octet. Allumé dans l'éditeur le 04/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). */
   textesLisibles?: boolean;
   /** 03/12 nuit (CG-112) : DES COUVERTURES LISIBLES (lu seulement avec `couverturesV3`) : mot-titre au corps minimal (sur deux ou trois
    *  lignes dans un cadre large s'il est long), titre sur photo seulement en zone calme et contrastée, sinon l'autre bande, sinon le
@@ -410,15 +409,41 @@ export type ReglagesAccords = {
   /** D (CG-27) : le RETOUR sélection ← mise en page : une double fautive cède UNE photo à sa voisine ou à la réserve. */
   retour?: boolean;
 };
-/** 01/12 : les huit changements de la revue du DA, tous activés (la variante C du rejeu). Jamais lu par l'éditeur. */
+/** 01/12 : les huit changements de la revue du DA, tous activés (la variante C du rejeu). Allumé dans l'éditeur le 04/12/2026, oui de Mathias. */
 export const REGLAGES_REVUE_DA: Required<Pick<ReglagesV2, "passants" | "plancherNote" | "vignetteDure" | "bandesVraies" | "lieuNouveau" | "ordre" | "derniere" | "paireMinute" | "motifs" | "ouvertureDebut" | "derniereBandeau">> = {
   passants: true, plancherNote: true, vignetteDure: true, bandesVraies: true, lieuNouveau: true, ordre: "temps", derniere: "dernier_moment", paireMinute: true,
   motifs: true, ouvertureDebut: true, derniereBandeau: true,
 };
 export const REGLAGES_V2_DEFAUT: ReglagesV2 = { densite: "serree", lieux: "nouveaux", entorses: "normal", dpiDouble150: true };
-/** 18/11 (soir) : ce que l'ÉDITEUR compose par défaut : la v2.1 (densité par les règles, recadrage « normal »). La v1 reste rejouable
- *  (`DonneesEditeur.version: 1`, `scripts/compositeur-rejeu.ts --version 1`). */
-export const REGLAGES_EDITEUR: ReglagesV2 = { ...REGLAGES_V2_DEFAUT, recadrage: "normal", place: true };
+/** 18/11 (soir) au 03/12 : ce que l'éditeur composait AVANT le oui de Mathias du 04/12 : la v2.1 (densité par les règles, recadrage
+ *  « normal ») et `place`, tout le reste éteint. Gardé pour le rejeu et pour les tests « réglage absent = la sortie d'avant, à l'octet ».
+ *  La v1 reste rejouable (`DonneesEditeur.version: 1`, `scripts/compositeur-rejeu.ts --version 1`). */
+export const REGLAGES_EDITEUR_AVANT: ReglagesV2 = { ...REGLAGES_V2_DEFAUT, recadrage: "normal", place: true };
+/** 03/12 (banc A/B, `tour-2-final`) : le goût retenu : CG-16 (pas de blanc mort), CG-20 (fond profond), CG-21. */
+export const GOUT_MOTEUR: readonly string[] = ["CG-16", "CG-20", "CG-21"];
+/** 03/12 (fiche C25) : les quatre accords allumés ensemble (la variante « tous » du banc des accords) : table, pleine page, nuancier
+ *  automatique, retour. */
+export const ACCORDS_TOUS: ReglagesAccords = { table: true, pleinEcran: true, nuancier: "auto", retour: true };
+/** Les réglages du banc des accords (`scripts/banc-accords-mesures.ts`, `REGLAGES_BANC`) : la revue du DA, la v2.1, le niveau 2. */
+export const REGLAGES_BANC_MOTEUR: Partial<ReglagesV2> = { ...REGLAGES_REVUE_DA, densite: "serree", lieux: "nouveaux", entorses: "normal", dpiDouble150: true, recadrage: "normal", niveauGraphique: 2 };
+/** 03/12 (« magazine de A à Z », `scripts/magazine-a-z.ts`, `REGLAGES_A_Z`) : toutes les clés de la v2, allumées. */
+export const REGLAGES_MOTEUR_A_Z: ReglagesV2 = {
+  ...REGLAGES_V2_DEFAUT, ...REGLAGES_BANC_MOTEUR,
+  recadrage: "normal", place: true, geometrie: true, dossierClient: true, niveauGraphique: 2,
+  couvertures: true, titresVrais: true, budgetCouleur: true, typoProfil: true,
+  gout: [...GOUT_MOTEUR], accords: ACCORDS_TOUS,
+};
+/** LE MOTEUR REFAIT (03/12 soir et nuit, `REGLAGES_A_Z_V3` du banc) : `REGLAGES_MOTEUR_A_Z`, plus la v3 (CG-60 à CG-70) et la refonte,
+ *  lots A à D (CG-71 à CG-115). La MÊME constante pour l'éditeur et pour le banc (`scripts/magazine-a-z.ts` l'importe). */
+export const REGLAGES_MOTEUR_REFAIT: ReglagesV2 = { ...REGLAGES_MOTEUR_A_Z, couverturesV3: true, rythme: true, gestesForts: true, doubleEntiere: true, heros: true, couleurUnique: true, pasDePageVide: true, couverturesDabord: true, recit: true, titresJustes: true,
+  /* refonte lot C : CG-94 à CG-108 */
+  notesJustes: true, coupesSures: true, couvertureRetenueSeule: true, agrandirAvantFond: true,
+  /* refonte lot D : CG-109 à CG-115 */
+  textesLisibles: true, couverturesLisibles: true, uneInfoUneFois: true, formeAvantFond: true };
+/** Ce que l'ÉDITEUR compose par défaut : depuis le 04/12/2026, LE MOTEUR REFAIT (allumé dans l'éditeur le 04/12/2026, oui de Mathias sur
+ *  les planches `madere-lotD` et `martinique-lotD` : « Oui, allume-les »). Ce que l'éditeur n'a pas (la lecture v7, le décalage horaire,
+ *  la netteté du sujet hors visage et zone) prend le repli de chaque clé, dit au journal. Avant : `REGLAGES_EDITEUR_AVANT`. */
+export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_MOTEUR_REFAIT;
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

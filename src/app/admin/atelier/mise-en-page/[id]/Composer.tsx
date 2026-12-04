@@ -87,7 +87,7 @@ function marquesAtelier(e: EtatEditeur, p: Proposition | null): { coeurs: string
 }
 
 /** 18/11 soir : ce que l'atelier a corrigé dans l'Analyse (D12) et sa réponse à « Les lieux : aux chapitres seulement, ou partout ? ».
- *  L'éditeur compose en v2.1 (`REGLAGES_EDITEUR`) ; la v1 reste rejouable par le script de rejeu. */
+ *  L'éditeur compose avec `REGLAGES_EDITEUR` : depuis le 04/12/2026, le moteur refait (oui de Mathias) ; la v1 reste rejouable par le script de rejeu. */
 type Extra = { corrections?: CorrectionsAtelier; lieux?: ReglagesV2["lieux"] };
 const reglagesDe = (x: Extra): ReglagesV2 => ({ ...REGLAGES_EDITEUR, ...(x.lieux ? { lieux: x.lieux } : {}) });
 
@@ -125,7 +125,7 @@ function entreeLocale(e: EtatEditeur, fiche: Fiche, luminances: ReadonlyMap<stri
     ...(luminances ? { luminances } : {}), couverture,
     /* C22 : le modèle de couverture choisi à la commande : la première couverture proposée part de lui */
     modeleCouverture: e.projet?.dossier?.modeleCouverture ?? null,
-    /* CG-37 (03/12) : le dossier du client ; lu seulement sous le réglage `dossierClient` (éteint dans l'éditeur) */
+    /* CG-37 (03/12) : le dossier du client ; lu sous le réglage `dossierClient` (allumé dans l'éditeur le 04/12/2026, oui de Mathias) */
     dossier: e.projet?.dossier ?? null,
     marques,
     douteuse: s.suspecte ? { photos: s.douteuses, toute: s.toute, raison: s.raisons.join(", ") } : null,

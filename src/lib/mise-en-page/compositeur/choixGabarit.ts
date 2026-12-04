@@ -278,7 +278,21 @@ export const REGLAGES_BLANC = Object.freeze({
  * COLORÉE (le DA la note 2, jamais 0), une page qui porte un titre de corps ≥ `TITRE_PART` de la page. `photos`, `textes` (l'ENCRE des
  * textes écrits) en mm, repère planche ; `x0` = 0 pour la gauche, 210 pour la droite. Pur, déterministe.
  */
+/** 04/12 (temps de l'éditeur) : `blancMort` est pur et la pose le redemande, à l'identique, à chaque essai de la retouche : sa réponse se
+ *  garde (bornée, vidée pleine). Sortie identique à l'octet. */
+const MEMO_BLANC_MAX = 100000;
+const memoBlanc = new Map<string, { occupee: number; vide: number; mort: boolean }>();
+const cleR = (r: R): string => `${r.x},${r.y},${r.l},${r.h}`;
 export function blancMort(photos: readonly R[], textes: readonly R[], x0: number, coloree: boolean, corpsTitreMm = 0): { occupee: number; vide: number; mort: boolean } {
+  const cle = `${photos.map(cleR).join(";")}|${textes.map(cleR).join(";")}|${x0}|${coloree ? 1 : 0}|${corpsTitreMm}`;
+  const deja = memoBlanc.get(cle);
+  if (deja) return { ...deja };
+  const r = blancMortCalcule(photos, textes, x0, coloree, corpsTitreMm);
+  if (memoBlanc.size >= MEMO_BLANC_MAX) memoBlanc.clear();
+  memoBlanc.set(cle, r);
+  return { ...r };
+}
+function blancMortCalcule(photos: readonly R[], textes: readonly R[], x0: number, coloree: boolean, corpsTitreMm: number): { occupee: number; vide: number; mort: boolean } {
   const B = REGLAGES_BLANC, P = B.PAS_MM, W = Math.round(PAGE_L / P), H = Math.round(PAGE_H / P);
   const rs = [...photos, ...textes].map((r) => {
     const a = Math.max(r.x, x0), b = Math.max(r.y, 0), c = Math.min(r.x + r.l, x0 + PAGE_L), d = Math.min(r.y + r.h, PAGE_H);
@@ -286,9 +300,16 @@ export function blancMort(photos: readonly R[], textes: readonly R[], x0: number
   }).filter((r): r is R => !!r);
   const plein: boolean[] = new Array(W * H).fill(false);
   let n = 0;
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const cx = (i + 0.5) * P, cy = (j + 0.5) * P;
-    if (rs.some((r) => cx >= r.x && cx <= r.x + r.l && cy >= r.y && cy <= r.y + r.h)) { plein[j * W + i] = true; n++; }
+  /* 04/12 (temps de l'éditeur) : les colonnes et lignes couvertes par chaque cadre, lues une fois (mêmes centres, mêmes comparaisons :
+     le même résultat, à l'octet) */
+  const plage = (m: number, lo: number, hi: number): [number, number] => {
+    let a = 0; while (a < m && !((a + 0.5) * P >= lo)) a++;
+    let b = m - 1; while (b >= a && !((b + 0.5) * P <= hi)) b--;
+    return [a, b];
+  };
+  const cols = rs.map((r) => plage(W, r.x, r.x + r.l)), rows = rs.map((r) => plage(H, r.y, r.y + r.h));
+  for (let k = 0; k < rs.length; k++) for (let j = rows[k][0]; j <= rows[k][1]; j++) for (let i = cols[k][0]; i <= cols[k][1]; i++) {
+    if (!plein[j * W + i]) { plein[j * W + i] = true; n++; }
   }
   /* le plus grand rectangle vide (histogrammes) */
   const haut = new Array(W).fill(0);

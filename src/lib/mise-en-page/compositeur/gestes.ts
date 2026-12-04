@@ -17,6 +17,8 @@
  */
 
 import { REGLAGES_MAGAZINE_AZ } from "./reglagesCompositeur";
+import { ZONE_AIR_PERDUE_MAX } from "./controle";
+import { FOND_PERDU, PAGE_H, PAGE_L } from "../geometrie";
 import { cielCalmeDesDeuxCotes, GABARIT_NOM_AU_PLI } from "./titres";
 import { templateParId, type Magazine, type Planche } from "../magazine";
 import type { PoliceTexte } from "../formeTexte";
@@ -84,7 +86,28 @@ export function manquesAuPli(x: PhotoGeste): string[] {
  * formule). OUV-N01 d'abord : l'ouverture, sinon une photo de la PREMIÈRE MOITIÉ du chapitre (DA-20 : l'ouverture vient de ses premiers
  * moments), qui traverse ; puis OUV-N02. Rend le geste et sa phrase ; aucun geste quand aucune règle ne tient (la phrase dit pourquoi).
  */
-export function gesteDOuverture(o: PhotoGeste, titre: string, suite: readonly PhotoGeste[], precedent: "pli" | "incrustation" | null = null): GesteOuverture {
+/** CG-122 (04/12, réglage `formeAvantFond`) : la part de la zone importante qu'une photo perd en PLEINE PAGE (rognée au rapport de la page,
+ *  centrée sur sa zone) ; 0 sans zone. */
+export function zonePerdueEnPleine(x: Pick<PhotoGeste, "l" | "h" | "zone">): number {
+  if (!x.zone) return 0;
+  const [, , zl, zh] = x.zone;
+  const A = (PAGE_L + 2 * FOND_PERDU) / (PAGE_H + 2 * FOND_PERDU), a = x.l / Math.max(1, x.h);
+  if (a > A) { const w = A / a; return zl > 0 ? Math.max(0, zl - w) / zl : 0; }
+  const hf = a / A;
+  return zh > 0 ? Math.max(0, zh - hf) / zh : 0;
+}
+/** CG-116, CG-122 (04/12) : une photo TIENT-ELLE la pleine page ? Sa zone importante y reste (`ZONE_AIR_PERDUE_MAX`) et, sous `coupesSures`,
+ *  chaque boîte « principal » lue y reste visible à `COUPE_GARDER_PRINCIPAL` (une boîte de toute la largeur ne tient pas dans une page plus
+ *  étroite que la photo). */
+export function tientLaPleine(x: Pick<PhotoGeste, "l" | "h" | "zone">, principal: readonly (readonly [number, number, number, number])[] = []): boolean {
+  if (zonePerdueEnPleine(x) > ZONE_AIR_PERDUE_MAX + 1e-9) return false;
+  const A = (PAGE_L + 2 * FOND_PERDU) / (PAGE_H + 2 * FOND_PERDU), a = x.l / Math.max(1, x.h);
+  const w = a > A ? A / a : 1, hf = a > A ? 1 : a / A;
+  return principal.every(([, , bl, bh]) => Math.min(1, w / Math.max(1e-9, bl)) * Math.min(1, hf / Math.max(1e-9, bh)) >= R.COUPE_GARDER_PRINCIPAL - 1e-9);
+}
+/** `zoneEntiere` (CG-122, sous `formeAvantFond`) : les deux pleines pages de CG-69 tiennent leur zone importante (`ZONE_AIR_PERDUE_MAX`) ;
+ *  sinon l'ouverture reste classique (une photo couchée en pleine page perdait un tiers de son sujet : faute M-29). */
+export function gesteDOuverture(o: PhotoGeste, titre: string, suite: readonly PhotoGeste[], precedent: "pli" | "incrustation" | null = null, zoneEntiere = false): GesteOuverture {
   const mots = titre.trim().split(/\s+/).filter(Boolean);
   const raisons: string[] = [];
   if (precedent === "pli") raisons.push("l'ouverture d'avant traversait déjà la double");
@@ -103,9 +126,10 @@ export function gesteDOuverture(o: PhotoGeste, titre: string, suite: readonly Ph
   if (suite.length < R.INCRUSTATION_SUITE_MIN + 2) {
     return { sorte: null, phrase: `CG-67 : ouverture classique (${o.nom}) : ${raisons.join(" ; ")} ; pas de tirage, le chapitre n'a que ${suite.length} autre(s) photo(s) (il en faut ${R.INCRUSTATION_SUITE_MIN + 2})` };
   }
+  if (zoneEntiere && zonePerdueEnPleine(o) > ZONE_AIR_PERDUE_MAX + 1e-9) return { sorte: null, phrase: `CG-67 : ouverture classique (${o.nom}) : ${raisons.join(" ; ")} ; pas de deux pleines pages, ${o.nom} y perdrait ${Math.round(zonePerdueEnPleine(o) * 100)} % de sa zone importante (CG-122)` };
   const bandeTitre = chaleurDesRangs(o.chaleur, SG13_BANDE_TITRE.r0, SG13_BANDE_TITRE.r1) ?? 9;
   if (bandeTitre > R.COUV_CHALEUR_CALME_MAX) return { sorte: null, phrase: `CG-67 : ouverture classique (${o.nom}) : ${raisons.join(" ; ")} ; pas de tirage, le nom n'aurait pas de bande calme à mi-hauteur de ${o.nom} (chaleur ${virgule(bandeTitre, 1)} pour ${virgule(R.COUV_CHALEUR_CALME_MAX, 1)} au plus)` };
-  const droite = suite.filter((x) => x.h > x.l && x.dpiPleine >= R.OUV_PLI_DPI_MIN && (chaleurDuHaut(x.chaleur) ?? 9) <= R.INCRUSTATION_CHALEUR_MAX && !(x.zone && seCroisent(x.zone, SG13_TIRAGE))).sort(parNote)[0];
+  const droite = suite.filter((x) => x.h > x.l && (!zoneEntiere || zonePerdueEnPleine(x) <= ZONE_AIR_PERDUE_MAX + 1e-9) && x.dpiPleine >= R.OUV_PLI_DPI_MIN && (chaleurDuHaut(x.chaleur) ?? 9) <= R.INCRUSTATION_CHALEUR_MAX && !(x.zone && seCroisent(x.zone, SG13_TIRAGE))).sort(parNote)[0];
   if (!droite) return { sorte: null, phrase: `CG-67 : ouverture classique (${o.nom}) : ${raisons.join(" ; ")} ; pas de tirage, aucune photo en hauteur du chapitre n'a le haut calme (chaleur ${virgule(R.INCRUSTATION_CHALEUR_MAX, 1)} au plus) hors de sa zone importante` };
   /* le tirage : un détail sans personne (une personne dans 65 mm est une vignette, M-08), en hauteur d'abord comme son cadre */
   const tirage = suite.filter((x) => x.id !== droite.id && x.nbPers === 0).sort((a, b) => Number(b.h >= b.l) - Number(a.h >= a.l) || parNote(a, b))[0];

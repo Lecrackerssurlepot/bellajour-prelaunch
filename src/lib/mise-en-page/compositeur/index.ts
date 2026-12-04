@@ -14,7 +14,7 @@ import { styleValide, type StyleMagazine } from "../style";
 import { FORMAT_PREMIER_JET, VERSION_PREMIER_JET, lirePremierJet, type PremierJet } from "../editeur/premierJet";
 import { controler } from "./controle";
 import { PAIRE_DU_PROFIL, chapitrer, devinerFiche, ficheEffective, lieuDuVoyage, profilDe, sobreDe, tailleACompose } from "./fiche";
-import { Poseur, type Resultat as ResultatPose, type Trame } from "./pose";
+import { Poseur, memoPose, type MemoPose, type Resultat as ResultatPose, type Trame } from "./pose";
 import { candidatDuCatalogue, nuancierDeLAccord, proposerAccords, type CandidatAccord, type NiveauAccord } from "../accordsCouleurs";
 import { REGLAGES_ACCORDS } from "./accords";
 import type { ChoixDeTitreCompo, Controle, ResultatAccords } from "./types";
@@ -184,6 +184,9 @@ const FAUTES_RETOUR = new Set(["page presque vide", "page presque vide, même co
   /* CG-29 (réglage `place`) : elle n'existe que sous ce réglage */
   "personne en pied coupée"]);
 
+/** CG-119 : les idées de double qui n'ont la place d'aucune photo de plus (chaque photo y tient une page ou la double). */
+export const IDEES_SANS_PLACE: ReadonlySet<string> = new Set(["deux_pleines", "seule", "double_paysage", "pano"]);
+
 /**
  * CG-27 (C25) : le RETOUR sélection ← mise en page. Pour chaque double qui garde une faute de `FAUTES_RETOUR` (jamais la page 1, la
  * dernière ni une ouverture) : UNE photo (celle que la faute cite, sinon la moins bien notée) part vers une voisine du même chapitre, sinon
@@ -209,7 +212,10 @@ function retourSelection<Tr extends Trame & { faits: string[] }>(trame0: Tr, pos
     const citee = ids.find((id) => faute.detail.includes(trame.photos[id]?.fichier ?? "\u0000"));
     const notes = trame.choix?.notes ?? {};
     const photo = citee ?? [...ids].sort((a, b) => (notes[a] ?? 0) - (notes[b] ?? 0) || (a < b ? -1 : 1))[0];
-    const voisines = [i - 1, i + 1].filter((j) => libre(trame.planches[j]) && trame.planches[j].chapitre === pl.chapitre && !intouchables.has(j) && idsDe(trame.planches[j]).length < REGLAGES_V2.PHOTOS_MAX_DOUBLE);
+    /* CG-119 (04/12, réglage `formeAvantFond`) : une double dont l'idée ne laisse aucune place (deux pleines, une seule, double paysage,
+       panorama) ne reçoit jamais une photo cédée : la photo de plus casserait sa forme (Martinique : deux pleines devenues deux vignettes) */
+    const accueille = (j: number) => !trame.formeAvantFond || !IDEES_SANS_PLACE.has(String(trame.planches[j].idee ?? ""));
+    const voisines = [i - 1, i + 1].filter((j) => libre(trame.planches[j]) && trame.planches[j].chapitre === pl.chapitre && !intouchables.has(j) && idsDe(trame.planches[j]).length < REGLAGES_V2.PHOTOS_MAX_DOUBLE && accueille(j));
     let mieux: { trame: Tr; pose: ResultatPose; controle: Controle; vers: number | "réserve" } | null = null;
     for (const vers of [...voisines, "réserve" as const]) {
       if (essais >= REGLAGES_ACCORDS.RETOUR_ESSAIS_MAX) break;
@@ -257,7 +263,7 @@ function herosGarde(avant: ResultatPose, apres: ResultatPose, i: number): boolea
   return !!ici && ici.cadre.l * ici.cadre.h >= b[0].cadre.l * b[0].cadre.h - 1e-6;
 }
 
-function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose, P: ReadonlyMap<string, Ph>) {
+function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose, P: ReadonlyMap<string, Ph>, plafond: number | null = null) {
   let trame: Tr = trame0, pose = pose0, controle = controle0;
   const reprises: { photo: string; vers: number; n: number; page: "gauche" | "droite"; bande: number }[] = [];
   let essais = 0;
@@ -268,6 +274,8 @@ function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, 
     if (essais >= REGLAGES_GEOMETRIE.REPRISE_ESSAIS_MAX) break;
     const pl = trame.planches[bd.i];
     if (!pl || pl.type === "page1" || pl.type === "derniere") continue;
+    /* CG-124 : jamais au-dessus du plafond de densité du profil */
+    if (!sousLePlafond(trame.planches, plafond)) continue;
     const posees = new Set(trame.planches.flatMap(idsDe));
     const ici = idsDe(pl);
     const moments = new Set(ici.map((id) => P.get(id)?.moment).filter((m): m is string => !!m));
@@ -303,7 +311,14 @@ function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, 
  * comprise, jamais la page 1. Chaque essai repose le magazine entier ; il n'est gardé que si les fautes dures ne montent pas et que la page
  * n'a plus de fond. `FORME_ESSAIS_MAX` poses au plus ; une photo reprise ne l'est qu'une fois. Pur, déterministe.
  */
-function formeAvantFond<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose, P: ReadonlyMap<string, Ph>) {
+/** CG-124 (04/12) : une photo de plus sur les doubles intérieures tient-elle sous le plafond de densité du profil (N-47b) ? */
+export function sousLePlafond(planches: readonly { type?: string; photos?: unknown[] | null; gauche?: { photos?: unknown[] | null } | null; droite?: { photos?: unknown[] | null } | null }[], plafond: number | null): boolean {
+  if (plafond === null) return true;
+  const int = planches.filter((pl) => pl.type !== "page1" && pl.type !== "derniere");
+  const n = int.reduce((a, pl) => a + (pl.photos?.length ?? 0) + (pl.gauche?.photos?.length ?? 0) + (pl.droite?.photos?.length ?? 0), 0);
+  return n + 1 <= plafond * Math.max(1, int.length) + 1e-9;
+}
+function formeAvantFond<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose, P: ReadonlyMap<string, Ph>, plafond: number | null = null) {
   let trame: Tr = trame0, pose = pose0, controle = controle0;
   const formes: { n: number; i: number; cote: "gauche" | "droite"; sorte: "ajout" | "remplacement" | "double" | "voisine"; photo: string | null; avant: string | null; de?: number }[] = [];
   const restes: { n: number; cote: string; raison: string }[] = [];
@@ -357,8 +372,9 @@ function formeAvantFond<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose
       t2.tri.choisies = [...new Set([...(t2.tri.choisies ?? []).filter((id) => id !== sort), ...(entre ? [entre] : [])])].sort();
       t2.tri.reserve = [...new Set([...(t2.tri.reserve ?? []).filter((id) => id !== entre), ...(sort ? [sort] : [])])].sort();
     };
-    /* (a) une photo du même moment en plus */
-    for (const x of cand.slice(0, 2)) {
+    /* (a) une photo du même moment en plus ; CG-124 : dans l'éditeur, le profil prime, jamais au-dessus de son plafond de densité */
+    const place = derniere || sousLePlafond(trame.planches, plafond);
+    if (place) for (const x of cand.slice(0, 2)) {
       const t2 = structuredClone(trame) as Tr;
       const q = t2.planches[c0.i];
       const ajout = { id: x.id, role: "satellite", poids: 0.35 };
@@ -391,7 +407,7 @@ function formeAvantFond<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose
     /* CG-114 : l'ouverture unique (SG-06) dont la page de titre ne porte qu'une date : une photo du même moment vient sur cette page */
     if (pl.idee === "ouverture" && pl.type === "double" && (pl.photos?.length ?? 0) === 1) {
       essaisIci.length = 0;
-      for (const x of cand.slice(0, 2)) {
+      if (place) for (const x of cand.slice(0, 2)) {
         const t2 = structuredClone(trame) as Tr;
         const q = t2.planches[c0.i];
         const o = { ...q.photos![0], role: "pleine" };
@@ -506,6 +522,22 @@ export function composer(e0: EntreeCompo): ResultatCompo {
 /** BANC A/B (03/12/2026) : la composition ET sa trame (ce que la pose a reçu), pour rejouer une planche sur d'autres formes
  *  (`Poseur.variantesDePlanche`). Le résultat est celui de `composer`, à l'identique. */
 export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; trame: Trame } {
+  const memo = memoPose();
+  const r = composerUneFois(e0, null, memo);
+  /* CG-120 (04/12, réglage `couvertureRetenueSeule`) : la couverture RETENUE a été retirée à la pose (visage coupé, titre illisible) : la
+     suivante deviendrait active alors que ses photos sont restées au corps (CG-107), deux fautes M-10. Le magazine est recomposé UNE fois,
+     la 1re de couverture refusée n'étant plus proposée en 1re ; la seconde pose n'est gardée que si elle a moins de fautes dures. */
+  if (r.horsCouverture && e0.v2?.couvertureRetenueSeule) {
+    const r2 = composerUneFois(e0, r.horsCouverture, memo);
+    if (r2.sortie.resultat.controle.fautes.length < r.sortie.resultat.controle.fautes.length) {
+      r2.sortie.resultat.decisions.push({ quoi: "couverture", ou: "retenue", detail: `CG-120 : la couverture retenue (1re ${[...r.horsCouverture].map((id) => e0.photos.find((p) => p.id === id)?.nom ?? id).join(", ")}) était retirée à la pose ; recomposé sans elle en 1re (fautes dures ${r.sortie.resultat.controle.fautes.length} → ${r2.sortie.resultat.controle.fautes.length})`, regles: ["CG-120", "CG-107"] });
+      return r2.sortie;
+    }
+  }
+  return r.sortie;
+}
+
+function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | null, memo: MemoPose = memoPose()): { sortie: { resultat: ResultatCompo; trame: Trame }; horsCouverture: ReadonlySet<string> | null } {
   let e = e0.v2 ? appliquerCorrections(e0) : e0;
   const journal: Decision[] = [];
   const devinee = devinerFiche(e.photos, e.voyage);
@@ -660,11 +692,12 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
      à confirmer par Mathias) ; inconnu, « aucune » ou absent : rien ne change */
   const gabaritModele = gabaritDuModele(e.modeleCouverture);
   if (gabaritModele) journal.push({ quoi: "couverture", ou: "modèle du client", detail: `« ${String(e.modeleCouverture).trim()} » : ${gabaritModele} en tête de la première proposition (lecture de l'atelier, à confirmer)`, regles: ["C22"] });
+  const ctxCouvertures = !!motCouv;
   const t = construireTrame({
     P, cand, chapNom: chap.nom, chapFiche: chap.fiche, parLieux, lieux: lieux ? { chapitres: recit ? {} : lieux.chapitres, ancre: lieux.ancre } : null,
     ...(recit ? { recit: { titres: titresRecit, trajets: new Set(recit.trajets) } } : {}),
     ...(e.v2?.couverturesDabord && tt.origine === "machine" ? { tailleMachine: (n: number) => tailleDeLaMachine(n, densiteVisee(profil, sobre, fiche.ambiance === "stylise")) } : {}),
-    fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele, ...(enCouple ? { couple: true } : {}),
+    fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele, ...(enCouple ? { couple: true } : {}), ...(horsCouverture ? { horsCouverture } : {}),
     ...(motCouv ? { couvertures: { mot: motCouv.mot, annee: motCouv.annee, ...(e.v2?.couverturesV3 ? { lumiere: lumiereDesPhotos(e.photos, e.luminances) } : {}) } } : {}),
     v2: e.v2 && selV2 ? { reglages: e.v2, profil: PARAMETRES_PROFIL[profil], groupe: selV2.groupe, ordreDeSortie: selV2.ordreDeSortie, stylise: fiche.ambiance === "stylise" } : null,
   }, journal);
@@ -678,7 +711,8 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     journal.push({ quoi: "couleurs", ou: "magazine", detail: `accord « ${r.nom} » (${r.id}, ${r.niveau}) retenu parmi ${couleurs.candidats.map((c) => c.id).join(", ")} : ${r.raison}`, regles: ["CG-25"] });
     if (couleurs.raison) journal.push({ quoi: "couleurs", ou: "goût", detail: couleurs.raison, regles: ["CG-73"] });
   }
-  const poserTrame = (tr: Trame): ResultatPose => { const r = new Poseur(tr, e.luminances, e.quand).poser(); sansCadreVidePage1(r.magazine); return r; };
+  /* 04/12 (temps de l'éditeur) : une mémoire des recadrages pour toutes les poses de cette composition, CG-120 compris (`MemoPose`, sortie identique) */
+  const poserTrame = (tr: Trame): ResultatPose => { const r = new Poseur(tr, e.luminances, e.quand, memo).poser(); sansCadreVidePage1(r.magazine); return r; };
   let pose = poserTrame(t.trame);
   /* CG-27 (C25, réglage `accords.retour`) : une double qui garde une faute dure cède une photo, si le magazine y gagne */
   let retours: NonNullable<ResultatAccords["retours"]> | null = null;
@@ -717,7 +751,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
   }
   /* CG-35 (réglage `geometrie`) : une bande vide qu'aucun cadre n'a prise reçoit une photo de la réserve, si le magazine y gagne */
   if (t.trame.geometrie) {
-    const r = repriseDeLaReserve(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P);
+    const r = repriseDeLaReserve(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, e.v2?.formeAvantFond ? PARAMETRES_PROFIL[profil].plafond : null);
     for (const m of r.reprises) {
       const x = P.get(m.photo);
       const pv = r.trame.planches[m.vers];
@@ -733,7 +767,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
   }
   /* CG-115 (réglage `formeAvantFond`) : une page à fond plein derrière une petite photo cherche d'abord une autre forme */
   if (e.v2?.formeAvantFond) {
-    const r = formeAvantFond(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P);
+    const r = formeAvantFond(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, PARAMETRES_PROFIL[profil].plafond);
     for (const m of r.formes) {
       const x = m.photo ? P.get(m.photo) : null;
       const pv = r.trame.planches[m.i];
@@ -834,7 +868,10 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
       ...(retours ? { retours } : {}),
     } } : {}),
   };
-  return { resultat, trame: t.trame };
+  /* CG-120 : la 1re de la couverture retenue, quand la pose l'a retirée (une seule fois : jamais sur une recomposition) */
+  const retenue = t.trame.couvertures?.[0];
+  const retiree = !horsCouverture && e.v2?.couvertureRetenueSeule && ctxCouvertures && !e.couverture?.premiere.length && retenue && pose.couvertures[0] && pose.couvertures[0].couverture === null ? new Set(retenue.premiere) : null;
+  return { sortie: { resultat, trame: t.trame }, horsCouverture: retiree };
 }
 
 /**

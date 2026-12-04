@@ -128,7 +128,11 @@ export function zoneV2(x: Ph, chaleur: string | null | undefined, mode: Exclude<
   let x0 = z[0] - a - (regard === "gauche" ? ar : 0), x1 = z[0] + z[2] + a + (regard === "droite" ? ar : 0);
   let y0 = z[1] - a, y1 = z[1] + z[3] + a;
   x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1);
-  const coeur: Boite4 = toutLeCadre ? [0, r4(z[1]), 1, r4(z[3])] : [r4(z[0]), r4(z[1]), r4(z[2]), r4(z[3])];
+  /* CG-123 (04/12) : le cœur s'arrête aux bords de la photo. Un visage lu qui DÉBORDE l'image (boîte au-delà de 1) l'étirait hors cadre :
+     aucune coupe ne peut montrer ce qui n'existe pas, et le contrôle comptait ce morceau comme « perdu » (34 % d'un selfie de groupe posé
+     en pleine page, faute M-29 que rien ne pouvait éviter) */
+  const cx0 = Math.max(0, z[0]), cy0 = Math.max(0, z[1]), cx1 = Math.min(1, z[0] + z[2]), cy1 = Math.min(1, z[1] + z[3]);
+  const coeur: Boite4 = toutLeCadre ? [0, r4(cy0), 1, r4(Math.max(0, cy1 - cy0))] : [r4(cx0), r4(cy0), r4(Math.max(0, cx1 - cx0)), r4(Math.max(0, cy1 - cy0))];
   return { zone: toutLeCadre ? [0, r4(y0), 1, r4(y1 - y0)] : [r4(x0), r4(y0), r4(x1 - x0), r4(y1 - y0)], coeur, toutLeCadre, regard, source, touche };
 }
 

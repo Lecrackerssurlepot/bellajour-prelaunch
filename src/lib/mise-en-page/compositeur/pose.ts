@@ -291,7 +291,19 @@ export function hongrois(c: number[][]): number[] {
 
 /** Règle DA 5 : le plus grand rectangle VIDE dans l'enveloppe des cadres photo d'une page (parts de la largeur et de la hauteur de page),
  *  sur une grille de 3 mm. Null si la page porte moins de deux cadres (une photo seule n'a pas de trou dans son enveloppe). */
+/** 04/12 (temps de l'éditeur) : `trouEnveloppe` est pur et redemandé à l'identique à chaque essai de la retouche : sa réponse se garde
+ *  (bornée, vidée pleine). Sortie identique à l'octet. */
+const MEMO_TROU_MAX = 100000;
+const memoTrou = new Map<string, { l: number; h: number } | null>();
 export function trouEnveloppe(cadres: Rect[], page: Rect): { l: number; h: number } | null {
+  const cle = `${cadres.map(cleRect).join(";")}|${cleRect(page)}`;
+  if (memoTrou.has(cle)) { const d = memoTrou.get(cle)!; return d ? { ...d } : null; }
+  const r = trouEnveloppeCalcule(cadres, page);
+  if (memoTrou.size >= MEMO_TROU_MAX) memoTrou.clear();
+  memoTrou.set(cle, r);
+  return r ? { ...r } : null;
+}
+function trouEnveloppeCalcule(cadres: Rect[], page: Rect): { l: number; h: number } | null {
   const rs = cadres.map((c) => interRect(c, page)).filter((r): r is Rect => !!r && r.l > 1 && r.h > 1);
   if (rs.length < 2) return null;
   const x0 = Math.min(...rs.map((r) => r.x)), y0 = Math.min(...rs.map((r) => r.y));
@@ -299,13 +311,19 @@ export function trouEnveloppe(cadres: Rect[], page: Rect): { l: number; h: numbe
   const P = 3, W = Math.max(1, Math.round((x1 - x0) / P)), H = Math.max(1, Math.round((y1 - y0) / P));
   const haut = new Array(W).fill(0);
   let best = { l: 0, h: 0, a: 0 };
+  /* 04/12 (temps de l'éditeur) : les colonnes et les lignes que chaque cadre couvre, lues une fois (mêmes centres, mêmes comparaisons qu'avant :
+     le résultat est le même, à l'octet) ; la grille ne refait plus le tour de tous les cadres pour chaque case */
+  const plage = (n: number, c0: number, lo: number, hi: number): [number, number] => {
+    let a = 0; while (a < n && !(c0 + (a + 0.5) * P >= lo)) a++;
+    let b = n - 1; while (b >= a && !(c0 + (b + 0.5) * P <= hi)) b--;
+    return [a, b];
+  };
+  const cols = rs.map((r) => plage(W, x0, r.x - 2, r.x + r.l + 2)), rows = rs.map((r) => plage(H, y0, r.y - 2, r.y + r.h + 2));
+  const couvre = new Uint8Array(W);
   for (let j = 0; j < H; j++) {
-    const cy = y0 + (j + 0.5) * P;
-    for (let i = 0; i < W; i++) {
-      const cx = x0 + (i + 0.5) * P;
-      const plein = rs.some((r) => cx >= r.x - 2 && cx <= r.x + r.l + 2 && cy >= r.y - 2 && cy <= r.y + r.h + 2);
-      haut[i] = plein ? 0 : haut[i] + 1;
-    }
+    couvre.fill(0);
+    for (let k = 0; k < rs.length; k++) if (j >= rows[k][0] && j <= rows[k][1]) for (let i = cols[k][0]; i <= cols[k][1]; i++) couvre[i] = 1;
+    for (let i = 0; i < W; i++) haut[i] = couvre[i] ? 0 : haut[i] + 1;
     /* le plus grand rectangle sous l'histogramme */
     const pile: number[] = [];
     for (let i = 0; i <= W; i++) {
@@ -369,6 +387,14 @@ export const estDate = (s: string): boolean =>
 /** P4-03 : peut-il devenir un mot géant ? Seul un TITRE de la trame qui n'est pas une date (un lieu, les mots du client, un mois, une année). */
 const geantPermis = (t: { role: string; contenu: string }): boolean => t.role === "titre" && !estDate(t.contenu);
 
+/** 04/12 (temps de l'éditeur) : la mémoire des recadrages PARTAGÉE entre les poses d'une même composition. Chaque essai de la retouche
+ *  (retour de sélection, reprise, forme avant fond, CG-120) repose le magazine entier ; le recadrage d'une photo dans un cadre ne dépend que
+ *  de la photo telle que la pose la lit (sa signature), du cadre et de ce qui l'entoure (pli, textes, photos dessus) : il se lit ici au
+ *  lieu de se recalculer. Sortie identique à l'octet (harnais). */
+export type MemoPose = { signatures: Map<string, number>; recadrages: Map<string, { cout: number; bilan: ReturnType<Poseur["evaluer"]>["bilan"]; editeur: Recadrage }> };
+export const memoPose = (): MemoPose => ({ signatures: new Map(), recadrages: new Map() });
+const cleRect = (r: Rect): string => `${r.x},${r.y},${r.l},${r.h}`;
+
 export class Poseur {
   private readonly M: Moteur;
   private readonly trame: Trame;
@@ -390,8 +416,13 @@ export class Poseur {
   /** L'horodatage du magazine (un module pur ne lit pas l'horloge). */
   private readonly quand: string;
 
-  constructor(trame: Trame, lum?: ReadonlyMap<string, Luminance>, quand = "2026-11-18T00:00:00.000Z") {
+  private readonly memo: MemoPose | null;
+  /** la signature (numéro) de chaque photo dans `memo` : ce qui compte pour son recadrage */
+  private readonly sigs = new Map<string, number>();
+
+  constructor(trame: Trame, lum?: ReadonlyMap<string, Luminance>, quand = "2026-11-18T00:00:00.000Z", memo: MemoPose | null = null) {
     this.M = MOTEUR;
+    this.memo = memo;
     this.quand = quand;
     this.trame = trame;
     this.lum = lum ?? new Map();
@@ -414,6 +445,16 @@ export class Poseur {
           defauts: (p.defautsEnlevables ?? []).map((d) => ({ type: d.type, boite: boiteEnRect(d.boite) })).filter((d): d is { type: string; boite: Rect } => !!d.boite),
           propose: boiteEnRect(p.recadragePropose ?? null),
         } : {}) });
+    }
+    if (memo) {
+      const rc = trame.recadrage;
+      const glob = JSON.stringify([!!rc, rc?.mode ?? null, !!trame.coupesSures]);
+      for (const [id, info] of this.infos) {
+        const sig = `${glob}|${JSON.stringify(info)}|${rc ? `${rc.toutLeCadre.includes(id)}|${JSON.stringify(rc.air?.[id] ?? null)}` : ""}`;
+        let n = memo.signatures.get(sig);
+        if (n === undefined) { n = memo.signatures.size; memo.signatures.set(sig, n); }
+        this.sigs.set(id, n);
+      }
     }
     const st = trame.style ? { paire: trame.style.paire, couleurs: { ...trame.style.couleurs } } : null;
     this.style = st && this.M.style.styleValide(st) ? (st as StyleMagazine) : null;
@@ -821,6 +862,14 @@ export class Poseur {
   /** P-14 : le recadrage de l'éditeur (`recadrageParContenu`, zone au centre) d'abord ; s'il coupe un visage, en met un dans le pli ou
    *  sous un texte, on cherche le glissement (puis le zoom, jusqu'à 1,5) qui l'évite en perdant le moins de la zone. */
   meilleurRecadrage(info: InfoPhoto, F: Rect, ctx: Ctx): { cout: number; bilan: ReturnType<Poseur["evaluer"]>["bilan"]; editeur: Recadrage } {
+    const sig = this.memo && this.infos.get(info.id) === info ? this.sigs.get(info.id) : undefined;
+    if (sig === undefined) return this.recadrerSansMemo(info, F, ctx);
+    const cle = `${sig}|${cleRect(F)}|${ctx.pli ? 1 : 0}|${ctx.textes.map(cleRect).join(";")}|${(ctx.dessus ?? []).map(cleRect).join(";")}`;
+    let r = this.memo!.recadrages.get(cle);
+    if (!r) { r = this.recadrerSansMemo(info, F, ctx); this.memo!.recadrages.set(cle, r); }
+    return { cout: r.cout, bilan: { ...r.bilan, recadrage: { ...r.bilan.recadrage }, coupe: { ...r.bilan.coupe } }, editeur: { ...r.editeur } };
+  }
+  private recadrerSansMemo(info: InfoPhoto, F: Rect, ctx: Ctx): { cout: number; bilan: ReturnType<Poseur["evaluer"]>["bilan"]; editeur: Recadrage } {
     const rc0 = this.trame.recadrage;
     /* CG-28 (a, 02/12) : en v2.1, la coupe verticale se prend surtout en bas, la zone (avec son air) toujours entière ; avant, la zone au
        centre retirait le haut (têtes, sommets, horizon) parce que la chaleur, qui ignore le ciel, la mettait bas */
@@ -2601,6 +2650,8 @@ export class Poseur {
       if (b.personnes_coupees > 0) f.push(`${b.id} : personne coupée`);
       if (b.sujet_cache !== undefined) f.push(`${b.id} : ${b.sujet_cache}`);
       if (b.visages_sous_photo > 0) f.push(`${b.id} : visage sous une photo`);
+      /* CG-121 (04/12) : la boîte « principal » coupée (CG-102, réglage `coupesSures`) est une faute dure du contrôle : la pose la compte aussi */
+      if ((b.garder_coupes ?? 0) > 0) f.push(`${b.id} : sujet à garder coupé (CG-102)`);
       if (b.zone_perdue > REGLAGES_CHOIX.ZONE_ENTAMEE_MAX) f.push(`${b.id} : zone importante entamée de ${Math.round(b.zone_perdue * 100)} %`);
       if (b.recadrage_aveugle && !k.souples?.get(b.id)) f.push(`${b.id} : recadrage de ${Math.round(b.coupe.part * 100)} % sans sujet connu (CG-28)`);
       if ((this.infos.get(b.id)?.personnes ?? 0) >= 1 && (Math.min(b.cadre.l, b.cadre.h) < REGLAGES_POSE.PERSONNES_COTE_MIN || b.cadre.l * b.cadre.h < REGLAGES_POSE.PERSONNES_AIRE_MIN)) f.push(`${b.id} : personnes en vignette`);
@@ -3035,7 +3086,9 @@ export class Poseur {
     return {
       disposition: k.disposition, ...(k.pages ? { pages: k.pages } : {}), pose, ajoutes: k.ajoutes,
       ...(opts?.essai ? { compter: () => this.compterPartie(c, p2, partie) } : {}),
-      ...(opts?.mesurer ? { fautes: this.fautesDuresDe(p2, k) } : {}),
+      /* 04/12 (CG-121) : la mesure de CG-71 compte aussi le pli, comme le contrôle (P-15, DA-3) : sans lui, une double entière qui pose un
+         visage ou un corps dans le pli passait pour « 0 faute » contre deux pages saines (révélé par `texteHorsDuPli`, fusion de main) */
+      ...(opts?.mesurer ? { fautes: [...this.fautesDuresDe(p2, k), ...fautesDuPli(k.photos)] } : {}),
     };
   }
 
@@ -3617,3 +3670,14 @@ export class Poseur {
 }
 
 export type { CadreCouverture };
+
+/** CG-121 (04/12) : les fautes du PLI d'une forme posée, celles que le contrôle compte dures (P-15 visage dans le pli, DA-3 corps sur le pli).
+ *  Lues par la mesure de CG-71 seulement (`poserPartie(…, { mesurer: true })`). */
+export function fautesDuPli(photos: readonly { id: string; visages_pli: number; corps_pli: number }[]): string[] {
+  const f: string[] = [];
+  for (const b of photos) {
+    if (b.visages_pli > 0) f.push(`${b.id} : visage dans le pli (P-15)`);
+    if (b.corps_pli > 0) f.push(`${b.id} : personne sur le pli (DA-3)`);
+  }
+  return f;
+}

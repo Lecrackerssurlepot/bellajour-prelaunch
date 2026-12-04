@@ -27,6 +27,7 @@ import type { CouvertureTrame } from "./pose";
 import type { Ph } from "./selection";
 import type { Luminance } from "./types";
 import { REGLAGES_MAGAZINE_AZ, REGLAGES_POSE } from "./reglagesCompositeur";
+import { brasLu } from "./notesJustes";
 
 const R = REGLAGES_MAGAZINE_AZ;
 
@@ -113,6 +114,9 @@ export type ContexteCouvertures = {
   annee: string | null;
   /** 03/12 v3 (CG-63, réglage `couverturesV3`) : les photos ÉCLAIRÉES par leur lumière et les CONTRE-JOURS (`lumiereDesPhotos`). Absent = la v2. */
   lumiere?: { eclairees: ReadonlySet<string>; contreJour: ReadonlySet<string> } | null;
+  /** 04/12 (CG-118, réglage `notesJustes`) : un bras ou un doigt au premier plan, lu (`brasLu`, lecture v7), écarte une photo de la
+   *  couverture ACTIVE quand une autre candidate existe. Absent = l'ordre d'avant. */
+  sansBras?: boolean;
 };
 
 /** CG-47 : les photos du même motif le même jour qu'une photo (elle comprise). */
@@ -145,7 +149,9 @@ export function troisCouvertures(c: ContexteCouvertures): { props: (CouvertureTr
 
   /* (1) les personnes : pleine devant ; au dos, quatre photos sans personne, de motifs du jour différents, celles qui emportent le moins
      de sœurs hors du corps d'abord (CG-47) */
-  const p1 = avecReserve.filter((x) => libre(x) && c.pleinDef(x) && gens(x)).sort(parNote)[0];
+  /* CG-118 (`sansBras`) : une photo de personnes sans bras au premier plan passe avant celle qui en montre un */
+  const bras = (x: Ph): number => (c.sansBras && brasLu(x.v2?.ia) ? 1 : 0);
+  const p1 = avecReserve.filter((x) => libre(x) && c.pleinDef(x) && gens(x)).sort((a, b) => bras(a) - bras(b) || parNote(a, b))[0];
   if (p1) {
     prendre(p1);
     const grille: Ph[] = [];
@@ -205,6 +211,16 @@ export function troisCouvertures(c: ContexteCouvertures): { props: (CouvertureTr
       });
     } else phrases.push(`CG-43 : « ${MOT_HUMEUR.personne_coucher} » sans coucher ni paysage vertical pour le devant : sautée`);
   } else phrases.push(`CG-43 : « ${MOT_HUMEUR.personne_coucher} » sautée : aucune photo pleine page ne montre une personne`);
+  /* CG-118 (`sansBras`) : la couverture ACTIVE (la première) ne montre jamais un bras au premier plan quand une autre proposition n'en montre pas */
+  const deBras = (p: CouvertureTrame) => p.premiere.some((id) => { const x = c.tous.find((y) => y.id === id) ?? c.cand.find((y) => y.id === id); return !!x && bras(x) === 1; });
+  if (props.length > 1 && deBras(props[0])) {
+    const k = props.findIndex((p) => !deBras(p));
+    if (k > 0) {
+      const [p] = props.splice(k, 1);
+      phrases.push(`CG-118 : la couverture « ${MOT_HUMEUR[props[0].humeur]} » montre un bras au premier plan (${props[0].premiere.map((id) => c.tous.find((x) => x.id === id)?.nom ?? id).join(", ")}) : « ${MOT_HUMEUR[p.humeur]} » devient la couverture active`);
+      props.unshift(p);
+    }
+  }
   return { props, phrases };
 }
 

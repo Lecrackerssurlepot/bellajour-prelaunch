@@ -25,7 +25,7 @@ import { cotesProteges, recadrable, zoneV2 } from "./recadrageV2";
 import type { StyleMagazine } from "../style";
 import { cadresPhotoSurFace, gabaritCouverture, gabaritsTournes, ordreGabaritsProposes } from "../couverture";
 import { MOT_HUMEUR, horsDuCorps, troisCouvertures } from "./couvertures";
-import { GABARIT_DEUX_PLEINES_TIRAGE, gesteDOuverture, gesteDansLeBudget, pliLibre, type GesteOuverture, type PhotoGeste } from "./gestes";
+import { GABARIT_DEUX_PLEINES_TIRAGE, gesteDOuverture, gesteDansLeBudget, pliLibre, tientLaPleine, type GesteOuverture, type PhotoGeste } from "./gestes";
 import { GABARIT_NOM_AU_PLI, cleDeTitre, nomDeLieuPropre, titreDeLieux, titreDOuverture } from "./titres";
 import { coutDeRythme, picDuChapitre, varierLesDoubles, type DoubleAVarier } from "./rythme";
 
@@ -845,6 +845,9 @@ export type Contexte = {
   /** 03/12 (CG-42 à CG-48, réglage `couvertures`) : le mot-titre et l'année des couvertures vues chez Mathias ; présent = les trois humeurs
    *  (`couvertures.ts`) remplacent les couvertures du banc, et aucune photo de couverture ne revient dans le corps. Absent = la règle d'avant. */
   couvertures?: { mot: string; annee: string | null; /** v3 (CG-63) : la lumière des photos, sous `couverturesV3` seulement */ lumiere?: { eclairees: ReadonlySet<string>; contreJour: ReadonlySet<string> } } | null;
+  /** CG-120 (04/12, réglage `couvertureRetenueSeule`) : les photos qu'une première pose a refusées en 1re de la couverture retenue (proposition
+   *  retirée : visage coupé, titre illisible) ; elles ne sont plus proposées en 1re de couverture. Absent = aucune. */
+  horsCouverture?: ReadonlySet<string> | null;
   /** CG-81 (réglage `couverturesDabord`, taille proposée par la machine) : la taille pour N photos du corps (N-62). Absent = la taille de la fiche. */
   tailleMachine?: ((n: number) => number) | null;
   /** CG-86, CG-87 (réglage `recit`) : le titre de chaque chapitre lu par le récit, ses choix et sa raison ; les trajets. Absent = la règle d'avant. */
@@ -947,7 +950,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     }
     /* CG-43, CG-44 (réglage `couvertures`) : trois humeurs, le côté à fond perdu qui alterne ; la couverture choisie par l'atelier (M-10) prime */
     if (ctx.couvertures && !props.length) {
-      const r = troisCouvertures({ cand, tous: tous_, pleinDef, exclues: new Set([page1?.id, derniere?.id].filter((x): x is string => !!x)), groupe: G, titre: ctx.couvertures.mot, annee: ctx.couvertures.annee, ...(ctx.couvertures.lumiere ? { lumiere: ctx.couvertures.lumiere } : {}) });
+      const r = troisCouvertures({ cand, tous: tous_, pleinDef, exclues: new Set([page1?.id, derniere?.id, ...(ctx.horsCouverture ?? [])].filter((x): x is string => !!x)), groupe: G, titre: ctx.couvertures.mot, annee: ctx.couvertures.annee, ...(ctx.couvertures.lumiere ? { lumiere: ctx.couvertures.lumiere } : {}), ...(ctx.v2?.reglages.notesJustes ? { sansBras: true } : {}) });
       for (const p of r.props) { props.push(p); for (const id of [...p.premiere, ...(p.quatrieme ?? [])]) pris.add(id); journal.push({ quoi: "couverture", ou: MOT_HUMEUR[p.humeur], detail: p.raison ?? "", regles: ["CG-43", "CG-44", "CG-45", "CG-48"] }); }
       for (const ph of r.phrases) journal.push({ quoi: "couverture", ou: "humeurs", detail: ph, regles: ["CG-43", "CG-48"] });
       candidates = [];
@@ -1005,6 +1008,17 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         finDuVoyage = derniere;
         derniereRegle = "le dernier moment fort du dernier jour";
         if (derniere.reserve) { derniereRegle += ` (mesurée floue, lue forte par l'IA : intérêt ${(derniere.v2?.ia?.interet ?? 0).toFixed(2)}, force ${(derniere.v2?.ia?.forceImage ?? 0).toFixed(2)})`; derniere.reserve = null; }
+        /* CG-116 (réglage `formeAvantFond`, avec DA-21) : la dernière photo forte est HORIZONTALE : en bandeau, elle laisserait deux grandes
+           bandes vides sur la dernière page. Une VERTICALE forte du même dernier jour, qui tient la pleine page, ferme alors le magazine ;
+           l'horizontale reste au corps (CG-82). Sans verticale, le bandeau de DA-21, comme avant. */
+        const alt = ctx.v2.reglages.formeAvantFond && ctx.v2.reglages.derniereBandeau && derniere.couchee
+          ? fortes.filter((x) => !x.couchee && pleinDef(x) && !x.reserve && !x.ecart
+            /* « qui tient la pleine page » : sa zone et, sous `coupesSures`, ses boîtes « principal » y restent (sinon une faute CG-102 sur la dernière page) */
+            && tientLaPleine({ l: x.l, h: x.h, zone: x.zone }, ctx.v2?.reglages.coupesSures ? garderDe(x, "principal") : [])).at(-1) : undefined;
+        if (alt) {
+          derniereRegle = `le dernier moment fort du dernier jour qui tient la page : ${derniere.nom} est horizontale (en bandeau, deux bandes vides) et reste au corps ; ${alt.nom}, verticale du même jour, ferme le magazine (CG-116)`;
+          derniere = alt;
+        }
       }
     }
   }
@@ -1465,7 +1479,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       if (!o || !gesteDansLeBudget(0)) continue;
       const [k, res] = repartition.get(c)!;
       const suite = res.flatMap(([g]) => g);
-      let geste = gesteDOuverture(versGeste(o), titreDuChap(c), suite.filter((x) => !sommet || x.id !== sommet.id).map(versGeste), precedent);
+      let geste = gesteDOuverture(versGeste(o), titreDuChap(c), suite.filter((x) => !sommet || x.id !== sommet.id).map(versGeste), precedent, !!ctx.v2?.reglages.formeAvantFond);
       if (geste.sorte === "incrustation" || (geste.sorte === "pli" && geste.photo !== o.id)) {
         const pris = new Set(geste.sorte === "incrustation" ? [geste.droite, geste.tirage] : [geste.photo]);
         const seq = [...suite.filter((x) => !pris.has(x.id)), ...(geste.sorte === "pli" ? [o] : [])].sort((a, b) => rang.get(a.id)! - rang.get(b.id)!);
@@ -1478,7 +1492,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       }
       precedent = geste.sorte;
       gestesOuv.set(c, geste);
-      journal.push({ quoi: `chapitre ${c}`, ou: "geste fort", detail: geste.phrase, regles: geste.sorte === "pli" ? ["CG-67", "CG-68", "CG-52"] : geste.sorte === "incrustation" ? ["CG-67", "CG-69", ...(o.nbPers > 0 ? ["CG-70"] : [])] : ["CG-67"] });
+      journal.push({ quoi: `chapitre ${c}`, ou: "geste fort", detail: geste.phrase, regles: geste.sorte === "pli" ? ["CG-67", "CG-68", "CG-52"] : geste.sorte === "incrustation" ? ["CG-67", "CG-69", ...(o.nbPers > 0 ? ["CG-70"] : [])] : ["CG-67", ...(/\(CG-122\)/.test(geste.phrase) ? ["CG-122"] : [])] });
     }
   }
   /* CG-91 (réglage `titresJustes`, TI-01, TI-06, TI-09) : le titre d'une ouverture se relit sur les photos que le geste fort y a VRAIMENT
@@ -1659,9 +1673,17 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     const r = tous_.filter((y) => y.id !== x.id && !poses.has(y.id) && !horsCorps.has(y.id) && !y.ecart && !y.msg && !y.v2?.floue && y.chap === c && !!y.date && y.date.slice(0, 10) === jx
       && (!y.reserve || y.reserve[1].startsWith("taille") || y.reserve[1] === "M-10") && !(y.v2?.serie?.type === "quasi_identiques" && !y.v2.serie.elue))
       .sort((a, b) => Number(!!x.moment && b.moment === x.moment) - Number(!!x.moment && a.moment === x.moment) || Math.abs(T(a.date!).getTime() - tx) - Math.abs(T(b.date!).getTime() - tx) || a.ordre - b.ordre)[0] ?? null;
+    /* CG-124 (04/12, avec `uneInfoUneFois`) : dans l'éditeur, le PROFIL PRIME : une photo de la réserve n'entre que si le magazine reste sous
+       le plafond de densité du profil (N-47b, une moyenne sur toutes les doubles intérieures) ; sinon la page de titre reste en dernier recours */
+    if (r && V2) {
+      const interieures = [...poses].filter((id) => id !== page1?.id && id !== derniere?.id && id !== carte?.id).length;
+      const nD = Math.max(1, Math.floor(pages / 2) - 1);
+      if (interieures + 1 > V2.profil.plafond * nD + 1e-9) { refusPlafond = `${interieures + 1} photos pour ${nD} doubles dépasseraient le plafond du profil (${String(V2.profil.plafond).replace(".", ",")} par double)`; return null; }
+    }
     if (r) { garde.add(r.id); r.reserve = null; }
     return r;
   };
+  let refusPlafond: string | null = null;
   for (const c of chaps) {
     const [, res] = repartition.get(c)!;
     const dc = datesDuChap(c);
@@ -1696,6 +1718,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       let ouvD: Partial<PlancheTrame> | null = null;
       if (uneInfo && !gestePose && textesOuv.every((x) => estUneDate(x.contenu))) {
         const refus = refusDoubleEntiere(o);
+        refusPlafond = null;
         const r = refus ? reserveDuJour(o, c) : null;
         if (!refus) ouvD = { gabarit: null, raison: `ouverture : la photo traverse la double, le titre « ${titreC || datesTxt} » posé sur elle : une page qui ne porte qu'une date n'est pas une page de texte (CG-114)`, photos: [{ id: o.id, role: "double", poids: 1.0, fond_perdu: true }] };
         else if (r) {
@@ -1705,7 +1728,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
             gauche: { photos: [{ id: o.id, role: "pleine", poids: 1.0 }], textes: texteAvecR ? [] : textesOuv },
             droite: { photos: [{ id: r.id, role: pleinDef(r) ? "pleine" : "heros", poids: 1.0 }], textes: texteAvecR ? textesOuv : [] } };
         }
-        journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: ouvD ? String(ouvD.raison) : `ouverture : la page de titre ne porterait qu'une date, mais ${o.nom} ne traverse pas la double (${refus}) et la réserve du même jour est vide : SG-06 en dernier recours (CG-114)`, regles: ["CG-114"] });
+        journal.push({ quoi: `planche ${numero}`, ou: `chapitre ${c}`, detail: ouvD ? String(ouvD.raison) : `ouverture : la page de titre ne porterait qu'une date, mais ${o.nom} ne traverse pas la double (${refus}) et ${refusPlafond ? `aucune photo de la réserve n'entre : ${refusPlafond} (CG-124)` : "la réserve du même jour est vide"} : SG-06 en dernier recours (CG-114)`, regles: ["CG-114", ...(refusPlafond ? ["CG-124"] : [])] });
       }
       planches.push({
         n: numero, type: "double", idee: "ouverture", gabarit: gestePose?.gabarit ?? "SG-06", repetition_voulue: true,
@@ -1825,7 +1848,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} est horizontale : posée en bandeau (${GABARIT_DERNIERE_BANDEAU}), jamais recadrée en pleine page`, regles: ["DA-21"] });
   }
   if (page1) journal.push({ quoi: "page 1", ou: "page 1", detail: `${page1.nom} : la plus forte des premiers moments`, regles: ["S-049", "S-050"] });
-  if (derniere) journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} : ${derniereRegle}`, regles: [...(derniereRegle.startsWith("le dernier") ? ["DA-17"] : ["S-055", "N-09"]), ...(derniereCouple ? ["CG-40"] : [])] });
+  if (derniere) journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} : ${derniereRegle}`, regles: [...(derniereRegle.startsWith("le dernier") ? ["DA-17"] : ["S-055", "N-09"]), ...(derniereRegle.includes("(CG-116)") ? ["CG-116"] : []), ...(derniereCouple ? ["CG-40"] : [])] });
   /* DA-19 : ce que le réglage `motifs` a tenu, ou pas (un chapitre trop étroit garde le découpage d'avant), dit au journal */
   if (V2?.reglages.motifs) {
     const ou = new Map<string, { noms: string[]; planches: Set<number> }>();

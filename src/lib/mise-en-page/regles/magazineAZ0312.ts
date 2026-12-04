@@ -13,6 +13,8 @@ const SOURCE_TITRES = "constat du 03/12 (noms bruts de points d'intérêt, panne
 const SOURCE_COULEUR = "fiche du coloriste du 02/12 (CB-N01 à CB-N04, CB-N06, CB-N10) ; goût dit de Mathias : plein de blanc, le bleu avec le beige";
 const SOURCE_TYPO = "fiche du typographe du 02/12 (TY-N01) ; constat du 03/12 : une seule paire pour tous les profils";
 const J = "2026-12-03";
+const J4 = "2026-12-04";
+const SOURCE_ALLUMAGE = "oui de Mathias du 04/12 sur les planches du lot D (« Oui, allume-les ») et ses retours : la couverture au bras flou, la date posée sur les palmes, les bandes vides de la dernière page ; rejeu de l'éditeur sur les bancs (lecture sans v7)";
 const SOURCE_REFONTE = "audits de l'architecte et du coloriste du 03/12 (refonte du moteur, lot A : L1, L2, L3, L6) ; décisions de Mathias du 03/12 : le clair aux ouvertures, le profond aux seules pages vides, une double profonde sur dix";
 const SOURCE_LOT_B = "audits du DA et du coloriste du 03/12 (refonte du moteur, lot B : L4, L5, L9 ; GEO-01 à GEO-06, TI-01 à TI-12, CH-01, CH-02 ; coloriste c : une page sans photo n'existe que si elle porte un vrai texte) ; constat du 03/12 : photos seules face à une page vide, photo du retour restée en réserve, commune en titre sur la nature, titre de lieu posé sur la photo d'un autre lieu";
 const SOURCE_LOT_C = "audit de l'iconographe du 03/12 (refonte du moteur, lot C : N1 à N8, R-C1 à R-C5 ; lecture v7 « v3-garder » : boîtes à garder, défauts, rôle, personnes du voyage) ; audits du coloriste (règle c : agrandir avant de colorer) et de l'architecte (seule la couverture retenue sort ses photos du corps) ; constat du 03/12 : un ciel lisse noté flou, une photo sale notée forte, une fleur pénalisée comme un objet, une date posée en blanc sur la fleur, un fond sur toute une double derrière de petites photos";
@@ -696,5 +698,87 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     profils: "tous", donnees: ["cadres", "fonds", "réserve"],
     statut: "codee", source: SOURCE_LOT_D, depuis: J,
     controle: "compositeur/index.ts#formeAvantFond",
+  },
+  /* ───────── allumage dans l'éditeur (04/12, CG-116 à CG-120) : les défauts vus par Mathias sur les planches du lot D ───────── */
+  {
+    id: "CG-116", domaine: "structure", famille: "preference", poids: 1,
+    enonce: "La dernière page ne laisse pas deux grandes bandes vides : une verticale forte du dernier jour la ferme plutôt qu'une horizontale en bandeau.",
+    quand: "les réglages `formeAvantFond`, `derniereBandeau` et `derniere` = « dernier_moment » sont présents, et la dernière photo forte du dernier jour est couchée",
+    alors: "la plus tardive des photos fortes du même dernier jour qui est verticale et tient la pleine page ferme le magazine ; l'horizontale reste au corps (CG-82) ; sans verticale, le bandeau de DA-21",
+    profils: "tous", donnees: ["dates", "format des photos", "notes"],
+    statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
+    controle: "compositeur/trame.ts#construireTrame",
+  },
+  {
+    id: "CG-117", domaine: "texte", famille: "interdit",
+    enonce: "La zone calme d'un texte posé sur une photo se mesure sous ses lettres, pas sous tout son cadre.",
+    quand: "le réglage `textesLisibles` est présent",
+    alors: "CG-109 juge la luminance, la chaleur, les visages, les boîtes à garder et le contraste sous ce que les lettres couvrent (la plus longue ligne, la hauteur des lignes, à l'alignement et au calage du texte), élargi de `LISIBLE_ENCRE_MARGE_MM` ; la recherche d'une place calme mesure de même ; un texte sans style, géant ou déformé garde tout son cadre",
+    profils: "tous", donnees: ["luminance", "carte de chaleur", "textes", "police"],
+    statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
+    controle: "compositeur/lisibilite.ts#encreDuTexte",
+  },
+  {
+    id: "CG-118", domaine: "couverture", famille: "interdit",
+    enonce: "Jamais un bras au premier plan sur la couverture active quand une autre candidate existe.",
+    quand: "le réglage `notesJustes` est présent et la lecture dit un bras ou un doigt au premier plan (lecture v7, `defauts`)",
+    alors: "la photo de personnes sans bras passe avant celle qui en montre un ; si la couverture retenue en montre encore un en 1re, une proposition qui n'en montre pas devient la couverture active ; sans lecture des défauts, rien n'est inventé",
+    profils: "tous", donnees: ["défauts lus"],
+    statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
+    controle: "compositeur/couvertures.ts#troisCouvertures",
+  },
+  {
+    id: "CG-119", domaine: "selection", famille: "interdit",
+    enonce: "Une double dont la forme n'a pas de place libre ne reçoit jamais une photo cédée.",
+    quand: "le réglage `formeAvantFond` est présent avec le retour (CG-27)",
+    alors: "le retour sélection ← mise en page ne cède aucune photo à une double d'idée « deux pleines », « seule », « double paysage » ou « panorama » (`IDEES_SANS_PLACE`) ; la photo va à l'autre voisine ou en réserve",
+    profils: "tous", donnees: ["trame"],
+    statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
+    controle: "compositeur/index.ts#IDEES_SANS_PLACE",
+  },
+  {
+    id: "CG-120", domaine: "couverture", famille: "interdit",
+    enonce: "Si la couverture retenue est retirée à la pose, le magazine est recomposé sans elle plutôt que de garder ses variantes en double.",
+    quand: "le réglage `couvertureRetenueSeule` est présent, sans couverture choisie par l'atelier, et la pose retire la couverture retenue (visage coupé, titre illisible)",
+    alors: "le magazine est recomposé une fois, la 1re de couverture refusée n'étant plus proposée en 1re ; la seconde composition n'est gardée que si elle a moins de fautes dures, et le journal le dit",
+    profils: "tous", donnees: ["couvertures", "contrôle"],
+    statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
+    controle: "compositeur/index.ts#composerAvecTrame",
+  },
+  {
+    id: "CG-121", domaine: "structure", famille: "interdit",
+    enonce: "La double entière n'est préférée à deux pages que si elle ne met ni visage ni corps dans le pli.",
+    quand: "le réglage `doubleEntiere` essaie une planche « pages » en double entière (CG-71)",
+    alors: "la mesure des deux formes compte aussi les fautes du pli (visage dans le pli P-15, personne sur le pli DA-3), comme le contrôle ; une double entière qui en pose une perd contre deux pages saines ; et toute mesure de la pose compte la boîte « principal » coupée (CG-102), faute dure du contrôle",
+    profils: "tous", donnees: ["visages", "corps", "pose"],
+    statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
+    controle: "compositeur/pose.ts#fautesDuPli",
+  },
+  {
+    id: "CG-122", domaine: "structure", famille: "interdit",
+    enonce: "L'ouverture en deux pleines pages n'est choisie que si chaque pleine page garde sa zone importante.",
+    quand: "le réglage `formeAvantFond` est présent et un chapitre s'ouvrirait en deux pleines pages et un tirage (CG-69)",
+    alors: "la photo d'ouverture et celle de droite, rognées au rapport de la page, perdent au plus `ZONE_AIR_PERDUE_MAX` de leur zone importante ; sinon l'ouverture reste classique et le journal le dit",
+    profils: "tous", donnees: ["zone importante", "dimensions"],
+    statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
+    controle: "compositeur/gestes.ts#zonePerdueEnPleine",
+  },
+  {
+    id: "CG-123", domaine: "pose", famille: "interdit",
+    enonce: "La zone importante d'une photo s'arrête à ses bords.",
+    quand: "un visage ou un corps lu déborde de l'image",
+    alors: "le cœur de la zone est coupé aux bords de la photo : aucune coupe ne peut montrer ce qui n'existe pas, et le contrôle ne compte plus ce morceau comme perdu",
+    profils: "tous", donnees: ["visages", "corps", "zone importante"],
+    statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
+    controle: "compositeur/recadrageV2.ts#zoneV2",
+  },
+  {
+    id: "CG-124", domaine: "selection", famille: "interdit",
+    enonce: "Dans l'éditeur, le plafond de densité du profil prime : aucune photo de la réserve ne le fait dépasser.",
+    quand: "une règle reprend une photo de la réserve après la taille (CG-114 en face d'une ouverture, CG-115 contre un fond plein, CG-35 dans une bande vide, sous `formeAvantFond`)",
+    alors: "la photo n'entre que si les doubles intérieures restent sous le plafond du profil (N-47b, une moyenne sur toutes les doubles) ; sinon une autre forme, ou le dernier recours, et le journal le dit",
+    profils: "tous", donnees: ["profil", "taille", "réserve"],
+    statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
+    controle: "compositeur/index.ts#sousLePlafond",
   },
 ];

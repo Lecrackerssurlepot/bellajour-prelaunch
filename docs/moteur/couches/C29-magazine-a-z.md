@@ -1,7 +1,6 @@
 # C29 : magazine de A à Z (couvertures, titres vrais, budget de couleur, typo)
 
-**Statut** : sur branche (`feat/magazine-a-z`, 03/12), PAS en prod. Quatre réglages de `ReglagesV2`, ALLUMÉS NULLE PART (seul
-`scripts/magazine-a-z.ts` les joue) : `couvertures` (CG-42 à CG-48), `titresVrais` (CG-49 à CG-52), `budgetCouleur` (CG-53 à CG-57, avec
+**Statut** : sur branche (`feat/magazine-a-z`, 03/12), PAS en prod. Quatre réglages de `ReglagesV2`, **allumé dans l'éditeur le 04/12/2026, oui de Mathias** (`REGLAGES_EDITEUR` = `REGLAGES_MOTEUR_REFAIT`, branche `feat/refonte-moteur`, pas encore en prod) : `couvertures` (CG-42 à CG-48), `titresVrais` (CG-49 à CG-52), `budgetCouleur` (CG-53 à CG-57, avec
 `niveauGraphique`), `typoProfil` (CG-58, CG-59). Tous les seuils sont dans `REGLAGES_MAGAZINE_AZ` (`compositeur/reglagesCompositeur.ts`) :
 réglages de départ, à faire valider par Mathias. Clé absente = sortie identique à l'octet (harnais).
 
@@ -32,7 +31,7 @@ des fonds posés sans budget ni rythme. Référence visuelle : les trois couvert
   aucun texte écrit sous 9 pt (CG-59).
 
 ## v3 du 03/12 au soir (CG-60 à CG-70), le jugement de Mathias sur la v2
-Trois réglages de plus, ALLUMÉS NULLE PART (seul `scripts/magazine-a-z.ts --v3` les joue), seuils dans `REGLAGES_MAGAZINE_AZ`
+Trois réglages de plus, **allumé dans l'éditeur le 04/12/2026, oui de Mathias** (`REGLAGES_EDITEUR` = `REGLAGES_MOTEUR_REFAIT`, branche `feat/refonte-moteur`, pas encore en prod), seuils dans `REGLAGES_MAGAZINE_AZ`
 (réglages de départ, à faire valider par Mathias). Chaque clé absente rend la v2 à l'octet (harnais, et rejeu Madère v2 identique).
 - **`couverturesV3`** (`couvertures.ts`, `couverture.ts`) : gabarits CV-17 à CV-21 (titre centré sur la 1re, mesuré sur ses couvertures :
   48 % de la largeur, écart assumé avec la règle des 60 % du catalogue), mot-titre en Gravitas One (ajoutée au catalogue, OFL ; la plus
@@ -64,3 +63,4 @@ Trois réglages de plus, ALLUMÉS NULLE PART (seul `scripts/magazine-a-z.ts --v3
 ## Historique
 - 03/12 : création.
 - 03/12 soir : v3 (CG-60 à CG-70), sortie `design-explorations/magazine-a-z-2026-12-03/v3/`.
+- 04/12/2026 : tout (A à Z, v3, refonte lots A à D, `gout`, accords `ACCORDS_TOUS`, `niveauGraphique` 2, `dossierClient`, `geometrie`) allumé dans l'éditeur, oui de Mathias ; la définition vit dans `compositeur/types.ts` (`REGLAGES_MOTEUR_A_Z`, `REGLAGES_MOTEUR_REFAIT`, `REGLAGES_BANC_MOTEUR`, `ACCORDS_TOUS`, `GOUT_MOTEUR`), les bancs l'importent ; l'éditeur d'avant reste `REGLAGES_EDITEUR_AVANT` (témoin du harnais). Correctifs CG-116 (dernière page verticale plutôt qu'un bandeau à bandes vides), CG-117 (un texte se juge sous ses lettres, pas sous son cadre), CG-118 (couverture active sans bras au premier plan, lecture v7), CG-119 (une double pleine n'accueille pas une photo cédée), CG-120 (couverture retirée à la pose : recomposée une fois sans elle). Sans lecture v7 (cas de la prod), `notesJustes`, `coupesSures` et `titresJustes` jouent leurs replis (visages, chaleur, netteté du sujet de l'éditeur, mots du motif). Bancs `madere-editeur/`, `martinique-editeur/` (`magazine-a-z.ts --editeur`).

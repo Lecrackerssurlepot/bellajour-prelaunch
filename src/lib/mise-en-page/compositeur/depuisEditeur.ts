@@ -6,12 +6,12 @@
 
 import type { Catalogue } from "../editeur/types";
 import type { Lecture } from "../editeur/mesures";
-import type { LectureIAReliee } from "../editeur/lectureIA";
+import type { LectureIAReliee, PhotoIA } from "../editeur/lectureIA";
 import { nomComparable } from "../editeur/premierJet";
 import { lieuDuVoyage } from "./fiche";
 import { decoupage } from "../editeur/moments";
 import type { Boite } from "../editeur/saillance";
-import { REGLAGES_EDITEUR, type CorrectionsAtelier, type EntreeCompo, type Fiche, type LieuxChapitres, type Luminance, type PhotoCompo, type ReglagesV2, type Voyage } from "./types";
+import { REGLAGES_EDITEUR, type CorrectionsAtelier, type EntreeCompo, type Fiche, type IAPhoto, type LieuxChapitres, type Luminance, type PhotoCompo, type ReglagesV2, type Voyage } from "./types";
 import type { StyleMagazine } from "../style";
 import { ficheAvecDossier, type DossierClient } from "./dossierClient";
 
@@ -34,6 +34,28 @@ export function bandeCalme(chaleur: string | undefined, zone: Boite | null): Pho
     if (ag < meilleure.a) meilleure = { ou, a: ag };
   }
   return meilleure.a <= 2 / 9 ? meilleure.ou : null;
+}
+
+/** La source de la netteté du sujet mesurée par l'éditeur (A2 : le plus grand visage, sinon la zone) ; le banc écrit la même. */
+export const SOURCE_NETTETE_EDITEUR = "le visage ou la zone de l'éditeur";
+
+/** 04/12 : les champs de la lecture v7 d'une photo (`PhotoIA`, consigne « v3-garder »), dans la forme du compositeur ; une clé absente
+ *  reste absente. `meme_endroit_que` (un nom de fichier) devient l'id de la photo, ou disparaît s'il ne se relie pas. */
+export function champsV7(ia: PhotoIA, idDe: (nom: string) => string | undefined): Partial<IAPhoto> {
+  const out: Partial<IAPhoto> = {};
+  if (ia.role_narratif) out.roleNarratif = ia.role_narratif;
+  if (typeof ia.personnes_voyage === "number") out.personnesVoyage = ia.personnes_voyage;
+  if (typeof ia.de_dos === "number") out.deDos = ia.de_dos;
+  if (ia.taille_personne !== undefined) out.taillePersonne = ia.taille_personne;
+  if (ia.lumiere) out.lumiere = ia.lumiere;
+  if (typeof ia.flore === "boolean") out.flore = ia.flore;
+  if (ia.activite) out.activite = ia.activite;
+  if (ia.type_endroit) out.typeEndroit = ia.type_endroit;
+  if (ia.meme_endroit_que) { const id = idDe(ia.meme_endroit_que); if (id) out.memeEndroitQue = id; }
+  if (ia.garder) out.garder = ia.garder.map((g) => ({ quoi: g.quoi, boite: [...g.boite] as [number, number, number, number], rang: g.rang }));
+  if (ia.defauts) out.defauts = ia.defauts.map((d) => ({ type: d.type, boite: [...d.boite] as [number, number, number, number], enlevable: d.enlevable }));
+  if (ia.recadrage_propose) out.recadragePropose = { boite: [...ia.recadrage_propose.boite] as [number, number, number, number], raison: ia.recadrage_propose.raison };
+  return out;
 }
 
 export type DonneesEditeur = {
@@ -146,8 +168,16 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
           ...(typeof ia.texte === "boolean" ? { texteLisible: ia.texte } : {}),
           ...(ia.candidate && ia.candidate !== "aucune" ? { candidate: ia.candidate } : {}),
           ...(ia.visages ? { selfie: ia.visages.selfie } : {}),
+          /* 04/12 (moteur refait allumé dans l'éditeur) : la lecture v7 « v3-garder », quand la lecture la porte (la route de production ne
+             la demande pas encore) ; absente reste absente et chaque clé prend son repli (notesJustes, coupesSures, recit, titresJustes) */
+          ...champsV7(ia, idDe),
         } : null,
         empreinte: m?.dhash ?? null, chaleur: m?.chaleur ?? null,
+        /* 04/12 (CG-94, lue seulement sous `notesJustes` et `coupesSures`) : la netteté BRUTE du sujet que l'éditeur a mesurée (visage ou
+           zone, A2), la même source que le banc ; absente (ni visage ni zone) = la netteté de l'image reste (repli dit au journal) */
+        ...(typeof m?.netteteSujet === "number" && m.netteteSujet > 0 ? { netteteSujetMesuree: m.netteteSujet, netteteSujetSource: SOURCE_NETTETE_EDITEUR } : {}),
+        /* 04/12 (GEO-01, GEO-02, lus seulement sous `recit`) : le GPS de la photo (base, Geoapify) ; le décalage horaire n'est pas connu ici */
+        ...(p.gps && Number.isFinite(p.gps.lat) && Number.isFinite(p.gps.lon) ? { gps: { lat: p.gps.lat, lon: p.gps.lon } } : {}),
         ...(ia?.regard?.recadrage ? { recadrageConseil: ia.regard.recadrage } : {}),
         chapitre: chapDe.get(p.id) ?? null,
         ...(p.ville?.trim() ? { ville: p.ville.trim() } : {}),

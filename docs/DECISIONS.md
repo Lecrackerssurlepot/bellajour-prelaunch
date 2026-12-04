@@ -856,3 +856,13 @@ perdu, les miroirs sur la page droite ; rendu regardé spread par spread. PDF (C
 `clip-path: polygon()` échantillonné (12 points par courbe).
 **Conséquence :** les motifs à formes des épingles « Couleurs » (pois, demi-cercles, vagues, losanges, diagonales) entrent dans l'export
 (ST-29 à ST-33). Les zébrures (pin 38) restent dehors : un motif organique, pas une règle géométrique.
+
+D35 (04/12/2026, oui de Mathias le 04/12 sur les planches `madere-lotD` et `martinique-lotD`) — **L'éditeur en ligne compose avec le moteur
+refait : `REGLAGES_EDITEUR` = `REGLAGES_MOTEUR_REFAIT`** (A à Z, v3, refonte lots A à D, goût CG-16/CG-20/CG-21, tous les accords,
+niveau graphique 2, dossier client, géométrie). Mot de Mathias : « Oui, allume-les ». Ce qu'il a vu sur la planche, l'éditeur le fait.
+**Conséquence :** la définition vit dans `src/lib/mise-en-page/compositeur/types.ts` ; les bancs (`magazine-a-z.ts`,
+`banc-accords-mesures.ts`) l'importent, jamais une copie (test d'empreinte au harnais). L'éditeur d'avant reste `REGLAGES_EDITEUR_AVANT`,
+témoin à l'octet. Sans lecture v7 (la route de prod ne la demande pas), `notesJustes`, `coupesSures` et `titresJustes` jouent leurs
+replis. Dans l'éditeur, le plafond de densité du profil prime (CG-124). La composition est plus lente que l'éditeur d'avant, sur le fil
+principal du navigateur (aucun Web Worker) : après les mémoires du 04/12, en Node, Madère 2,2 s, Martinique 5,9 s, un lot de 164 photos
+à 60 pages environ 42 s (1,9 s avant), plus les autres tailles composées à la suite : à mettre dans un Worker avant la mise en ligne.

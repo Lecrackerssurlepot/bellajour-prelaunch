@@ -10,7 +10,7 @@
  *   le registre : CG-22 à CG-27 recopiés dans l'ordre, en ombre, contrôle nommé.
  */
 
-import { composer, REGLAGES_V2_DEFAUT, type EntreeCompo, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { composer, REGLAGES_EDITEUR, REGLAGES_V2_DEFAUT, type EntreeCompo, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
 import {
   EMPLACEMENTS, FORMES_ACCORD, MELANGE_NIVEAUX, REGLAGES_ACCORDS, REGLES_ACCORDS, TABLE_ACCORDS, TAGS_DE_LA_LECTURE, TAGS_SANS_EMPLOI, choisirPleinEcran,
   coutEmplacement, coutLigne, emplacementDe, emploisDesTags, formesDe, tagsDe, tient, typeDuMagazine,
@@ -124,10 +124,16 @@ export async function verifierMepAccords(ok: Ok, titre: (t: string) => void): Pr
   const avecFond = fonds.filter((f) => f.sorte !== "aucun").map((f) => f.planche).sort((a, b) => a - b);
   /* les fonds de M-07 sont obligatoires (page presque vide) : seuls ceux de CG-26 tiennent le rythme */
   const cg26 = fonds.filter((f) => f.sorte !== "aucun" && !/M-07/.test(f.raison)).map((f) => f.planche);
-  ok(`CG-26 : l'accord retenu est le premier candidat et fait le style ; ${avecFond.length} fond(s) dont ${cg26.length} par CG-26, aucun clair hors M-07, jamais collé à un autre fond, jamais sur une double dense ; chaque double dit pourquoi`,
+  ok(`CG-26 (sans \`couleurUnique\`) : l'accord retenu est le premier candidat et fait le style ; ${avecFond.length} fond(s) dont ${cg26.length} par CG-26, aucun clair hors M-07, jamais collé à un autre fond, jamais sur une double dense ; chaque double dit pourquoi`,
     coul.accords?.retenu === coul.accords?.candidats?.[0]?.id && coul.jet.magazine.style?.couleurs.aplatSourd === coul.accords?.candidats?.[0]?.roles.profond
       && fonds.every((f) => f.sorte !== "clair" || /M-07/.test(f.raison)) && cg26.every((n) => !avecFond.includes(n - 1) && !avecFond.includes(n + 1))
       && !fonds.some((f) => f.sorte !== "aucun" && /dense/.test(f.raison)) && fonds.length >= coul.jet.magazine.planches.length - 3 && contenuValide(JSON.parse(JSON.stringify(coul.jet.magazine))));
+  /* 04/12 : dans l'éditeur, `couleurUnique` est allumé (oui de Mathias) : le goût de la fiche fixe les niveaux permis et la note choisit
+     (CG-73) ; le retenu n'est donc plus forcément le premier candidat, mais il est TOUJOURS un candidat et il fait le style */
+  const ed = composer(entree(photos, REGLAGES_EDITEUR));
+  const retEd = ed.accords?.candidats?.find((x) => x.id === ed.accords?.retenu);
+  ok(`CG-26, CG-73 (éditeur, \`couleurUnique\` allumé le 04/12) : l'accord retenu (${ed.accords?.retenu ?? "aucun"}) est un des ${ed.accords?.candidats?.length ?? 0} candidats, choisi par le goût puis la note, et il fait le style`,
+    !!retEd && ed.jet.magazine.style?.couleurs.aplatSourd === retEd.roles.profond && contenuValide(JSON.parse(JSON.stringify(ed.jet.magazine))));
   const clair = composer(entree(photos, { ...N2, accords: { nuancier: CATALOGUE_ACCORDS[0].id, fondClair: true } }));
   ok("CG-26 : un accord imposé par son id est retenu ; `fondClair` permet le clair (et seulement lui)",
     clair.accords?.retenu === CATALOGUE_ACCORDS[0].id && (clair.accords?.fonds ?? []).every((f) => f.sorte === "aucun" || f.sorte === "clair" || /M-07/.test(f.raison)));

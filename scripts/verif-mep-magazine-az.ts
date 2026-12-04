@@ -5,7 +5,7 @@
  * lieux, gabarits d'aperçu et leur filet teinté, paire de polices, corps minimum, budget de couleur, nom coupé par le pli).
  */
 
-import { composer, REGLAGES_EDITEUR, REGLAGES_V2_DEFAUT, type EntreeCompo, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { composer, IDEES_SANS_PLACE, REGLAGES_EDITEUR, REGLAGES_EDITEUR_AVANT, REGLAGES_MOTEUR_REFAIT, REGLAGES_MOTEUR_A_Z, REGLAGES_BANC_MOTEUR, ACCORDS_TOUS, GOUT_MOTEUR, REGLAGES_V2_DEFAUT, type EntreeCompo, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
 import { motTitreDuClient, bandeDuTitre, teinteDeLaPalette, encreProfonde, lumiereDesPhotos, couvertureV3, POLICE_MOT_TITRE_V3, POLICE_ANNEE_V3 } from "@/lib/mise-en-page/compositeur/couvertures";
 import { familleDeDecoupe, picDuChapitre, coutDeRythme, varierLesDoubles, type SpecRythme } from "@/lib/mise-en-page/compositeur/rythme";
 import { gesteDOuverture, manquesAuPli, pliLibre, chaleurDuHaut, gesteDansLeBudget, policeDesGestes, GABARIT_DEUX_PLEINES_TIRAGE, type PhotoGeste } from "@/lib/mise-en-page/compositeur/gestes";
@@ -27,7 +27,14 @@ import { signatureHorsProposition } from "@/lib/mise-en-page/signatures";
 import { corpsDe, paireParId } from "@/lib/mise-en-page/style";
 import { regleParId } from "@/lib/mise-en-page/regles";
 import { netteteDuSujet, estFlore, brasLu, defautsNonEnlevables, personnesDuVoyage, estRepliDeNettete } from "@/lib/mise-en-page/compositeur/notesJustes";
-import { estUneDate, memeInformation, contrasteSous, seuilContraste, jugerSurPhoto, lumaDeBoite, sansRedite, type PhotoLisible } from "@/lib/mise-en-page/compositeur/lisibilite";
+import { champsV7, SOURCE_NETTETE_EDITEUR } from "@/lib/mise-en-page/compositeur/depuisEditeur";
+import { fautesDuPli, trouEnveloppe } from "@/lib/mise-en-page/compositeur/pose";
+import { tientLaPleine, zonePerdueEnPleine } from "@/lib/mise-en-page/compositeur/gestes";
+import { zoneV2 } from "@/lib/mise-en-page/compositeur/recadrageV2";
+import { blancMort } from "@/lib/mise-en-page/compositeur/choixGabarit";
+import { sousLePlafond } from "@/lib/mise-en-page/compositeur";
+import { styleDePaire, texteStyle } from "@/lib/mise-en-page/style";
+import { encreDuTexte, estUneDate, memeInformation, contrasteSous, seuilContraste, jugerSurPhoto, lumaDeBoite, sansRedite, type PhotoLisible } from "@/lib/mise-en-page/compositeur/lisibilite";
 import { couvertureTitreLong, couvertureAutreBande, couvertureTitrePapier, GABARITS_COUVERTURE_LISIBLES } from "@/lib/mise-en-page/couverture";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
 
@@ -125,17 +132,17 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
 
   /* le registre et les réglages */
   ok("A à Z : CG-42 à CG-59 au registre, codées, chacune avec son contrôle", IDS.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
-  ok("A à Z : aucun des quatre réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  ok("A à Z : les quatre réglages sont allumés dans l'éditeur le 04/12, oui de Mathias (la constante partagée), absents de l'éditeur d'avant et des réglages par défaut", CLES.every((k) => !!REGLAGES_EDITEUR[k] && REGLAGES_EDITEUR[k] === REGLAGES_MOTEUR_REFAIT[k] && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
   ok("A à Z : les seuils sont nommés (contraste 3, corps 9 pt, blanc 0,9 / 0,8 / 0,7)",
     REGLAGES_MAGAZINE_AZ.COUV_CONTRASTE_TITRE === 3 && REGLAGES_MAGAZINE_AZ.CORPS_INFO_MIN === 9 && REGLAGES_MAGAZINE_AZ.BLANC_NIVEAU_1 === 0.9 && REGLAGES_MAGAZINE_AZ.BLANC_NIVEAU_2 === 0.8 && REGLAGES_MAGAZINE_AZ.BLANC_NIVEAU_3 === 0.7);
 
   /* la clé absente : à l'octet */
   const photos = lot();
-  const avant = composer(entree(photos, REGLAGES_EDITEUR));
+  const avant = composer(entree(photos, REGLAGES_EDITEUR_AVANT));
   const eA = empreinte(avant);
   for (const k of CLES) {
     ok(`A à Z : \`${k}\` à false ou undefined = le magazine, la sélection, les décisions et les couvertures d'avant, à l'octet`,
-      eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, [k]: false }))) && eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+      eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR_AVANT, [k]: false }))) && eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR_AVANT, [k]: undefined }))));
   }
   ok("A à Z : les gabarits d'aperçu restent HORS du catalogue proposé (couvertures) et SG-12 hors des dessinés",
     !GABARITS_COUVERTURE.some((g) => g.id.startsWith("CV-1") && Number(g.id.slice(3)) >= 12) && !TEMPLATES_DESSINES.some((t) => t.id === GABARIT_NOM_AU_PLI)
@@ -182,7 +189,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   ok("CG-58 : sans niveau, le niveau 2 ; une table retouchée à tort rend la paire d'avant", paireDuMagazine("sejour_court", undefined, "T-13").paire === "T-01");
 
   /* le réglage allumé, tout ensemble */
-  const v2 = { ...REGLAGES_EDITEUR, couvertures: true, titresVrais: true, budgetCouleur: true, typoProfil: true, niveauGraphique: 2 } as ReglagesV2;
+  const v2 = { ...REGLAGES_EDITEUR_AVANT, couvertures: true, titresVrais: true, budgetCouleur: true, typoProfil: true, niveauGraphique: 2 } as ReglagesV2;
   const avec = composer(entree(photos, v2));
   const dit = (regle: string) => avec.decisions.some((d) => d.regles.includes(regle));
   ok(`CG-42 : le mot-titre vient du titre du client (« Essai »), la trace le dit`, avec.decisions.some((d) => d.regles.includes("CG-42") && /« Essai »/.test(d.detail)));
@@ -234,7 +241,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   /* ───────── v3 du 03/12 au soir (CG-60 à CG-70, réglages `couverturesV3`, `rythme`, `gestesForts`) ───────── */
   titre("— mise en page, magazine de A à Z v3 (03/12 soir, CG-60 à CG-70, réglages `couverturesV3`, `rythme`, `gestesForts`) —");
   ok("A à Z v3 : CG-60 à CG-70 au registre, codées, chacune avec son contrôle", IDS_V3.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
-  ok("A à Z v3 : aucun des trois réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_V3.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  ok("A à Z v3 : les trois réglages sont allumés dans l'éditeur le 04/12, oui de Mathias (la constante partagée), absents de l'éditeur d'avant et des réglages par défaut", CLES_V3.every((k) => !!REGLAGES_EDITEUR[k] && REGLAGES_EDITEUR[k] === REGLAGES_MOTEUR_REFAIT[k] && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
   const eV2 = empreinte(avec);
   for (const k of CLES_V3) {
     ok(`A à Z v3 : \`${k}\` à false ou undefined (sur les quatre réglages v2 allumés) = la v2, à l'octet`,
@@ -337,7 +344,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   /* ───────── refonte du moteur, lot A (03/12 nuit, CG-71 à CG-77, réglages `doubleEntiere`, `heros`, `couleurUnique`) ───────── */
   titre("— mise en page, refonte du moteur lot A (03/12 nuit, CG-71 à CG-77, réglages `doubleEntiere`, `heros`, `couleurUnique`) —");
   ok("Lot A : CG-71 à CG-77 au registre, codées, chacune avec son contrôle", IDS_A.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
-  ok("Lot A : aucun des trois réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_A.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  ok("Lot A : les trois réglages sont allumés dans l'éditeur le 04/12, oui de Mathias (la constante partagée), absents de l'éditeur d'avant et des réglages par défaut", CLES_A.every((k) => !!REGLAGES_EDITEUR[k] && REGLAGES_EDITEUR[k] === REGLAGES_MOTEUR_REFAIT[k] && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
   /* la base : la v3 entière avec un accord retenu (sans lui, `couleurUnique` ne joue pas) */
   const vA0 = { ...v3, accords: { nuancier: "auto" } } as ReglagesV2;
   const baseA = composer(entree(photos, vA0));
@@ -345,7 +352,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   for (const k of CLES_A) {
     ok(`Lot A : \`${k}\` à false ou undefined = la v3 avec accord, à l'octet ; et l'éditeur, à l'octet`,
       eBase === empreinte(composer(entree(photos, { ...vA0, [k]: false }))) && eBase === empreinte(composer(entree(photos, { ...vA0, [k]: undefined })))
-        && eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+        && eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR_AVANT, [k]: undefined }))));
   }
   ok("Lot A : `couleurUnique` sans accord retenu ne change rien (il ne joue qu'avec `accords.nuancier`)", eV2 === empreinte(composer(entree(photos, { ...v2, couleurUnique: true }))));
 
@@ -399,7 +406,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   /* ───────── refonte du moteur, lot B (03/12 nuit, CG-78 à CG-93, réglages `pasDePageVide`, `couverturesDabord`, `recit`, `titresJustes`) ───────── */
   titre("— mise en page, refonte du moteur lot B (03/12 nuit, CG-78 à CG-93, réglages `pasDePageVide`, `couverturesDabord`, `recit`, `titresJustes`) —");
   ok("Lot B : CG-78 à CG-93 au registre, codées, chacune avec son contrôle", IDS_B.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
-  ok("Lot B : aucun des quatre réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_B.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  ok("Lot B : les quatre réglages sont allumés dans l'éditeur le 04/12, oui de Mathias (la constante partagée), absents de l'éditeur d'avant et des réglages par défaut", CLES_B.every((k) => !!REGLAGES_EDITEUR[k] && REGLAGES_EDITEUR[k] === REGLAGES_MOTEUR_REFAIT[k] && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
   ok("Lot B : les seuils sont nommés (trajet 100 km, nuit 19 h / 9 h, étoile 0,7, lieu 0,67, 4 choix)",
     REGLAGES_MAGAZINE_AZ.RECIT_R_TRAJET_KM === 100 && REGLAGES_MAGAZINE_AZ.RECIT_H_SOIR === 19 && REGLAGES_MAGAZINE_AZ.RECIT_H_MATIN === 9 && REGLAGES_MAGAZINE_AZ.RECIT_PART_ETOILE === 0.7
       && REGLAGES_MAGAZINE_AZ.TITRE_PART_LIEU === 0.67 && REGLAGES_MAGAZINE_AZ.TITRE_CHOIX_MAX === 4);
@@ -410,7 +417,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   for (const k of CLES_B) {
     ok(`Lot B : \`${k}\` à false ou undefined = la v3 du lot A, à l'octet ; et l'éditeur, à l'octet`,
       eB === empreinte(composer(entree(photos, { ...vB0, [k]: false }))) && eB === empreinte(composer(entree(photos, { ...vB0, [k]: undefined })))
-        && eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+        && eA === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR_AVANT, [k]: undefined }))));
   }
 
   /* CG-78 : les recettes sans page vide */
@@ -481,7 +488,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   /* ───────── refonte du moteur, lot C (03/12 nuit, CG-94 à CG-108, réglages `notesJustes`, `coupesSures`, `couvertureRetenueSeule`, `agrandirAvantFond`) ───────── */
   titre("— mise en page, refonte du moteur lot C (03/12 nuit, CG-94 à CG-108, réglages `notesJustes`, `coupesSures`, `couvertureRetenueSeule`, `agrandirAvantFond`) —");
   ok("Lot C : CG-94 à CG-108 au registre, codées, chacune avec son contrôle", IDS_C.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
-  ok("Lot C : aucun des quatre réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_C.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  ok("Lot C : les quatre réglages sont allumés dans l'éditeur le 04/12, oui de Mathias (la constante partagée), absents de l'éditeur d'avant et des réglages par défaut", CLES_C.every((k) => !!REGLAGES_EDITEUR[k] && REGLAGES_EDITEUR[k] === REGLAGES_MOTEUR_REFAIT[k] && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
   ok("Lot C : les seuils sont nommés (flou 0,2, IA 0,3, image ≤ technique + 0,4, boîte « tout » 0,8, principal 98 %, 200 dpi)",
     REGLAGES_MAGAZINE_AZ.NOTES_FLOU_SUJET_REL === 0.2 && REGLAGES_MAGAZINE_AZ.NOTES_INTERET_MAX === 0.3 && REGLAGES_MAGAZINE_AZ.NOTES_IMAGE_SUR_TECHNIQUE === 0.4
       && REGLAGES_MAGAZINE_AZ.COUPE_SAILLANCE_TOUT === 0.8 && REGLAGES_MAGAZINE_AZ.COUPE_GARDER_PRINCIPAL === 0.98 && REGLAGES_MAGAZINE_AZ.AGRANDIR_DPI_MIN === 200);
@@ -515,7 +522,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   for (const k of CLES_C) {
     ok(`Lot C : \`${k}\` à false ou undefined = la v3 du lot B, à l'octet ; et l'éditeur, à l'octet`,
       eC === empreinte(composer(entree(photosC, { ...vC0, [k]: false }))) && eC === empreinte(composer(entree(photosC, { ...vC0, [k]: undefined })))
-        && empreinte(composer(entree(photosC, REGLAGES_EDITEUR))) === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+        && empreinte(composer(entree(photosC, REGLAGES_EDITEUR_AVANT))) === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR_AVANT, [k]: undefined }))));
   }
 
   /* CG-94 : la netteté du sujet, pure */
@@ -571,7 +578,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   /* ───────── refonte du moteur, lot D (03/12, CG-109 à CG-115, réglages `textesLisibles`, `couverturesLisibles`, `uneInfoUneFois`, `formeAvantFond`) ───────── */
   titre("— mise en page, refonte du moteur lot D (03/12, CG-109 à CG-115, réglages `textesLisibles`, `couverturesLisibles`, `uneInfoUneFois`, `formeAvantFond`) —");
   ok("Lot D : CG-109 à CG-115 au registre, codées, chacune avec son contrôle", IDS_D.every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
-  ok("Lot D : aucun des quatre réglages n'est allumé (ni dans l'éditeur, ni par défaut)", CLES_D.every((k) => REGLAGES_EDITEUR[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
+  ok("Lot D : les quatre réglages sont allumés dans l'éditeur le 04/12, oui de Mathias (la constante partagée), absents de l'éditeur d'avant et des réglages par défaut", CLES_D.every((k) => !!REGLAGES_EDITEUR[k] && REGLAGES_EDITEUR[k] === REGLAGES_MOTEUR_REFAIT[k] && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined));
   const A = REGLAGES_MAGAZINE_AZ;
   ok("Lot D : les seuils sont nommés (4,5:1, 3:1 dès 18 pt, écart 0,12, 1 σ, pas 2,5 mm, chapitre 40 pt, couverture 36 pt sur 3 lignes, 12 essais)",
     A.LISIBLE_CONTRASTE_TEXTE === 4.5 && A.LISIBLE_CONTRASTE_GRAND === 3 && A.LISIBLE_GRAND_PT === 18 && A.LISIBLE_CALME_ECART === 0.12 && A.LISIBLE_PIRE_SIGMA === 1
@@ -582,7 +589,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   for (const k of CLES_D) {
     ok(`Lot D : \`${k}\` à false ou undefined = la v3 du lot C, à l'octet ; et l'éditeur, à l'octet`,
       eD === empreinte(composer(entree(photosC, { ...vD0, [k]: false }))) && eD === empreinte(composer(entree(photosC, { ...vD0, [k]: undefined })))
-        && empreinte(composer(entree(photosC, REGLAGES_EDITEUR))) === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, [k]: undefined }))));
+        && empreinte(composer(entree(photosC, REGLAGES_EDITEUR_AVANT))) === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR_AVANT, [k]: undefined }))));
   }
   /* CG-113, CG-114 : une information une fois */
   ok("CG-114 : « 14 mai », « 10 au 13 mai 2025 », « jour 5 » sont des dates ; « Le Diamant », « 14 mai au Diamant » et un texte vide n'en sont pas",
@@ -627,6 +634,77 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
 
   /* le tout sur le vrai lot de vacances du banc (hors git) : aucune page sans photo et sans texte */
   const maz = await import("./magazine-a-z");
+  const bam = await import("./banc-accords-mesures");
+
+  /* ───────── allumage dans l'éditeur (04/12/2026, oui de Mathias) et correctifs CG-116 à CG-120 ───────── */
+  titre("— mise en page, le moteur refait allumé dans l'éditeur (04/12, oui de Mathias ; CG-116 à CG-120) —");
+  ok("Éditeur : CG-116 à CG-120 au registre, codées, chacune avec son contrôle", ["CG-116", "CG-117", "CG-118", "CG-119", "CG-120"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Éditeur (empreinte) : REGLAGES_EDITEUR est LA constante partagée du moteur refait, la même que le banc v3 (`REGLAGES_A_Z_V3`) et le banc A à Z (`REGLAGES_A_Z`)",
+    REGLAGES_EDITEUR === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z_V3 === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z === REGLAGES_MOTEUR_A_Z
+      && Object.entries(REGLAGES_MOTEUR_A_Z).every(([k, v]) => JSON.stringify(REGLAGES_EDITEUR[k as keyof ReglagesV2]) === JSON.stringify(v)));
+  ok("Éditeur (empreinte) : le banc des accords lit la même constante (`REGLAGES_BANC` = `REGLAGES_BANC_MOTEUR`, `VARIANTES.tous` = `ACCORDS_TOUS`), et l'éditeur porte l'une et l'autre",
+    bam.REGLAGES_BANC === REGLAGES_BANC_MOTEUR && bam.VARIANTES.tous === ACCORDS_TOUS && REGLAGES_EDITEUR.accords === ACCORDS_TOUS
+      && Object.entries(REGLAGES_BANC_MOTEUR).every(([k, v]) => k === "recadrage" || JSON.stringify(REGLAGES_EDITEUR[k as keyof ReglagesV2]) === JSON.stringify(v))
+      && JSON.stringify(REGLAGES_EDITEUR.gout) === JSON.stringify(GOUT_MOTEUR) && REGLAGES_EDITEUR.niveauGraphique === 2 && REGLAGES_EDITEUR.dossierClient === true);
+  /* la lecture v7 passe telle quelle de l'éditeur au compositeur (sans elle, les replis de notesJustes et coupesSures jouent) */
+  const v7 = champsV7({ role_narratif: "arrivee", personnes_voyage: 2, de_dos: 0, lumiere: "doree", flore: false, activite: "plage", type_endroit: "plage", meme_endroit_que: "B.jpg",
+    garder: [{ quoi: "visage", boite: [0.1, 0.1, 0.2, 0.2], rang: 1 }], defauts: [{ type: "bras_premier_plan", boite: [0, 0.7, 0.2, 0.3], enlevable: false }] } as never, (n) => (n === "B.jpg" ? "idB" : undefined));
+  ok(`Éditeur : la lecture v7 passe au compositeur (${Object.keys(v7).join(", ")}) ; « même endroit que » devient un identifiant ; un bras lu est un bras ; une lecture sans v7 ne rend rien`,
+    v7.roleNarratif === "arrivee" && v7.personnesVoyage === 2 && v7.memeEndroitQue === "idB" && v7.typeEndroit === "plage" && v7.garder?.length === 1 && brasLu(v7 as IAPhoto)
+      && Object.keys(champsV7({} as never, () => undefined)).length === 0 && SOURCE_NETTETE_EDITEUR.length > 0);
+  /* CG-117 : la zone qu'un texte ENCRE, pas son cadre */
+  const paireId = PAIRE_PAR_PROFIL[Object.keys(PAIRE_PAR_PROFIL)[0] as keyof typeof PAIRE_PAR_PROFIL][0];
+  const sty = styleDePaire(paireId)!;
+  const tsTexte = sty ? texteStyle(sty, "texte", 9) : null;
+  const T117 = { x: 20, y: 20, l: 120, h: 60 };
+  const court = { contenu: "16 mai", taille: 9, gras: false };
+  const e117 = encreDuTexte(T117, court, tsTexte, tsTexte?.corps ?? 9);
+  const eCentre = encreDuTexte(T117, { ...court, forme: { aligne: "centre", calage: "milieu" } as never }, tsTexte, tsTexte?.corps ?? 9);
+  ok(`CG-117 : une date courte n'encre qu'un coin de son cadre (${e117.l.toFixed(1)} × ${e117.h.toFixed(1)} mm dans 120 × 60), au calage de sa forme ; un géant ou sans style, le cadre entier`,
+    !!tsTexte && e117.l < T117.l / 2 && e117.h < T117.h / 2 && e117.x === T117.x && e117.y === T117.y && eCentre.x > T117.x && eCentre.y > T117.y
+      && JSON.stringify(encreDuTexte(T117, court, tsTexte, 9, true)) === JSON.stringify(T117) && JSON.stringify(encreDuTexte(T117, court, null, 9)) === JSON.stringify(T117)
+      && A.LISIBLE_ENCRE_MARGE_MM === 2);
+  /* CG-119 */
+  ok("CG-119 : une double à deux pleines, une photo seule, un paysage ou un panorama n'accueillent pas la photo qu'une autre double cède",
+    ["deux_pleines", "seule", "double_paysage", "pano"].every((x) => IDEES_SANS_PLACE.has(x)) && IDEES_SANS_PLACE.size === 4);
+  /* CG-121 : la mesure de la double entière compte le pli */
+  ok("CG-121 à CG-124 au registre, codées, chacune avec son contrôle", ["CG-121", "CG-122", "CG-123", "CG-124"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("CG-121 : un visage dans le pli et un corps sur le pli sont des fautes de la mesure (P-15, DA-3) ; rien sans eux",
+    fautesDuPli([{ id: "a", visages_pli: 1, corps_pli: 0 }, { id: "b", visages_pli: 0, corps_pli: 2 }, { id: "c", visages_pli: 0, corps_pli: 0 }]).join() === "a : visage dans le pli (P-15),b : personne sur le pli (DA-3)"
+      && fautesDuPli([]).length === 0);
+  /* CG-122 : deux pleines pages qui gardent leur sujet */
+  const geste = (id: string, l: number, h: number, zone: readonly [number, number, number, number] | null, nbPers = 0): PhotoGeste => ({ id, nom: `${id}.jpg`, l, h, s: 0.9, nbPers, chaleur: null, dpiDouble: 300, dpiPleine: 300, pliLibre: true, zone });
+  const oLarge = geste("o", 4000, 3000, [0.05, 0.2, 0.9, 0.5]), suite122 = [geste("a", 3000, 4000, null), geste("b", 3000, 4000, null), geste("c", 3000, 4000, null), geste("d", 3000, 4000, null)];
+  const g122 = gesteDOuverture(oLarge, "Un titre long", suite122, null, true), g122sans = gesteDOuverture(oLarge, "Un titre long", suite122, null, false);
+  ok(`CG-122 : couchée en pleine page, une zone large perd ${Math.round(zonePerdueEnPleine(oLarge) * 100)} % ; une verticale à zone tenue, 0 ; sous \`formeAvantFond\`, pas de deux pleines (${g122.phrase.slice(-80)}) ; sans, la règle d'avant`,
+    zonePerdueEnPleine(oLarge) > 0.1 && zonePerdueEnPleine(geste("v", 3000, 4000, [0.1, 0.1, 0.6, 0.6])) === 0 && zonePerdueEnPleine(geste("n", 4000, 3000, null)) === 0
+      && g122.sorte === null && /CG-122/.test(g122.phrase) && !/CG-122/.test(g122sans.phrase));
+  ok("CG-116 : la verticale qui ferme le magazine tient la pleine page : une boîte « principal » de toute la largeur d'une 3:4 n'y reste pas visible à 98 % ; une boîte centrée oui ; sans boîte, la zone suffit",
+    !tientLaPleine({ l: 3024, h: 4032, zone: null }, [[0, 0.25, 1, 0.75]]) && tientLaPleine({ l: 3024, h: 4032, zone: null }, [[0.2, 0.25, 0.6, 0.5]]) && tientLaPleine({ l: 3024, h: 4032, zone: [0.1, 0.1, 0.6, 0.6] }) && !tientLaPleine(oLarge));
+  /* CG-123 : le cœur de la zone s'arrête aux bords */
+  const z123 = zoneV2({ id: "z", zone: [0.3, 0.2, 0.4, 0.4], visages: [[0.8, 0.3, 0.35, 0.25]], corps: [], r: 0.75, v2: null } as never, null, "normal"), c123 = z123.coeur ?? [9, 9, 9, 9];
+  ok(`CG-123 : un visage qui déborde de l'image ne pousse pas le cœur hors cadre (cœur ${c123.join(", ")})`, c123[0] >= 0 && c123[0] + c123[2] <= 1 + 1e-9 && c123[1] + c123[3] <= 1 + 1e-9 && c123[0] + c123[2] > 0.99);
+  /* CG-124 : le plafond du profil */
+  const pl124 = (n: number) => ({ type: "double", photos: Array.from({ length: n }, () => ({})) });
+  ok("CG-124 : une photo de plus n'entre que sous le plafond du profil (page 1 et dernière page hors compte) ; sans plafond, toujours",
+    sousLePlafond([{ type: "page1", photos: [{}] }, pl124(4), pl124(4), { type: "derniere", photos: [{}] }], 4.5) && !sousLePlafond([pl124(5), pl124(4)], 4.5) && sousLePlafond([pl124(9)], null));
+  /* le temps de l'éditeur (04/12) : les mémoires ne changent rien */
+  const lot04 = lotV7();
+  const e1 = empreinte(composer(entree(lot04, REGLAGES_EDITEUR))), e2 = empreinte(composer(entree(lot04, REGLAGES_EDITEUR)));
+  const bm = blancMort([{ x: 10, y: 10, l: 100, h: 100 }], [], 0, false), bm2 = blancMort([{ x: 10, y: 10, l: 100, h: 100 }], [], 0, false);
+  const te = trouEnveloppe([{ x: 10, y: 10, l: 50, h: 50 }, { x: 100, y: 150, l: 60, h: 60 }], { x: 0, y: 0, l: 210, h: 297 }), te2 = trouEnveloppe([{ x: 10, y: 10, l: 50, h: 50 }, { x: 100, y: 150, l: 60, h: 60 }], { x: 0, y: 0, l: 210, h: 297 });
+  ok("Temps de l'éditeur : la même entrée composée deux fois (mémoires pleines la seconde) rend le même magazine à l'octet ; blancMort et trouEnveloppe gardés rendent la même mesure, dans un objet neuf",
+    e1 === e2 && JSON.stringify(bm) === JSON.stringify(bm2) && bm !== bm2 && JSON.stringify(te) === JSON.stringify(te2) && te !== te2 && !!te);
+  /* CG-118, CG-116, CG-120 : composés sur les bancs (hors git) avec ce que l'éditeur sait, sans la lecture v7 */
+  ok("CG-118 : le bras se lit dans la lecture v7 (`defauts`) ; sans elle, rien n'est inventé", brasLu({ defauts: [{ type: "bras_premier_plan", boite: [0, 0, 1, 1], enlevable: false }] } as never) && !brasLu({} as never) && !brasLu(null));
+  if (maz.bancLa("martinique")) {
+    const { r } = await maz.composerBanc("martinique", REGLAGES_EDITEUR, true);
+    const vides = pagesSansRien(r.jet.magazine);
+    const derniere = r.decisions.find((d) => d.ou === "dernière page");
+    ok(`CG-116, CG-120 à CG-123 sur le second banc en mode éditeur (sans lecture v7) : ${r.controle.fautes.length} faute(s) dure(s) (il en faut 0), aucune page sans rien (${vides.join(", ") || "aucune"}) ; dernière page : ${(derniere?.detail ?? "?").slice(0, 120)} ; ${r.decisions.filter((d) => d.regles.includes("CG-120")).length} recomposition(s) CG-120`,
+      vides.length === 0 && r.controle.fautes.length === 0 && !!derniere?.regles.includes("CG-116"));
+  } else ok("CG-116, CG-120 : le second banc (hors git) n'est pas sur cette machine : test SAUTÉ", true);
+
   if (maz.bancMadereLa()) {
     const { r } = await maz.composerMadere(maz.REGLAGES_A_Z_V3);
     const vides = pagesSansRien(r.jet.magazine);

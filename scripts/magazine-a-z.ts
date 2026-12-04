@@ -18,8 +18,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
-import { composerAvecTrame, REGLAGES_V2_DEFAUT, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
-import { REGLAGES_EDITEUR } from "@/lib/mise-en-page/compositeur/types";
+import { composerAvecTrame, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { REGLAGES_EDITEUR, REGLAGES_MOTEUR_A_Z, REGLAGES_MOTEUR_REFAIT } from "@/lib/mise-en-page/compositeur/types";
 import { ficheAvecDossier, lireDossierClient } from "@/lib/mise-en-page/compositeur/dossierClient";
 import type { PlancheTrame, PhotoPlanche, TexteTrame } from "@/lib/mise-en-page/compositeur/pose";
 import { avecLieuxParDefaut, pagesDe } from "@/lib/mise-en-page/editeur";
@@ -28,7 +28,7 @@ import { etiquettesDe } from "@/lib/mise-en-page/etiquettes";
 import { paireParId } from "@/lib/mise-en-page/style";
 import type { Couverture } from "@/lib/mise-en-page/couverture";
 import { dosDeLaCouverture } from "@/app/admin/atelier/mise-en-page/[id]/dosCouverture";
-import { BANCS_REJOUABLES, BASE_BANC_AB, REGLAGES_BANC, VARIANTES, mesurer } from "./banc-accords-mesures";
+import { BANCS_REJOUABLES, BASE_BANC_AB, mesurer } from "./banc-accords-mesures";
 import { completerChaleur, completerNetteteSujet, entreeDuBanc, luminancesDuBanc, ouvrirBanc } from "./compositeur-banc";
 import { gabaritVu, mesuresPlanche } from "./banc-ab-mesures";
 import { magazineDUnePlanche, rendrePageJpeg, rendrePlancheJpeg } from "./banc-ab-rendu";
@@ -46,36 +46,29 @@ const SORTIE_DEFAUT = `/Users/mathiasdurand/bellajour-prelaunch/design-explorati
 /** Les trois couvertures faites à la main par Mathias pour ce voyage (02/12), posées sous celles de la machine dans `COUVERTURES.jpg`. */
 const COUVERTURES_MATHIAS = "/Users/mathiasdurand/bellajour-prelaunch/design-explorations/regles-2026-12-02/apercu-madere";
 /** Ce que le client a écrit (03/12, donné par Mathias) : occasion (les cases cochées) et histoire. */
-const DOSSIER_MADERE = {
+export const DOSSIER_MADERE = {
   occasion: "Un road trip · Un voyage · Un été · Voyage en amoureux",
   histoire: "Voyage à Madère. 10 jours en amoureux. Randonnées, balades, paysages, baignades.",
   titre: "Voyage Madère 2026",
 };
-/** Le goût du banc A/B au dernier tour (`tour-2-final`) : CG-16 (pas de blanc mort), CG-20 (fond profond), CG-21. */
-const GOUT_BANC = ["CG-16", "CG-20", "CG-21"] as const;
 const ENTAMES = new Set(["zone importante coupée", "sujet entamé par le recadrage", "zone importante entamée", "recadrage sans sujet connu", "personne en pied coupée"]);
 
 const option = (nom: string): string | null => { const i = process.argv.indexOf(nom); return i > 0 ? process.argv[i + 1] ?? null : null; };
 
-/** TOUTES les clés qui existent, allumées. */
-export const REGLAGES_A_Z: ReglagesV2 = {
-  ...REGLAGES_V2_DEFAUT, ...REGLAGES_BANC,
-  recadrage: "normal", place: true, geometrie: true, dossierClient: true, niveauGraphique: 2,
-  couvertures: true, titresVrais: true, budgetCouleur: true, typoProfil: true,
-  gout: [...GOUT_BANC], accords: VARIANTES.tous,
-};
-/** v3 : les mêmes, plus les trois réglages du jugement de Mathias sur la v2. */
-/** v3 : les mêmes, plus les trois réglages du jugement de Mathias sur la v2, et (03/12 nuit, refonte lot A) `doubleEntiere`, `heros`,
- *  `couleurUnique` (CG-71 à CG-77). */
-/** (03/12 nuit, refonte lot B) + `pasDePageVide`, `couverturesDabord`, `recit`, `titresJustes` (CG-78 à CG-93). */
-export const REGLAGES_A_Z_V3: ReglagesV2 = { ...REGLAGES_A_Z, couverturesV3: true, rythme: true, gestesForts: true, doubleEntiere: true, heros: true, couleurUnique: true, pasDePageVide: true, couverturesDabord: true, recit: true, titresJustes: true,
-  /* (03/12 nuit, refonte lot C) CG-94 à CG-108 */
-  notesJustes: true, coupesSures: true, couvertureRetenueSeule: true, agrandirAvantFond: true,
-  /* (03/12 nuit, refonte lot D) CG-109 à CG-115 */
-  textesLisibles: true, couverturesLisibles: true, uneInfoUneFois: true, formeAvantFond: true };
-/** `--editeur` (03/12, document « le processus de Madère ») : les réglages de l'éditeur EN LIGNE (`REGLAGES_EDITEUR` : recadrage v2.1 et
- *  `place`, tout le reste éteint), pour montrer ce qu'il compose aujourd'hui sur les mêmes photos. Sans l'option, rien ne change. */
+/** TOUTES les clés qui existent, allumées. Depuis le 04/12, la définition vit dans `src/` (`REGLAGES_MOTEUR_A_Z`, compositeur/types.ts). */
+export const REGLAGES_A_Z: ReglagesV2 = REGLAGES_MOTEUR_A_Z;
+/** v3 et refonte, lots A à D (CG-60 à CG-115) : `REGLAGES_MOTEUR_REFAIT`, la MÊME constante que l'éditeur (`REGLAGES_EDITEUR`, allumé
+ *  dans l'éditeur le 04/12/2026, oui de Mathias). */
+export const REGLAGES_A_Z_V3: ReglagesV2 = REGLAGES_MOTEUR_REFAIT;
+/** `--editeur` (03/12, document « le processus de Madère ») : les réglages de l'éditeur EN LIGNE (`REGLAGES_EDITEUR`, depuis le 04/12 le
+ *  moteur refait) ET ses données : le dossier du client passe par `entreeDepuisEditeur` (sous `dossierClient`), la netteté du sujet n'est
+ *  que celle de l'éditeur (visage ou zone), aucune mesure sur la vignette. Sans l'option, rien ne change. */
 const EDITEUR = process.argv.includes("--editeur");
+/** `--avec-v7` (04/12, avec `--editeur`) : garde la lecture v7 du banc, comme un projet dont la lecture aurait été faite avec la consigne
+ *  « v3-garder ». Sans l'option, l'éditeur tel qu'il lit aujourd'hui (lecture v6 au plus). */
+const AVEC_V7 = process.argv.includes("--avec-v7");
+/** Les champs de la lecture v7 (`IAPhoto`, compositeur/types.ts), absents d'une lecture faite par la route de production. */
+const CHAMPS_V7 = ["typeEndroit", "memeEndroitQue", "garder", "defauts", "recadragePropose", "roleNarratif", "personnesVoyage", "deDos", "taillePersonne", "lumiere", "flore", "activite"] as const;
 const REGLAGES = EDITEUR ? REGLAGES_EDITEUR : V3 ? REGLAGES_A_Z_V3 : REGLAGES_A_Z;
 /** `--candidats` (03/12, document « le processus de Madère ») : pour chaque double, les AUTRES formes que la pose aurait pu prendre avec
  *  les mêmes photos (`Poseur.variantesDePlanche`, les candidats mêmes de la pose, sur un Poseur neuf : sans le contexte des doubles
@@ -118,11 +111,18 @@ export async function composerBanc(nom: string, reglages: ReglagesV2, editeur = 
   const b = ouvrirBanc(path.resolve(BASE_BANC_AB, cb.banc), cb.projet);
   const e0 = entreeDuBanc(b);
   await completerChaleur(b, e0.photos);
-  if (reglages.notesJustes || reglages.coupesSures) await completerNetteteSujet(b, e0.photos);
+  /* --editeur (04/12) : la netteté du sujet n'est que celle de l'éditeur (visage ou zone, `Mesure.netteteSujet`) : aucune mesure sur la
+     vignette ; et la lecture v7 « v3-garder », que la route de production ne demande pas encore, est retirée (sauf `--avec-v7`) */
+  if (editeur) {
+    for (const p of e0.photos) if (p.netteteSujetSource !== "le visage ou la zone de l'éditeur") { delete p.netteteSujetMesuree; delete p.netteteSujetSource; }
+    if (!AVEC_V7) for (const p of e0.photos) if (p.ia) for (const k of CHAMPS_V7) delete p.ia[k];
+  } else if (reglages.notesJustes || reglages.coupesSures) await completerNetteteSujet(b, e0.photos);
   else for (const p of e0.photos) { delete p.netteteSujetMesuree; delete p.netteteSujetSource; }
   const lum = await luminancesDuBanc(b, e0.photos.map((p) => p.id));
-  /* --editeur : l'éditeur en ligne ne copie pas le dossier de /composer dans la fiche (infos-client.md, 03/12) */
-  const fiche = editeur || nom !== "madere" ? { ...b.ficheDeBase, taille: "machine" as const } : ficheAvecDossier({ ...b.ficheDeBase, taille: "machine" }, DOSSIER_MADERE);
+  /* --editeur : depuis le 04/12, l'éditeur lit le dossier du projet sous `dossierClient` (`entreeDepuisEditeur`), comme ici ; un banc sans
+     dossier garde sa fiche */
+  const base = { ...b.ficheDeBase, taille: "machine" as const };
+  const fiche = nom !== "madere" ? base : editeur ? (reglages.dossierClient ? ficheAvecDossier(base, DOSSIER_MADERE) : base) : ficheAvecDossier(base, DOSSIER_MADERE);
   const { resultat: r, trame } = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: reglages, corrections: null });
   return { b, e0, r, trame, lum, fiche };
 }

@@ -355,6 +355,7 @@ export const REGLES_MAGAZINE_AZ = {
   TITRE_CHAPITRE_CORPS_MIN: r(40, "CG-111", "réglage de départ, à faire valider par Mathias : un titre de chapitre s'imprime à 40 pt au moins (le titre de l'ouverture gravitas de la v3 sort à 57,5 pt, un titre de gabarit à 30 pt se lit comme une légende sur une pleine double)", "2026-12-03"),
   COUV_TITRE_CORPS_MIN: r(36, "CG-112", "réglage de départ, à faire valider par Mathias : le mot-titre d'une couverture s'imprime à 36 pt au moins ; plus long, il passe sur deux ou trois lignes dans un cadre large (CV-22 à CV-28)", "2026-12-03"),
   COUV_TITRE_LIGNES_MAX: r(3, "CG-112", "réglage de départ, à faire valider par Mathias : un mot-titre de couverture tient en trois lignes au plus", "2026-12-03"),
+  LISIBLE_ENCRE_MARGE_MM: r(2, "CG-117", "réglage de départ, à faire valider par Mathias (04/12, une date posée sur des palmes) : la zone calme et le contraste se mesurent sous les LETTRES, élargies de 2 mm de chaque côté (le blanc de lecture autour d'un mot), jamais sous tout le cadre dont la partie vide dilue ce qui est sous les lettres", "2026-12-04"),
   /* refonte lot D : une information une fois (réglage `uneInfoUneFois`), une forme avant un fond (`formeAvantFond`) */
   FORME_ESSAIS_MAX: r(12, "CG-115", "borne de calcul : douze poses entières au plus pour chercher une autre forme qu'un fond derrière une petite photo", "2026-12-03"),
   /* lot 4 : la typo */
