@@ -9,7 +9,7 @@ import {
   type CibleDepot, type EtatEditeur, type LectureIA, type LieuxIA, type LuPlanche, type LuRegard, type Suspicion, type VerdictLu, type VoyageIA,
 } from "@/lib/mise-en-page/editeur";
 import {
-  REGLAGES_EDITEUR, appliquerCorrections, autresTailles, composerSur, devinerFiche, entreeDepuisEditeur, leconsDesDifferences, lieuxDeTexte,
+  REGLAGES_EDITEUR, appliquerCorrections, autresTailles, devinerFiche, entreeDepuisEditeur, leconsDesDifferences, lieuxDeTexte,
   releverDifferences, titreImprimable,
   type CorrectionsAtelier, type Difference, type EntreeCompo, type Fiche, type IssueCompo, type Luminance, type PhotoChoisie, type ReglagesV2,
   type ResultatCompo,
@@ -24,6 +24,7 @@ import { traceDe } from "@/lib/mise-en-page/compositeur/trace";
 import { cls, pluriel, useEd, type Adresse } from "./contexte";
 import { vignetteDe } from "./images";
 import { garderLectureIA } from "./lectureIAClient";
+import { composerEnFond, issueGardee, useCalcul, type Calcul, type IssueEnFond } from "./compositeurClient";
 import { mesurerManquantes } from "./mesuresClient";
 import { chargerImages, composerPlanche, controlerImages, imageRegard, lirePlanche, regarder } from "./lireLesPhotosClient";
 import {
@@ -39,7 +40,9 @@ import {
    qui revient à l'intérieur fait recomposer l'intérieur sans elle (M-10).
    M-13 (18/11 soir) : jamais une case vide chez l'IA (adresses relues, chaque image essayée à toutes ses tailles, une illisible est retirée
    de la planche, au-delà de 10 % on s'arrête AVANT de payer) ; une lecture douteuse ne sert pas à écarter et l'écran propose de la relire.
-   M-14 : jamais d'impasse, jamais un message technique. */
+   M-14 : jamais d'impasse, jamais un message technique.
+   04/12 (le gel de l'éditeur, ≈ 70 s sur 164 photos) : toute composition part dans le worker du compositeur (compositeurClient.ts), avec
+   « Double i sur n » et « Annuler » ; les autres tailles ne se composent qu'au clic (gardées en mémoire de séance). */
 
 const EN_VOL = 3;
 type Etape = "images" | "mesures" | "planches" | "regard" | "complement" | "voyage" | "lieux" | "composition";
@@ -91,17 +94,10 @@ function marquesAtelier(e: EtatEditeur, p: Proposition | null): { coeurs: string
 type Extra = { corrections?: CorrectionsAtelier; lieux?: ReglagesV2["lieux"] };
 const reglagesDe = (x: Extra): ReglagesV2 => ({ ...REGLAGES_EDITEUR, ...(x.lieux ? { lieux: x.lieux } : {}) });
 
-function composerLocal(e: EtatEditeur, fiche: Fiche, luminances: ReadonlyMap<string, Luminance> | undefined, couverture: { premiere: string[]; quatrieme: string[] } | null,
-  marques: { coeurs: string[]; gardees: string[] }, x: Extra = {}): IssueCompo {
-  return composerSur(entreeLocale(e, fiche, luminances, couverture, marques, x));
-}
-
-/** La même composition, avec l'entrée qui l'a produite (la trace de l'analyse en a besoin). */
-function composerAvecEntree(e: EtatEditeur, fiche: Fiche, luminances: ReadonlyMap<string, Luminance> | undefined, couverture: { premiere: string[]; quatrieme: string[] } | null,
-  marques: { coeurs: string[]; gardees: string[] }, x: Extra = {}): { issue: IssueCompo; entree: EntreeCompo } {
-  const entree = entreeLocale(e, fiche, luminances, couverture, marques, x);
-  return { issue: composerSur(entree), entree };
-}
+/* 04/12 (le gel de l'éditeur) : plus aucune composition sur le fil principal. Toute composition de cet écran part par `composerEnFond`
+   (compositeurClient.ts : le worker du compositeur, `composerSur` dans le worker ; repli sur le fil principal, dit à l'écran, si le
+   worker ne vient pas), avec l'entrée bâtie ici par `entreeLocale`. `composerLocal`, `composerAvecEntree` et `composerAutres` (les
+   autres tailles composées d'office) sont rangés dans archive/composer-synchrone-2026-12/. */
 
 /** 30/11 : la trace d'une composition aboutie part en base (pourquoi chaque photo est posée ou laissée). Jamais d'exception, jamais rien
  *  à l'écran : composer ne dépend pas d'elle, un échec se dit en console. */
@@ -149,14 +145,25 @@ function resumer(r: ResultatCompo, dollars: number, autres: AutreTaille[], avant
   };
 }
 
-/** M-15 : les autres tailles, COMPOSÉES (leurs chiffres sont ceux d'un vrai magazine, jamais une estimation). */
-function composerAutres(e: EtatEditeur, fiche: Fiche, r: ResultatCompo, lums: ReadonlyMap<string, Luminance> | undefined, marques: { coeurs: string[]; gardees: string[] }, ex: Extra = {}): AutreTaille[] {
-  const out: AutreTaille[] = [];
-  for (const a of autresTailles(r.pages, r.origineTaille, e.projet?.nbPagesCible ?? null)) {
-    const x = composerLocal(e, { ...fiche, taille: a.taille }, lums, null, marques, ex);
-    if (x.ok && x.r.pages !== r.pages && !out.some((o) => o.pages === x.r.pages)) out.push({ mot: a.mot, taille: a.taille, pages: x.r.pages, posees: x.r.selection.compte.posee });
-  }
-  return out;
+/** M-15, 04/12 : les autres tailles PROPOSÉES, sans les composer d'office (28 s de gel sur 164 photos) : chacune se compose au clic, dans
+ *  le worker, et reste en mémoire de séance ; ses chiffres (pages, photos) sont alors ceux d'un vrai magazine, jamais une estimation. */
+function taillesProposees(e: EtatEditeur, r: ResultatCompo): AutreTaille[] {
+  return autresTailles(r.pages, r.origineTaille, e.projet?.nbPagesCible ?? null).map((a) => ({ mot: a.mot, taille: a.taille }));
+}
+
+/** 04/12 : où en est un calcul (« Double 7 sur 22 »), et « Annuler ». L'éditeur reste utilisable pendant ce temps. */
+function AvanceCalcul({ calcul, annuler }: { calcul: Calcul; annuler: () => void }) {
+  const a = calcul.avance;
+  const part = a && a.doubles ? Math.round((100 * a.double) / a.doubles) : 0;
+  return (
+    <span className="ed-calcul" role="status" aria-live="polite">
+      <span>{calcul.quoi}</span>
+      <span className="ed-calcul-barre" aria-hidden="true"><span style={{ width: `${part}%` }} /></span>
+      <span className="ed-compo-note">{a ? `Double ${a.double} sur ${a.doubles}${a.passe > 1 ? ` · passe ${a.passe}` : ""}` : "Préparation"}</span>
+      {calcul.repli ? <span className="ed-lire-err">Calcul sur la page</span> : null}
+      <button type="button" className="ed-bt" onClick={annuler}>Annuler</button>
+    </span>
+  );
 }
 
 /* ─────────────────────────── le bouton et la feuille ─────────────────────────── */
@@ -189,6 +196,8 @@ function Feuille({ fermer }: { fermer: () => void }) {
   const [repLieux, setLieuxR] = useState<ReglagesV2["lieux"]>(garde.lieux ?? REGLAGES_EDITEUR.lieux);
   const [confirmer, setConfirmer] = useState<{ r: ResultatCompo; dollars: number; autres: AutreTaille[]; marques: { coeurs: string[]; gardees: string[] } } | null>(null);
   const [paye, setPaye] = useState<number | null>(null);
+  /* 04/12 : le worker n'est pas venu, la dernière composition s'est faite sur le fil principal (l'écran le dit) */
+  const [repli, setRepli] = useState(false);
   const extra: Extra = { corrections, lieux: repLieux };
   const arret = useRef<AbortController | null>(null);
   const dernierMode = useRef<Mode>("normal");
@@ -444,7 +453,17 @@ function Feuille({ fermer }: { fermer: () => void }) {
     }));
     if (cleProjet) garderLuminances(cleProjet, lums);
     const marques = marquesAtelier(etatRef.current, garde.proposition);
-    const { issue, entree: entreeCompo } = composerAvecEntree(etatRef.current, fiche, lums, null, marques, extra);
+    const entreeCompo = entreeLocale(etatRef.current, fiche, lums, null, marques, extra);
+    /* 04/12 : la composition dans le worker (« double i sur n » sur l'étape) ; « Arrêter » la termine */
+    let peinte = 0;
+    const fait = await composerEnFond(entreeCompo, {
+      signal: ctrl.signal,
+      surAvance: (a) => { const t = performance.now(); if (t - peinte < 120) return; peinte = t; etapes.composition = { etat: "encours", note: `double ${a.double} sur ${a.doubles}${a.passe > 1 ? ` · passe ${a.passe}` : ""}` }; maj(); },
+      surRepli: () => { etapes.composition = { etat: "encours", note: "calcul sur la page" }; maj(); },
+    });
+    if (!fait) { arret.current = null; setPhase({ type: "questions" }); return; }
+    if (fait.repli) setRepli(true);
+    const issue = fait.issue;
     arret.current = null;
     setPaye(dollars);
     if (!issue.ok) { setPhase({ type: "erreur", phrase: issue.phrase, cause: issue.cause, geste: issue.geste, technique: issue.technique }); return; }
@@ -452,7 +471,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
     tracer(cleProjet, r, entreeCompo, etatRef.current, dollars);
     etapes.composition = { etat: "fait", note: `${r.pages} pages` };
     maj();
-    const autres = composerAutres(etatRef.current, fiche, r, lums, marques, extra);
+    const autres = taillesProposees(etatRef.current, r);
     /* M-34 : l'analyse est là, la composition se lance SEULE ; un magazine commencé n'est jamais écrasé sans « Remplacer » */
     setPhase({ type: "questions" });
     if (touche(etatRef.current)) { setConfirmer({ r, dollars, autres, marques }); return; }
@@ -485,19 +504,45 @@ function Feuille({ fermer }: { fermer: () => void }) {
   const marquesC = marquesAtelier(etat, garde.proposition);
   const cleMarques = JSON.stringify(marquesC);
   const ecarteesC = triDe(etat.magazine).ecartees.join();
-  const vue = useMemo(() => {
+  const base = useMemo(() => {
     const lums = luminancesGardees(cleProjet);
     const e = entreeLocale(etat, JSON.parse(cleFiche) as Fiche, lums, null, JSON.parse(cleMarques) as { coeurs: string[]; gardees: string[] }, { corrections, lieux: repLieux });
-    return { entree: appliquerCorrections(e), brute: e, iaLue: new Map(e.photos.map((x) => [x.id, x.ia])), issue: composerSur(e) };
+    return { entree: appliquerCorrections(e), brute: e, iaLue: new Map(e.photos.map((x) => [x.id, x.ia])) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etat.catalogue, etat.lecture, etat.lectureIA, ecarteesC, cleFiche, cleMarques, corrections, repLieux, cleProjet]);
+  /* 04/12 : l'Analyse se recompose dans le worker (plus jamais sur le fil principal) ; déjà composée dans la séance = tout de suite */
+  const gardeeVue = useMemo(() => issueGardee(base.brute), [base]);
+  const calculVue = useCalcul();
+  const [issueVue, setIssueVue] = useState<{ pour: EntreeCompo; issue: IssueCompo } | null>(null);
+  const [annuleeVue, setAnnuleeVue] = useState<EntreeCompo | null>(null);
+  const [relance, setRelance] = useState(0);
+  const lancerVue = calculVue.lancer, annulerCalculVue = calculVue.annuler;
+  useEffect(() => {
+    if (gardeeVue || phase.type !== "questions") return;
+    let vivant = true;
+    void lancerVue("La composition", base.brute).then((r: IssueEnFond | null) => {
+      if (!vivant || !r) return;
+      setIssueVue({ pour: base.brute, issue: r.issue });
+      if (r.repli) setRepli(true);
+    });
+    return () => { vivant = false; annulerCalculVue(); };
+  }, [base, gardeeVue, phase.type, relance, lancerVue, annulerCalculVue]);
+  const issueCourante: IssueCompo | null = gardeeVue ?? (issueVue?.pour === base.brute ? issueVue.issue : null);
+  const vue = { ...base, issue: issueCourante };
+  const annulerVue = () => { calculVue.annuler(); setAnnuleeVue(base.brute); };
+  const vueAnnulee = !issueCourante && !calculVue.calcul && annuleeVue === base.brute;
   const corriger = (c: CorrectionsAtelier) => { setCorrections(c); if (cleProjet) void garder(cleProjet, { ...garde, fiche: ficheSaisie(), corrections: c, lieux: repLieux }); };
   const setLieux = (l: ReglagesV2["lieux"]) => { setLieuxR(l); if (cleProjet) void garder(cleProjet, { ...garde, fiche: ficheSaisie(), corrections, lieux: l }); };
   const lecon = (l: Lecon) => envoyer({ type: "ajouterLecon", lecon: l });
 
   /* « Mise en page » : elle s'ouvre sur la proposition déjà faite ; une Analyse corrigée la recharge, jamais par-dessus des retouches sans oui */
+  const versMepApres = useRef(false);
+  const [attenteMep, setAttenteMep] = useState(false);
   const versMiseEnPage = () => {
-    if (!ro && vue.issue.ok && phase.type === "questions") {
+    /* 04/12 : l'Analyse se recompose encore : « Mise en page » attend sa fin (la proposition corrigée se charge alors), sans geler */
+    if (!vue.issue && calculVue.calcul && phase.type === "questions") { versMepApres.current = true; setAttenteMep(true); return; }
+    versMepApres.current = false;
+    if (!ro && vue.issue?.ok && phase.type === "questions") {
       const r = vue.issue.r;
       const p = garde.proposition;
       const neuve = !p || p.empreinteJet !== empreinte(r.jet.magazine.planches);
@@ -509,6 +554,13 @@ function Feuille({ fermer }: { fermer: () => void }) {
     }
     fermer();
   };
+  const versMepRef = useRef(versMiseEnPage);
+  useEffect(() => { versMepRef.current = versMiseEnPage; });
+  useEffect(() => {
+    if (!versMepApres.current) return;
+    if (issueCourante) versMepRef.current();
+    else if (!calculVue.calcul) { versMepApres.current = false; setAttenteMep(false); }
+  }, [issueCourante, calculVue.calcul]);
 
   const enCours = phase.type === "analyse" && arret.current !== null;
   /* le coût ANNONCÉ avant tout appel payant : lecture des photos nouvelles, complément des lectures d'avant (chiffres du banc) et, pour
@@ -525,11 +577,12 @@ function Feuille({ fermer }: { fermer: () => void }) {
         <header className="ed-ana-tete">
           <span className="ed-seg" role="group" aria-label="Vue">
             <button type="button" aria-pressed="true" className="ed-seg-actif">Analyse</button>
-            <button type="button" aria-pressed="false" disabled={enCours} onClick={versMiseEnPage}>Mise en page</button>
+            <button type="button" aria-pressed="false" disabled={enCours || attenteMep} onClick={versMiseEnPage}>{attenteMep ? "Mise en page…" : "Mise en page"}</button>
           </span>
           <span className="ed-ana-etat-lecture">
-            {phase.type === "questions" && vue.issue.ok ? `${vue.issue.r.pages} pages · ${pluriel(vue.issue.r.selection.compte.posee, "photo posée", "photos posées")}` : ""}
+            {phase.type === "questions" && vue.issue?.ok ? `${vue.issue.r.pages} pages · ${pluriel(vue.issue.r.selection.compte.posee, "photo posée", "photos posées")}` : ""}
             {paye !== null ? ` · Payé ${motDollars(paye)}` : ""}
+            {repli ? " · Calcul sur la page" : ""}
           </span>
           {phase.type === "questions" && iaOuverte && !susp.suspecte && aLire && !ro ? (
             <button type="button" className="ed-bt ed-bt--plein" onClick={() => { void lancer("normal"); }}
@@ -553,7 +606,15 @@ function Feuille({ fermer }: { fermer: () => void }) {
         {susp.suspecte && phase.type === "questions" ? (
           <div className="ed-compo-alerte" role="status"><strong>Lecture douteuse</strong><span>{susp.raisons.join(" · ")} : elle ne sert pas à écarter.</span></div>
         ) : null}
-        {phase.type === "questions" ? (
+        {phase.type === "questions" && !vue.issue ? (
+          <div className="ed-ana-vide">
+            {calculVue.calcul ? <AvanceCalcul calcul={calculVue.calcul} annuler={annulerVue} /> : vueAnnulee ? (
+              <p className="ed-compo-texte">Composition annulée.{" "}
+                <button type="button" className="ed-bt" onClick={() => { setAnnuleeVue(null); setRelance((n) => n + 1); }}>Relancer</button>
+              </p>
+            ) : <span className="ed-compo-note">Préparation</span>}
+          </div>
+        ) : phase.type === "questions" && vue.issue ? (
           vue.issue.ok ? (
             <VueAnalyse r={vue.issue.r} entree={vue.entree} iaLue={vue.iaLue} saisie={saisie} poser={poser} devinee={devinee} lu={lu}
               lieuxTexte={lieuxTexte} setLieuxTexte={setLieuxTexte} corrections={corrections} corriger={corriger} lieux={repLieux} setLieux={setLieux}
@@ -591,7 +652,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
               <button type="button" className="ed-bt ed-bt--plein" onClick={() => { void lancer(dernierMode.current); }}>Réessayer</button>
             </footer>
           </div>
-        ) : (
+        ) : phase.type === "erreur" ? (
           <div className="ed-ana-vide">
             <p className="ed-compo-texte ed-lire-err" role="status">{phase.phrase}</p>
             <p className="ed-compo-texte">{phase.cause}</p>
@@ -601,7 +662,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
               <button type="button" className="ed-bt ed-bt--plein" onClick={() => setPhase({ type: "questions" })}>Retour</button>
             </footer>
           </div>
-        )}
+        ) : null}
       </section>
     </div>
   );
@@ -612,6 +673,11 @@ function Feuille({ fermer }: { fermer: () => void }) {
 export function BandeauProposition() {
   const { etat, envoyer, cleProjet, lectureSeule: ro } = useEd();
   const garde = useGarde(cleProjet);
+  /* 04/12 : les recompositions du bandeau (M-10, autre taille) partent dans le worker ; l'état courant est relu à leur retour */
+  const etatRef = useRef<EtatEditeur>(etat);
+  useEffect(() => { etatRef.current = etat; });
+  const { calcul, lancer: lancerCalcul, annuler: annulerCalcul } = useCalcul();
+  const [repli, setRepli] = useState(false);
   const p = garde.proposition;
   const [ouvert, setOuvert] = useState(false);
   const [ferme, setFerme] = useState<string | null>(null);
@@ -629,34 +695,57 @@ export function BandeauProposition() {
   const dedans = posees(etat);
   const doublon = !!faces && [...faces.premiere, ...faces.quatrieme].some((id) => dedans.has(id));
   const ficheDe = (taille?: "tout" | number): Fiche => ({ ...garde.fiche, ...(taille !== undefined ? { taille } : p?.resultat.origineTaille === "choisie" ? { taille: p.resultat.taille } : {}) });
-  /** M-10 : l'intérieur recomposé sans la couverture ; rend la phrase d'un refus (M-14), sinon null. */
-  const tenterSansDoublon = (): string | null => {
+  /** 04/12 : la phrase quand l'atelier a retouché le magazine PENDANT le calcul : rien n'est remplacé ; le résultat est gardé en
+   *  mémoire de séance, un second clic le reprend tout de suite (et passe alors par « Remplacer »). */
+  const RETOUCHE_PENDANT = "Retouché pendant le calcul : rien n'a été remplacé. Reclique.";
+  /** M-10 : l'intérieur recomposé sans la couverture (dans le worker) ; rend la phrase d'un refus (M-14), sinon null. */
+  const tenterSansDoublon = async (): Promise<string | null> => {
     if (!faces) return null;
     const m = marquesAtelier(etat, p);
-    const { issue: x, entree } = composerAvecEntree(etat, ficheDe(), luminancesGardees(cleProjet), faces, m, extra);
+    const empAvant = emp;
+    const entree = entreeLocale(etat, ficheDe(), luminancesGardees(cleProjet), faces, m, extra);
+    const fait = await lancerCalcul("Sans doublon", entree);
+    if (!fait) return null;
+    if (fait.repli) setRepli(true);
+    const x = fait.issue;
     if (!x.ok) return x.phrase;
-    tracer(cleProjet, x.r, entree, etat, p?.dollars ?? 0);
+    const e = etatRef.current;
+    if (empreinte(e.magazine.planches) !== empAvant) return RETOUCHE_PENDANT;
+    tracer(cleProjet, x.r, entree, e, p?.dollars ?? 0);
     /* C22 : la couverture ET ses propositions restent celles de l'écran (celles du compositeur ne remplacent jamais ce que l'atelier a choisi) */
     const { couverturesProposees: _autres, ...sansPropositions } = x.r.jet.magazine;
     void _autres;
-    const gardees = couverturesProposeesDe(etat.magazine);
-    const jet = { ...x.r.jet, magazine: { ...sansPropositions, couverture: etat.magazine.couverture, ...(gardees.length ? { couverturesProposees: gardees } : {}) } };
+    const gardees = couverturesProposeesDe(e.magazine);
+    const jet = { ...x.r.jet, magazine: { ...sansPropositions, couverture: e.magazine.couverture, ...(gardees.length ? { couverturesProposees: gardees } : {}) } };
     envoyer({ type: "chargerPremierJet", jet });
     if (cleProjet) void garder(cleProjet, { ...garde, proposition: { ...resumer(x.r, p?.dollars ?? 0, p?.autres ?? [], m, extra, garde.fiche) } });
     return null;
   };
-  const recomposer = () => setRefus(tenterSansDoublon());
-  /* M-15 : une autre taille, recomposée d'un clic (sans rien payer : la lecture est déjà là) */
-  const autreTaille = (a: AutreTaille) => {
+  const recomposer = () => { void tenterSansDoublon().then(setRefus); };
+  /* M-15 : une autre taille, recomposée d'un clic (sans rien payer : la lecture est déjà là). 04/12 : composée À CE CLIC seulement, dans
+     le worker ; déjà composée dans la séance, elle revient tout de suite. */
+  const autreTaille = async (a: AutreTaille) => {
     setConfirmer(null);
     const m = marquesAtelier(etat, p);
-    const { issue: x, entree } = composerAvecEntree(etat, ficheDe(a.taille), luminancesGardees(cleProjet), null, m, extra);
+    const empAvant = emp;
+    const entree = entreeLocale(etat, ficheDe(a.taille), luminancesGardees(cleProjet), null, m, extra);
+    const fait = await lancerCalcul(a.mot, entree);
+    if (!fait) return;
+    if (fait.repli) setRepli(true);
+    const x = fait.issue;
     if (!x.ok) { setRefus(x.phrase); return; }
+    /* la même taille que la proposition (l'ancien calcul d'office ne l'offrait pas) : rien à charger, le bouton s'en va */
+    if (p && x.r.pages === p.pages) {
+      setRefus(`${a.mot} : ${x.r.pages} pages, comme la proposition.`);
+      if (cleProjet) void garder(cleProjet, { ...garde, proposition: { ...p, autres: (p.autres ?? []).filter((o) => o.taille !== a.taille) } });
+      return;
+    }
+    if (empreinte(etatRef.current.magazine.planches) !== empAvant) { setRefus(RETOUCHE_PENDANT); return; }
     setRefus(null);
-    tracer(cleProjet, x.r, entree, etat, p?.dollars ?? 0);
+    tracer(cleProjet, x.r, entree, etatRef.current, p?.dollars ?? 0);
     envoyer({ type: "chargerPremierJet", jet: x.r.jet });
-    const autres = [...(p?.autres ?? []).filter((o) => o.pages !== x.r.pages), ...(p ? [{ mot: p.resultat.origineTaille === "commandee" ? "Commandé" : "Proposé", taille: p.resultat.taille, pages: p.pages, posees: p.resultat.selection.compte.posee }] : [])]
-      .sort((u, v) => u.pages - v.pages);
+    const autres = [...(p?.autres ?? []).filter((o) => o.taille !== a.taille && o.pages !== x.r.pages), ...(p ? [{ mot: p.resultat.origineTaille === "commandee" ? "Commandé" : "Proposé", taille: p.resultat.taille, pages: p.pages, posees: p.resultat.selection.compte.posee }] : [])]
+      .sort((u, v) => (u.pages ?? Infinity) - (v.pages ?? Infinity));
     if (cleProjet) void garder(cleProjet, { ...garde, proposition: resumer(x.r, p?.dollars ?? 0, autres, m, extra, garde.fiche) });
   };
   const auto = useRef<string | null>(null);
@@ -665,7 +754,8 @@ export function BandeauProposition() {
     const cle = `${emp}|${JSON.stringify(faces)}`;
     if (auto.current === cle) return;
     auto.current = cle;
-    tenterSansDoublon();
+    /* hors du corps de l'effet : le calcul pose son état (« Sans doublon », la progression) */
+    queueMicrotask(() => { void tenterSansDoublon(); });
   });
   if (!p || ferme === p.quand) return null;
   const c = p.resultat.selection.compte;
@@ -683,14 +773,16 @@ export function BandeauProposition() {
         {s.suspecte ? <span className="ed-compo-douteuse">Lecture douteuse : relire depuis « Composer le magazine »</span> : null}
         {p.resultat.controle.fautes.length ? <span>{pluriel(p.resultat.controle.fautes.length, "faute à revoir", "fautes à revoir")}</span> : null}
         {(p.autres ?? []).map((a) => (
-          <button key={`${a.mot}-${a.pages}`} type="button" className="ed-bt" disabled={ro}
-            onClick={() => { if (p.empreinte && p.empreinte !== emp) setConfirmer(a); else autreTaille(a); }}>
-            {a.mot} : {a.pages} pages · {pluriel(a.posees, "photo")}
+          <button key={`${a.mot}-${a.taille}`} type="button" className="ed-bt" disabled={ro} title={a.pages === undefined ? "Calculée au clic" : undefined}
+            onClick={() => { if (p.empreinte && p.empreinte !== emp) setConfirmer(a); else void autreTaille(a); }}>
+            {a.pages !== undefined ? <>{a.mot} : {a.pages} pages · {pluriel(a.posees ?? 0, "photo")}</> : a.mot}
           </button>
         ))}
+        {calcul ? <AvanceCalcul calcul={calcul} annuler={annulerCalcul} /> : null}
+        {repli && !calcul ? <span className="ed-compo-note">Calcul sur la page</span> : null}
         {confirmer ? (
           <span className="ed-compo-confirmer">Tes retouches seront remplacées.
-            <button type="button" className="ed-bt ed-bt--plein" onClick={() => autreTaille(confirmer)}>Remplacer</button>
+            <button type="button" className="ed-bt ed-bt--plein" onClick={() => { void autreTaille(confirmer); }}>Remplacer</button>
             <button type="button" className="ed-bt" onClick={() => setConfirmer(null)}>Garder</button>
           </span>
         ) : null}

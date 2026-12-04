@@ -568,3 +568,10 @@ export type GabaritRetenu = {
  *  geste, en mots d'atelier ; `technique` garde le détail pour la trace. */
 export type ImpasseCompo = { ok: false; phrase: string; cause: string; geste: string; technique: string };
 export type IssueCompo = { ok: true; r: ResultatCompo } | ImpasseCompo;
+
+/** 04/12 (le gel de l'éditeur) : où en est une composition. `passe` compte les poses de la composition (la première, puis chaque
+ *  essai d'une passe qui repose le magazine : retours, reprises, CG-120) ; `double` est la planche en cours de pose (1 à `doubles`). */
+export type AvanceCompo = { passe: number; double: number; doubles: number };
+/** Les options d'une composition qui ne sont PAS des entrées : elles n'entrent jamais dans le résultat (sortie identique à l'octet,
+ *  avec ou sans elles). `surAvance` est appelée pendant la pose ; une exception de sa part est avalée. */
+export type OptionsCompo = { surAvance?: (a: AvanceCompo) => void };

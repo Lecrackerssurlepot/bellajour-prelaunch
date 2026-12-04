@@ -220,9 +220,14 @@ export async function verifierMepCompositeur(ok: (nom: string, reussi: boolean) 
       && !deux.ok && deux.phrase.startsWith("Seulement 2 photos utilisables"));
   const codeCompo = readdirSync(resolve(process.cwd(), "src/lib/mise-en-page/compositeur")).map((n) => readFileSync(join(resolve(process.cwd(), "src/lib/mise-en-page/compositeur"), n), "utf8")).join("\n");
   const ecranC = readFileSync(resolve(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]/Composer.tsx"), "utf8");
-  ok("M-14 : aucun `throw` nu ne remonte à l'écran : chaque `throw` du compositeur est une `ImpasseComposition` (phrase, cause, geste) et l'écran ne passe que par `composerSur`, qui n'en laisse sortir aucune",
+  /* 04/12 (le gel de l'éditeur) : l'écran compose par `composerEnFond` (compositeurClient.ts), qui appelle `composerSur` dans le worker
+     (worker.ts) ou, en repli, sur le fil principal : jamais `composer` nu */
+  const clientC = readFileSync(resolve(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]/compositeurClient.ts"), "utf8");
+  const workerC = readFileSync(resolve(process.cwd(), "src/lib/mise-en-page/compositeur/worker.ts"), "utf8");
+  ok("M-14 : aucun `throw` nu ne remonte à l'écran : chaque `throw` du compositeur est une `ImpasseComposition` (phrase, cause, geste) et l'écran ne passe que par `composerSur` (dans le worker, ou en repli sur la page), qui n'en laisse sortir aucune",
     (codeCompo.match(/\bthrow\b/g) ?? []).length === (codeCompo.match(/throw new ImpasseComposition\(/g) ?? []).length && (codeCompo.match(/throw new ImpasseComposition\(/g) ?? []).length >= 4
-      && !/\bcomposer\(entreeDepuisEditeur|\bcomposer\(entreeLocale/.test(ecranC) && ecranC.includes("composerSur(entreeLocale(") && ecranC.includes("return (entreeDepuisEditeur({") && !ecranC.includes("(err as Error).message"));
+      && !/\bcomposer\(entreeDepuisEditeur|\bcomposer\(entreeLocale|\bcomposer\(/.test(ecranC + clientC + workerC) && ecranC.includes("composerEnFond(entreeCompo") && clientC.includes("const issue = composerSur(entree);")
+      && workerC.includes("const issue = composerSur(m.entree,") && ecranC.includes("return (entreeDepuisEditeur({") && !ecranC.includes("(err as Error).message"));
 
   /* M-15 : la machine propose la taille */
   const m0 = composer(entree(voyageLarge(), { fiche: {} }));

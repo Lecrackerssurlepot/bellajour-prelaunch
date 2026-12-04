@@ -420,8 +420,12 @@ export class Poseur {
   /** la signature (numéro) de chaque photo dans `memo` : ce qui compte pour son recadrage */
   private readonly sigs = new Map<string, number>();
 
-  constructor(trame: Trame, lum?: ReadonlyMap<string, Luminance>, quand = "2026-11-18T00:00:00.000Z", memo: MemoPose | null = null) {
+  /** 04/12 : la progression de la pose (planche en cours, nombre de planches) ; observe seulement, ne change rien au résultat. */
+  private readonly surPlanche: ((double: number, doubles: number) => void) | null;
+
+  constructor(trame: Trame, lum?: ReadonlyMap<string, Luminance>, quand = "2026-11-18T00:00:00.000Z", memo: MemoPose | null = null, surPlanche: ((double: number, doubles: number) => void) | null = null) {
     this.M = MOTEUR;
+    this.surPlanche = surPlanche;
     this.memo = memo;
     this.quand = quand;
     this.trame = trame;
@@ -3392,6 +3396,7 @@ export class Poseur {
     /* CG-19 (goût, 03/12) : la forme d'ouverture voulue par la trame s'impose une ouverture sur deux ; l'autre concourt avec la bibliothèque */
     let ouvertureForcee = false;
     planchesT.forEach((pt, i) => {
+      if (this.surPlanche) { try { this.surPlanche(i + 1, planchesT.length); } catch { /* la progression n'arrête jamais la pose */ } }
       const premiere = i === 0, derniere = aDerniere && i === planchesT.length - 1;
       let force = pt.gabarit ?? null;
       if (force && !signatureHorsProposition(force) && goutAllume(this.trame, "CG-19")) {

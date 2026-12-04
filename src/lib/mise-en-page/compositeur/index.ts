@@ -70,7 +70,7 @@ export function fondreChapitresMinuscules(P: ReadonlyMap<string, Ph>, cand: read
   }
 }
 import { templateParId, type Magazine } from "../magazine";
-import type { Decision, EntreeCompo, EtatPhoto, GabaritRetenu, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
+import type { Decision, EntreeCompo, EtatPhoto, OptionsCompo, GabaritRetenu, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
 import { gabaritDuModele, type Couverture } from "../couverture";
 import { POLICE_MOT_TITRE_V3, couvertureLisible, couvertureV3, encreProfonde, habillerCouverture, lumiereDesPhotos, motTitreDuClient } from "./couvertures";
 import { estUneDate, sansRedite, textesLisibles } from "./lisibilite";
@@ -505,9 +505,9 @@ function deplacerLesVues<Tr extends Trame & { faits: string[] }>(trame0: Tr, pos
 }
 
 /** M-14 : le compositeur ne jette JAMAIS à l'écran : une issue, ou une phrase qui dit la cause et le geste. */
-export function composerSur(e: EntreeCompo): IssueCompo {
+export function composerSur(e: EntreeCompo, o: OptionsCompo = {}): IssueCompo {
   try {
-    return { ok: true, r: composer(e) };
+    return { ok: true, r: composer(e, o) };
   } catch (err) {
     if (err instanceof ImpasseComposition) return { ok: false, phrase: err.phrase, cause: err.cause, geste: err.geste, technique: err.technique };
     const t = err instanceof Error ? err.message : String(err);
@@ -515,20 +515,24 @@ export function composerSur(e: EntreeCompo): IssueCompo {
   }
 }
 
-export function composer(e0: EntreeCompo): ResultatCompo {
-  return composerAvecTrame(e0).resultat;
+export function composer(e0: EntreeCompo, o: OptionsCompo = {}): ResultatCompo {
+  return composerAvecTrame(e0, o).resultat;
 }
 
 /** BANC A/B (03/12/2026) : la composition ET sa trame (ce que la pose a reçu), pour rejouer une planche sur d'autres formes
  *  (`Poseur.variantesDePlanche`). Le résultat est celui de `composer`, à l'identique. */
-export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; trame: Trame } {
+export function composerAvecTrame(e0: EntreeCompo, o: OptionsCompo = {}): { resultat: ResultatCompo; trame: Trame } {
   const memo = memoPose();
-  const r = composerUneFois(e0, null, memo);
+  /* 04/12 : la progression (« double i sur n »), comptée sur toutes les poses de la composition ; elle n'entre pas dans le résultat */
+  let passe = 0;
+  const surAvance = o.surAvance;
+  const nouvellePasse = surAvance ? (): ((double: number, doubles: number) => void) => { passe += 1; const k = passe; return (double, doubles) => surAvance({ passe: k, double, doubles }); } : null;
+  const r = composerUneFois(e0, null, memo, nouvellePasse);
   /* CG-120 (04/12, réglage `couvertureRetenueSeule`) : la couverture RETENUE a été retirée à la pose (visage coupé, titre illisible) : la
      suivante deviendrait active alors que ses photos sont restées au corps (CG-107), deux fautes M-10. Le magazine est recomposé UNE fois,
      la 1re de couverture refusée n'étant plus proposée en 1re ; la seconde pose n'est gardée que si elle a moins de fautes dures. */
   if (r.horsCouverture && e0.v2?.couvertureRetenueSeule) {
-    const r2 = composerUneFois(e0, r.horsCouverture, memo);
+    const r2 = composerUneFois(e0, r.horsCouverture, memo, nouvellePasse);
     if (r2.sortie.resultat.controle.fautes.length < r.sortie.resultat.controle.fautes.length) {
       r2.sortie.resultat.decisions.push({ quoi: "couverture", ou: "retenue", detail: `CG-120 : la couverture retenue (1re ${[...r.horsCouverture].map((id) => e0.photos.find((p) => p.id === id)?.nom ?? id).join(", ")}) était retirée à la pose ; recomposé sans elle en 1re (fautes dures ${r.sortie.resultat.controle.fautes.length} → ${r2.sortie.resultat.controle.fautes.length})`, regles: ["CG-120", "CG-107"] });
       return r2.sortie;
@@ -537,7 +541,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
   return r.sortie;
 }
 
-function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | null, memo: MemoPose = memoPose()): { sortie: { resultat: ResultatCompo; trame: Trame }; horsCouverture: ReadonlySet<string> | null } {
+function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | null, memo: MemoPose = memoPose(), nouvellePasse: (() => (double: number, doubles: number) => void) | null = null): { sortie: { resultat: ResultatCompo; trame: Trame }; horsCouverture: ReadonlySet<string> | null } {
   let e = e0.v2 ? appliquerCorrections(e0) : e0;
   const journal: Decision[] = [];
   const devinee = devinerFiche(e.photos, e.voyage);
@@ -712,7 +716,7 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
     if (couleurs.raison) journal.push({ quoi: "couleurs", ou: "goût", detail: couleurs.raison, regles: ["CG-73"] });
   }
   /* 04/12 (temps de l'éditeur) : une mémoire des recadrages pour toutes les poses de cette composition, CG-120 compris (`MemoPose`, sortie identique) */
-  const poserTrame = (tr: Trame): ResultatPose => { const r = new Poseur(tr, e.luminances, e.quand, memo).poser(); sansCadreVidePage1(r.magazine); return r; };
+  const poserTrame = (tr: Trame): ResultatPose => { const r = new Poseur(tr, e.luminances, e.quand, memo, nouvellePasse ? nouvellePasse() : null).poser(); sansCadreVidePage1(r.magazine); return r; };
   let pose = poserTrame(t.trame);
   /* CG-27 (C25, réglage `accords.retour`) : une double qui garde une faute dure cède une photo, si le magazine y gagne */
   let retours: NonNullable<ResultatAccords["retours"]> | null = null;
