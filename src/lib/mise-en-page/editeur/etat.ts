@@ -284,7 +284,7 @@ export const MODIFIANTS: ReadonlySet<string> = new Set(["deposer", "retirer", "r
   /* T-212 : un texte ajouté proprement */
   "ajouterTexte",
   /* habillage (01/12 soir) */
-  "habillerPhotos", "reglerImage", "doublerPhoto", "contourTexte", "formerTexte",
+  "habillerPhotos", "reglerImage", "doublerPhoto", "contourTexte", "formerTexte", "reglerRegle",
   /* détourage (01/12 nuit) */
   "detourer", "bordDetourage", "texteDerriere"]);
 

@@ -5,7 +5,7 @@
  * Tout ce qui change le magazine passe par `Magazine` (magazine.ts) ; ici, ce qui est propre à l'écran.
  */
 
-import type { Cible, ContourTexte, Disposition, Magazine, PhotoRef, RefCadre } from "../magazine";
+import type { Cible, ContourTexte, Disposition, Magazine, PhotoRef, RefCadre, RegleBord } from "../magazine";
 import type { ActionImage, ModeDoublon, PorteeHabillage, ReglageBord, ReglageFormeTexte } from "./habillage";
 import type { BordDetourage, Detourage } from "../detourage";
 import type { Recadrage } from "../recadrage";
@@ -310,6 +310,9 @@ export type GesteModifiant =
   | { type: "accepterRafale"; tete: string; confirme?: boolean }
   /** Habillage (01/12 soir) : le BORD des photos (épaisseur, couleur, coins, ombre), sur un cadre, sa planche ou tout le magazine (habillage.ts). */
   | { type: "habillerPhotos"; ref: RefCadre; portee: PorteeHabillage; reglage: ReglageBord; confirme?: boolean }
+  /** Lot 4 UX (03/12) : la RÈGLE des photos superposées (habillage.ts, `reglerRegle`) : écrite dans le magazine, posée partout, et sur les
+   *  photos qui le deviendront ; `null` la retire (les bords déjà posés restent). Une entrée d'historique. */
+  | { type: "reglerRegle"; regle: RegleBord | null; confirme?: boolean }
   /** Habillage : l'image dans son cadre, un quart de tour, le miroir, ou le flou (`flou` en mm, 0 = nette). */
   | { type: "reglerImage"; ref: RefCadre; action: ActionImage; flou?: number; confirme?: boolean }
   /** Habillage : la même photo deux fois, voulue : en fond flouté derrière, ou en `n` fenêtres sur une seule image (doublons.ts). */
@@ -426,7 +429,7 @@ export type OpPlan =
   /* T-212 : un texte ajouté proprement */
   | "ajouterTexte"
   /* habillage (01/12 soir) */
-  | "habillerPhotos" | "reglerImage" | "doublerPhoto" | "contourTexte" | "formerTexte"
+  | "habillerPhotos" | "reglerImage" | "doublerPhoto" | "contourTexte" | "formerTexte" | "reglerRegle"
   /* détourage (01/12 nuit) */
   | "detourer" | "bordDetourage" | "texteDerriere";
 

@@ -178,6 +178,33 @@ export async function verifierMepHabillage(ok: Ok, titre: (t: string) => void): 
       superposable && ksS.length === 2 && gS2[0].ombre === true && gS2[1].ombre === true && gS2[0].bord === 1
         && json(ailleurs) === json(eS0.magazine.planches.filter((p) => p.id !== "pl-3")) && relu(eS.magazine));
     ok("une disposition sans chevauchement n'a aucune photo superposée (filet de contact compris)", O.photosSuperposees(dispoDe(e0.magazine, ref), "gauche").length === 0);
+    /* lot 4 UX (03/12) : la RÈGLE des photos superposées, qui reste */
+    {
+      ok("sans règle, `avecRegles` rend le magazine même (rien ne change)", O.avecRegles(e0.magazine) === e0.magazine);
+      const eR = jouer(eS0, { type: "reglerRegle", regle: { rayon: 8, ombre: true } });
+      const gR = dispoDe(eR.magazine, ref).cadres!.filter((x) => x.role === "photo");
+      ok("règle posée : écrite dans le magazine, posée tout de suite sur les deux superposées, les autres planches intactes, un geste annulable, sauvegarde relue",
+        json(eR.magazine.regles) === json({ superposees: { rayon: 8, ombre: true } }) && gR[0].rayon === 8 && gR[1].ombre === true
+          && json(eR.magazine.planches.filter((p) => p.id !== "pl-3")) === json(eS0.magazine.planches.filter((p) => p.id !== "pl-3"))
+          && relu(eR.magazine) && json(O.appliquer(eR, { type: "annuler" }).magazine) === json(eS0.magazine));
+      /* une photo qui DEVIENT superposée prend la règle au même geste : sur la double pl-4, la seconde photo posée sur la première */
+      const fs = photosEcran(eR, "pl-4");
+      let devient = false;
+      if (fs.length >= 2) {
+        const [a, b2] = fs;
+        const eM = jouer(eR, { type: "placerCadre", ref: b2.ref, x: a.x + 4, y: a.y + 4, l: b2.l, h: b2.h });
+        const apres = photosEcran(eM, "pl-4");
+        devient = apres.filter((f) => f.rayon === 8 && f.ombre).length >= 2 && eM.historique.passe.length === eR.historique.passe.length + 1;
+      }
+      ok("une photo qui devient superposée prend la règle dans le même geste (une seule entrée d'historique)", devient);
+      const eMain = jouer(eR, { type: "habillerPhotos", ref, portee: "cadre", reglage: { rayon: null } });
+      ok("un bord posé à la main sur une superposée la vaut : la règle ne le reprend pas", !dispoDe(eMain.magazine, ref).cadres!.filter((x) => x.role === "photo")[0].rayon);
+      const eSans = jouer(eR, { type: "reglerRegle", regle: null });
+      ok("retirer la règle : la clé part, les bords déjà posés restent, sauvegarde relue",
+        eSans.magazine.regles === undefined && dispoDe(eSans.magazine, ref).cadres!.filter((x) => x.role === "photo")[0].rayon === 8 && relu(eSans.magazine));
+      ok("la sauvegarde refuse une règle vide ou mal formée", !contenuValide({ ...JSON.parse(json(eR.magazine)), regles: {} }) && !contenuValide({ ...JSON.parse(json(eR.magazine)), regles: { superposees: { rayon: -1 } } }) && !contenuValide({ ...JSON.parse(json(eR.magazine)), regles: { autre: { ombre: true } } }));
+      ok("`regleDuReglage` : les bornes tenues, rien quand il ne reste rien", json(O.regleDuReglage({ bord: 50, couleurBord: "accent" })) === json({ bord: O.REGLAGES_HABILLAGE.BORD_MAX_MM, couleurBord: "accent" }) && O.regleDuReglage({ ombre: false }) === null);
+    }
     /* écran, PDF, IDML */
     const fE = photosEcran(e1, "pl-3").find((f) => f.ref.cible === "gauche" && f.ref.index === 0)!;
     const oPdf = planPdf(e1.magazine).flatMap((p) => p.objets).filter((o): o is Photo => o.type === "photo" && o.photoId === "p3")[0];

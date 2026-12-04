@@ -28,7 +28,7 @@ type Suite = { pose: PoseCouleur; plancheId: string; avant: Magazine; apres: Mag
 const BARRE = "Retirer";
 
 export function Palette() {
-  const { etat, gesteAvecAnnuler, ui, lectureSeule: ro } = useEd();
+  const { etat, gesteAvecAnnuler, ui, majUi, lectureSeule: ro } = useEd();
   const style = etat.magazine.style ?? null;
   const { combos, applique } = useCombos(etat);
   const surCouverture = etat.plancheCourante === ID_COUVERTURE;
@@ -217,7 +217,8 @@ export function Palette() {
           ))}
         </section>
       ) : null}
-      <b className="ed-pal-t">{applique ? applique.nom : "Nuancier"}</b>
+      {/* lot 4 UX (03/12) : le nuancier est fait de RÔLES ; « Modifier » ouvre le panneau Style, où changer une couleur la change partout */}
+      <span className="ed-pal-tt"><b className="ed-pal-t">{applique ? applique.nom : "Nuancier"}</b><button type="button" className="ed-lien" onClick={() => majUi({ style: true })}>Modifier</button></span>
       <span className="ed-pal-ligne">{roles.map((r) => (
         <button key={r} type="button" className="ed-pal-pt" disabled={ro} style={{ background: hexDeCouleur(r, style) }} aria-label={`Glisser ${NOM_ROLE[r]}`}
           title={`${NOM_ROLE[r]} · clic : le texte choisi · glisser : une page ou un texte`} onPointerDown={(e) => demarrer(e, r)} onClick={(e) => e.preventDefault()} />

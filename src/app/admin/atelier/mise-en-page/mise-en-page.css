@@ -2610,3 +2610,29 @@
 .mep-editeur .ed-rp-portee { display: flex; align-items: center; gap: var(--m-espace-2); margin-top: var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
 .mep-editeur .ed-rp-portee span { min-width: 52px; padding: 0 var(--m-espace-1); }
 .mep-editeur .ed-rp-portee select { flex: 1 1 auto; min-height: 32px; padding: 0 var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); font-family: inherit; font-size: var(--m-taille-etiquette); }
+
+/* ── Lot 4 de la refonte UX (03/12) : les accords (157, et les siens) dans le panneau Style ── */
+.mep-editeur .ed-acc { display: flex; flex-direction: column; gap: var(--m-espace-2); }
+.mep-editeur .ed-acc-t { display: flex; align-items: baseline; justify-content: space-between; font-size: var(--m-taille-petit); }
+.mep-editeur .ed-acc-t b { font-weight: 600; }
+.mep-editeur .ed-acc-t small { color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-acc-onglets { display: flex; flex-wrap: wrap; gap: var(--m-espace-1); }
+.mep-editeur .ed-acc-onglets button { appearance: none; min-height: 28px; padding: 0 var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-pilule); background: none; color: var(--m-couleur-papier-texte-doux); font-family: var(--m-police-texte-famille); font-size: var(--m-taille-etiquette); cursor: pointer; }
+.mep-editeur .ed-acc-onglets button[aria-selected="true"] { border-color: var(--m-couleur-papier-texte); color: var(--m-couleur-papier-texte); font-weight: 600; }
+.mep-editeur .ed-acc-cherche, .mep-editeur .ed-acc-garder input { width: 100%; min-height: 32px; padding: 0 var(--m-espace-3); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); font-family: var(--m-police-texte-famille); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-acc-garder { display: flex; gap: var(--m-espace-2); }
+.mep-editeur .ed-acc-garder input { flex: 1 1 auto; min-width: 0; }
+.mep-editeur .ed-acc-liste { display: flex; flex-direction: column; gap: 1px; max-height: 240px; padding: var(--m-espace-1); border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-survol); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mep-editeur .ed-acc-l { display: flex; align-items: center; }
+.mep-editeur .ed-acc-ligne { appearance: none; display: flex; flex: 1 1 auto; align-items: center; gap: var(--m-espace-2); min-width: 0; min-height: 40px; padding: 0 var(--m-espace-2); border: 0; border-radius: var(--m-rayon-champ); background: none; color: var(--m-couleur-papier-texte); font-family: var(--m-police-texte-famille); font-size: var(--m-taille-etiquette); text-align: left; cursor: pointer; }
+.mep-editeur .ed-acc-ligne:hover:not(:disabled) { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-acc-ligne[aria-pressed="true"] { background: var(--m-couleur-papier-fond); box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
+.mep-editeur .ed-acc-ligne small { flex: none; color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-acc-nom { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mep-editeur .ed-acc-tri { display: inline-flex; flex: none; overflow: hidden; border-radius: var(--m-rayon-pilule); box-shadow: inset 0 0 0 1px var(--m-couleur-papier-pointille); }
+.mep-editeur .ed-acc-tri i { display: block; width: 14px; height: 22px; }
+.mep-editeur .ed-acc-x { appearance: none; flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--m-couleur-papier-texte-doux); font-size: 16px; cursor: pointer; }
+.mep-editeur .ed-acc-x:hover { background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-acc-note { margin: 0; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-pal-tt { display: flex; align-items: baseline; justify-content: space-between; gap: var(--m-espace-2); }
+.mep-editeur .ed-pal-tt .ed-lien { font-size: var(--m-taille-etiquette); }

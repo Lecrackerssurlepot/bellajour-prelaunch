@@ -7,6 +7,7 @@ import { cls, useEd } from "./contexte";
 import { palettesDuMagazine, useCombos } from "./couleursEcran";
 import type { Combo } from "@/lib/mise-en-page/combos";
 import { Ico } from "./icones";
+import { Accords } from "./Accords";
 
 /**
  * Le panneau « Style » (lot C) : la paire de polices du magazine avec son humeur, le nuancier en six pastilles (chacune se
@@ -131,6 +132,9 @@ export function StylePanneau() {
           <div className="ed-sty-nuancier" aria-label="Nuancier du magazine">
             {ROLES_COULEUR.map((r) => <Pastille key={r} role={r} hex={couleurs[r]} desactive={ro} onChoix={choisirCouleur} />)}
           </div>
+          {/* lot 4 UX (03/12) : une couleur du nuancier est un RÔLE : la changer la change partout où elle sert */}
+          <p className="ed-sty-vide">Une couleur changée ici change partout.</p>
+          <Accords palettes={palettes} couleurs={couleurs} ro={ro} onPoser={(c) => { if (!ro) envoyer({ type: "styler", style: { paire: paireDe, couleurs: { ...c } } }); }} />
           {combos.length ? (
             <div className="ed-sty-combos" role="group" aria-label="Combos">
               <div className="ed-sty-combos-t">
