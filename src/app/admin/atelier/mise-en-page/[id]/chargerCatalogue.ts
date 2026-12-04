@@ -207,6 +207,8 @@ export function catalogueDEdition(r: ReponsePhotosEditionMep, magazineId: string
       source: "edition",
       nbPagesCible: null,
       finition: null,
+      /* 04/12 (D36) : les goûts du client, pour l'encart de l'Analyse ; absents d'une ancienne route = pas d'encart */
+      ...(r.gouts !== undefined || r.goutsAbsents ? { goutsClient: { valeur: r.gouts ?? null, colonneAbsente: r.goutsAbsents === true } } : {}),
       collecteOuverte: r.edition.collecteOuverte,
       archive: r.edition.archive,
     },

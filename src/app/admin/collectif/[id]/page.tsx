@@ -481,6 +481,8 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
           { cle: "magazines", libelle: "Magazines et briefs" },
           { cle: "photos", libelle: "Photos" },
           { cle: "bat", libelle: "Bon à tirer", href: `/admin/collectif/${e.id}/bat` },
+          /* 04/12 (D36, MISE-EN-PAGE.md étape 0 bis) : l'éditeur de mise en page de l'édition, ses goûts dans l'Analyse. */
+          { cle: "mise-en-page", libelle: "Mise en page ↗", href: `/admin/atelier/mise-en-page/edition-${e.id}` },
           { cle: "messages", libelle: "Messages", badge: nonLusEdition },
           { cle: "documents", libelle: "Documents" },
           { cle: "rendezvous", libelle: "Rendez-vous" },
@@ -506,13 +508,12 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
                 <>
                   <ul className="eca-gouts">
                     {lignesGoutsAtelier(goutsClient).map((l) => (
-                      <li key={l.nom} className={l.sansAvis ? "eca-gouts-ligne eca-gouts-ligne--sans" : "eca-gouts-ligne"}>
+                      <li key={l.cle} className={l.sansAvis ? "eca-gouts-ligne eca-gouts-ligne--sans" : "eca-gouts-ligne"}>
                         <strong>{l.choix}</strong>
                         <span className="eca-sous">{l.nom}</span>
                       </li>
                     ))}
                   </ul>
-                  {goutsClient.mur.length ? <span className="eca-sous">{pluriel(goutsClient.mur.length, "page")} {goutsClient.mur.length > 1 ? "aimées" : "aimée"}</span> : null}
                 </>
               )}
               <span className="eca-carte-pied">

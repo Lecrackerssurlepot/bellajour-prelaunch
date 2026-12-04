@@ -174,6 +174,9 @@ export type Projet = {
     /** C22 (30/11) : le modèle de couverture préféré à la commande (`numeros.modele_couverture`), lu tel quel ; absent d'un écran d'avant. */
     modeleCouverture?: string | null;
   };
+  /** 04/12 (D36), ÉDITION seulement : les goûts du client tels que la route les rend (jsonb, relu par l'écran avec `lireGouts` de
+   *  l'Édition collective, jamais cru ici), et la colonne absente. Absent pour un dossier, une création libre ou une ancienne route. */
+  goutsClient?: { valeur: unknown; colonneAbsente: boolean };
 };
 
 export type EntreeHistorique = { libelle: string; avant: Magazine; apres: Magazine; plancheId: string };

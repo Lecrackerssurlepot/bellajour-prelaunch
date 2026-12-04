@@ -272,6 +272,10 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--m-espace-4);
 }
+/* 04/12 (PROVISOIRE, D36) : une question à trois réponses, trois colonnes ; le téléphone garde la colonne unique. */
+.ec-espace .ec-gt-duel--trois {
+  grid-template-columns: 1fr 1fr 1fr;
+}
 .ec-espace .ec-gt-choix {
   display: block;
   width: 100%;

@@ -10176,44 +10176,56 @@ async function verifGouts0112() {
   titre("— 01/12 : les goûts, le Style ouvert édition par édition —");
   const G = await import("@/lib/collectif/gouts");
   const M = await import("@/lib/collectif/migration");
-  const B = await import("@/lib/collectif/brief");
   const D = await import("@/lib/collectif/droits");
   const P = await import("@/lib/collectif/recit");
   let marqueur = false;
 
-  /* La maquette, recopiée. */
-  ok("six duels dans l'ordre de la maquette (dense, texte, couleur, typo, rythme, recit), leurs questions et leurs deux pages",
-    G.CLES_DUELS.join() === "dense,texte,couleur,typo,rythme,recit"
-      && G.DUELS[0].question === "Plus ou moins de photos ?" && G.DUELS[0].options[0].libelle === "Aérée" && G.DUELS[0].options[1].libelle === "Dense"
-      && G.DUELS[1].options[1].libelle === "Un vrai texte" && G.DUELS[4].options[1].libelle === "Une image sur toute la double"
-      && G.DUELS[5].question === "Raconté ou montré ?" && G.DUELS[5].options[0].libelle === "Dates et légendes" && G.DUELS[5].options[1].libelle === "Les images seules");
-  ok("le mur : les douze clés de la maquette, dans son ordre ; d0, d2, d4, d5 = la seconde page des duels 0, 2, 4, 5",
-    G.CLES_MUR.join() === "ouv,couv,d0,bris,d2,cote,dos,renc,d4,soir,d5,cote2"
-      && G.MUR.filter((p) => p.sorte === "duel").map((p) => (p.sorte === "duel" ? `${p.cle}:${p.duel}:${p.option}` : "")).join() === "d0:dense:1,d2:couleur:1,d4:rythme:1,d5:recit:1");
-  ok("la place du texte : les clés de PARTS_TEXTE (brief.ts), dans le même ordre, et les libellés de la maquette",
-    G.CHOIX_TEXTE.map((c) => c.cle).join() === B.PARTS_TEXTE.map((p) => p.cle).join()
-      && G.CHOIX_TEXTE.map((c) => c.court).join() === "Presque pas,Un peu,Beaucoup" && G.CHOIX_TEXTE[0].libelle === "Presque pas, les photos parlent");
+  /* Les huit questions du 04/12 (D36). */
+  ok("huit questions dans l'ordre du 04/12 (ton, dense, couleur, rythme, typo, mots, gens, chapitres), leurs libellés, deux ou trois réponses",
+    G.CLES_QUESTIONS.join() === "ton,dense,couleur,rythme,typo,mots,gens,chapitres" && G.TOTAL_QUESTIONS === 8 && G.QUESTIONS_GOUTS.length === 8
+      && G.QUESTIONS_GOUTS.map((q) => `${q.question}|${q.reponses.join("/")}|${q.nom}`).join("#") === [
+        "Ton ?|Institutionnel/Festif|Ton", "Photos ?|Aérée/Dense|Densité", "Fond ?|Papier clair/Aplats|Fond", "Rythme ?|Régulier/Contrasté|Rythme",
+        "Titres ?|Classique/Contemporain|Titres", "Texte ?|Presque pas/Légendes/Un vrai texte|Texte", "Les gens ?|Groupes partout/Quelques-uns/Fin du livre|Les gens",
+        "Chapitres ?|Par moments/Un seul fil|Chapitres"].join("#")
+      && G.QUESTIONS_GOUTS.every((q) => q.reponses.length >= 2 && q.reponses.length <= 3 && q.court.length === q.reponses.length));
+  ok("les clés dense, couleur, typo, rythme gardent leur sens et leurs index (une ligne d'avant reste juste)",
+    G.libelleReponse("dense", 0) === "Aérée" && G.libelleReponse("dense", 1) === "Dense" && G.libelleReponse("couleur", 0) === "Papier clair" && G.libelleReponse("couleur", 1) === "Aplats"
+      && G.libelleReponse("typo", 0) === "Classique" && G.libelleReponse("typo", 1) === "Contemporain" && G.libelleReponse("rythme", 0) === "Régulier" && G.libelleReponse("rythme", 1) === "Contrasté");
   const visibles = [...(Object.values(G.TEXTES_GOUTS) as unknown[]).filter((v): v is string => typeof v === "string"), G.TEXTES_GOUTS.etiquette(2), G.TEXTES_GOUTS.etiquette(null),
-    ...G.DUELS.flatMap((d) => [d.question, d.nom, ...d.options.map((o) => o.libelle)]), ...G.CHOIX_TEXTE.flatMap((c) => [c.libelle, c.court])];
-  ok("aucun texte visible des goûts ne porte « ! » ni de cadratin", visibles.every((t) => !t.includes("!") && !t.includes("—")));
+    ...G.QUESTIONS_GOUTS.flatMap((q) => [q.question, q.nom, ...q.reponses, ...q.court])];
+  ok("aucun texte visible des goûts ne porte « ! » ni de cadratin, ni de tutoiement", visibles.every((t) => !t.includes("!") && !t.includes("—") && !/\b(tu|ton|tes|toi)\b/i.test(t.replace(/^Ton \?$|^Ton$/, ""))));
+  ok("les textes des goûts sont courts (six mots au plus)", visibles.every((t) => t.split(/\s+/).filter((m) => m && m !== "·" && !/^\d+$/.test(m)).length <= 6));
   ok("« Vos goûts · question 3 sur 8 », puis « Vos goûts · merci »", G.TEXTES_GOUTS.etiquette(2) === "Vos goûts · question 3 sur 8" && G.TEXTES_GOUTS.etiquette(null) === "Vos goûts · merci");
 
   /* La normalisation d'un jsonb sale. */
-  const sale = JSON.parse('{"duels":{"dense":1,"texte":"passe","couleur":2,"typo":"1","inconnu":0,"rythme":null},"mur":["couv","couv","pirate",3,"ouv",null],"mur_fini":"oui","texte":"enorme","autre":1}');
+  const sale = JSON.parse('{"duels":{"dense":1,"ton":"passe","couleur":2,"typo":"1","inconnu":0,"rythme":null,"mots":2,"gens":3},"autre":1}');
   const lu = G.lireGouts(sale);
-  ok("un jsonb sale : clés inconnues et valeurs invalides ignorées, mur borné aux douze clés, dédoublonné, dans l'ordre du mur",
-    JSON.stringify(lu) === JSON.stringify({ duels: { dense: 1, texte: "passe" }, mur: ["ouv", "couv"], mur_fini: false, texte: null }));
+  ok("un jsonb sale : clés inconnues et valeurs invalides ignorées, un index hors des réponses de SA question refusé (couleur 2, gens 3), mots 2 gardé",
+    JSON.stringify(lu) === JSON.stringify({ duels: { ton: "passe", dense: 1, mots: 2 } }));
   const proto = G.lireGouts(JSON.parse('{"duels":{"__proto__":{"dense":1}},"__proto__":{"texte":"peu"}}'));
-  ok("`__proto__` ne vaut rien (ni dans les duels ni à la racine)", Object.keys(proto.duels).length === 0 && proto.texte === null);
+  ok("`__proto__` ne vaut rien (ni dans les duels ni à la racine)", Object.keys(proto.duels).length === 0);
   ok("null, undefined (colonne absente), un texte, un tableau, un nombre : des goûts vides, sans lever",
     [null, undefined, "x", [], 42, true].every((v) => G.goutsVides(G.lireGouts(v))));
-  ok("`versBase` : vide = null (« null = rien dit »), sinon la forme normalisée", G.versBase(G.lireGouts(null)) === null && JSON.stringify(G.versBase(lu)) === JSON.stringify(lu));
+  ok("`versBase` : vide = null (« null = rien dit »), sinon la nouvelle forme normalisée", G.versBase(G.lireGouts(null)) === null && JSON.stringify(G.versBase(lu)) === JSON.stringify(lu));
+
+  /* La reprise des lignes d'avant le 04/12 (six duels, le mur, la place du texte). */
+  const avant0412 = JSON.parse('{"duels":{"dense":1,"texte":0,"couleur":"passe","typo":1,"rythme":0,"recit":1},"mur":["couv","ouv"],"mur_fini":true,"texte":"peu"}');
+  const repris = G.lireGouts(avant0412);
+  ok("une ligne d'avant : dense, couleur, typo, rythme repris ; les duels `texte` et `recit`, `mur`, `mur_fini` ignorés ; `texte: \"peu\"` devient `mots` 1",
+    JSON.stringify(repris) === JSON.stringify({ duels: { dense: 1, couleur: "passe", rythme: 0, typo: 1, mots: 1 } }) && !("mur" in repris) && !("texte" in repris));
+  ok("l'ancienne place du texte : photos → mots 0, beaucoup → mots 2 ; un `mots` présent prime ; une valeur inconnue ne donne rien",
+    G.lireGouts({ texte: "photos" }).duels.mots === 0 && G.lireGouts({ texte: "beaucoup" }).duels.mots === 2
+      && G.lireGouts({ duels: { mots: "passe" }, texte: "beaucoup" }).duels.mots === "passe" && G.lireGouts({ texte: "enorme" }).duels.mots === undefined
+      && G.lireGouts({ texte: "constructor" }).duels.mots === undefined);
+  ok("une ligne d'avant complète compte 5 sur 8 et reprend à la question 1 (« Ton ? ») ; `versBase` la réécrit dans la nouvelle forme seule",
+    G.avancementGouts(repris).faits === 5 && G.questionEnCours(repris) === 0 && JSON.stringify(Object.keys(G.versBase(avant0412) ?? {})) === JSON.stringify(["duels"]));
+  ok("une ligne d'avant qui n'avait que le mur ou le duel `recit` : rien dit, vide en base", G.versBase(G.lireGouts({ mur: ["couv"], mur_fini: true, duels: { recit: 1, texte: 1 } })) === null);
 
   /* Les gestes. */
-  ok("`lireGeste` refuse un geste qui ne veut rien dire (valeur 2, page inconnue, texte inconnu, clé `constructor`, rien)",
-    [{ type: "duel", cle: "dense", valeur: 2 }, { type: "duel", cle: "constructor", valeur: 0 }, { type: "aimer", page: "pirate", aime: true }, { type: "aimer", page: "couv", aime: "oui" },
-      { type: "texte", texte: "enorme" }, { type: "passer", cle: "toString" }, { type: "effacer" }, null, "duel"].every((g) => G.lireGeste(g) === null)
-      && G.lireGeste({ type: "duel", cle: "dense", valeur: 0 })?.type === "duel" && G.lireGeste({ type: "continuer_mur" })?.type === "continuer_mur");
+  ok("`lireGeste` refuse un geste qui ne veut rien dire (2 sur une question à deux réponses, 3, clé `constructor`, anciens gestes du mur et du texte, rien)",
+    [{ type: "duel", cle: "dense", valeur: 2 }, { type: "duel", cle: "mots", valeur: 3 }, { type: "duel", cle: "constructor", valeur: 0 }, { type: "duel", cle: "texte", valeur: 0 },
+      { type: "aimer", page: "couv", aime: true }, { type: "continuer_mur" }, { type: "texte", texte: "peu" }, { type: "passer", cle: "toString" }, { type: "effacer" }, null, "duel"].every((x) => G.lireGeste(x) === null)
+      && G.lireGeste({ type: "duel", cle: "dense", valeur: 0 })?.type === "duel" && G.lireGeste({ type: "duel", cle: "gens", valeur: 2 })?.type === "duel" && G.lireGeste({ type: "recommencer" })?.type === "recommencer");
   let g = G.lireGouts(null);
   const etapes: number[] = [G.avancementGouts(g).faits];
   const questions: (number | null)[] = [G.questionEnCours(g)];
@@ -10224,34 +10236,31 @@ async function verifGouts0112() {
     etapes.push(G.avancementGouts(g).faits);
     questions.push(G.questionEnCours(g));
   };
+  jouer({ type: "duel", cle: "ton", valeur: 1 });
   jouer({ type: "duel", cle: "dense", valeur: 1 });
-  jouer({ type: "passer", cle: "texte" });
-  jouer({ type: "duel", cle: "couleur", valeur: 0 });
-  jouer({ type: "duel", cle: "typo", valeur: 1 });
+  jouer({ type: "passer", cle: "couleur" });
   jouer({ type: "duel", cle: "rythme", valeur: 0 });
-  jouer({ type: "duel", cle: "recit", valeur: 1 });
-  jouer({ type: "aimer", page: "couv", aime: true });
-  jouer({ type: "continuer_mur" });
-  jouer({ type: "texte", texte: "peu" });
-  ok("avancement 0/8 → 8/8 au fil de la maquette (un cœur n'avance pas, « Continuer » oui) ; complet à 8",
-    !marqueur && etapes.join() === "0,1,2,3,4,5,6,6,7,8" && G.avancementGouts(g).complet && G.avancementGouts(g).total === 8 && !G.avancementGouts(G.lireGouts(null)).complet);
-  ok("la question en cours suit l'ordre de la maquette (0 à 5 les duels, 6 le mur, 7 le texte), puis `null` (le récapitulatif)",
-    questions.join() === "0,1,2,3,4,5,6,6,7," && questions[questions.length - 1] === null);
-  ok("« Passer » COMPTE comme répondu (la maquette avance) et se lit « Sans avis » chez l'atelier",
-    g.duels.texte === "passe" && G.lignesGoutsAtelier(g)[1].sansAvis && G.lignesGoutsAtelier(g)[1].choix === "Sans avis" && G.lignesGoutsAtelier(g)[0].choix === "Dense"
-      && G.lignesGoutsAtelier(g)[6].choix === "Un peu" && G.lignesGoutsAtelier(g).length === 7);
-  const passeTout = G.CLES_DUELS.reduce((x, c) => G.appliquerGout(x, { type: "passer", cle: c }), G.lireGouts(null));
-  ok("six « Passer » : 6 sur 8, et pour l'atelier le client n'a « encore rien dit »", G.avancementGouts(passeTout).faits === 6 && G.rienDit(passeTout) && !G.rienDit(g));
+  jouer({ type: "duel", cle: "typo", valeur: 1 });
+  jouer({ type: "duel", cle: "mots", valeur: 1 });
+  jouer({ type: "duel", cle: "gens", valeur: 2 });
+  jouer({ type: "duel", cle: "chapitres", valeur: 0 });
+  ok("avancement 0/8 → 8/8 au fil des huit questions ; complet à 8", !marqueur && etapes.join() === "0,1,2,3,4,5,6,7,8" && G.avancementGouts(g).complet && G.avancementGouts(g).total === 8 && !G.avancementGouts(G.lireGouts(null)).complet);
+  ok("la question en cours suit l'ordre (0 à 7), puis `null` (le récapitulatif)", questions.join() === "0,1,2,3,4,5,6,7," && questions[questions.length - 1] === null);
+  const lignes = G.lignesGoutsAtelier(g);
+  ok("« Passer » COMPTE comme répondu et se lit « Sans avis » chez l'atelier ; huit lignes, dans l'ordre, une réponse à trois choix lue juste",
+    g.duels.couleur === "passe" && lignes.length === 8 && lignes[2].sansAvis && lignes[2].choix === "Sans avis" && lignes[2].nom === "Fond" && lignes[0].choix === "Festif"
+      && lignes[6].choix === "Fin du livre" && lignes[5].choix === "Légendes" && lignes.map((l) => l.cle).join() === G.CLES_QUESTIONS.join());
+  const passeTout = G.CLES_QUESTIONS.reduce((x, c) => G.appliquerGout(x, { type: "passer", cle: c }), G.lireGouts(null));
+  ok("huit « Passer » : 8 sur 8, et pour l'atelier le client n'a « encore rien dit »", G.avancementGouts(passeTout).faits === 8 && G.rienDit(passeTout) && !G.rienDit(g));
+  const troisSur8 = G.lireGouts({ duels: { ton: 0, dense: 1, couleur: "passe" } });
   ok("phrases : « 0 sur 8 », « 3 sur 8 », « Donnés » ; bouton Commencer, Continuer, Revoir ; pastille de la fiche",
-    G.phraseAvancement(G.lireGouts(null)) === "0 sur 8" && G.phraseAvancement({ ...passeTout, duels: { dense: 0, texte: 1, couleur: "passe" } }) === "3 sur 8" && G.phraseAvancement(g) === "Donnés"
-      && G.boutonGouts(G.lireGouts(null)) === "Commencer" && G.boutonGouts(passeTout) === "Continuer" && G.boutonGouts(g) === "Revoir"
-      && G.etiquetteAtelier(g) === "Goûts donnés" && G.etiquetteAtelier(passeTout) === "Goûts en cours" && G.etiquetteAtelier(G.lireGouts(null)) === "Goûts à donner");
-  const deux = G.appliquerGout(G.appliquerGout(g, { type: "aimer", page: "couv", aime: true }), { type: "aimer", page: "ouv", aime: true });
-  const retire = G.appliquerGout(deux, { type: "aimer", page: "couv", aime: false });
-  ok("aimer deux fois la même page ne la double pas ; ne plus l'aimer la retire ; un geste sans effet ne change rien (`memesGouts`)",
-    deux.mur.join() === "ouv,couv" && retire.mur.join() === "ouv" && G.memesGouts(g, G.appliquerGout(g, { type: "aimer", page: "couv", aime: true })) && !G.memesGouts(g, deux));
+    G.phraseAvancement(G.lireGouts(null)) === "0 sur 8" && G.phraseAvancement(troisSur8) === "3 sur 8" && G.phraseAvancement(g) === "Donnés"
+      && G.boutonGouts(G.lireGouts(null)) === "Commencer" && G.boutonGouts(troisSur8) === "Continuer" && G.boutonGouts(g) === "Revoir"
+      && G.etiquetteAtelier(g) === "Goûts donnés" && G.etiquetteAtelier(troisSur8) === "Goûts en cours" && G.etiquetteAtelier(G.lireGouts(null)) === "Goûts à donner");
+  ok("la ligne de résumé : les réponses en mots, sans les « Sans avis »", G.resumeGouts(troisSur8) === "Institutionnel · dense" && G.resumeGouts(G.lireGouts(null)) === "");
+  ok("un geste sans effet ne change rien (`memesGouts`) ; changer une réponse change", G.memesGouts(g, G.appliquerGout(g, { type: "duel", cle: "ton", valeur: 1 })) && !G.memesGouts(g, G.appliquerGout(g, { type: "duel", cle: "ton", valeur: 0 })));
   ok("« Recommencer » remet tout à zéro (en base : null) ; `appliquerGout` ne modifie jamais son entrée",
-    G.versBase(G.appliquerGout(g, { type: "recommencer" })) === null && g.mur.join() === "couv" && G.avancementGouts(g).complet);
+    G.versBase(G.appliquerGout(g, { type: "recommencer" })) === null && g.duels.ton === 1 && G.avancementGouts(g).complet);
 
   /* Les droits et le Style d'une édition. */
   ok("`dire_gouts` : le responsable SEUL (ni l'équipe, ni le participant, ni l'atelier par un token)",
@@ -10266,19 +10275,21 @@ async function verifGouts0112() {
 
   /* Le journal sobre. */
   const t0 = new Date("2026-12-01T10:00:00.000Z");
-  const avant7 = G.appliquerGout(g, { type: "recommencer" });
-  const presque = { ...g, texte: null };
-  ok("journal : commencé au premier geste, donné à la 8e, recommencé ; un cœur au milieu ou un geste sans effet n'écrit rien",
-    G.evenementGouts(avant7, G.appliquerGout(avant7, { type: "duel", cle: "dense", valeur: 0 }), { type: "duel", cle: "dense", valeur: 0 }, null, t0) === "gouts_commences"
-      && G.evenementGouts(presque, g, { type: "texte", texte: "peu" }, "2026-12-01T09:59:00.000Z", t0) === "gouts_donnes"
-      && G.evenementGouts(g, avant7, { type: "recommencer" }, "2026-12-01T09:59:00.000Z", t0) === "gouts_recommences"
-      && G.evenementGouts(passeTout, G.appliquerGout(passeTout, { type: "aimer", page: "ouv", aime: true }), { type: "aimer", page: "ouv", aime: true }, "2026-12-01T09:59:00.000Z", t0) === null
-      && G.evenementGouts(g, g, { type: "aimer", page: "couv", aime: true }, null, t0) === null);
+  const vide = G.appliquerGout(g, { type: "recommencer" });
+  const presque = G.lireGouts({ duels: { ...g.duels, chapitres: undefined } });
+  ok("journal : commencé au premier geste, donné à la 8e, recommencé ; un geste au milieu ou sans effet n'écrit rien",
+    G.evenementGouts(vide, G.appliquerGout(vide, { type: "duel", cle: "ton", valeur: 0 }), { type: "duel", cle: "ton", valeur: 0 }, null, t0) === "gouts_commences"
+      && G.evenementGouts(presque, g, { type: "duel", cle: "chapitres", valeur: 0 }, "2026-12-01T09:59:00.000Z", t0) === "gouts_donnes"
+      && G.evenementGouts(g, vide, { type: "recommencer" }, "2026-12-01T09:59:00.000Z", t0) === "gouts_recommences"
+      && G.evenementGouts(troisSur8, G.appliquerGout(troisSur8, { type: "duel", cle: "rythme", valeur: 1 }), { type: "duel", cle: "rythme", valeur: 1 }, "2026-12-01T09:59:00.000Z", t0) === null
+      && G.evenementGouts(g, g, { type: "duel", cle: "ton", valeur: 1 }, null, t0) === null);
   const change = G.appliquerGout(g, { type: "duel", cle: "dense", valeur: 0 });
   ok("journal : une fois complets, UNE ligne « modifiés » par session de 30 minutes",
     G.evenementGouts(g, change, { type: "duel", cle: "dense", valeur: 0 }, "2026-12-01T09:50:00.000Z", t0) === null
       && G.evenementGouts(g, change, { type: "duel", cle: "dense", valeur: 0 }, "2026-12-01T09:20:00.000Z", t0) === "gouts_modifies"
       && G.SESSION_GOUTS_MS === 30 * 60 * 1000);
+  ok("journal : une ligne d'avant (le mur seul) traitée comme vide : le premier geste « commence »",
+    G.evenementGouts(G.lireGouts({ mur: ["couv"], mur_fini: true }), G.lireGouts({ duels: { ton: 0 } }), { type: "duel", cle: "ton", valeur: 0 }, "2026-12-01T09:00:00.000Z", t0) === "gouts_commences");
   ok("le récit dit les six lignes en français (aucun nom brut)",
     ["style_ouvert", "style_ferme", "gouts_commences", "gouts_donnes", "gouts_modifies", "gouts_recommences"].every((t) => { const p = P.phraseEvenement(t, { par: "mathias" }); return p !== t && !p.includes("_"); }));
 
@@ -10773,7 +10784,72 @@ async function verifPropositionStyle0112() {
   void MAG2;
 }
 
-void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(() => {
+/* ── 04/12 : les goûts vont à l'éditeur de mise en page (D36) ──
+   `reglagesDepuisGouts` (goutsEditeur.ts, pur) : huit lignes lisibles, et des réglages de départ qui EXISTENT dans le moteur
+   (`Fiche`, `ReglagesV2`) ; la route de lecture de l'éditeur rend les goûts, l'Analyse les montre ; la fiche porte le lien. */
+async function verifGoutsEditeur0412() {
+  titre("— 04/12 : les goûts dans l'éditeur de mise en page —");
+  const E = await import("@/lib/collectif/goutsEditeur");
+  const G = await import("@/lib/collectif/gouts");
+  const C = await import("@/lib/mise-en-page/compositeur/types");
+  const F = await import("@/lib/mise-en-page/compositeur/fiche");
+
+  const tout = { duels: { ton: 1, dense: 1, couleur: 1, rythme: 0, typo: 1, mots: 2, gens: 2, chapitres: 0 } };
+  const r = E.reglagesDepuisGouts(tout);
+  ok("huit lignes, dans l'ordre des questions, la réponse du client en toutes lettres",
+    r.lignes.length === 8 && r.lignes.map((l) => l.cle).join() === G.CLES_QUESTIONS.join() && r.lignes[0].reponse === "Festif" && r.lignes[6].reponse === "Fin du livre" && !r.rienDit);
+  /* Chaque nom de réglage rendu EXISTE : les clés de fiche passent `lireFiche` sans perte, les clés moteur sont des clés des réglages de l'éditeur. */
+  const clesMoteur = new Set(Object.keys({ ...C.REGLAGES_MOTEUR_REFAIT, ...C.REGLAGES_REVUE_DA }));
+  const toutesLesReponses = G.QUESTIONS_GOUTS.flatMap((q) => q.reponses.map((_, v) => ({ [q.cle]: v })));
+  const sorties = [...toutesLesReponses.map((d) => E.reglagesDepuisGouts({ duels: d })), ...toutesLesReponses.map((d) => E.reglagesDepuisGouts({ duels: { ...d, dense: 0 } })), r];
+  ok("chaque réglage de FICHE rendu existe et se relit tel quel (`lireFiche`) ; chaque clé MOTEUR est une clé de `ReglagesV2` des réglages de l'éditeur",
+    sorties.every((x) => JSON.stringify(F.lireFiche(x.fiche)) === JSON.stringify(x.fiche) && Object.keys(x.moteur).every((k) => clesMoteur.has(k))
+      && x.lignes.every((l) => (!l.fiche || JSON.stringify(F.lireFiche(l.fiche)) === JSON.stringify(l.fiche)) && (!l.moteur || Object.keys(l.moteur).every((k) => clesMoteur.has(k))))));
+  ok("chaque valeur moteur rendue est une valeur du type (densite avant / serree, derniere gens, booléens)",
+    sorties.every((x) => (x.moteur.densite === undefined || ["avant", "serree"].includes(x.moteur.densite)) && (x.moteur.derniere === undefined || ["gens", "dernier_moment"].includes(x.moteur.derniere))
+      && [x.moteur.rythme, x.moteur.gestesForts].every((b) => b === undefined || typeof b === "boolean")));
+  ok("la table : Ton → Fiche.theme evenement / fete ; Photos → densite avant / serree ; Fond → ambiance sobre / stylise ; Rythme → rythme et gestesForts ; Fin du livre → derniere gens",
+    E.reglagesDepuisGouts({ duels: { ton: 0 } }).fiche.theme === "evenement" && r.fiche.theme === "fete"
+      && E.reglagesDepuisGouts({ duels: { dense: 0 } }).moteur.densite === "avant" && r.moteur.densite === "serree"
+      && E.reglagesDepuisGouts({ duels: { couleur: 0 } }).fiche.ambiance === "sobre" && r.fiche.ambiance === "stylise"
+      && r.moteur.rythme === false && r.moteur.gestesForts === false && E.reglagesDepuisGouts({ duels: { rythme: 1 } }).moteur.rythme === true
+      && r.moteur.derniere === "gens" && E.reglagesDepuisGouts({ duels: { gens: 0 } }).moteur.derniere === undefined);
+  ok("arbitrage prudent : Aplats avec Aérée = ambiance « equilibre » (jamais « stylise », qui monte la densité)",
+    E.reglagesDepuisGouts({ duels: { couleur: 1, dense: 0 } }).fiche.ambiance === "equilibre" && E.reglagesDepuisGouts({ duels: { couleur: 1, dense: "passe" } }).fiche.ambiance === "stylise");
+  ok("Titres, Texte, Chapitres : aucun réglage, « pas encore de réglage », même « Sans avis » ; Les gens sans avis : rien",
+    ["typo", "mots", "chapitres"].every((c) => { const l = r.lignes.find((x) => x.cle === c)!; return !l.fiche && !l.moteur && l.mention === E.MENTION_SANS_REGLAGE; })
+      && E.reglagesDepuisGouts(null).lignes.filter((l) => l.mention === "pas encore de réglage").map((l) => l.cle).join() === "typo,mots,chapitres"
+      && E.reglagesDepuisGouts(null).lignes.every((l) => l.sansAvis && !l.fiche && !l.moteur) && E.reglagesDepuisGouts(null).rienDit);
+  ok("une ligne d'avant le 04/12 passe aussi (texte « peu » → Texte : Légendes) ; un jsonb illisible ne lève pas",
+    E.reglagesDepuisGouts({ duels: { dense: 0 }, texte: "peu", mur: ["couv"] }).lignes.find((l) => l.cle === "mots")?.reponse === "Légendes"
+      && [undefined, "x", 3, []].every((v) => E.reglagesDepuisGouts(v).lignes.length === 8));
+  ok("« Appliquer les goûts » ne pose que les champs encore vides : jamais d'écrasement d'une saisie de l'atelier ; rien à poser = null",
+    JSON.stringify(E.ficheAAppliquer({}, r)) === JSON.stringify({ theme: "fete", ambiance: "stylise" })
+      && JSON.stringify(E.ficheAAppliquer({ theme: "road_trip" }, r)) === JSON.stringify({ ambiance: "stylise" })
+      && E.ficheAAppliquer({ theme: "autre", ambiance: "sobre" }, r) === null && E.ficheAAppliquer({}, E.reglagesDepuisGouts(null)) === null);
+  ok("goutsEditeur.ts est PUR : ni base, ni réseau, ni environnement, ni React",
+    (() => { const x = codeSeul("src/lib/collectif/goutsEditeur.ts"); return !/process\.env|makeSupabase|fetch\(|from "react"|next\//.test(x); })());
+
+  /* La route de lecture, l'éditeur, la fiche. */
+  const rp = codeSeul("src/app/api/admin/collectif/editions/[id]/mise-en-page/photos/route.ts");
+  ok("la route de lecture de l'éditeur rend les goûts relus par `lireGouts`, lus À PART, avec un repli nommé si la colonne manque (jamais un échec de la route)",
+    /from\("collectif_editions"\)\.select\("gouts"\)/.test(rp) && /gouts = lireGouts\(goutsLus\.data\?\.gouts \?\? null\)/.test(rp) && /styleGoutsAbsent\(goutsLus\.error\)\) goutsAbsents = true/.test(rp)
+      && /\n\s*gouts,\n/.test(rp) && !/goutsLus\.error[^\n]*return NextResponse/.test(rp));
+  const cc = codeSeul("src/app/admin/atelier/mise-en-page/[id]/chargerCatalogue.ts");
+  const an = codeSeul("src/app/admin/atelier/mise-en-page/[id]/Analyse.tsx");
+  ok("l'éditeur : le catalogue d'une édition porte `goutsClient` ; l'Analyse montre l'encart et n'applique la fiche que par le bouton, sans écraser",
+    /goutsClient: \{ valeur: r\.gouts \?\? null, colonneAbsente: r\.goutsAbsents === true \}/.test(cc)
+      && /reglagesDepuisGouts\(gouts\.valeur\)/.test(an) && /ficheAAppliquer\(saisie, g\)/.test(an) && /onClick=\{\(\) => \{ if \(aPoser\) poser\(aPoser\); \}\}/.test(an)
+      && (an.match(/poser\(aPoser\)/g) ?? []).length === 1 && /goutsClient=\{etat\.projet\?\.goutsClient\}/.test(codeSeul("src/app/admin/atelier/mise-en-page/[id]/Composer.tsx")));
+  ok("la fiche de l'édition : l'onglet-lien « Mise en page ↗ » vers l'éditeur de l'édition ; la carte des goûts ne parle plus du mur",
+    lire("src/app/admin/collectif/[id]/page.tsx").includes('{ cle: "mise-en-page", libelle: "Mise en page ↗", href: `/admin/atelier/mise-en-page/edition-${e.id}` }')
+      && !/goutsClient\.mur/.test(lire("src/app/admin/collectif/[id]/page.tsx")));
+  ok("plus aucun code ne lit le mur ni l'ancienne place du texte (`.mur`, `mur_fini`, `CHOIX_TEXTE`, `MUR`) hors de l'archive",
+    ["src/lib/collectif/gouts.ts", "src/app/edition/[token]/style/EcranGouts.tsx", "src/app/edition/[token]/style/GoutsPages.tsx", "src/app/admin/collectif/[id]/page.tsx", "src/app/api/collectif/gouts/route.ts"]
+      .every((f) => !/\.mur\b|mur_fini|CHOIX_TEXTE|\bMUR\b|continuer_mur/.test(codeSeul(f))));
+}
+
+void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });
