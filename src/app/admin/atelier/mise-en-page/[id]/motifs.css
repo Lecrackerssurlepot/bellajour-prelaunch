@@ -1,0 +1,20 @@
+/* 04/12 : les motifs de fond dans la palette (Palette.tsx) et leur aperçu pendant le glisser */
+.mep-editeur .ed-pal-motifs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--m-espace-2); }
+.mep-editeur .ed-pal-motif {
+  appearance: none;
+  position: relative;
+  aspect-ratio: 210 / 297;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: var(--mep-r-papier, #fff);
+  box-shadow: inset 0 0 0 1px var(--m-couleur-papier-pointille), 0 1px 2px var(--m-couleur-papier-ligne);
+  cursor: grab;
+  touch-action: none;
+}
+.mep-editeur .ed-pal-motif i { position: absolute; pointer-events: none; }
+.mep-editeur .ed-pal-motif:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--m-couleur-papier-pointille), 0 0 0 3px var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-pal-motif:disabled { cursor: default; opacity: 0.5; }
+.mep-editeur .ed-pal-motif--sans { background: linear-gradient(135deg, transparent 46%, var(--m-couleur-papier-texte-doux) 46% 54%, transparent 54%), var(--m-couleur-papier-fond); }
+.mep-editeur .ed-motif-apercu { position: absolute; background: var(--mep-r-aplat-sourd); opacity: 0.85; pointer-events: none; }

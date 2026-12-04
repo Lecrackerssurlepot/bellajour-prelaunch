@@ -11,6 +11,7 @@ import { PAGE_L } from "../geometrie";
 import { COULEURS_ORIGINE, REGLAGES_NUANCIER, contraste, deltaE00, estHex, lchDeHex, type CouleursNuancier, type RoleCouleur } from "../nuancier";
 import type { Combo } from "../combos";
 import { couvertureDe, estCouverture, estEntier, indexPlanche } from "./outils";
+import { encreDuMotif, motifParId, type MotifsPlanche } from "../motifsFond";
 
 /** Le fond d'une planche, sans clé vide. */
 function avecFond(p: Planche, f: FondPlanche): Planche {
@@ -44,9 +45,57 @@ export function colorerFond(m: Magazine, plancheId: string, cible: Cible, couleu
   }
   if ((avant.gauche ?? null) === (apres.gauche ?? null) && (avant.droite ?? null) === (apres.droite ?? null)) return m;
   const planches = m.planches.slice();
-  planches[i] = avecFond(p, apres);
+  planches[i] = motifsSuivantLeFond(avecFond(p, apres), m.style);
   return { ...m, planches };
 }
+
+/** 04/12 : un motif posé garde une couleur lisible quand le fond de sa page change (le rôle le plus contrasté, `encreDuMotif`). */
+function motifsSuivantLeFond(p: Planche, style: StyleMagazine | null | undefined): Planche {
+  if (!p.motif) return p;
+  const couleurs = style?.couleurs ?? { ...COULEURS_ORIGINE };
+  const motif: MotifsPlanche = { ...p.motif };
+  for (const c of ["gauche", "droite"] as const) {
+    const mp = motif[c];
+    if (!mp) continue;
+    const f = p.fond?.[c];
+    motif[c] = { ...mp, couleur: encreDuMotif(f ? hexDeCouleur(f, style) : couleurs.papier, couleurs) };
+  }
+  return { ...p, motif };
+}
+
+/**
+ * 04/12 : le MOTIF de fond d'une page (`gauche`, `droite`) ou de la double entière ; `null` le retire. Sa couleur se choisit à la
+ * pose : le rôle de l'accord qui se lit le mieux sur le fond de la page (`encreDuMotif`). Sur une page seule, toute cible vise LA
+ * page de la planche. Rien ne change pour un motif inconnu, une planche inconnue, ou un motif déjà posé.
+ */
+export function poserMotif(m: Magazine, plancheId: string, cible: Cible, motif: string | null, style: StyleMagazine | null | undefined): Magazine {
+  if (motif !== null && !motifParId(motif)) return m;
+  if (cible !== "double" && cible !== "gauche" && cible !== "droite") return m;
+  const i = indexPlanche(m, plancheId);
+  if (i < 0) return m;
+  const p = m.planches[i];
+  const seul = coteSeul(m, i);
+  const cotes: ("gauche" | "droite")[] = seul ? [seul] : cible === "double" ? ["gauche", "droite"] : [cible];
+  const couleurs = style?.couleurs ?? { ...COULEURS_ORIGINE };
+  const apres: MotifsPlanche = { ...(p.motif ?? {}) };
+  let change = false;
+  for (const c of cotes) {
+    if (motif === null) { if (apres[c]) { delete apres[c]; change = true; } continue; }
+    const f = p.fond?.[c];
+    const couleur = encreDuMotif(f ? hexDeCouleur(f, style) : couleurs.papier, couleurs);
+    if (apres[c]?.id === motif && apres[c]?.couleur === couleur) continue;
+    apres[c] = { id: motif, couleur };
+    change = true;
+  }
+  if (!change) return m;
+  const { motif: _m, ...reste } = p;
+  void _m;
+  const planches = m.planches.slice();
+  planches[i] = apres.gauche || apres.droite ? { ...reste, motif: apres } : reste;
+  return { ...m, planches };
+}
+
+export const libelleMotif = (motif: string | null): string => (motif === null ? "Motif retiré" : `Motif · ${motifParId(motif)?.nom ?? motif}`);
 
 /** Le texte avec (ou sans) sa couleur choisie. */
 function texteAvec(t: TexteCadre, couleur: CouleurLibre | null): TexteCadre {

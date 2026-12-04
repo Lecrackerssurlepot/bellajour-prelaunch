@@ -27,6 +27,7 @@ import {
 import { hexVersRgb } from "./nuancier";
 import { cadresCouverture, contenuImprime, decorCouverture, idsCouverture, type Couverture } from "./couverture";
 import { nuanceIdml, piecesDuFond, type CouleurLibre, type PieceFond } from "./couleursLibres";
+import { aplatsMotifsPlanche } from "./motifsFond";
 import { OMBRE_DOUCE } from "./signatures";
 import { ECHELLE_TEXTE_IDML, INTERLIGNE_TEXTE_IDML, attributsIdml, contenuIdml, facetteDe, rotationTexte, texteStyleDuTexte } from "./formeTexte";
 
@@ -698,6 +699,11 @@ export function construireIdml(magazine: Magazine, photos: Map<string, PhotoExpo
     /* lot G : le fond de couleur de la planche, au-dessus du papier, sous les aplats du gabarit ; une page seule s'arrête au pli, comme le papier */
     for (const f of piecesDuFond(p.fond, seul, { perdu: true })) corps += fondXml(f);
     let nA = 0;
+    /* 04/12 : le motif de fond, au-dessus du fond de couleur, sous les aplats du gabarit (rectangles et formes déjà relus, D28) */
+    for (const a of aplatsMotifsPlanche(p.motif, seul)) {
+      nA += 1;
+      corps += aplatXml(a, nA);
+    }
     for (const { d, cible } of partsDe(p, seul)) {
       for (const a of decorDe(d, cible)) {
         nA += 1;

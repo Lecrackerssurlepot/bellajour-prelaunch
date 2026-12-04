@@ -298,6 +298,8 @@ export type GesteModifiant =
   | { type: "chargerPremierJet"; jet: PremierJet; confirme?: boolean }
   /** Lot G : le fond de couleur d'une page (`gauche`, `droite`) ou de la double entière (`double`) ; `null` le retire. */
   | { type: "colorerFond"; plancheId: string; cible: Cible; couleur: CouleurLibre | null; confirme?: boolean }
+  /* 04/12 : le motif de fond d'une page ou d'une double (motifsFond.ts), `null` le retire */
+  | { type: "motifFond"; plancheId: string; cible: Cible; motif: string | null; confirme?: boolean }
   /** Lot G : la couleur d'un texte (intérieur ou couverture) ; `null` rend celle du gabarit. Pendant la séance de ce texte, elle s'y fond (une entrée). */
   | { type: "colorerTexte"; ref: RefCadre; couleur: CouleurLibre | null; confirme?: boolean }
   /** Lot Palette (T-209, second temps) : la couleur de PLUSIEURS textes d'une même planche en un geste (la proposition « Texte » d'un fond posé). Une entrée d'historique. */
@@ -422,7 +424,7 @@ export type OpPlan =
   /* lot E : le premier jet */
   | "chargerPremierJet"
   /* lot G : les couleurs libres */
-  | "colorerFond" | "colorerTexte" | "colorerTextes"
+  | "colorerFond" | "colorerTexte" | "colorerTextes" | "motifFond"
   /* T-212 : un texte ajouté proprement */
   | "ajouterTexte"
   /* habillage (01/12 soir) */

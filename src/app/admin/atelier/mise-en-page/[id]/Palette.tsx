@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { couleursPosees, idsPlanche, libelleFond, libelleTexte, nomCouleur, propositionsApres, type Geste, type PoseCouleur } from "@/lib/mise-en-page/editeur";
+import { couleursPosees, idsPlanche, libelleFond, libelleMotif, libelleTexte, nomCouleur, propositionsApres, type Geste, type PoseCouleur } from "@/lib/mise-en-page/editeur";
 import { hexDeCouleur, type CouleurLibre } from "@/lib/mise-en-page/couleursLibres";
 import { idsCouverture, ID_COUVERTURE } from "@/lib/mise-en-page/couverture";
 import { ROLES_COULEUR, estHex, normaliserHex, type RoleCouleur } from "@/lib/mise-en-page/nuancier";
@@ -10,6 +10,10 @@ import type { Magazine } from "@/lib/mise-en-page/magazine";
 import { cls, useEd } from "./contexte";
 import { couleursDesPhotos, useCombos } from "./couleursEcran";
 import { cibleCouleurSous, type CibleCouleur } from "./glisser";
+import { MOTIFS_FOND, aplatsDuMotif, motifParId } from "@/lib/mise-en-page/motifsFond";
+import { PAGE_H, PAGE_L } from "@/lib/mise-en-page/geometrie";
+import { formeCss, pc } from "./contexte";
+import "./motifs.css";
 
 /**
  * La PALETTE (T-209, second temps, 16/11) : les couleurs À CÔTÉ du magazine. On GLISSE une pastille : lâchée sur une page elle la
@@ -17,6 +21,7 @@ import { cibleCouleurSous, type CibleCouleur } from "./glisser";
  * après, la palette PROPOSE ce qui va avec (`propositionsApres`, pur) ; un clic sur une proposition l'applique. Un simple clic sur
  * une pastille ne fait rien. Le glisser est en événements pointeur, comme celui des photos ; Échap l'annule ; l'aperçu est la page
  * qui se remplit, le texte qui change. Sur la couverture : les textes seulement (elle n'a pas de fond libre). Écran seulement.
+ * 04/12 : les MOTIFS de fond se glissent de même sur une page (jamais sur un texte) ; leur couleur suit l'accord (`poserMotif`).
  */
 
 type Pipette = new () => { open: () => Promise<{ sRGBHex: string }> };
@@ -69,7 +74,9 @@ export function Palette() {
     }
   };
 
-  const demarrer = (e: React.PointerEvent, couleur: CouleurLibre | null) => {
+  /** `motif` : un glisser de motif (son id, `null` pour le retirer) ; absent, un glisser de couleur. */
+  const demarrer = (e: React.PointerEvent, couleur: CouleurLibre | null, motif?: string | null) => {
+    const estMotif = motif !== undefined;
     const ed = etatRef.current;
     if (ro || e.button !== 0 || ed.recadrage) return;
     e.preventDefault();
@@ -88,6 +95,27 @@ export function Palette() {
     const montrer = (c: CibleCouleur | null) => {
       effacer();
       if (!c) return;
+      if (estMotif && c.type === "fond") {
+        /* le motif tel qu'il sera posé, en aperçu sur la page (le retirer : la page hachurée) */
+        const boite = document.createElement("div");
+        boite.className = cls("ed-fond", "ed-fond--apercu", !motif && "ed-fond--retire");
+        boite.setAttribute("aria-hidden", "true");
+        boite.style.cssText = `left:${c.cote === "gauche" ? 0 : 50}%;top:0;width:50%;height:100%;`;
+        c.planche.appendChild(boite);
+        apercu = boite;
+        if (motif) {
+          for (const a of aplatsDuMotif({ id: motif, couleur: "aplatSourd" }, c.cote)) {
+            const f = document.createElement("i");
+            f.className = "ed-motif-apercu";
+            const x0 = c.cote === "gauche" ? 0 : PAGE_L;
+            f.style.cssText = `left:${pc(a.x - x0, PAGE_L)};top:${pc(a.y, PAGE_H)};width:${pc(a.l, PAGE_L)};height:${pc(a.h, PAGE_H)};`;
+            const clip = formeCss(a).clipPath;
+            if (clip) f.style.clipPath = clip;
+            boite.appendChild(f);
+          }
+        }
+        return;
+      }
       if (c.type === "texte") {
         teinte = c.el;
         c.el.classList.add("ed-txt--cible");
@@ -103,6 +131,7 @@ export function Palette() {
       apercu = a;
     };
     const mot = (c: CibleCouleur | null, surCouv: boolean): string | null => {
+      if (estMotif) return c ? (motif ? `Motif · ${motifParId(motif)?.nom ?? motif}` : "Sans motif") : surCouv ? "Pages seulement" : null;
       if (!c) return surCouv ? "Textes seulement" : null;
       const nom = couleur ? nomCouleur(couleur) : null;
       if (c.type === "texte") return nom ? `Texte · ${nom}` : "Couleur du gabarit";
@@ -115,7 +144,8 @@ export function Palette() {
         document.body.style.cursor = "grabbing";
         setSuite(null);
       }
-      const c = cibleCouleurSous(ev.clientX, ev.clientY);
+      const sous = cibleCouleurSous(ev.clientX, ev.clientY);
+      const c = estMotif && sous?.type === "texte" ? null : sous;
       const k = c ? (c.type === "texte" ? `t${c.ref.plancheId}|${c.ref.cible}|${c.ref.index}` : `f${c.plancheId}|${c.cote}`) : null;
       if (k !== cle) { cle = k; cible = c; montrer(c); }
       const surCouv = !c && !!document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".ed-couv");
@@ -135,7 +165,12 @@ export function Palette() {
       const c = cible;
       const etaitActif = actif;
       fermer();
-      if (etaitActif && c) poser(couleur, c);
+      if (!etaitActif || !c) return;
+      if (estMotif) {
+        if (c.type === "fond") gesteAvecAnnuler({ type: "motifFond", plancheId: c.plancheId, cible: c.cote, motif: motif ?? null }, libelleMotif(motif ?? null));
+        return;
+      }
+      poser(couleur, c);
     };
     const annuler = () => fermer();
     const touche = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); fermer(); } };
@@ -219,6 +254,20 @@ export function Palette() {
           <span style={{ background: brouillon ?? "#ffffff" }} aria-hidden="true" />
           <input type="color" value={brouillon ?? "#ffffff"} disabled={ro} aria-label="Couleur libre" onChange={(e) => libre(e.currentTarget.value)} />
         </label>
+      </span>
+      {/* 04/12 : les motifs de fond, à glisser sur une page comme une couleur */}
+      <b className="ed-pal-t">Motifs</b>
+      <span className="ed-pal-motifs">
+        {MOTIFS_FOND.map((mf) => (
+          <button key={mf.id} type="button" className="ed-pal-motif" disabled={ro} aria-label={`Glisser le motif ${mf.nom}`} title={`${mf.nom} · glisser sur une page`}
+            onPointerDown={(e) => demarrer(e, null, mf.id)} onClick={(e) => e.preventDefault()}>
+            {aplatsDuMotif({ id: mf.id, couleur: "aplatSourd" }, "gauche").map((a, i) => (
+              <i key={i} className="ed-aplat--aplatSourd" style={{ left: pc(a.x, PAGE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PAGE_L), height: pc(a.h, PAGE_H), ...formeCss(a) }} />
+            ))}
+          </button>
+        ))}
+        <button type="button" className="ed-pal-motif ed-pal-motif--sans" disabled={ro} aria-label="Glisser pour retirer le motif" title="Glisser sur une page : sans motif"
+          onPointerDown={(e) => demarrer(e, null, null)} onClick={(e) => e.preventDefault()} />
       </span>
       <span className="ed-pal-ligne ed-pal-retire">
         <button type="button" className="ed-pal-pt ed-pal-pt--barre" disabled={ro} aria-label="Glisser pour retirer" title="Glisser sur une page : sans fond. Sur un texte : couleur du gabarit"
