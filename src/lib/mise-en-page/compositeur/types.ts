@@ -388,6 +388,21 @@ export type ReglagesV2 = {
    *  suffi) cherche d'abord une autre forme : une photo du même moment en plus, une autre photo du moment à la place, ou la planche en
    *  une double ; dernière page comprise. ABSENT = à l'octet. */
   formeAvantFond?: boolean;
+  /* ── 04/12 (lot « couvertures », CG-125 à CG-129) : les défauts vus sur le banc Martinique. ALLUMÉS SEULEMENT AU BANC
+     (`REGLAGES_COUVERTURES_VARIEES`, `scripts/magazine-a-z.ts --couvertures-variees`), PAS dans l'éditeur : Mathias regarde d'abord
+     les planches. ABSENT = à l'octet. ── */
+  /** CG-125 : les trois couvertures proposées ont trois DISPOSITIONS de texte différentes (titre sur la photo, sur le papier avec un
+   *  tirage, sur une bande ou un aplat, passe-partout, derrière la photo, tenaille ou photos entre les mots, « Nous tous ») ; une
+   *  disposition déjà prise fait essayer les libres qui se lisent (gabarits CV-03 à CV-10 compris). Lu avec `couverturesLisibles`. */
+  couverturesVariees?: boolean;
+  /** CG-126 : la police du mot-titre TIENT le titre : quand la capitale de la v3 (Gravitas One) ne l'imprime pas à
+   *  `COUV_TITRE_CORPS_MIN` sur deux lignes, une capitale display plus étroite du catalogue (celle de la paire d'abord). Lu avec `couverturesV3`. */
+  policeTitreTient?: boolean;
+  /** CG-127, CG-128 : UNE FAMILLE ENSEMBLE : un groupe de plus de deux n'a jamais une personne seule en couverture, la proposition 3
+   *  montre le plus de membres du groupe, et la dernière page montre les gens du voyage ensemble, des deux derniers jours. */
+  uneFamilleEnsemble?: boolean;
+  /** CG-129 : UNE POLICE DE CHAPITRE : tous les titres d'ouverture d'un magazine ont la même police et la même graisse. */
+  unePoliceDeChapitre?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -444,6 +459,9 @@ export const REGLAGES_MOTEUR_REFAIT: ReglagesV2 = { ...REGLAGES_MOTEUR_A_Z, couv
  *  les planches `madere-lotD` et `martinique-lotD` : « Oui, allume-les »). Ce que l'éditeur n'a pas (la lecture v7, le décalage horaire,
  *  la netteté du sujet hors visage et zone) prend le repli de chaque clé, dit au journal. Avant : `REGLAGES_EDITEUR_AVANT`. */
 export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_MOTEUR_REFAIT;
+/** 04/12 (lot « couvertures », CG-125 à CG-129) : LE BANC du lot, le moteur refait plus ses quatre clés. Joué par
+ *  `scripts/magazine-a-z.ts --couvertures-variees` ; JAMAIS l'éditeur tant que Mathias n'a pas vu les planches. */
+export const REGLAGES_COUVERTURES_VARIEES: ReglagesV2 = { ...REGLAGES_MOTEUR_REFAIT, couverturesVariees: true, policeTitreTient: true, uneFamilleEnsemble: true, unePoliceDeChapitre: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

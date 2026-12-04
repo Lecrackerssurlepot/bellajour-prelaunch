@@ -19,6 +19,7 @@ const SOURCE_REFONTE = "audits de l'architecte et du coloriste du 03/12 (refonte
 const SOURCE_LOT_B = "audits du DA et du coloriste du 03/12 (refonte du moteur, lot B : L4, L5, L9 ; GEO-01 à GEO-06, TI-01 à TI-12, CH-01, CH-02 ; coloriste c : une page sans photo n'existe que si elle porte un vrai texte) ; constat du 03/12 : photos seules face à une page vide, photo du retour restée en réserve, commune en titre sur la nature, titre de lieu posé sur la photo d'un autre lieu";
 const SOURCE_LOT_C = "audit de l'iconographe du 03/12 (refonte du moteur, lot C : N1 à N8, R-C1 à R-C5 ; lecture v7 « v3-garder » : boîtes à garder, défauts, rôle, personnes du voyage) ; audits du coloriste (règle c : agrandir avant de colorer) et de l'architecte (seule la couverture retenue sort ses photos du corps) ; constat du 03/12 : un ciel lisse noté flou, une photo sale notée forte, une fleur pénalisée comme un objet, une date posée en blanc sur la fleur, un fond sur toute une double derrière de petites photos";
 const SOURCE_LOT_D = "constat du 03/12 sur le banc Martinique (refonte du moteur, lot D) : titre posé sur une photo agitée sans contraste, la même date dite deux fois, une page qui ne porte qu'une date, un fond plein derrière une petite photo, un titre de chapitre au corps d'un texte, un titre de couverture sur un ciel chargé ; WCAG 2.x : 4,5:1 pour un texte, 3:1 pour un grand texte";
+const SOURCE_LOT_COUV = "constat du 04/12 sur le banc Martinique (famille, 40 photos, sans GPS) et sur les planches du lot (dos vides ou en timbre, mot-titre posé sur une statue) : trois couvertures de la même forme (un mot-titre long en Gravitas One jamais posé sur la photo), deux polices pour les titres de chapitre, une personne seule en couverture d'une famille, la dernière page sur une plage vide ; oui de Mathias du 04/12 pour le lot « couvertures »";
 const SOURCE_V3 = "jugement de Mathias sur la v2 du 03/12 (« simples, souvent la même chose, souvent que 2 photos, pas de prise de risque, pas de photos bien mises en avant ») ; ses couvertures et ses doubles de Madère (Porto Moniz, Monte Palace) ; fiche du DA du 02/12 (DA-N01 à DA-N04)";
 
 export const MAGAZINE_AZ_03_12: readonly Regle[] = [
@@ -780,5 +781,69 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     profils: "tous", donnees: ["profil", "taille", "réserve"],
     statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
     controle: "compositeur/index.ts#sousLePlafond",
+  },
+  /* ───────── lot « couvertures » (04/12, CG-125 à CG-129), allumé au banc seulement (`REGLAGES_COUVERTURES_VARIEES`) ───────── */
+  {
+    id: "CG-125", domaine: "couverture", famille: "preference", poids: 1,
+    enonce: "Les trois couvertures proposées ont trois dispositions de texte différentes.",
+    quand: "le réglage `couverturesVariees` est présent, avec `couverturesV3` et `couverturesLisibles`",
+    alors: "chaque proposition, l'active d'abord, garde sa disposition (titre sur la photo, sur le papier avec un tirage, sur une bande ou un aplat, passe-partout, derrière la photo, tenaille ou photos entre les mots, « Nous tous ») si aucune autre ne l'a prise et qu'elle se lit ; sinon le papier avec tirage s'il est libre, puis les gabarits d'avant CV-06, CV-05, CV-07, CV-03, CV-09, CV-08, CV-10, chacun jugé avec la même lisibilité que CG-112 (zone calme, contraste mesuré, aucun visage, corps minimal), photos recadrées sur leur zone sans visage coupé ; aucune libre ne se lit : la couverture reste et le journal le dit ; le titre derrière le sujet (détourage) reste à l'éditeur",
+    profils: "tous", donnees: ["couvertures", "luminance", "carte de chaleur", "visages"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#couvertureVariee",
+  },
+  {
+    id: "CG-126", domaine: "typo", famille: "preference", poids: 1,
+    enonce: "La police du mot-titre tient le titre.",
+    quand: "le réglage `policeTitreTient` est présent, avec `couverturesV3`",
+    alors: "le mot-titre reste en Gravitas One s'il s'imprime au corps minimal sur deux lignes dans le cadre large ; sinon la capitale display de la paire si elle est parmi les plus étroites du catalogue (Archivo Black, Inter Tight ExtraBold, Anton), sinon la première de cette liste qui tient ; les gestes forts suivent la même capitale ; aucune police ajoutée",
+    profils: "tous", donnees: ["titre", "polices du catalogue"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#policeDuMotTitre",
+  },
+  {
+    id: "CG-127", domaine: "couverture", famille: "interdit",
+    enonce: "Une famille n'a jamais une personne seule en couverture.",
+    quand: "le réglage `uneFamilleEnsemble` est présent et le groupe du voyage dépasse deux (le groupe connu, sinon le nombre de personnes le plus fréquent sur les photos)",
+    alors: "aucune proposition ne met une personne seule en photo principale ou au dos ; la troisième proposition devient « le groupe et un coucher » et prend la photo qui montre le plus de membres du groupe ; sans photo d'au moins deux personnes, elle est sautée et dite",
+    profils: "tous", donnees: ["personnes lues"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#groupeDuVoyage",
+  },
+  {
+    id: "CG-128", domaine: "structure", famille: "preference", poids: 1,
+    enonce: "La dernière page d'une famille montre les gens du voyage ensemble.",
+    quand: "le réglage `uneFamilleEnsemble` est présent et le groupe du voyage dépasse deux",
+    alors: "la dernière page prend une photo d'au moins deux personnes des deux derniers jours, tout le groupe d'abord, puis une verticale qui tient la page, puis le dernier jour, puis la note ; la photo du dernier moment reste au corps (CG-82) ; sans une telle photo, la règle du dernier moment (DA-17, CG-116) garde la page et le journal le dit ; la raison affichée de la dernière page nomme la règle qui l'a vraiment prise",
+    profils: "tous", donnees: ["personnes lues", "dates", "format des photos"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/trame.ts#construireTrame",
+  },
+  {
+    id: "CG-129", domaine: "typo", famille: "interdit",
+    enonce: "Tous les titres de chapitre d'un magazine ont la même police et la même graisse.",
+    quand: "le réglage `unePoliceDeChapitre` est présent",
+    alors: "quand une ouverture en geste fort porte la capitale du mot-titre, tous les titres d'ouverture la prennent s'ils y tiennent dans leur cadre au corps d'un titre de chapitre ; sinon la police de titre de la paire partout, gestes compris ; un titre que la pose a remis dans un cadre ajouté compte aussi",
+    profils: "tous", donnees: ["titres", "police"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/gestes.ts#unePoliceDeChapitre",
+  },
+  {
+    id: "CG-130", domaine: "couverture", famille: "interdit",
+    enonce: "Le dos d'une couverture proposée n'est jamais vide ni un timbre perdu.",
+    quand: "le réglage `couverturesVariees` rouvre un gabarit d'avant (CG-125)",
+    alors: "la 4e porte au moins `COUV_DOS_PHOTO_MIN` de sa surface en photo : CV-05 à CV-08 ne sortent que par leur forme à dos plein (CV-29 à CV-36), la photo du dos en pleine page à fond perdu si elle tient la définition d'une pleine page et sa zone importante, sinon en grand tirage encadré centré ; la photo du dos est celle que la proposition a choisie (CG-44, CG-47)",
+    profils: "tous", donnees: ["couvertures", "dimensions", "zone importante"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#partPhotoDuDos",
+  },
+  {
+    id: "CG-131", domaine: "couverture", famille: "interdit",
+    enonce: "Le mot-titre d'une couverture ne couvre jamais le sujet de sa photo, personne ou objet.",
+    quand: "le réglage `couverturesVariees` est présent",
+    alors: "CG-112 et CG-125 refusent une place de titre qui couvre un visage, une boîte « principal » de la lecture (une statue, un monument), ou plus de `COUPE_TEXTE_SECONDAIRE` d'une boîte « secondaire » (`texteGene`, CG-106) ; sans boîte lue, seule la chaleur dit le sujet : une photo dont la lecture nomme un objet sans le situer n'est pas protégée, et le rapport le dit",
+    profils: "tous", donnees: ["visages", "boîtes à garder (lecture v7)", "carte de chaleur"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#couvertureLisible",
   },
 ];

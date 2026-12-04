@@ -24,7 +24,7 @@ import { distanceEmpreinte } from "./notes";
 import { cotesProteges, recadrable, zoneV2 } from "./recadrageV2";
 import type { StyleMagazine } from "../style";
 import { cadresPhotoSurFace, gabaritCouverture, gabaritsTournes, ordreGabaritsProposes } from "../couverture";
-import { MOT_HUMEUR, horsDuCorps, troisCouvertures } from "./couvertures";
+import { MOT_HUMEUR, groupeDuVoyage, horsDuCorps, troisCouvertures } from "./couvertures";
 import { GABARIT_DEUX_PLEINES_TIRAGE, gesteDOuverture, gesteDansLeBudget, pliLibre, tientLaPleine, type GesteOuverture, type PhotoGeste } from "./gestes";
 import { GABARIT_NOM_AU_PLI, cleDeTitre, nomDeLieuPropre, titreDeLieux, titreDOuverture } from "./titres";
 import { coutDeRythme, picDuChapitre, varierLesDoubles, type DoubleAVarier } from "./rythme";
@@ -911,15 +911,21 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   const page1 = maxPar(debut, (x) => x.s + (x.calme === "haut" ? 0.12 : 0));
   /* CG-81 (réglage `couverturesDabord`) : les couvertures se choisissent ici, AVANT la dernière page et la taille ; sans le réglage, à leur
      place d'avant (après le découpage), à l'identique */
-  const choisirCouvertures = (derniere: Ph | null): { props: CouvertureTrame[] } => {
+  /** M-04 : la taille du groupe : la fiche, sinon le groupe lu (v2), sinon le plus grand nombre de visages compté au moins trois fois. */
+  const groupeDuLot = (): number => {
     const V2 = ctx.v2 ?? null;
-    /* 7. M-03 / M-04 : trois couvertures simples (l'atelier les reprendra) ; la fiche dit la taille du groupe, sinon on la compte */
     const visN = new Map<number, number>();
     for (const x of P.values()) visN.set(x.visages.length, (visN.get(x.visages.length) ?? 0) + 1);
     let G = 0;
     for (let k = 2; k <= 8; k++) { let n = 0; for (const [kk, v] of visN) if (kk >= k) n += v; if (n >= 3) G = k; }
     if (ctx.fiche.personnes && ctx.fiche.personnes >= 1) G = ctx.fiche.personnes;
     else if (V2 && V2.groupe) G = V2.groupe;
+    return G;
+  };
+  const choisirCouvertures = (derniere: Ph | null): { props: CouvertureTrame[] } => {
+    const V2 = ctx.v2 ?? null;
+    /* 7. M-03 / M-04 : trois couvertures simples (l'atelier les reprendra) ; la fiche dit la taille du groupe, sinon on la compte */
+    const G = groupeDuLot();
     const notesC = cand.map((x) => x.s).sort((a, b) => b - a);
     const seuilFort = notesC.length ? notesC[Math.max(0, Math.trunc(0.25 * cand.length) - 1)] : 0;
     const couvOk = (x: Ph): boolean => {
@@ -950,7 +956,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     }
     /* CG-43, CG-44 (réglage `couvertures`) : trois humeurs, le côté à fond perdu qui alterne ; la couverture choisie par l'atelier (M-10) prime */
     if (ctx.couvertures && !props.length) {
-      const r = troisCouvertures({ cand, tous: tous_, pleinDef, exclues: new Set([page1?.id, derniere?.id, ...(ctx.horsCouverture ?? [])].filter((x): x is string => !!x)), groupe: G, titre: ctx.couvertures.mot, annee: ctx.couvertures.annee, ...(ctx.couvertures.lumiere ? { lumiere: ctx.couvertures.lumiere } : {}), ...(ctx.v2?.reglages.notesJustes ? { sansBras: true } : {}) });
+      const r = troisCouvertures({ cand, tous: tous_, pleinDef, exclues: new Set([page1?.id, derniere?.id, ...(ctx.horsCouverture ?? [])].filter((x): x is string => !!x)), groupe: G, titre: ctx.couvertures.mot, annee: ctx.couvertures.annee, ...(ctx.couvertures.lumiere ? { lumiere: ctx.couvertures.lumiere } : {}), ...(ctx.v2?.reglages.notesJustes ? { sansBras: true } : {}), ...(ctx.v2?.reglages.uneFamilleEnsemble ? { familleEnsemble: true } : {}) });
       for (const p of r.props) { props.push(p); for (const id of [...p.premiere, ...(p.quatrieme ?? [])]) pris.add(id); journal.push({ quoi: "couverture", ou: MOT_HUMEUR[p.humeur], detail: p.raison ?? "", regles: ["CG-43", "CG-44", "CG-45", "CG-48"] }); }
       for (const ph of r.phrases) journal.push({ quoi: "couverture", ou: "humeurs", detail: ph, regles: ["CG-43", "CG-48"] });
       candidates = [];
@@ -1020,6 +1026,27 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
           derniere = alt;
         }
       }
+    }
+  }
+  /* CG-128 (réglage `uneFamilleEnsemble`) : un groupe de plus de deux ferme sur les gens du voyage ENSEMBLE (deux au moins, au mieux tout
+     le groupe), du dernier jour ou de l'avant-dernier ; la photo du dernier moment (DA-17, CG-116) reste au corps (CG-82). Sans une telle
+     photo, la règle du dernier moment garde la page, et le journal le dit */
+  if (ctx.v2?.reglages.uneFamilleEnsemble) {
+    const Gf = groupeDuVoyage(groupeDuLot(), tous_);
+    if (Gf > 2) {
+      const jours = [...new Set(tous.map((x) => x.date!.slice(0, 10)))].sort();
+      const deux = new Set(jours.slice(-2)), dernierJour = jours[jours.length - 1];
+      const ensemble = tous.filter((x) => x.nbPers >= 2 && deux.has(x.date!.slice(0, 10)) && x !== page1 && !x.msg && !x.ecart && !horsAvant.has(x.id));
+      const membres = (x: Ph) => Math.min(x.nbPers, Gf);
+      const tient = (x: Ph) => Number(!x.couchee && pleinDef(x));
+      const duDernier = (x: Ph) => Number(x.date!.slice(0, 10) === dernierJour);
+      const best = [...ensemble].sort((a, b) => membres(b) - membres(a) || tient(b) - tient(a) || duDernier(b) - duDernier(a) || b.s - a.s || (a.id < b.id ? -1 : 1))[0];
+      if (best) {
+        const avant = derniere;
+        if (best.reserve) best.reserve = null;
+        derniere = best;
+        derniereRegle = `les gens du voyage ensemble (${best.nbPers} personne(s), le groupe en compte ${Gf}${best.nbPers >= Gf ? " : tout le groupe" : ""}), ${duDernier(best) ? "du dernier jour" : "de l'avant-dernier jour"}${avant && avant !== best ? ` ; ${avant.nom}, que la règle du dernier moment aurait pris, n'y est pas` : ""} (CG-128)`;
+      } else derniereRegle += ` ; aucune photo des deux derniers jours ne montre les gens du voyage ensemble (deux au moins, groupe de ${Gf}) : la règle du dernier moment garde la page (CG-128)`;
     }
   }
   /* CG-40 (réglage `dossierClient`) : un couple ferme sur les deux ensemble (un selfie à deux compte), la plus forte du dernier tiers ;
@@ -1838,7 +1865,11 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     /* E (18/11) : jamais un repère (« Titre », « Légende ») montré comme un contenu : sans mot-titre, pas de cadre de titre */
     droite: { photos: page1 ? [{ id: page1.id, role: "pleine", poids: 1.0 }] : [], textes: [...(ctx.motTitre ? [{ role: "titre", contenu: ctx.motTitre, lie_a: null, source: "brief" }] : []), ...(periode ? [{ role: "texte", contenu: periode, lie_a: null, source: "dates" }] : [])] },
   };
-  const pf: PlancheTrame = { n: numero + 1, type: "derniere", idee: "derniere", raison: "les gens ensemble (S-055)", gauche: { photos: derniere ? [{ id: derniere.id, role: "pleine", poids: 1.0 }] : [], textes: [] } };
+  /* CG-128 (réglage `uneFamilleEnsemble`) : la raison dit la règle qui a VRAIMENT pris la photo */
+  const raisonFin = !V2?.reglages.uneFamilleEnsemble ? "les gens ensemble (S-055)"
+    : derniereRegle.startsWith("les gens du voyage ensemble") ? "les gens du voyage ensemble (S-055, CG-128)"
+      : derniereRegle.startsWith("le dernier") ? `le dernier moment fort du dernier jour (DA-17${derniereRegle.includes("(CG-116)") ? ", CG-116" : ""})` : derniereCouple ? "vous deux ensemble (CG-40)" : "les gens ensemble (S-055)";
+  const pf: PlancheTrame = { n: numero + 1, type: "derniere", idee: "derniere", raison: raisonFin, gauche: { photos: derniere ? [{ id: derniere.id, role: "pleine", poids: 1.0 }] : [], textes: [] } };
   /* DA-21 (réglage `derniereBandeau`) : une horizontale en dernière page n'est jamais recadrée en pleine page verticale : elle se pose en
      bandeau (`GABARIT_DERNIERE_BANDEAU`), en héros, du blanc autour (M-07 habille la page si elle reste trop vide) */
   if (V2?.reglages.derniereBandeau && derniere?.couchee) {
@@ -1848,7 +1879,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} est horizontale : posée en bandeau (${GABARIT_DERNIERE_BANDEAU}), jamais recadrée en pleine page`, regles: ["DA-21"] });
   }
   if (page1) journal.push({ quoi: "page 1", ou: "page 1", detail: `${page1.nom} : la plus forte des premiers moments`, regles: ["S-049", "S-050"] });
-  if (derniere) journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} : ${derniereRegle}`, regles: [...(derniereRegle.startsWith("le dernier") ? ["DA-17"] : ["S-055", "N-09"]), ...(derniereRegle.includes("(CG-116)") ? ["CG-116"] : []), ...(derniereCouple ? ["CG-40"] : [])] });
+  if (derniere) journal.push({ quoi: "dernière page", ou: "dernière page", detail: `${derniere.nom} : ${derniereRegle}`, regles: [...(derniereRegle.startsWith("le dernier") ? ["DA-17"] : ["S-055", "N-09"]), ...(derniereRegle.includes("(CG-116)") ? ["CG-116"] : []), ...(derniereRegle.includes("(CG-128)") ? ["CG-128"] : []), ...(derniereCouple ? ["CG-40"] : [])] });
   /* DA-19 : ce que le réglage `motifs` a tenu, ou pas (un chapitre trop étroit garde le découpage d'avant), dit au journal */
   if (V2?.reglages.motifs) {
     const ou = new Map<string, { noms: string[]; planches: Set<number> }>();

@@ -36,6 +36,11 @@ import { sousLePlafond } from "@/lib/mise-en-page/compositeur";
 import { styleDePaire, texteStyle } from "@/lib/mise-en-page/style";
 import { encreDuTexte, estUneDate, memeInformation, contrasteSous, seuilContraste, jugerSurPhoto, lumaDeBoite, sansRedite, type PhotoLisible } from "@/lib/mise-en-page/compositeur/lisibilite";
 import { couvertureTitreLong, couvertureAutreBande, couvertureTitrePapier, GABARITS_COUVERTURE_LISIBLES } from "@/lib/mise-en-page/couverture";
+import { REGLAGES_COUVERTURES_VARIEES } from "@/lib/mise-en-page/compositeur/types";
+import { GABARITS_COUVERTURE_DOS_PLEIN } from "@/lib/mise-en-page/couverture";
+import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION, couvertureLisible, partPhotoDuDos, couvertureEnGabarit, couvertureVariee, familleDeCouverture, groupeDuVoyage, policeDuMotTitre, troisCouvertures } from "@/lib/mise-en-page/compositeur/couvertures";
+import { unePoliceDeChapitre } from "@/lib/mise-en-page/compositeur/gestes";
+import { largeurEmPolice } from "@/lib/mise-en-page/style";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
 
 type Ok = (nom: string, cond: boolean) => void;
@@ -717,6 +722,107 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     const vides = pagesSansRien(r.jet.magazine);
     ok(`Lot C sur le second banc (sans dossier client, lecture v7) : aucune page sans photo et sans texte (${vides.join(", ") || "aucune"}), ${r.controle.fautes.length} faute(s) dure(s), ${r.pages} pages`, vides.length === 0 && r.controle.fautes.length === 0);
   } else ok("Lot C : le second banc (hors git) n'est pas sur cette machine : test SAUTÉ", true);
+
+  /* ───────── lot « couvertures » (04/12, CG-125 à CG-129) : allumé au banc seulement ───────── */
+  titre("— mise en page, lot « couvertures » (04/12, CG-125 à CG-129, réglages `couverturesVariees`, `policeTitreTient`, `uneFamilleEnsemble`, `unePoliceDeChapitre`) —");
+  const CLES_LC = ["couverturesVariees", "policeTitreTient", "uneFamilleEnsemble", "unePoliceDeChapitre"] as const;
+  ok("Lot couvertures : CG-125 à CG-131 au registre, codées, chacune avec son contrôle", ["CG-125", "CG-126", "CG-127", "CG-128", "CG-129", "CG-130", "CG-131"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Lot couvertures : les quatre réglages sont allumés au banc (`REGLAGES_COUVERTURES_VARIEES` = le moteur refait + eux) et ÉTEINTS dans l'éditeur, le moteur refait, l'éditeur d'avant et les réglages par défaut",
+    CLES_LC.every((k) => REGLAGES_COUVERTURES_VARIEES[k] === true && REGLAGES_EDITEUR[k] === undefined && REGLAGES_MOTEUR_REFAIT[k] === undefined && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined)
+      && Object.entries(REGLAGES_MOTEUR_REFAIT).every(([k, v]) => JSON.stringify(REGLAGES_COUVERTURES_VARIEES[k as keyof ReglagesV2]) === JSON.stringify(v)));
+  ok("Lot couvertures : le seuil nouveau est nommé, réglage de départ (CV-08 : 40 % de la hauteur des lettres cachée au plus)", A.COUV_DERRIERE_CACHE_MAX === 0.4);
+  const eLC = empreinte(composer(entree(photosC, REGLAGES_MOTEUR_REFAIT)));
+  for (const k of CLES_LC) {
+    ok(`Lot couvertures : \`${k}\` à false ou undefined = le moteur refait (l'éditeur), à l'octet`,
+      eLC === empreinte(composer(entree(photosC, { ...REGLAGES_MOTEUR_REFAIT, [k]: false }))) && eLC === empreinte(composer(entree(photosC, { ...REGLAGES_MOTEUR_REFAIT, [k]: undefined }))));
+  }
+  const avecLC = composer(entree(photosC, REGLAGES_COUVERTURES_VARIEES));
+  ok(`Lot couvertures composé sur le lot fabriqué : pas de faute dure de plus (${avecLC.controle.fautes.length} contre ${composer(entree(photosC, REGLAGES_MOTEUR_REFAIT)).controle.fautes.length}), aucune page sans rien`,
+    avecLC.controle.fautes.length <= composer(entree(photosC, REGLAGES_MOTEUR_REFAIT)).controle.fautes.length && pagesSansRien(avecLC.jet.magazine).length === 0);
+  /* CG-125 : les familles et les gabarits d'avant */
+  ok("CG-125 : chaque gabarit de couverture a sa famille (CV-17 photo, CV-19 et CV-28 papier, CV-06 passe-partout, CV-07 bande, CV-03 et CV-09 tenaille, CV-08 derrière, CV-10 « Nous tous ») ; la teinte du filet ne change pas la famille ; les essais ne reprennent ni la photo, ni le papier, ni le motif",
+    familleDeCouverture("CV-17~aabbcc") === "photo" && familleDeCouverture("CV-19") === "papier_tirage" && familleDeCouverture("CV-28~112233") === "papier_tirage" && familleDeCouverture("CV-06") === "passe_partout"
+      && familleDeCouverture("CV-07") === "bande" && familleDeCouverture("CV-09") === "tenaille" && familleDeCouverture("CV-08") === "derriere" && familleDeCouverture("CV-10") === "nous_tous" && familleDeCouverture("X") === null
+      && [...GABARITS_COUVERTURE, ...GABARITS_COUVERTURE_APERCU, ...GABARITS_COUVERTURE_V3, ...GABARITS_COUVERTURE_LISIBLES].every((g) => familleDeCouverture(g.id) !== null)
+      && ESSAIS_DISPOSITION.every((x) => x.famille !== "photo" && x.famille !== "papier_tirage" && x.famille !== "motif" && x.gabarits.every((id) => familleDeCouverture(id) === x.famille && !!gabaritCouverture(id))));
+  /* une couverture v3 fabriquée (CV-17 : tirage au dos, pleine devant) et deux photos sans luminance : la lisibilité se juge au papier */
+  const phLC = new Map([["a", { l: 3000, h: 4000, palette: ["#8a4b2f"], nom: "a.jpg", chaleur: null, zone: { x: 0.3, y: 0.3, l: 0.4, h: 0.4 }, visages: [] }], ["b", { l: 3000, h: 4000, palette: [], nom: "b.jpg", chaleur: null, zone: null, visages: [] }]]);
+  const cv17 = { templateId: "CV-17", photos: [{ photoId: "b", recadrage: { zoom: 1, dx: 0, dy: 0 } }, { photoId: "a", recadrage: { zoom: 1, dx: 0, dy: 0 } }], textes: [{ contenu: "MADÈRE", taille: 60, gras: true, couleur: "#3a2a20" as const, police: { id: "gravitas-one", graisse: 400 } }, { contenu: "2026", taille: 20, gras: false, police: { id: "lora", graisse: 400 } }] };
+  const styT13 = styleDePaire("T-13");
+  const r06 = couvertureEnGabarit(cv17, "CV-29", phLC, undefined, styT13, "#fbf8f1");
+  const r06v1 = couvertureEnGabarit(cv17, "CV-06", phLC, undefined, styT13, "#fbf8f1");
+  const r10 = couvertureEnGabarit(cv17, "CV-10", phLC, undefined, styT13, "#fbf8f1");
+  const r11 = couvertureEnGabarit(cv17, "CV-11", phLC, undefined, styT13, "#fbf8f1");
+  const r09 = couvertureEnGabarit(cv17, "CV-09", phLC, undefined, styT13, "#fbf8f1");
+  ok(`CG-125, CG-130 : CV-29 (le passe-partout à dos plein) reçoit la photo PLEINE en grand sur la 1re, l'autre en pleine page au dos ; CV-06 (timbre au dos) refusé (${"raison" in r06v1 ? r06v1.raison : "accepté"}) ; le mot-titre au corps minimal au moins ; CV-10 refusé (${"raison" in r10 ? r10.raison : "?"}), CV-11 refusé (${"raison" in r11 ? r11.raison : "?"}), CV-09 refusé pour deux photos (${"raison" in r09 ? r09.raison : "?"})`,
+    !("raison" in r06) && r06.couverture.templateId === "CV-29" && r06.couverture.photos.map((x) => x.photoId).join() === "b,a" && "raison" in r06v1 && /CG-130/.test(r06v1.raison)
+      && r06.couverture.textes.some((t) => t.contenu === "MADÈRE" && t.taille >= A.COUV_TITRE_CORPS_MIN) && "raison" in r10 && "raison" in r11 && "raison" in r09);
+  const r08 = couvertureEnGabarit({ ...cv17, textes: [{ ...cv17.textes[0], contenu: "LA GEFFROY FAMILY EN MARTINIQUE" }, cv17.textes[1]] }, "CV-35", phLC, undefined, styT13, "#fbf8f1");
+  ok(`CG-125 : un titre long derrière la photo (CV-35) est refusé : la photo en cacherait une ligne (${"raison" in r08 ? r08.raison : "accepté"})`, "raison" in r08);
+  const prisesLC = new Set(["papier_tirage", "passe_partout"] as const);
+  const vLC = couvertureVariee(cv17, { couverture: cv17, phrases: [] }, new Set(["photo", ...prisesLC]), phLC, undefined, styT13, "#fbf8f1");
+  ok(`CG-125 : quand la photo, le papier et le passe-partout sont pris, une AUTRE famille libre qui se lit (${vLC.famille}, ${vLC.couverture.templateId}) ; la phrase le dit`,
+    vLC.famille !== null && !["photo", "papier_tirage", "passe_partout"].includes(vLC.famille) && vLC.phrases.some((x) => /CG-125/.test(x)));
+  const vLibre = couvertureVariee(cv17, { couverture: cv17, phrases: [] }, new Set(), phLC, undefined, styT13, "#fbf8f1");
+  ok("CG-125 : une disposition libre et lisible est gardée telle quelle", vLibre.couverture === cv17 && vLibre.famille === "photo");
+  /* CG-130 : jamais un dos vide ni un timbre */
+  ok(`CG-130 : le seuil est nommé (25 %, réglage de départ) ; CV-29 à CV-36 existent, gardent la 1re de CV-05 à CV-08 cadre pour cadre, tiennent les règles du catalogue hors largeur du titre, et leur dos est imprimé en photo à 25 % au moins (${GABARITS_COUVERTURE_DOS_PLEIN.map((g) => `${g.id} ${Math.round(partPhotoDuDos(g.id) * 100)} %`).join(", ")}) ; CV-06 ${Math.round(partPhotoDuDos("CV-06") * 100)} %, CV-07 ${Math.round(partPhotoDuDos("CV-07") * 100)} % ; chaque gabarit essayé par CG-125 passe le seuil`,
+    A.COUV_DOS_PHOTO_MIN === 0.25 && GABARITS_COUVERTURE_DOS_PLEIN.map((g) => g.id).join() === "CV-29,CV-30,CV-31,CV-32,CV-33,CV-34,CV-35,CV-36"
+      && GABARITS_COUVERTURE_DOS_PLEIN.every((g, k) => { const base = gabaritCouverture(["CV-06", "CV-06", "CV-07", "CV-07", "CV-05", "CV-05", "CV-08", "CV-08"][k])!; return JSON.stringify(g.cadres.filter((c) => c.face === "premiere")) === JSON.stringify(base.cadres.filter((c) => c.face === "premiere")) && defautsGabarit(g).filter((x) => !/60 %/.test(x)).length === 0 && partPhotoDuDos(g.id) >= 0.25; })
+      && partPhotoDuDos("CV-06") < 0.25 && partPhotoDuDos("CV-07") === 0 && ESSAIS_DISPOSITION.every((x) => x.gabarits.every((id) => partPhotoDuDos(id) >= A.COUV_DOS_PHOTO_MIN))
+      && !GABARITS_COUVERTURE.some((g) => /^CV-(29|3\d)$/.test(g.id)));
+  /* CG-131 : le titre d'une couverture ne couvre jamais une boîte « à garder » */
+  const lumUnie: Luminance = (() => { const w = 8, h = 8, a = new Float64Array(81), b = new Float64Array(81); for (let y = 1; y <= h; y++) for (let x = 1; x <= w; x++) { a[y * 9 + x] = 0.85 + a[(y - 1) * 9 + x] + a[y * 9 + x - 1] - a[(y - 1) * 9 + x - 1]; b[y * 9 + x] = 0.7225 + b[(y - 1) * 9 + x] + b[y * 9 + x - 1] - b[(y - 1) * 9 + x - 1]; } return { w, h, s: a, s2: b }; })();
+  const cvLis = { ...cv17, templateId: "CV-17", textes: [{ ...cv17.textes[0], couleur: "#2a2a2a" as const }, { ...cv17.textes[1], couleur: "#2a2a2a" as const }] };
+  const phStatue = new Map<string, PhotoCouvertureVariee>([["a", { ...phLC.get("a")!, garder: [{ boite: [0.35, 0, 0.3, 0.3] as [number, number, number, number], rang: "principal" as const }] }], ["b", phLC.get("b")!]]);
+  const lumL = new Map([["a", lumUnie], ["b", lumUnie]]);
+  const l131 = couvertureLisible(cvLis, phStatue, lumL, styT13, "#fbf8f1", true), l131sans = couvertureLisible(cvLis, phStatue, lumL, styT13, "#fbf8f1");
+  ok(`CG-131 : une boîte « principal » (une statue) dans le ciel : le titre quitte la bande (${l131.couverture.templateId}, ${l131.phrases.find((x) => /CG-131/.test(x))?.slice(0, 90) ?? "?"}) ; sans \`sujet\`, CG-112 le laisse dans sa bande (${l131sans.couverture.templateId})`,
+    l131.couverture.templateId !== "CV-17" && l131.phrases.some((x) => /CG-131/.test(x)) && l131sans.couverture.templateId === "CV-17" && !l131sans.phrases.some((x) => /CG-131/.test(x)));
+  /* CG-126 : la police du mot-titre */
+  const p126 = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styT13), p126c = policeDuMotTitre("MADÈRE", styT13), p126p = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styleDePaire("T-07"));
+  ok(`CG-126 : un titre long passe dans une capitale plus étroite du catalogue (${p126.police.id} ${p126.police.graisse}), un titre court garde ${p126c.police.id} ; la paire T-07 (Anton) donne Anton (${p126p.police.id}) ; chaque candidate a ses chasses (aucune police ajoutée)`,
+    p126.police.id === "archivo" && p126.police.graisse === 900 && p126c.police.id === POLICE_MOT_TITRE_V3.id && p126p.police.id === "anton" && /CG-126/.test(p126.phrase)
+      && CAPITALES_QUI_TIENNENT.every((x) => largeurEmPolice(x.id, x.graisse, "A") !== null));
+  /* CG-127 : une famille ensemble en couverture */
+  const ph127 = (id: string, nbPers: number, s: number, extra: Partial<Ph> = {}): Ph => ({ id, nom: `${id}.jpg`, s, nbPers, date: `2025-05-1${id.length % 7}T10:00:00`, v2: null, ecart: null, msg: false, couchee: false, sujet: nbPers ? "personnes" : "paysage", moment: id, visages: [], zone: null, ...extra } as unknown as Ph);
+  const lot127 = [ph127("seul", 1, 0.99), ph127("duo", 2, 0.6), ph127("trio", 3, 0.5), ph127("t2", 3, 0.4), ...Array.from({ length: 8 }, (_, k) => ph127(`p${k}`, 0, 0.5 - k * 0.01, { moment: `m${k}` }))];
+  const c127 = { cand: lot127, tous: lot127, pleinDef: () => true, exclues: new Set<string>(), groupe: 0, titre: "ESSAI", annee: "2025" };
+  const sans127 = troisCouvertures(c127), avec127 = troisCouvertures({ ...c127, familleEnsemble: true });
+  const uneSeule = (r: ReturnType<typeof troisCouvertures>) => r.props.some((p) => [...p.premiere, ...(p.quatrieme ?? [])].some((id) => lot127.find((x) => x.id === id)?.nbPers === 1));
+  ok(`CG-127 : groupe lu sur les photos (${groupeDuVoyage(0, lot127)}, le plus fréquent) ; sans le réglage une personne seule est en couverture, avec, jamais ; la proposition 3 prend la photo qui montre le plus du groupe (${avec127.props.find((p) => p.humeur === "groupe_coucher")?.quatrieme?.join() ?? "aucune"})`,
+    groupeDuVoyage(0, lot127) === 3 && groupeDuVoyage(4, lot127) === 4 && uneSeule(sans127) && !uneSeule(avec127)
+      && avec127.props.some((p) => p.humeur === "groupe_coucher" && lot127.find((x) => x.id === p.quatrieme?.[0])!.nbPers >= 2));
+  /* CG-129 : une police de chapitre, sur un magazine fabriqué (un geste SG-13 en archivo, une ouverture en police de paire) */
+  const tSG13 = templateParId(GABARIT_DEUX_PLEINES_TIRAGE)!;
+  const dSG = { templateId: tSG13.id, photos: [], textes: [{ contenu: "", taille: 60, gras: true }, { contenu: "Le Diamant", taille: 60, gras: true, police: { id: "archivo", graisse: 900 } }, { contenu: "", taille: 9, gras: false }] };
+  const tE = templateParId("E-D1");
+  const dOuv = { templateId: "E-D1", photos: [], textes: [{ contenu: "14 mai", taille: 40, gras: true }], cadres: [...(tE?.cadres ?? []).filter((c) => c.role === "photo"), { x: 230, y: 15, l: 175, h: 18.43, role: "titre" as const, taille: 30, gras: true }] };
+  const m129 = { planches: [{ mode: "double", double: dSG }, { mode: "double", double: dOuv }, { mode: "double", double: { ...dOuv, textes: [{ contenu: "Une très longue ouverture qui ne tient pas", taille: 40, gras: true }] } }] } as unknown as Magazine;
+  const r129 = unePoliceDeChapitre(m129, new Set([0, 1]), { id: "archivo", graisse: 900 }, styT13);
+  const r129b = unePoliceDeChapitre(m129, new Set([0, 1, 2]), { id: "gravitas-one", graisse: 400 }, styT13);
+  ok(`CG-129 : un geste en capitale : l'ouverture prend la même (${(r129.planches[1] as Magazine["planches"][number]).double?.textes[0].police?.id ?? "aucune"}) ; un titre qui n'y tiendrait pas : la paire partout, geste compris (${r129b.phrase.slice(0, 90)}…) ; l'entrée n'est pas modifiée`,
+    r129.planches[1].double?.textes[0].police?.id === "archivo" && r129.planches[0] === m129.planches[0]
+      && r129b.planches.every((pl) => (pl.double?.textes ?? []).every((t) => !t.police)) && /CG-129/.test(r129b.phrase) && !dOuv.textes[0].hasOwnProperty("police"));
+  /* les bancs (hors git), en mode éditeur avec les clés du lot */
+  const dosMin = (r: ResultatCompo) => Math.min(...[r.jet.magazine.couverture, ...(r.jet.magazine.couverturesProposees ?? [])].filter((c): c is NonNullable<typeof c> => !!c).map((c) => partPhotoDuDos(c.templateId)));
+  const familles = (r: ResultatCompo) => [r.jet.magazine.couverture, ...(r.jet.magazine.couverturesProposees ?? [])].filter((c): c is NonNullable<typeof c> => !!c).map((c) => familleDeCouverture(c.templateId));
+  if (maz.bancLa("martinique")) {
+    const { r, e0 } = await maz.composerBanc("martinique", REGLAGES_COUVERTURES_VARIEES, true);
+    const fs = familles(r);
+    const P = new Map(e0.photos.map((p) => [p.id, p]));
+    const derniere = r.decisions.find((d) => d.ou === "dernière page" && d.quoi === "dernière page" && /CG-128/.test(d.detail));
+    const titresOuv = r.decisions.find((d) => d.ou === "police des chapitres");
+    ok(`CG-125 à CG-131 sur le banc Martinique (mode éditeur) : ${fs.length} couvertures en ${new Set(fs).size} dispositions (${fs.join(", ")}), dos imprimé en photo à ${Math.round(dosMin(r) * 100)} % au moins (CG-130, 25 % au moins), ${r.controle.fautes.length} faute(s) dure(s), aucune page sans rien ; dernière page : ${(derniere?.detail ?? "?").slice(0, 90)} ; ${(titresOuv?.detail ?? "?").slice(0, 90)}`,
+      fs.length === 3 && new Set(fs).size === 3 && dosMin(r) >= A.COUV_DOS_PHOTO_MIN && r.controle.fautes.length === 0 && pagesSansRien(r.jet.magazine).length === 0 && !!derniere && /les gens du voyage ensemble/.test(derniere.detail)
+        && !!titresOuv && /même capitale/.test(titresOuv.detail) && !!P.size);
+  } else ok("CG-125 à CG-129 : le banc Martinique (hors git) n'est pas sur cette machine : test SAUTÉ", true);
+  if (maz.bancMadereLa()) {
+    const { r } = await maz.composerBanc("madere", REGLAGES_COUVERTURES_VARIEES, true);
+    const fs = familles(r);
+    ok(`CG-125, CG-130 sur le banc de Madère (mode éditeur) : ${fs.length} couvertures en ${new Set(fs).size} dispositions (${fs.join(", ")}), dos imprimé en photo à ${Math.round(dosMin(r) * 100)} % au moins, ${r.controle.fautes.length} faute(s) dure(s) ; CG-126 garde Gravitas pour un mot court`,
+      fs.length === 3 && new Set(fs).size === 3 && dosMin(r) >= A.COUV_DOS_PHOTO_MIN && r.controle.fautes.length === 0 && r.decisions.some((d) => d.ou === "police du mot-titre" && /gravitas-one/.test(d.detail) && /reste/.test(d.detail)));
+  } else ok("CG-125 : le banc de Madère (hors git) n'est pas sur cette machine : test SAUTÉ", true);
 }
 
 if (process.argv[1]?.endsWith("verif-mep-magazine-az.ts")) {

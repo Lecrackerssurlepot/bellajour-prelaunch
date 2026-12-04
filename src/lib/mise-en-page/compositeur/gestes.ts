@@ -20,8 +20,11 @@ import { REGLAGES_MAGAZINE_AZ } from "./reglagesCompositeur";
 import { ZONE_AIR_PERDUE_MAX } from "./controle";
 import { FOND_PERDU, PAGE_H, PAGE_L } from "../geometrie";
 import { cielCalmeDesDeuxCotes, GABARIT_NOM_AU_PLI } from "./titres";
-import { templateParId, type Magazine, type Planche } from "../magazine";
+import { cadresDe, templateParId, type Disposition, type Magazine, type Planche } from "../magazine";
 import type { PoliceTexte } from "../formeTexte";
+import { PT_PAR_MM } from "../geometrie";
+import { mesureDuTexte } from "../couverture";
+import { largeurEmPolice, type StyleMagazine } from "../style";
 
 const R = REGLAGES_MAGAZINE_AZ;
 
@@ -156,4 +159,61 @@ export function policeDesGestes(m: Magazine, police: PoliceTexte): Planche[] {
     const k = new Set((templateParId(d.templateId)?.cadres ?? []).filter((c) => c.role !== "photo").flatMap((c, i) => (c.geant ? [i] : [])));
     return { ...pl, double: { ...d, textes: d.textes.map((t, i) => (k.has(i) && t.contenu.trim() ? { ...t, police: { ...police } } : t)) } };
   });
+}
+
+/**
+ * CG-129 (04/12, réglage `unePoliceDeChapitre`) : UNE POLICE DE CHAPITRE. Les titres de chapitre (les géants des gestes et le titre de
+ * chaque ouverture, `ouvertures` : les indices des planches d'idée « ouverture ») portent la même police et la même graisse.
+ * - au moins un geste porte la police des gestes (`policeGeste`, celle du mot-titre de la couverture) : elle va à TOUS les titres
+ *   d'ouverture, s'ils y tiennent sur leur cadre au corps d'un titre de chapitre (`TITRE_CHAPITRE_CORPS_MIN`, CG-111 les relève après) ;
+ * - sinon (aucun geste, ou un titre qui n'y tiendrait pas) : la police de titre de la PAIRE partout, gestes compris (la police posée en
+ *   plus est retirée).
+ * Pourquoi : la double 8 de Martinique était une ouverture en geste (SG-13) dont la pose avait remis le titre dans un cadre ajouté, hors des
+ * cadres géants (pas de place calme sur la photo, CG-14) ; `policeDesGestes` ne lit que les cadres géants : ce titre gardait la paire.
+ * Rend les planches (copie de celles qui changent) et la phrase.
+ */
+export function unePoliceDeChapitre(m: Magazine, ouvertures: ReadonlySet<number>, policeGeste: PoliceTexte | null, style: StyleMagazine | null): { planches: Planche[]; phrase: string } {
+  type Lieu = { i: number; cote: "double" | "gauche" | "droite"; k: number; contenu: string; taille: number; l: number; police?: PoliceTexte };
+  const titres: Lieu[] = [];
+  const estGeste = (d: Disposition | null | undefined) => !!d && (d.templateId === GABARIT_NOM_AU_PLI || d.templateId === GABARIT_DEUX_PLEINES_TIRAGE);
+  m.planches.forEach((pl, i) => {
+    const parts = pl.mode === "double" ? [["double", pl.double] as const] : [["gauche", pl.gauche] as const, ["droite", pl.droite] as const];
+    for (const [cote, d] of parts) {
+      if (!d || !(ouvertures.has(i) || estGeste(d))) continue;
+      const cadres = cadresDe(d, cote === "double" ? "double" : cote).filter((c) => c.role !== "photo");
+      cadres.forEach((c, k) => {
+        const t = d.textes[k];
+        if (c.role === "titre" && t?.contenu.trim()) titres.push({ i, cote, k, contenu: t.contenu, taille: t.taille, l: c.l, ...(t.police ? { police: t.police } : {}) });
+      });
+    }
+  });
+  if (!titres.length) return { planches: m.planches, phrase: "CG-129 : aucun titre de chapitre posé" };
+  const gestes = policeGeste ? titres.filter((t) => t.police && t.police.id === policeGeste.id && t.police.graisse === policeGeste.graisse) : [];
+  let police: PoliceTexte | null = null;
+  let phrase: string;
+  if (policeGeste && gestes.length) {
+    const mes = mesureDuTexte(style, { police: { ...policeGeste } }) ?? ((l: string) => largeurEmPolice(policeGeste.id, policeGeste.graisse, l) ?? [...l].length * 0.6);
+    const corpsDe = (t: Lieu) => Math.max(t.taille, R.TITRE_CHAPITRE_CORPS_MIN);
+    const deborde = titres.filter((t) => !gestes.includes(t) && Math.max(...t.contenu.split("\n").map(mes)) * corpsDe(t) / PT_PAR_MM > t.l + 1e-9);
+    if (!deborde.length) {
+      police = policeGeste;
+      phrase = `CG-129 : ${gestes.length} ouverture(s) en geste fort portent ${policeGeste.id} ${policeGeste.graisse} : la même capitale pour les ${titres.length} titres de chapitre (${titres.map((t) => `« ${t.contenu} »`).join(", ")}), une seule police et une seule graisse dans le magazine`;
+    } else phrase = `CG-129 : ${deborde.map((t) => `« ${t.contenu} »`).join(", ")} ne tiendrai${deborde.length > 1 ? "ent" : "t"} pas dans ${deborde.length > 1 ? "leur" : "son"} cadre en ${policeGeste.id} à ${R.TITRE_CHAPITRE_CORPS_MIN} pt : la police de titre de la paire pour les ${titres.length} titres de chapitre, gestes compris`;
+  } else phrase = `CG-129 : aucun titre de chapitre ne porte la police des gestes : la police de titre de la paire pour les ${titres.length} titres de chapitre`;
+  const changes = new Map<number, Planche>();
+  for (const t of titres) {
+    const meme = police ? !!t.police && t.police.id === police.id && t.police.graisse === police.graisse : !t.police;
+    if (meme) continue;
+    const pl = changes.get(t.i) ?? m.planches[t.i];
+    const d = pl[t.cote]!;
+    const textes = d.textes.map((x, k) => {
+      if (k !== t.k) return x;
+      if (police) return { ...x, police: { id: police.id, graisse: police.graisse } };
+      const { police: _p, ...reste } = x;
+      void _p;
+      return reste;
+    });
+    changes.set(t.i, { ...pl, [t.cote]: { ...d, textes } });
+  }
+  return { planches: changes.size ? m.planches.map((pl, i) => changes.get(i) ?? pl) : m.planches, phrase };
 }
