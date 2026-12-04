@@ -58,6 +58,7 @@ import { hexVersRgb } from "./nuancier";
 import { masquePose, type Detourage } from "./detourage";
 import { OMBRE_DOUCE } from "./signatures";
 import { hexDeCouleur, piecesDuFond, type CouleurLibre } from "./couleursLibres";
+import { aplatsMotifsPlanche } from "./motifsFond";
 import { FINE } from "./francais";
 import { contenuForme, miseDuTexte, posesDesLignes, rotationTexte, texteStyleDuTexte, type MiseDuTexte } from "./formeTexte";
 
@@ -131,9 +132,10 @@ export function planPdf(magazine: Magazine): PagePdf[] {
     /* lot G : le fond de la planche d'abord (la page seule déborde aussi côté pli : ses quatre fonds perdus), puis les aplats du gabarit */
     const objets: ObjetPdf[] = [
       ...piecesDuFond(p.fond, seul, { perdu: true, pliPerdu: true }).map((f): ObjetPdf => ({ type: "fond", rect: f.rect, couleur: hexDeCouleur(f.couleur, sty), teinte: f.couleur })),
-      ...parts.flatMap(({ d, cible }) => decorDe(d, cible).map((a): ObjetPdf => ({
+      /* 04/12 : le motif de fond, entre le fond de couleur et les aplats du gabarit */
+      ...[...aplatsMotifsPlanche(p.motif, seul), ...parts.flatMap(({ d, cible }) => decorDe(d, cible))].map((a): ObjetPdf => ({
         type: "aplat", rect: a.chemin ? rectSeul(a) : a, teinte: a.teinte, ...(sty ? { couleur: sty.couleurs[roleDeTeinte(a.teinte)] } : {}), ...(a.chemin ? { chemin: a.chemin } : {}),
-      }))),
+      })),
     ];
     let n = 0;
     for (const { d, cible } of parts) {
