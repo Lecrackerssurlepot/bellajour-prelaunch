@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import LegalPage from '../legal/LegalPage'
 import { REMBOURSEMENT } from '../legal/content/remboursement'
-import { legalAlternates, legalOpenGraph } from '../legal/resolve'
+import { legalAlternates, legalOpenGraph, legalPartage } from '../legal/resolve'
 
 export const metadata: Metadata = {
   title: 'Politique de remboursement et retours · Bellajour',
@@ -12,6 +12,7 @@ export const metadata: Metadata = {
      l'ACCUEIL : Next hérite l'openGraph entier du layout racine
      (piège D6). Le titre et l'adresse suffisent à dire la vérité. */
   openGraph: legalOpenGraph('remboursement', 'fr', 'Politique de remboursement et retours'),
+  twitter: legalPartage('fr', 'Politique de remboursement et retours').twitter,
 }
 
 /* ⚠️ AUCUN `searchParams` — c'est ce qui garde cette page FIGÉE (09/09/2026).

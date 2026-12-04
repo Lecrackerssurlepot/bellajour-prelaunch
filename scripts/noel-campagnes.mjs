@@ -3,6 +3,7 @@
  *
  *   node scripts/noel-campagnes.mjs                    # HTML des campagnes dans .mails-apercus/noel/campagne-N*.html
  *   node scripts/noel-campagnes.mjs --creer N1         # crée (ou met à jour) le BROUILLON Brevo de N1
+ *   node scripts/noel-campagnes.mjs --rhabiller N2     # remplace le HTML d'une campagne PROGRAMMÉE, rien d'autre
  *
  * ⚠️ `--creer` écrit chez Brevo mais n'ENVOIE rien : la campagne reste en
  * brouillon. L'envoi (test ou réel) se fait à part, jamais sans l'accord de
@@ -69,6 +70,28 @@ async function main() {
     writeFileSync(resolve(SORTIE, `campagne-${mail.code}.html`), html, "utf8");
   }
   console.log(`HTML des campagnes écrit : ${campagnes.map((m) => m.code).join(", ")}.`);
+
+  /* Une campagne déjà PROGRAMMÉE : on ne remplace que son HTML (02/12, charte V2,
+     accord de Mathias). Ni la liste, ni l'objet, ni la date ne bougent, et on relit
+     la campagne après coup pour s'assurer qu'elle est toujours programmée à la même heure. */
+  const j = process.argv.indexOf("--rhabiller");
+  if (j !== -1) {
+    const codes = (process.argv[j + 1] ?? "").split(",").filter(Boolean);
+    if (!codes.length) throw new Error("--rhabiller exige un code : N2, ou N2,N3");
+    const existantes = (await brevo("/emailCampaigns?limit=100&sort=desc&excludeHtmlContent=true")).campaigns ?? [];
+    for (const code of codes) {
+      const mail = campagnes.find((m) => m.code === code);
+      if (!mail) throw new Error(`campagne inconnue : ${code}`);
+      const deja = existantes.find((c) => c.name === mail.nom);
+      if (!deja) throw new Error(`${code} : aucune campagne « ${mail.nom} »`);
+      if (deja.status !== "queued") throw new Error(`${code} : la campagne ${deja.id} n'est pas programmée (${deja.status}), on n'y touche pas`);
+      await brevo(`/emailCampaigns/${deja.id}`, { method: "PUT", body: JSON.stringify({ htmlContent: campagneHtml(mail) }) });
+      const apres = await brevo(`/emailCampaigns/${deja.id}`);
+      const intacte = apres.status === "queued" && apres.scheduledAt === deja.scheduledAt;
+      console.log(`  ${code} : campagne ${deja.id} rhabillée, ${apres.status} pour ${apres.scheduledAt}${intacte ? "" : "  ⚠️ STATUT OU DATE CHANGÉ"}`);
+    }
+    return;
+  }
 
   const i = process.argv.indexOf("--creer");
   if (i === -1) return;

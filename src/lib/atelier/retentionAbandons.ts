@@ -33,6 +33,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { makeR2, bucket } from "./r2";
 import { lireIdsArchives } from "./archivage";
+import { lireIdsEssai } from "./essai";
 import {
   PREAVIS_JOURS,
   RETENTION_JOURS,
@@ -194,6 +195,9 @@ export async function planAbandons(supabase: SupabaseClient, maintenant: Date): 
      donc M10 ne lui part jamais. Lecture tolérante (une panne rend un ensemble
      vide : on attend alors le préavis, le sens prudent). */
   const archives = ids.length ? await lireIdsArchives(supabase) : new Set<string>();
+  /* 02/12 — un dossier d'essai ne reçoit jamais M10 (la relève le saute) :
+     même traitement qu'un archivé, personne à prévenir (essai.ts). */
+  const essais = ids.length ? await lireIdsEssai(supabase) : new Set<string>();
 
   const jalonsPar = new Map<string, Jalons>(
     presque.map((d) => {
@@ -221,7 +225,8 @@ export async function planAbandons(supabase: SupabaseClient, maintenant: Date): 
     }
 
     const preavis = preavisPar.get(d.id) ?? null;
-    const archive = archives.has(d.id);
+    const essai = essais.has(d.id);
+    const archive = archives.has(d.id) || essai;
     if (!preavisRespecte(preavis, personneAPrevenir(d.email, archive), maintenant)) {
       retenus.push({
         d,
@@ -232,7 +237,7 @@ export async function planAbandons(supabase: SupabaseClient, maintenant: Date): 
       });
       continue;
     }
-    aRefermer.push({ d, jours: v.jours, photos, preavis: preavis ?? (archive ? "archivé" : "aucune adresse"), archive });
+    aRefermer.push({ d, jours: v.jours, photos, preavis: preavis ?? (essai ? "dossier d'essai" : archive ? "archivé" : "aucune adresse"), archive });
   }
 
   /* Ce qui est épargné, par motif : la preuve que rien ne mord sans raison. */

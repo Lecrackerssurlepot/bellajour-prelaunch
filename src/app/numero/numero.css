@@ -628,6 +628,41 @@
 .nu-pl-tuile:focus-visible .nu-pl-zoom { opacity: 1; }
 @media (hover: none) { .nu-pl-zoom { opacity: 0.85; } }
 
+/* ── LE MAGAZINE EN VOLUME (02/12/2026, Volume3D.tsx) ───────────────────
+   Le modèle 3D de la charte, en calque PAR-DESSUS la tuile à plat : hors du
+   flux, il ne déplace rien. Il dépasse la tuile (le magazine tourné et son
+   ombre ont besoin d'air) : la part verticale (16 %) est celle de
+   DEBORD_Y dans Volume3D.tsx, qui règle le recul dessus. Tant qu'il n'est pas
+   rendu il ne prend aucun geste, et la tuile à plat reste l'écran d'avant. */
+.nu-3d {
+  position: absolute;
+  z-index: 1;
+  inset: -16% -22%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 400ms var(--ease);
+}
+.nu-3d.est-pret { opacity: 1; pointer-events: auto; }
+/* La tuile à plat s'efface à l'œil seulement : elle garde sa place et son `alt`. */
+.nu-pl-tuile.est-3d > .nu-viz-mag,
+.nu-pl-tuile--seule.est-3d > img {
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+}
+/* Le magazine tourné dépasse un peu sa tuile : il passe DEVANT la planche
+   voisine au lieu de glisser dessous (vu à 390 px, tuiles empilées). */
+.nu-pl-tuile.est-3d { cursor: grab; z-index: 2; }
+/* Tuiles empilées : un peu d'air sous la première, pour que le coin du
+   magazine tourné ne morde pas sur la planche (vu à 390 px). */
+@media (max-width: 720px) {
+  .nu-pl-tuiles--planche .nu-pl-tuile--premiere { margin-bottom: var(--m-espace-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nu-3d,
+  .nu-pl-tuile.est-3d > .nu-viz-mag,
+  .nu-pl-tuile--seule.est-3d > img { transition: none; }
+}
+
 /* Le nom de la carte, sous les tuiles — même dessin que l'ancien nom de vue. */
 .nu-pl-nom {
   margin: 0;

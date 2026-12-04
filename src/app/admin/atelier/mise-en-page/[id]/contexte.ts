@@ -6,6 +6,7 @@
 import { createContext, useContext, type PointerEvent as PointerReact } from "react";
 import { TRAME_DEFAUT, estChoixGrille, type ChoixGrille, type Cible, type CibleDepot, type EtatEditeur, type Filtres, type Geste, type Guide, type Issue, type RefCadre, type SourceGlisser } from "@/lib/mise-en-page/editeur";
 import type { Magazine } from "@/lib/mise-en-page/magazine";
+import { clipDeChemin, type Chemin } from "@/lib/mise-en-page/formes";
 
 export type Adresse = { vignette: string | null; moyenne: string | null; original: string | null };
 
@@ -160,6 +161,8 @@ export const memeRef = (a: { plancheId: string; cible: string; index: number } |
   !!a && !!b && a.plancheId === b.plancheId && a.cible === b.cible && a.index === b.index;
 
 export const pc = (v: number, tot: number): string => `${(v / tot) * 100}%`;
+/** La forme d'un aplat à l'écran : un `clip-path` sur sa boîte ; rien pour un rectangle. */
+export const formeCss = (a: { chemin?: Chemin }): { clipPath?: string } => (a.chemin ? { clipPath: clipDeChemin(a.chemin) } : {});
 export const pluriel = (n: number, s: string, p?: string): string => `${n.toLocaleString("fr-FR")} ${n > 1 ? (p ?? `${s}s`) : s}`;
 export const cls = (...l: (string | false | null | undefined)[]): string => l.filter(Boolean).join(" ");
 

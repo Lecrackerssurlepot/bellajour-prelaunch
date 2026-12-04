@@ -117,8 +117,13 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
   /* 01/12 après-midi : avec les textes remis sur photo, 37 gabarits de plus passent au niveau 3 (« un texte posé sur une photo ») */
   /* 03/12 (fusion de la PR 419) : les 21 doubles style (C27) entrent dans les dessinés : 15 de niveau 2, 6 de niveau 3, toutes reconnaissables */
   /* 03/12 (seconde fusion) : les sept motifs des épingles (ST-22 à ST-28) : 2 de niveau 2, 5 de niveau 3, toutes reconnaissables */
-  ok(`étiquettes : répartition figée des niveaux 1/2/3/reconnaissables : dessinés ${rDess} (attendu 23/42/35/60), bibliothèque ${rBib} (attendu 208/144/144/230)`,
-    rDess === "23/42/35/60" && rBib === "208/144/144/230");
+  ok("audit 03/12 : aucun texte d'une double de la bibliothèque ne traverse le pli, chacun à 6 mm au moins (colle du dos collé + sûreté) ; les photos à cheval sont gardées",
+    gabaritsBibliotheque().filter((t) => t.portee === "double").every((t) => t.cadres.every((c) => c.role === "photo" || c.x + c.l <= PAGE_L - 6 || c.x >= PAGE_L + 6 || !(c.x < PAGE_L && c.x + c.l > PAGE_L)))
+      && gabaritsBibliotheque().some((t) => t.portee === "double" && t.cadres.some((c) => c.role === "photo" && c.x < PAGE_L && c.x + c.l > PAGE_L)));
+  /* 03/12 (audit des gabarits) : un texte ne traverse plus le pli (`texteHorsDuPli`) ; une épingle dont le titre glisse hors de sa photo passe du niveau 3 au 2 */
+  /* 03/12 (fusion de main) : les cinq motifs à formes (ST-29 à ST-33) : 2 de niveau 2, 3 de niveau 3, toutes reconnaissables */
+  ok(`étiquettes : répartition figée des niveaux 1/2/3/reconnaissables : dessinés ${rDess} (attendu 23/44/38/65), bibliothèque ${rBib} (attendu 208/145/143/230)`,
+    rDess === "23/44/38/65" && rBib === "208/145/143/230");
   ok("étiquettes : mémoïsées (le même objet rend la même réponse) et déterministes", etiquettesDe(templateParId("E-S1")!) === es1);
 
   /* ── 2. la bibliothèque ── */
