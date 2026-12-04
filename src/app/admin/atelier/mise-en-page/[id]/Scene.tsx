@@ -33,6 +33,7 @@ import { zoneDuTexte } from "./modeleBibliotheque";
 import { alertesSujet, type AlerteSujet } from "./modeleAlertes";
 import { GrilleEcran } from "./GrilleArtiste";
 import { Nuances } from "./Nuances";
+import { DansColonne } from "./colonne";
 
 /* La double page, en grand. Aucun calcul du magazine ici : on envoie des gestes, on dessine l'état rendu.
    Pendant un glisser, le module pur joue le dépôt à blanc (`glisser.apercu`) : on le montre en transparence. */
@@ -635,9 +636,29 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
   const alertes = f.alertes.length && !fantome ? (
     <span className="ed-txt-alertes" style={{ left: st.left, top: st.top }}>{f.alertes.map((a) => <em key={a}>{MOT_ALERTE_FORME[a]}</em>)}</span>
   ) : null;
+  /* refonte UX (04/12) : sur la page, la seule poignée qui tire le texte ; tous ses réglages dans la COLONNE de droite */
   const barre = infoReg ? (
-    <BarreTexte plancheId={refT.plancheId} cible={refT.cible} info={infoReg} onDeplace={setTire}
+    <BarreTexte plancheId={refT.plancheId} cible={refT.cible} info={infoReg} onDeplace={setTire} mode="poignee"
       style={{ left: st.left, top: `max(-20px, calc(${String(st.top)} - 34px))` }} />
+  ) : null;
+  /* un texte posé à la main (hors zone du gabarit) n'a pas de réglages de gabarit : sa fiche garde couleur, contour, place et forme */
+  const ipSel = plSel ? etat.magazine.planches.indexOf(plSel) : -1;
+  const ouSel = `${ipSel === 0 ? "Page 1" : `Double ${ipSel}`} · ${refT.cible === "gauche" ? "page gauche" : refT.cible === "droite" ? "page droite" : "double page"}`;
+  const panneau = choisi ? (
+    <DansColonne>
+      <section className="ed-rp ed-ct" aria-label="Réglage du texte" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+        <b className="ed-rp-t">{LIBELLE[f.role]}</b>
+        <span className="ed-ct-sous">{ouSel}</span>
+        {infoReg ? <BarreTexte plancheId={refT.plancheId} cible={refT.cible} info={infoReg} onDeplace={setTire} mode="colonne" /> : null}
+        <div className="ed-ct-bloc"><em>Couleur</em>
+          <Nuances compact valeur={f.teinte} photos={plSel ? idsPlanche(plSel) : []} retirer="Couleur du gabarit"
+            onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
+        </div>
+        <div className="ed-ct-bloc"><em>Contour</em><ContourTexteBarre f={f} /></div>
+        <div className="ed-ct-bloc"><em>Place</em><span className="ed-hab-ligne ed-hab-sujet"><BoutonTexteSujet refTexte={refT} /></span></div>
+        <div className="ed-ct-bloc"><em>Forme</em>{barreForme}</div>
+      </section>
+    </DansColonne>
   ) : null;
   if (enEdition) {
     const choisir = (v: string) => (e: React.PointerEvent) => {
@@ -647,19 +668,13 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
       if (n) n.textContent = v;
       fermerTexteDom(envoyer);
     };
-    /* lot G : sous le texte qu'on écrit, sa couleur (le combo d'abord, les photos de la planche, la pipette, le libre), puis les lieux */
-    const plT = etat.magazine.planches.find((x) => x.id === refT.plancheId);
     return (
       <>
       {barre}
+      {panneau}
       {alertes}
+      {/* refonte UX (04/12) : sous le texte qu'on écrit, seulement les lieux proposés ; couleur, contour, place et forme sont dans la colonne */}
       <div className="ed-txt-outils" style={{ left: st.left, top: `calc(${String(st.top)} + ${String(st.height)})`, minWidth: st.width }}>
-        {barreForme}
-        <Nuances compact valeur={f.teinte} photos={plT ? idsPlanche(plT) : []} retirer="Couleur du gabarit"
-          onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
-        <ContourTexteBarre f={f} />
-        {/* détourage (01/12 nuit) : le texte passe derrière le sujet détouré qu'il recoupe, ou revient devant */}
-        <span className="ed-hab-ligne ed-hab-sujet"><BoutonTexteSujet refTexte={refT} /></span>
         {choix.length ? (
           <div className="ed-lieux" role="listbox" aria-label="Lieux proposés">
             {choix.map((c) => <button key={c.valeur} type="button" role="option" aria-selected={false} title={c.sorte} className={c.sorte === "Lieu à vérifier" ? "ed-lieux-averifier" : c.sorte === "Lieu nommé" ? "ed-lieux-ia" : undefined} onPointerDown={choisir(c.valeur)}>{c.valeur}</button>)}
@@ -690,6 +705,7 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
     return (
       <>
       {barre}
+      {panneau}
       <div className="ed-txt ed-txt--geant-vide" style={st} data-texte={fantome ? undefined : `${refT.plancheId}|${refT.cible}|${refT.index}`} role={fantome ? undefined : "button"} tabIndex={fantome || ro ? -1 : 0}
         aria-label={fantome ? undefined : `Modifier : ${REPERE_GEANT}`} onClick={ouvrir} onKeyDown={clavier}>
         <span>{REPERE_GEANT}</span>
@@ -702,17 +718,8 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
   return (
     <>
     {barre}
+    {panneau}
     {alertes}
-    {/* lot 1 UX (03/12) : un texte SÉLECTIONNÉ (saisie fermée par un réglage) garde sa couleur, son contour et son plan sous lui, comme en saisie */}
-    {choisi ? (
-      <div className="ed-txt-outils" style={{ left: st.left, top: `calc(${String(st.top)} + ${String(st.height)})`, minWidth: st.width }}>
-        {barreForme}
-        <Nuances compact valeur={f.teinte} photos={plSel ? idsPlanche(plSel) : []} retirer="Couleur du gabarit"
-          onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
-        <ContourTexteBarre f={f} />
-        <span className="ed-hab-ligne ed-hab-sujet"><BoutonTexteSujet refTexte={refT} /></span>
-      </div>
-    ) : null}
     <div key="vue" className={cls("ed-txt", libelle && !f.parDefaut && "ed-txt--libelle", libelle && f.parDefaut && "ed-txt--auto", !f.tient && "ed-txt--trop")} style={style} data-texte={fantome ? undefined : `${refT.plancheId}|${refT.cible}|${refT.index}`} role={fantome ? undefined : "button"} tabIndex={fantome || ro ? -1 : 0}
       aria-label={fantome ? undefined : `Modifier : ${libelle ? f.parDefaut ?? LIBELLE[f.role] : f.contenu}`} title={f.tient ? undefined : "Trop long pour son cadre"}
       onClick={ouvrir} onKeyDown={clavier}>

@@ -28,8 +28,7 @@ import { useLecons } from "./leconsClient";
 import { useLectureIAGardee } from "./lectureIAClient";
 import { variablesStyle } from "@/lib/mise-en-page/style";
 import { StylePanneau } from "./StylePanneau";
-import { Pourquoi } from "./Pourquoi";
-import { GabaritsBibliotheque } from "./GabaritsBibliotheque";
+import { ColonneDouble } from "./ColonneDouble";
 
 /**
  * L'éditeur d'UN magazine : il porte l'état pur (`EtatEditeur`, jamais muté : `appliquer(etat, geste)`), l'état
@@ -395,7 +394,7 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
           /* le texte sélectionné (sa barre de réglages) reste tant qu'on ne clique pas ailleurs */
           if (ui.texteSel && !t.closest(".ed-txt, .ed-txt-reg, .ed-txt-outils, .ed-nuances")) majUi({ texteSel: null });
         }}>
-        <Barre projet={projet} sv={sv} reessayer={sauve.reessayer} lien={retour} selecteur={selecteur} onExporter={() => { if (etat.recadrage) envoyer({ type: "fermerRecadrage" }); majUi({ exportOuvert: true }); }} />
+        <Barre projet={projet} sv={sv} reessayer={sauve.reessayer} lien={retour} selecteur={selecteur} onExporter={(apercu) => { if (etat.recadrage) envoyer({ type: "fermerRecadrage" }); majUi({ exportOuvert: true, exportApercu: apercu }); }} />
         {ui.style ? <StylePanneau /> : null}
         <Bandeaux projet={projet} sv={sv} collecteOuverte={collecteOuverte} prendreSaVersion={prendreSaVersion} garderLaMienne={garderLaMienne} />
         <div className={`ed-corps${ui.grand ? " ed-corps--grand" : ""}${ui.confronter && !ui.grand ? " ed-corps--conf" : ""}`}>
@@ -403,7 +402,6 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
           <div className={`ed-centre${surCouverture ? " ed-centre--couv" : ""}`} onPointerDown={() => { if (ui.zone !== "planche") majUi({ zone: "planche" }); }}>
             {surCouverture ? <SceneCouverture /> : <Scene />}
             {surCouverture ? <CouverturesProposees /> : null}
-            <div className="ed-volets"><GabaritsBibliotheque /><Pourquoi /></div>
             {surCouverture ? <BandeCouverture /> : <Bande />}
             <CheminDeFer />
             {ui.rangee && !d && !ro ? (surCouverture ? <RangeeCouverture /> : planche ? <Rangee key={`${planche.id}|${ui.rangee}`} pl={planche} cible={ui.rangee} /> : null) : null}
@@ -413,12 +411,19 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
           {/* T-209 : la palette à côté du magazine (vue planche et couverture) ; ni en confrontation ni en tri plein écran */}
           {/* lot 2 UX (03/12) : la COLONNE du réglage. En tête, le réglage de la photo choisie (BarrePhoto s'y pose par portail) ;
               dessous, la palette, toujours là pour glisser une couleur */}
-          {ui.confronter || ui.grand ? null : <div className="ed-col"><div className="ed-col-sel" /><Palette /></div>}
+          {/* 04/12 : rien de choisi, la fiche du double en tête (gabarit, polices, pourquoi : les volets d'avant, montés ici) */}
+          {ui.confronter || ui.grand ? null : (
+            <div className="ed-col">
+              <div className="ed-col-sel" />
+              {etat.cadreActif || etat.cadresSel.length || ui.texteSel ? null : <ColonneDouble />}
+              <Palette />
+            </div>
+          )}
         </div>
         <div className="ed-sr" aria-live="polite">{annonce}</div>
         {d ? <Pile x={pos.x} y={pos.y} /> : null}
         {ui.loupe ? <Loupe id={ui.loupe} /> : null}
-        {ui.exportOuvert ? <ExportFeuille catalogue={catalogue} source={source} projet={projet} suite={suite} onFermer={() => majUi({ exportOuvert: false })} onExporte={memoire.exporte} memoire={memoire} /> : null}
+        {ui.exportOuvert ? <ExportFeuille apercu={ui.exportApercu} catalogue={catalogue} source={source} projet={projet} suite={suite} onFermer={() => majUi({ exportOuvert: false })} onExporte={memoire.exporte} memoire={memoire} /> : null}
       </div>
     </CtxEd.Provider>
   );

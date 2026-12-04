@@ -43,7 +43,9 @@ const sortieMemorisee = (): Sortie => {
 
 const mo = (o: number): string => (o > 1e9 ? `${(o / 1e9).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go` : `${Math.max(1, Math.round(o / 1e6)).toLocaleString("fr-FR")} Mo`);
 
-export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onExporte, memoire }: {
+export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onExporte, memoire, apercu = false }: {
+  /** 04/12 : ouverte par « Aperçu client » de la barre. */
+  apercu?: boolean;
   catalogue: CatalogueCharge; source: SourceCatalogue; projet: Projet; suite: { href: string; mot: string }; onFermer: () => void;
   /** Lot 2 : appelé quand l'export a abouti (jalon et instantané de la mémoire), pour Affinity comme pour Canva. */
   onExporte?: (dossier: string, format?: "IDML" | "PDF") => void;
@@ -55,7 +57,7 @@ export function ExportFeuille({ catalogue, source, projet, suite, onFermer, onEx
   const [nom, setNom] = useState(() => nomDeDossier(projet.nom));
   const [etape, setEtape] = useState<Etape>({ nom: "choix" });
   const [sans, setSans] = useState(false);
-  const [sortie, setSortie] = useState<Sortie>(() => sortieMemorisee());
+  const [sortie, setSortie] = useState<Sortie>(() => (apercu ? "apercu" : sortieMemorisee()));
   const choisirSortie = (s: Sortie) => {
     setSortie(s);
     try { if (s !== "apercu") window.localStorage.setItem(CLE_SORTIE, s); } catch { /* stockage refusé : Canva par défaut */ }

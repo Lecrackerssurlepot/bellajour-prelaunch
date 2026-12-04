@@ -23,7 +23,7 @@ import {
  * (R, V, pastilles), qui reste tel quel. Écran seulement : tout passe par les gestes `choisirGabarit` et `reglerGabarit`.
  */
 
-export const CLE_GABARITS = "bj-mep-gabarits";
+export const CLE_GABARITS = "bj-mep-gabarits-col";
 const PAS = 60;
 const NIVEAUX: readonly NiveauGraphique[] = [1, 2, 3];
 
@@ -186,9 +186,9 @@ export function GabaritsBibliotheque() {
   const titre = ip === 0 ? "Page 1" : estDerniere(m, ip) ? "Dernière page" : `Double ${ip}`;
   const basculer = () => {
     const gabarits = !ouvert;
-    /* un seul volet à la fois : deux ouverts écrasent la planche */
-    majUi(gabarits ? { gabarits, pourquoi: false } : { gabarits });
-    try { window.localStorage.setItem(CLE_GABARITS, gabarits ? "1" : "0"); if (gabarits) window.localStorage.setItem("bj-mep-pourquoi", "0"); } catch { /* stockage refusé */ }
+    /* 04/12 : dans la colonne, les deux volets peuvent être ouverts ensemble (sous la planche, ils l'écrasaient) */
+    majUi({ gabarits });
+    try { window.localStorage.setItem(CLE_GABARITS, gabarits ? "1" : "0"); } catch { /* stockage refusé */ }
   };
 
   return (

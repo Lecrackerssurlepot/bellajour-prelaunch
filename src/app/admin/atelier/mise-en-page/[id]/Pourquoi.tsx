@@ -21,7 +21,7 @@ import { pourquoiDeLaDouble, type CartePhoto, type Laissee, type Ligne, type Reg
  * Les codes de règle restent en petit, ils ne mènent nulle part pour l'instant.
  */
 
-export const CLE_POURQUOI = "bj-mep-pourquoi";
+export const CLE_POURQUOI = "bj-mep-pourquoi-col";
 const ROUTE = "/api/admin/atelier/mise-en-page/traces";
 
 type Lecture =
@@ -162,8 +162,8 @@ export function Pourquoi() {
 
   const basculer = () => {
     const pourquoi = !ouvert;
-    majUi(pourquoi ? { pourquoi, gabarits: false } : { pourquoi });
-    try { window.localStorage.setItem(CLE_POURQUOI, pourquoi ? "1" : "0"); if (pourquoi) window.localStorage.setItem("bj-mep-gabarits", "0"); } catch { /* stockage refusé */ }
+    majUi({ pourquoi });
+    try { window.localStorage.setItem(CLE_POURQUOI, pourquoi ? "1" : "0"); } catch { /* stockage refusé */ }
   };
   const resume = ouvert && vue?.role ? vue.role.mot : null;
 

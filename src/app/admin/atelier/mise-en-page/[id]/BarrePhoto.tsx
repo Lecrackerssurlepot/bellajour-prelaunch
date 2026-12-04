@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { COULEUR_BORD_DEFAUT, REGLAGES_HABILLAGE, cibleDetourage, idsPlanche, regleDuReglage, type CadrePhoto, type PorteeHabillage, type ReglageBord } from "@/lib/mise-en-page/editeur";
 import { dispositionDe } from "@/lib/mise-en-page/magazine";
 import { flouDe } from "@/lib/mise-en-page/recadrage";
 import { useEd } from "./contexte";
+import { useColonne } from "./colonne";
 import { Nuances } from "./Nuances";
 import { Detoureur } from "./Detoureur";
 import { useHd } from "./hd";
@@ -41,12 +42,9 @@ const MOT_PORTEE: Record<PorteeHabillage, string> = {
   cadre: "Cette photo", page: "Cette page", planche: "La double", magazine: "Tout le magazine", superposees: "Photos superposées",
 };
 
-/** La place du réglage dans la colonne ; absente (confrontation, tri plein écran), rien ne s'affiche. */
-const slot = () => document.querySelector<HTMLElement>(".mep-editeur .ed-col-sel");
-const sAbonner = (fn: () => void) => { const o = new MutationObserver(fn); o.observe(document.body, { childList: true, subtree: true }); return () => o.disconnect(); };
 
 export function BarrePhoto({ f }: { f: CadrePhoto }) {
-  const cible = useSyncExternalStore(sAbonner, slot, () => null);
+  const cible = useColonne();
   const { etat, envoyer, adresses, lectureSeule: ro } = useEd();
   const ref = f.ref;
   const [portee, setPortee] = useState<PorteeHabillage>("cadre");
