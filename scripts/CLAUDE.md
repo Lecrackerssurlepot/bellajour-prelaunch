@@ -1,13 +1,14 @@
 # Scripts — lequel est inoffensif, lequel touche la production
 
-Chargé dès qu'on touche un script. Seuls `verif:atelier` et `garde:ecran` sont branchés dans
+Chargé dès qu'on touche un script. Seuls `verif:atelier`, `verif:collectif` et `garde:ecran` sont branchés dans
 `package.json` ; les autres se lancent à la main. Lire cette table AVANT d'en lancer un.
 
 ## Sans danger — lecture seule ou local
 
 | Script | Commande | Ce qu'il fait |
 |---|---|---|
-| `verif-atelier.ts` | `npx tsx --tsconfig tsconfig.json scripts/verif-atelier.ts` | **Le seul harnais de test du dépôt.** Sans base ni réseau : transitions, urgence, mails, lot |
+| `verif-atelier.ts` | `npx tsx --tsconfig tsconfig.json scripts/verif-atelier.ts` | **Le harnais de l'atelier.** Sans base ni réseau : transitions, urgence, mails, lot |
+| `verif-collectif.ts` | `npm run verif:collectif` | Le harnais de l'Édition collective (B2B). Sans base ni réseau : modules purs de `src/lib/collectif/`, puis relecture des routes, de la migration et des feuilles de l'espace. Rejoué à chaque PR depuis le 04/12 (`.github/workflows/verif.yml`). Une épreuve de MESURE lit la feuille par `lireMesures` (les jetons `--m-*` remplacés par leur valeur) : 44 px reste 44 px, que la feuille l'écrive ou qu'elle lise `--m-cible-mini` |
 | `verif-mails-brevo.ts` | `npx tsx --tsconfig tsconfig.json scripts/verif-mails-brevo.ts` | Compare les `{{ params.X }}` des templates Brevo aux paramètres réellement envoyés |
 | `fausseBase.ts` | (importé, jamais lancé) | La fausse base en mémoire de `verif-atelier.ts` (T-203) : copie de `baseEnMemoire` de `verif-collectif.ts`, qui exécute du code au chargement et ne s'importe pas. Aucune base, aucun réseau |
 | `cloudprinter-produits.mjs` | `node scripts/cloudprinter-produits.mjs produit …` | Lit le catalogue. ⚠️ API très rationnée |

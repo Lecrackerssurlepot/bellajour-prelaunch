@@ -299,6 +299,12 @@ Le §14 du PRD prime sur les §4 à §7. Ce qui doit tenir :
   observe SA zone (`root`), nul sur téléphone (Photos).
 - **Les fenêtres sont en verre** (`Fenetre`, `cote` pour le panneau latéral) et couvrent la
   colonne de contenu, pas le menu.
+- ⚠️ **REMPLACÉ le 26/11 par la charte V2** (`brand/charte/README.md`, qui prime) : un seul mode,
+  papier `#ffffff` et encre `#111111`, l'accent est l'encre, plus de verre ni de lueurs, les rayons
+  de la charte (`--ec-r-panneau` / `-carte` / `-bloc` = `--m-rayon-bloc` 24, `--ec-r-champ` =
+  `--m-rayon-champ` 14). Les NOMS de rôles ci-dessous restent (`--ec-carte`, `--ec-actif`,
+  `--ec-creux`…), leurs valeurs lisent les jetons `--m-*` ; l'ancien habit est dans
+  `archive/charte-v1-interfaces/`. Le harnais tient la charte depuis le 04/12. Ce qui suit est l'histoire :
 - **Porcelaine le jour, Charbon la nuit, du verre partout (15/10, maquettes « direction
   visuelle » validées par Mathias).** La nuit n'est plus un noir pur (`--ec-bg: #17181c`, texte
   `#ecedf0` : 15,2 : 1 ; légendes 5,5 : 1, mesurés) ; le jour n'est plus beige (`#f3f4f7`, le bleu
