@@ -3,7 +3,7 @@
  * « couleurs » (`design-explorations/couleurs-2026-12-02/METHODE-DERIVATION.md`, `outils/derive.py`), portée fonction pour fonction.
  *
  * Le principe (§ 0 de la méthode) : on ne FABRIQUE pas une palette à partir des photos (ce que fait `proposerNuancier`) ; on tient un
- * catalogue FERMÉ d'accords beaux par eux-mêmes (`accordsCatalogue.ts`, 111 accords, données versionnées) et les photos servent à
+ * catalogue FERMÉ d'accords beaux par eux-mêmes (`accordsCatalogue.ts`, 157 accords au 04/12, données versionnées) et les photos servent à
  * CHOISIR ceux qui vont avec elles, puis à les CALER de quelques degrés. La couleur qui accompagne n'a pas besoin d'exister dans les photos.
  *
  *   palettes (5 hex par photo) → `signatureDuLot` → `noterAccord` (rappel, opposée, faux ami, heurt, lumière, peau) → `instancierAccord`
