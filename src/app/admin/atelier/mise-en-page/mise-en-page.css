@@ -2682,3 +2682,77 @@
 .mep-editeur .ed-ph-menu .ed-seg { align-self: flex-start; }
 /* « Place » n'a de bouton que si un sujet détouré recoupe le texte : sinon la ligne se tait */
 .mep-editeur .ed-ct-bloc:has(> .ed-hab-sujet:empty) { display: none; }
+
+/* ── La BANDE du haut (refonte UX, 04/12 soir, maquettes design-explorations/ux-editeur-bande-2026-12-04) ──
+   Sous la barre, sur toute la largeur : elle change selon ce qu'on clique (photo, texte, rien : la double). Une ligne qui défile en
+   largeur si la fenêtre est étroite ; ses panneaux (couleurs, pourquoi, forme, « ⋯ ») s'ouvrent dessous en position FIXE (une bande
+   qui défile couperait un panneau absolu). La colonne de droite n'existe plus : la page prend la place, les gabarits passent dessous. */
+.mep-editeur .ed-ctx { display: flex; flex: none; align-items: stretch; min-width: 0; height: 56px; border-bottom: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-survol); font-family: var(--m-police-texte-famille); container-type: inline-size; }
+.mep-editeur .ed-ctx-sel { display: contents; }
+.mep-editeur .ed-bh,
+.mep-editeur .ed-rp.ed-bh { display: flex; flex: 1 1 auto; flex-direction: row; align-items: center; gap: 0; min-width: 0; padding: 0 var(--m-espace-2) 0 var(--m-espace-4); overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: thin; }
+.mep-editeur .ed-bh-quoi { display: flex; flex: none; flex-direction: column; justify-content: center; max-width: 190px; padding-right: var(--m-espace-3); line-height: 1.25; }
+.mep-editeur .ed-bh-quoi b { font-size: var(--m-taille-base); font-weight: 600; }
+.mep-editeur .ed-bh-quoi small { overflow: hidden; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); text-overflow: ellipsis; }
+.mep-editeur .ed-bh-g { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 36px; padding: 0 var(--m-espace-2); border-left: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-bh-g:empty { display: none; }
+.mep-editeur .ed-bh .ed-hab-ligne { flex-wrap: nowrap; }
+.mep-editeur .ed-bh-g > em,
+.mep-editeur .ed-bh .ed-hab-ligne > em,
+.mep-editeur .ed-bh .ed-ct-l > em { min-width: 0; margin-right: var(--m-espace-1); padding: 0; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); font-style: normal; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.mep-editeur .ed-bh .ed-hab-ligne button { font-size: var(--m-taille-petit); }
+.mep-editeur .ed-bh .ed-hab-ligne button:hover { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-bh .ed-hab-ligne button[aria-pressed="true"] { background: var(--m-couleur-papier-fond); }
+/* les styles de photo : cinq vignettes côte à côte */
+.mep-editeur .ed-bh .ed-rp-styles { display: inline-flex; grid-template-columns: none; gap: 2px; }
+.mep-editeur .ed-bh .ed-rp-styles button { min-height: 0; padding: 2px var(--m-espace-1); gap: 2px; }
+.mep-editeur .ed-bh .ed-rp-st { width: 30px; height: 20px; }
+/* « Appliquer à », au bout */
+.mep-editeur .ed-bh .ed-rp-portee { margin: 0; }
+.mep-editeur .ed-bh .ed-rp-portee select { flex: none; min-height: 30px; }
+/* les boutons de la bande */
+.mep-editeur .ed-bh-bt { appearance: none; display: inline-flex; flex: none; align-items: center; gap: var(--m-espace-2); height: 30px; padding: 0 var(--m-espace-3); border: 0; border-radius: var(--m-rayon-champ); background: none; color: var(--m-couleur-papier-texte); font-family: inherit; font-size: var(--m-taille-petit); white-space: nowrap; cursor: pointer; }
+.mep-editeur .ed-bh-bt:hover { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-bh-bt--on { background: var(--m-couleur-papier-fond); box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
+.mep-editeur .ed-bh-champ { border: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-bh-aa { font-family: var(--m-police-titre-famille, serif); font-size: 17px; font-style: normal; line-height: 1; }
+.mep-editeur .ed-bh-arc { display: block; width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(#e2534a, #e8b04a, #a7c95a, #4bb3a4, #4a7fd1, #9b6ad1, #e2534a); }
+.mep-editeur .ed-bh-pastille { display: block; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--m-couleur-papier-pointille); }
+.mep-editeur .ed-bh-a { display: inline-flex; flex-direction: column; align-items: center; font-size: 16px; font-weight: 700; line-height: 1; }
+.mep-editeur .ed-bh-a i { display: block; width: 18px; height: 4px; margin-top: 2px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--m-couleur-papier-pointille); }
+.mep-editeur .ed-bh-fin { display: flex; flex: none; align-items: center; padding: 0 var(--m-espace-3); border-left: 1px solid var(--m-couleur-papier-ligne); }
+/* le texte : les réglages de sa barre d'avant, en ligne */
+.mep-editeur .ed-bh .ed-ct-reg { flex-direction: row; align-items: center; gap: 0; padding: 0; border: 0; font-size: var(--m-taille-petit); }
+.mep-editeur .ed-bh .ed-ct-l { flex: none; flex-wrap: nowrap; height: 36px; min-height: 0; padding: 0 var(--m-espace-2); border-left: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-bh .ed-ct-reg button:hover:not(:disabled) { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-bh .ed-ct-fin { order: 0; display: inline-flex; align-items: center; height: 36px; padding: 0 var(--m-espace-2); border-left: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-bh .ed-ct-fin button { padding: 0 var(--m-espace-2); text-decoration: none; }
+.mep-editeur .ed-bh-place:empty { display: none; }
+/* les panneaux qui s'ouvrent sous la bande */
+.mep-editeur .ed-dr { display: inline-flex; }
+.mep-editeur .ed-dr-pop { position: fixed; z-index: 95; display: flex; flex-direction: column; gap: var(--m-espace-2); min-width: 240px; max-width: min(420px, calc(100vw - 16px)); max-height: 70vh; padding: var(--m-espace-3); overflow: auto; overscroll-behavior: contain; border-radius: var(--m-rayon-bloc); background: var(--m-couleur-papier-fond); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--m-couleur-papier-ligne); font-family: var(--m-police-texte-famille); white-space: normal; animation: ed-fondu 120ms; }
+.mep-editeur .ed-dr-pop--large { width: min(520px, calc(100vw - 16px)); max-width: none; }
+.mep-editeur .ed-dr-pop .ed-pal { width: auto; padding: 0; overflow: visible; border: 0; background: none; }
+.mep-editeur .ed-dr-pop .ed-pq { border-top: 0; background: none; }
+.mep-editeur .ed-dr-pop .ed-pq--ouvert .ed-pq-corps { max-height: none; }
+.mep-editeur .ed-dr-pop .ed-nuances { flex-wrap: wrap; max-width: 100%; }
+.mep-editeur .ed-dr-pop .ed-tforme { max-width: 100%; padding: 0; box-shadow: none; background: none; }
+.mep-editeur .ed-dr-liste { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.mep-editeur .ed-dr-liste em { min-width: 64px; }
+/* étroit (moitié d'écran) : les intitulés se taisent, les boutons restent */
+@container (max-width: 1180px) {
+  .mep-editeur .ed-bh-g > em, .mep-editeur .ed-bh .ed-hab-ligne > em, .mep-editeur .ed-bh .ed-ct-l > em { display: none; }
+  .mep-editeur .ed-bh-quoi small { display: none; }
+  .mep-editeur .ed-bh .ed-rp-styles button { font-size: 0; }
+}
+/* la page prend la largeur ; sous elle, les gabarits (en grand), la double, les pages */
+.mep-editeur .ed-centre { grid-template-rows: minmax(0, 1fr) auto 66px auto; }
+.mep-editeur .ed-centre > .ed-gbp { border-top: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-centre > .ed-gbp .ed-gb-rail { gap: var(--m-espace-3); padding: var(--m-espace-1) 0; }
+/* fenêtre basse (coupée à l'horizontale) : la page garde sa hauteur, les gabarits se font petits (filtres repliés, vignettes réduites) */
+@media (max-height: 800px) {
+  .mep-editeur .ed-centre > .ed-gbp .ed-gb-filtres { display: none; }
+  .mep-editeur .ed-centre > .ed-gbp .ed-gab-dessin { zoom: 0.55; }
+  .mep-editeur .ed-centre > .ed-gbp .ed-pq-tete { min-height: 30px; padding-block: 2px; }
+}
+.mep-editeur .ed-bh .ed-rp-portee select { min-width: 132px; }

@@ -42,7 +42,7 @@ function Vignette({ g, pose, double, apercuSur, onChoisir, nbRapports }: {
     <button type="button" className={cls("ed-gb-v", pose && "ed-gb-v--pose", n > 1 && "ed-gab--pile")} aria-pressed={pose} title={`${nomCourtBib(g.tete)} · ${codeCourt(g.tete.id)}${n > 1 ? ` · ${pluriel(n - 1, "variante")}` : ""}`}
       onMouseEnter={pose ? undefined : () => apercuSur(g.tete.id)} onFocus={pose ? undefined : () => apercuSur(g.tete.id)} onBlur={() => apercuSur(null)}
       onClick={() => onChoisir(g.tete.id)}>
-      <DessinGab t={t} l={double ? 84 : 42} />
+      <DessinGab t={t} l={double ? 116 : 58} />
       <span className="ed-gb-niv" aria-label={`Niveau ${g.tete.niveau}`}>{"•".repeat(g.tete.niveau)}</span>
       {n > 1 ? <b className="ed-gab-n" aria-hidden="true">{n}</b> : null}
     </button>
@@ -74,7 +74,7 @@ function Variantes({ id, rapports, onChoisir, apercuSur }: { id: string; rapport
           <button key={v} type="button" className={cls("ed-gb-v", "ed-gb-v--petit", pose && "ed-gb-v--pose", !ok && "ed-gb-v--non")} aria-pressed={pose}
             title={ok ? `Variante ${codeCourt(v)}` : `Variante ${codeCourt(v)} · photos à contre-sens`}
             onMouseEnter={pose ? undefined : () => apercuSur(v)} onBlur={() => apercuSur(null)} onClick={() => onChoisir(v)}>
-            <DessinGab t={t} l={t.portee === "double" ? 52 : 26} />
+            <DessinGab t={t} l={t.portee === "double" ? 64 : 32} />
           </button>
         );
       })}

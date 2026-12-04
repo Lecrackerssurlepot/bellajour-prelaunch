@@ -8,13 +8,15 @@ import { flouDe } from "@/lib/mise-en-page/recadrage";
 import { useEd } from "./contexte";
 import { useColonne } from "./colonne";
 import { Nuances } from "./Nuances";
+import { Deroule } from "./BandeDouble";
+import { hexDeCouleur } from "@/lib/mise-en-page/couleursLibres";
 import { Detoureur } from "./Detoureur";
 import { useHd } from "./hd";
 import { grandeDe } from "./images";
 
 /**
- * Le réglage d'une photo (lots 2 et 3 de la refonte UX, 03/12) : il vit dans la COLONNE de droite (`.ed-col-sel`, posée par
- * `EditeurMagazine`), au-dessus de la palette, dès qu'une photo est choisie. Plus de bouton « Habiller » ni de volet flottant
+ * Le réglage d'une photo (lots 2 et 3 de la refonte UX, 03/12) : il vit dans la BANDE du haut (`.ed-ctx-sel`, posée par
+ * `EditeurMagazine`, 04/12 soir), dès qu'une photo est choisie. Plus de bouton « Habiller » ni de volet flottant
  * (archive/habiller-volet-2026-12/). En tête, cinq styles prêts ; puis le bord, les coins, l'image, le fond, la photo doublée.
  * « Appliquer à » dit où va le bord (cette photo, la page, la double, tout le magazine, les photos superposées) : choisir une portée
  * y pose d'un geste le bord de cette photo, et les réglages suivants y vont aussi. Chaque bouton est UN geste annulable (habillage.ts).
@@ -66,82 +68,85 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
   const regle = etat.magazine.regles?.superposees ?? null;
   const regleNeuve = regleDuReglage(actuel);
   const choisirPortee = (p: PorteeHabillage) => { setPortee(p); if (p !== "cadre") habiller(actuel, p); };
+  /* refonte UX (04/12 soir) : le réglage vit dans la BANDE du haut, en une ligne ; les gestes rares passent dans « ⋯ » */
   const corps = (
-    <section className="ed-rp" aria-label="Réglage de la photo" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      <b className="ed-rp-t">Photo</b>
-      <div className="ed-rp-styles" role="group" aria-label="Style">
+    <section className="ed-rp ed-bh" aria-label="Réglage de la photo" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      <span className="ed-bh-quoi"><b>Photo</b>{photo ? <small title={photo.nom}>{photo.nom}</small> : null}</span>
+      <span className="ed-bh-g ed-rp-styles" role="group" aria-label="Style">
         {STYLES.map((s) => (
           <button key={s.nom} type="button" aria-pressed={s.actif(f)} disabled={ro} onClick={() => habiller(s.reglage(f))}>
             <i className={`ed-rp-st ed-rp-st--${s.nom.toLowerCase()}`} aria-hidden="true" />{s.nom}
           </button>
         ))}
-      </div>
-      <div className="ed-rp-sec">
-        <span className="ed-hab-ligne" role="group" aria-label="Bord">
-          <em>Bord</em>
-          {H.CRANS_BORD_MM.map((mm, i) => (
-            <button key={mm} type="button" aria-pressed={egalA(f.bord, mm)} disabled={ro}
-              onClick={() => habiller({ bord: mm || null, ...(mm && !f.couleurBord ? { couleurBord: COULEUR_BORD_DEFAUT } : {}) })}>{MOT_BORD[i] ?? `${mm} mm`}</button>
-          ))}
-        </span>
+      </span>
+      <span className="ed-bh-g ed-hab-ligne" role="group" aria-label="Bord">
+        <em>Bord</em>
+        {H.CRANS_BORD_MM.map((mm, i) => (
+          <button key={mm} type="button" aria-pressed={egalA(f.bord, mm)} disabled={ro}
+            onClick={() => habiller({ bord: mm || null, ...(mm && !f.couleurBord ? { couleurBord: COULEUR_BORD_DEFAUT } : {}) })}>{MOT_BORD[i] ?? `${mm} mm`}</button>
+        ))}
         {f.bord ? (
-          <span className="ed-hab-ligne ed-hab-nuances">
-            <Nuances compact valeur={f.couleurBord} photos={pl ? idsPlanche(pl) : []} retirer="Papier" onChoix={(c) => habiller({ couleurBord: c })} />
-          </span>
+          <Deroule id="bp-bord" titre="Couleur du bord" label={<i className="ed-bh-pastille" style={{ background: hexDeCouleur(f.couleurBord ?? COULEUR_BORD_DEFAUT, etat.magazine.style) }} aria-label="Couleur du bord" />}>
+            <Nuances valeur={f.couleurBord} photos={pl ? idsPlanche(pl) : []} retirer="Papier" onChoix={(c) => habiller({ couleurBord: c })} />
+          </Deroule>
         ) : null}
-        <span className="ed-hab-ligne" role="group" aria-label="Coins">
-          <em>Coins</em>
-          {H.CRANS_RAYON_MM.map((mm, i) => (
-            <button key={mm} type="button" aria-pressed={egalA(f.rayon, mm)} disabled={ro} onClick={() => habiller({ rayon: mm || null })}>{MOT_COINS[i] ?? `${mm} mm`}</button>
-          ))}
-        </span>
-        <label className="ed-rp-portee">
-          <span>Appliquer à</span>
-          <select value={portee} disabled={ro} onChange={(e) => choisirPortee(e.target.value as PorteeHabillage)}>
-            {portees.map((p) => <option key={p} value={p}>{MOT_PORTEE[p]}</option>)}
-          </select>
-        </label>
+      </span>
+      <span className="ed-bh-g ed-hab-ligne" role="group" aria-label="Coins">
+        <em>Coins</em>
+        {H.CRANS_RAYON_MM.map((mm, i) => (
+          <button key={mm} type="button" aria-pressed={egalA(f.rayon, mm)} disabled={ro} onClick={() => habiller({ rayon: mm || null })}>{MOT_COINS[i] ?? `${mm} mm`}</button>
+        ))}
+      </span>
+      <span className="ed-bh-g ed-hab-ligne" role="group" aria-label="Flou">
+        <Deroule id="bp-flou" titre="Flou" label={<>Flou{flou ? ` · ${MOT_FLOU[H.CRANS_FLOU_MM.findIndex((mm) => egalA(flou, mm))] ?? ""}` : ""}</>}>
+          <div className="ed-dr-liste ed-hab-ligne" role="group" aria-label="Flou">
+            {H.CRANS_FLOU_MM.map((mm, i) => (
+              <button key={mm} type="button" aria-pressed={egalA(flou, mm)} disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "flou", flou: mm })}>{MOT_FLOU[i] ?? `${mm} mm`}</button>
+            ))}
+          </div>
+        </Deroule>
+      </span>
+      <span className="ed-bh-g ed-hab-ligne" role="group" aria-label="Détourer">
+        <button type="button" disabled={ro || !photo || !srcDetour} onClick={() => setDetourer(true)}>{det ? "Retoucher le détourage" : "Détourer"}</button>
+        {det ? (
+          <>
+            <button type="button" disabled={ro} onClick={() => envoyer({ type: "detourer", ref: cibleD, detourage: null })}>Restaurer</button>
+            <button type="button" aria-pressed={det.bord !== "doux"} disabled={ro} onClick={() => envoyer({ type: "bordDetourage", ref: cibleD, bord: "net" })}>Net</button>
+            <button type="button" aria-pressed={det.bord === "doux"} disabled={ro} onClick={() => envoyer({ type: "bordDetourage", ref: cibleD, bord: "doux" })}>Doux</button>
+          </>
+        ) : null}
+      </span>
+      <span className="ed-bh-g">
+        <Deroule id="bp-plus" titre="Tourner, retourner, doubler" label="⋯">
+          <div className="ed-dr-liste ed-hab-ligne" role="group" aria-label="Image">
+            <em>Image</em>
+            <button type="button" disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "pivoter" })}>Tourner</button>
+            <button type="button" aria-pressed={f.recadrage.miroir === true} disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "retourner" })}>Retourner</button>
+          </div>
+          {f.groupe || f.doublon ? null : (
+            <div className="ed-dr-liste ed-hab-ligne" role="group" aria-label="Doubler">
+              <em>Doubler</em>
+              <button type="button" disabled={ro} onClick={() => envoyer({ type: "doublerPhoto", ref, mode: "fond" })}>Fond flouté</button>
+              <button type="button" disabled={ro} onClick={() => envoyer({ type: "doublerPhoto", ref, mode: "fenetres", n: 2 })}>2 fenêtres</button>
+              <button type="button" disabled={ro} onClick={() => envoyer({ type: "doublerPhoto", ref, mode: "fenetres", n: 3 })}>3 fenêtres</button>
+            </div>
+          )}
+        </Deroule>
+      </span>
+      <span className="ed-esp" />
+      <span className="ed-bh-g ed-rp-portee">
+        <em>Appliquer à</em>
+        <select value={portee} disabled={ro} onChange={(e) => choisirPortee(e.target.value as PorteeHabillage)}>
+          {portees.map((p) => <option key={p} value={p}>{MOT_PORTEE[p]}</option>)}
+        </select>
         {/* lot 4 UX (03/12) : « Toujours » = la RÈGLE des photos superposées, posée aussi sur celles qui le deviendront */}
         {portee === "superposees" || regle ? (
           <span className="ed-hab-ligne" role="group" aria-label="Règle">
-            <em>Règle</em>
             <button type="button" aria-pressed={!!regle} disabled={ro || (!regle && !regleNeuve)} title={regle ? "Retirer la règle" : regleNeuve ? "Les prochaines aussi" : "Choisir un bord d'abord"}
               onClick={() => envoyer({ type: "reglerRegle", regle: regle ? null : regleNeuve })}>{regle ? "Superposées · toujours" : "Toujours"}</button>
           </span>
         ) : null}
-      </div>
-      <div className="ed-rp-sec">
-        <span className="ed-hab-ligne" role="group" aria-label="Image">
-          <em>Image</em>
-          <button type="button" disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "pivoter" })}>Tourner</button>
-          <button type="button" aria-pressed={f.recadrage.miroir === true} disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "retourner" })}>Retourner</button>
-        </span>
-        <span className="ed-hab-ligne" role="group" aria-label="Flou">
-          <em>Flou</em>
-          {H.CRANS_FLOU_MM.map((mm, i) => (
-            <button key={mm} type="button" aria-pressed={egalA(flou, mm)} disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "flou", flou: mm })}>{MOT_FLOU[i] ?? `${mm} mm`}</button>
-          ))}
-        </span>
-        <span className="ed-hab-ligne" role="group" aria-label="Détourer">
-          <em>Fond</em>
-          <button type="button" disabled={ro || !photo || !srcDetour} onClick={() => setDetourer(true)}>{det ? "Retoucher" : "Détourer"}</button>
-          {det ? (
-            <>
-              <button type="button" disabled={ro} onClick={() => envoyer({ type: "detourer", ref: cibleD, detourage: null })}>Restaurer</button>
-              <button type="button" aria-pressed={det.bord !== "doux"} disabled={ro} onClick={() => envoyer({ type: "bordDetourage", ref: cibleD, bord: "net" })}>Net</button>
-              <button type="button" aria-pressed={det.bord === "doux"} disabled={ro} onClick={() => envoyer({ type: "bordDetourage", ref: cibleD, bord: "doux" })}>Doux</button>
-            </>
-          ) : null}
-        </span>
-        {f.groupe || f.doublon ? null : (
-          <span className="ed-hab-ligne" role="group" aria-label="Doubler">
-            <em>Doubler</em>
-            <button type="button" disabled={ro} onClick={() => envoyer({ type: "doublerPhoto", ref, mode: "fond" })}>Fond flouté</button>
-            <button type="button" disabled={ro} onClick={() => envoyer({ type: "doublerPhoto", ref, mode: "fenetres", n: 2 })}>2 fenêtres</button>
-            <button type="button" disabled={ro} onClick={() => envoyer({ type: "doublerPhoto", ref, mode: "fenetres", n: 3 })}>3 fenêtres</button>
-          </span>
-        )}
-      </div>
+      </span>
     </section>
   );
   return (

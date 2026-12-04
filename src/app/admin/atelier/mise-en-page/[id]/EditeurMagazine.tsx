@@ -15,7 +15,6 @@ import { ExportFeuille } from "./ExportFeuille";
 import { Rangee } from "./Gabarits";
 import { Loupe, Pile, posPile } from "./Pile";
 import Panneau from "./Panneau";
-import { Palette } from "./Palette";
 import { useSauvegarde, type CleSauvegarde } from "./sauvegardeClient";
 import Scene from "./Scene";
 import SceneCouverture, { BandeCouverture, RangeeCouverture } from "./SceneCouverture";
@@ -28,7 +27,8 @@ import { useLecons } from "./leconsClient";
 import { useLectureIAGardee } from "./lectureIAClient";
 import { variablesStyle } from "@/lib/mise-en-page/style";
 import { StylePanneau } from "./StylePanneau";
-import { ColonneDouble } from "./ColonneDouble";
+import { BandeDouble, BandeNuancier } from "./BandeDouble";
+import { GabaritsBibliotheque } from "./GabaritsBibliotheque";
 
 /**
  * L'éditeur d'UN magazine : il porte l'état pur (`EtatEditeur`, jamais muté : `appliquer(etat, geste)`), l'état
@@ -392,15 +392,26 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
           if (etat.recadrage && !t.closest(".ed-cadre--recadrage, .ed-recadre")) envoyer({ type: "fermerRecadrage" });
           if (etat.texte && !t.closest(".ed-txt--edit")) fermerTexteDom(envoyer);
           /* le texte sélectionné (sa barre de réglages) reste tant qu'on ne clique pas ailleurs */
-          if (ui.texteSel && !t.closest(".ed-txt, .ed-txt-reg, .ed-txt-outils, .ed-nuances")) majUi({ texteSel: null });
+          if (ui.texteSel && !t.closest(".ed-txt, .ed-txt-reg, .ed-txt-outils, .ed-nuances, .ed-ctx, .ed-dr-pop")) majUi({ texteSel: null });
         }}>
         <Barre projet={projet} sv={sv} reessayer={sauve.reessayer} lien={retour} selecteur={selecteur} onExporter={(apercu) => { if (etat.recadrage) envoyer({ type: "fermerRecadrage" }); majUi({ exportOuvert: true, exportApercu: apercu }); }} />
+        {/* refonte UX (04/12 soir) : la BANDE sous la barre change selon ce qu'on a cliqué (photo, texte, rien : la double) ;
+            le nuancier est toujours au bout. La colonne de droite n'existe plus. */}
+        {ui.confronter || ui.grand ? null : (
+          <div className="ed-ctx">
+            <div className="ed-ctx-sel" />
+            {etat.cadreActif || etat.cadresSel.length || ui.texteSel ? null : <BandeDouble />}
+            <BandeNuancier />
+          </div>
+        )}
         {ui.style ? <StylePanneau /> : null}
         <Bandeaux projet={projet} sv={sv} collecteOuverte={collecteOuverte} prendreSaVersion={prendreSaVersion} garderLaMienne={garderLaMienne} />
         <div className={`ed-corps${ui.grand ? " ed-corps--grand" : ""}${ui.confronter && !ui.grand ? " ed-corps--conf" : ""}`}>
           <Panneau />
           <div className={`ed-centre${surCouverture ? " ed-centre--couv" : ""}`} onPointerDown={() => { if (ui.zone !== "planche") majUi({ zone: "planche" }); }}>
             {surCouverture ? <SceneCouverture /> : <Scene />}
+            {/* les gabarits sous la page, en grand (04/12 soir) */}
+            {surCouverture ? null : <GabaritsBibliotheque />}
             {surCouverture ? <CouverturesProposees /> : null}
             {surCouverture ? <BandeCouverture /> : <Bande />}
             <CheminDeFer />
@@ -408,17 +419,6 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
             {ui.grand ? null : <Toast />}
           </div>
           {ui.confronter && !ui.grand ? <Confrontation /> : null}
-          {/* T-209 : la palette à côté du magazine (vue planche et couverture) ; ni en confrontation ni en tri plein écran */}
-          {/* lot 2 UX (03/12) : la COLONNE du réglage. En tête, le réglage de la photo choisie (BarrePhoto s'y pose par portail) ;
-              dessous, la palette, toujours là pour glisser une couleur */}
-          {/* 04/12 : rien de choisi, la fiche du double en tête (gabarit, polices, pourquoi : les volets d'avant, montés ici) */}
-          {ui.confronter || ui.grand ? null : (
-            <div className="ed-col">
-              <div className="ed-col-sel" />
-              {etat.cadreActif || etat.cadresSel.length || ui.texteSel ? null : <ColonneDouble />}
-              <Palette />
-            </div>
-          )}
         </div>
         <div className="ed-sr" aria-live="polite">{annonce}</div>
         {d ? <Pile x={pos.x} y={pos.y} /> : null}

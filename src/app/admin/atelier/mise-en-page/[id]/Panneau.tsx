@@ -50,7 +50,7 @@ function PanneauReplie() {
   const cible = etat.glisser?.survol?.type === "bibliotheque";
   return (
     <aside className={cls("ed-ph ed-ph--ferme", cible && "ed-ph--cible")} aria-label="Photos">
-      <button type="button" className="ed-ico" aria-label="Ouvrir les photos (P)" onClick={() => envoyer({ type: "panneau", ouvert: true })}>{Ico.panneau}</button>
+      <button type="button" className="ed-ico" aria-label="Ouvrir les photos (P)" title="Ouvrir les photos · P" onClick={() => envoyer({ type: "panneau", ouvert: true })}>{Ico.deplier}</button>
       <span className="ed-ph-vertical">Photos · {etat.catalogue.size.toLocaleString("fr-FR")}</span>
     </aside>
   );
@@ -438,7 +438,7 @@ function PanneauOuvert() {
           </span>
         )}
         <BoutonsTri />
-        {grand ? null : <button type="button" className="ed-ico" aria-label="Replier les photos" title="Replier les photos" onClick={() => envoyer({ type: "panneau", ouvert: false })}>{Ico.panneau}</button>}
+        {grand ? null : <button type="button" className="ed-ico" aria-label="Replier les photos" title="Replier les photos · P" onClick={() => envoyer({ type: "panneau", ouvert: false })}>{Ico.replier}</button>}
       </div>
       {grand ? null : <VuesBarre />}
       {grand ? null : <div className="ed-ph-jauge"><JaugeTri /><span className="ed-ph-jauge-pied"><PaletteTri /></span></div>}

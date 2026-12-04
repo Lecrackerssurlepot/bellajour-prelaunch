@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
  * (`ColonneDouble`). Absente (confrontation, tri plein écran), rien ne s'affiche.
  */
 
-const slot = () => document.querySelector<HTMLElement>(".mep-editeur .ed-col-sel");
+const slot = () => document.querySelector<HTMLElement>(".mep-editeur .ed-ctx-sel");
 const sAbonner = (fn: () => void) => { const o = new MutationObserver(fn); o.observe(document.body, { childList: true, subtree: true }); return () => o.disconnect(); };
 
 /** La place du réglage dans la colonne, ou null. */

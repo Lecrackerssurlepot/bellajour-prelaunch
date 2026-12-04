@@ -34,6 +34,7 @@ import { alertesSujet, type AlerteSujet } from "./modeleAlertes";
 import { GrilleEcran } from "./GrilleArtiste";
 import { Nuances } from "./Nuances";
 import { DansColonne } from "./colonne";
+import { Deroule } from "./BandeDouble";
 
 /* La double page, en grand. Aucun calcul du magazine ici : on envoie des gestes, on dessine l'état rendu.
    Pendant un glisser, le module pur joue le dépôt à blanc (`glisser.apercu`) : on le montre en transparence. */
@@ -580,6 +581,8 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
   const refT = f.ref;
   /* la barre du texte : pendant qu'on le tire, le texte suit (mm à l'écran) ; le réglage s'écrit au lâcher */
   const [tire, setTire] = useState<{ x: number; y: number } | null>(null);
+  /* 04/12 soir : l'aimant tient aussi les textes ; ses lignes, le temps du tirage */
+  const [guidesT, setGuidesT] = useState<Guide[]>([]);
   /* 02/12 : la séance de la forme (volet ouvert, origine, disposition posée), gardée ici : elle survit à la fermeture de la saisie */
   const [seance, setSeance] = useState<SeanceForme>(SEANCE_VIDE);
   const st: React.CSSProperties = tire ? { ...stBase, left: `calc(${String(stBase.left)} + ${pc(tire.x, PLANCHE_L)})`, top: `calc(${String(stBase.top)} + ${pc(tire.y, PAGE_H)})` } : stBase;
@@ -637,26 +640,47 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
     <span className="ed-txt-alertes" style={{ left: st.left, top: st.top }}>{f.alertes.map((a) => <em key={a}>{MOT_ALERTE_FORME[a]}</em>)}</span>
   ) : null;
   /* refonte UX (04/12) : sur la page, la seule poignée qui tire le texte ; tous ses réglages dans la COLONNE de droite */
+  const aimantT = choisi && ui.aimant
+    ? { rect: { x: f.x, y: f.y, l: f.l, h: f.h }, lignes: lignesAimant(cadresPlanche(etat, refT.plancheId).filter((g) => !(g.role !== "photo" && memeRef(g.ref, refT))).map((g) => ({ x: g.x, y: g.y, l: g.l, h: g.h })), grilleAimant(etat, ui)) }
+    : null;
   const barre = infoReg ? (
-    <BarreTexte plancheId={refT.plancheId} cible={refT.cible} info={infoReg} onDeplace={setTire} mode="poignee"
-      style={{ left: st.left, top: `max(-20px, calc(${String(st.top)} - 34px))` }} />
+    <>
+      <BarreTexte plancheId={refT.plancheId} cible={refT.cible} info={infoReg} onDeplace={setTire} mode="poignee" aimant={aimantT} onGuides={setGuidesT}
+        style={{ left: st.left, top: `max(-20px, calc(${String(st.top)} - 34px))` }} />
+      {guidesT.map((g, i) => (
+        <i key={`gt${i}`} className={cls("ed-guide", g.axe === "x" ? "ed-guide--v" : "ed-guide--h")} aria-hidden="true"
+          style={g.axe === "x" ? { left: pc(g.pos, PLANCHE_L) } : { top: pc(g.pos, PAGE_H) }} />
+      ))}
+    </>
   ) : null;
   /* un texte posé à la main (hors zone du gabarit) n'a pas de réglages de gabarit : sa fiche garde couleur, contour, place et forme */
   const ipSel = plSel ? etat.magazine.planches.indexOf(plSel) : -1;
   const ouSel = `${ipSel === 0 ? "Page 1" : `Double ${ipSel}`} · ${refT.cible === "gauche" ? "page gauche" : refT.cible === "droite" ? "page droite" : "double page"}`;
+  /* refonte UX (04/12 soir) : la fiche du texte vit dans la BANDE du haut, en une ligne (police, taille, couleur, contour, plan, forme) ;
+     on écrit directement dans le texte. Un clic dans la bande garde la saisie ouverte (le focus reste dans le texte). */
+  const garderSaisie = (e: React.PointerEvent) => { e.stopPropagation(); const t = (e.target as HTMLElement).tagName; if (t !== "INPUT" && t !== "SELECT" && t !== "TEXTAREA") e.preventDefault(); };
+  const teinteCss = f.teinte ? cssDeCouleur(f.teinte) : f.blanc ? "#fff" : ts?.role ? `var(--mep-r-${classeRole(ts.role)})` : ts?.couleur ?? "currentColor";
   const panneau = choisi ? (
     <DansColonne>
-      <section className="ed-rp ed-ct" aria-label="Réglage du texte" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        <b className="ed-rp-t">{LIBELLE[f.role]}</b>
-        <span className="ed-ct-sous">{ouSel}</span>
+      <section className="ed-rp ed-bh ed-ct" aria-label="Réglage du texte" onPointerDown={garderSaisie} onClick={(e) => e.stopPropagation()}>
+        <span className="ed-bh-quoi"><b>{LIBELLE[f.role]}</b><small>{ouSel}</small></span>
+        <span className="ed-bh-g">
+          <button type="button" className="ed-bh-bt ed-bh-champ" title="Polices du magazine" onClick={() => majUi({ menu: null, style: true })}>
+            <i className="ed-bh-aa" aria-hidden="true">Aa</i>{ts ? ts.police.famille : "Police"}
+          </button>
+        </span>
         {infoReg ? <BarreTexte plancheId={refT.plancheId} cible={refT.cible} info={infoReg} onDeplace={setTire} mode="colonne" /> : null}
-        <div className="ed-ct-bloc"><em>Couleur</em>
-          <Nuances compact valeur={f.teinte} photos={plSel ? idsPlanche(plSel) : []} retirer="Couleur du gabarit"
-            onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
-        </div>
-        <div className="ed-ct-bloc"><em>Contour</em><ContourTexteBarre f={f} /></div>
-        <div className="ed-ct-bloc"><em>Place</em><span className="ed-hab-ligne ed-hab-sujet"><BoutonTexteSujet refTexte={refT} /></span></div>
-        <div className="ed-ct-bloc"><em>Forme</em>{barreForme}</div>
+        <span className="ed-bh-g">
+          <Deroule id="txt-couleur" titre="Couleur du texte" label={<span className="ed-bh-a" aria-label="Couleur du texte">A<i style={{ background: teinteCss }} /></span>}>
+            <Nuances valeur={f.teinte} photos={plSel ? idsPlanche(plSel) : []} retirer="Couleur du gabarit"
+              onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
+          </Deroule>
+        </span>
+        <span className="ed-bh-g ed-bh-contour"><em>Contour</em><ContourTexteBarre f={f} /></span>
+        <span className="ed-bh-g ed-bh-place ed-hab-ligne ed-hab-sujet"><BoutonTexteSujet refTexte={refT} /></span>
+        <span className="ed-bh-g">
+          <Deroule id="txt-forme" titre="Forme du texte" label="Forme">{barreForme}</Deroule>
+        </span>
       </section>
     </DansColonne>
   ) : null;
