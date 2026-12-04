@@ -84,7 +84,7 @@ export function fondValide(v: unknown, seul: CoteSeul | null = null): v is FondP
 }
 
 /** Une pièce de fond, prête à dessiner : son côté (« double » quand les deux côtés ont la même couleur), son rectangle (mm, repère planche), sa couleur. */
-export type PieceFond = { cote: CoteFond | "double"; rect: Rect; couleur: CouleurLibre };
+export type PieceFond = { cote: CoteFond | "double"; rect: Rect; couleur: CouleurLibre; nature?: "coupe" | "reserve" };
 
 /**
  * Les pièces du fond d'une planche, en mm repère planche, sous les aplats du gabarit.
