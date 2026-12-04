@@ -39,41 +39,64 @@ export default function LigneContenus(p: Props) {
   const [ajoutes, setAjoutes] = useState<EnvoiClient[]>([]);
   const [retires, setRetires] = useState<string[]>([]);
   const envois = courantsAffiches(p.envois, ajoutes, retires, p.demandes);
+  const [liste, setListe] = useState(false);
   const contenus = p.demandes;
   if (!contenus.length) return null;
+  /* TÉLÉPHONE (planche du 04/12, « À envoyer · 1 sur 4 ») : UNE ligne qui ouvre une fenêtre portant les mêmes puces. L'ordinateur garde sa ligne de puces. */
+  const recus = contenus.filter((c) => envois.some((e) => e.type === c.cle)).length;
+  const tout = recus === contenus.length;
   /* Règle de Mathias (15/10) : à partir de TROIS choses à envoyer, la ligne
      prend toute la largeur pour qu'on les voie toutes, et le message de
      l'atelier passe dessous. */
   const longue = contenus.length >= LIGNE_LONGUE;
+  /* Les puces, une par contenu demandé : la même suite sur la ligne de l'ordinateur et dans la fenêtre du téléphone. */
+  const puces = contenus.map((c) => {
+    const n = envois.filter((e) => e.type === c.cle).length;
+    return (
+      <button
+        key={c.cle}
+        type="button"
+        className={n ? "ec-tdb-puce ec-tdb-puce--recue" : "ec-tdb-puce"}
+        disabled={!p.ecrire && !n}
+        onClick={() => {
+          setListe(false);
+          setOuvert(c);
+        }}
+        title={p.ecrire ? (n ? "Revoir, remplacer ou ajouter un fichier" : "Envoyer à l'atelier") : undefined}
+        aria-label={`${c.libelle}${n ? `, reçu${n > 1 ? `, ${n} fichiers` : ""}` : ", à envoyer"}`}
+      >
+        <span className="ec-tdb-coche" aria-hidden="true">
+          {n ? "✓" : ""}
+        </span>
+        <span className="ec-tdb-puce-nom">
+          {c.libelle}
+          {n > 1 ? ` · ${n} fichiers` : ""}
+        </span>
+      </button>
+    );
+  });
   return (
     <section className={longue ? "ec-tdb-ligne ec-tdb-ligne--longue" : "ec-tdb-ligne"} aria-labelledby="ec-tdb-contenus">
       <span className="ec-tdb-etiquette ec-tdb-etiquette--sourde" id="ec-tdb-contenus">
         <span className="ec-tdb-rang">3 · </span>À envoyer
       </span>
-      <div className="ec-tdb-puces">
-        {contenus.map((c) => {
-          const n = envois.filter((e) => e.type === c.cle).length;
-          return (
-            <button
-              key={c.cle}
-              type="button"
-              className={n ? "ec-tdb-puce ec-tdb-puce--recue" : "ec-tdb-puce"}
-              disabled={!p.ecrire && !n}
-              onClick={() => setOuvert(c)}
-              title={p.ecrire ? (n ? "Revoir, remplacer ou ajouter un fichier" : "Envoyer à l'atelier") : undefined}
-              aria-label={`${c.libelle}${n ? `, reçu${n > 1 ? `, ${n} fichiers` : ""}` : ", à envoyer"}`}
-            >
-              <span className="ec-tdb-coche" aria-hidden="true">
-                {n ? "✓" : ""}
-              </span>
-              <span className="ec-tdb-puce-nom">
-                {c.libelle}
-                {n > 1 ? ` · ${n} fichiers` : ""}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <div className="ec-tdb-puces">{puces}</div>
+      <button type="button" className="ec-tdb-ligne-tel" aria-haspopup="dialog" onClick={() => setListe(true)}>
+        <span className="ec-tdb-ligne-tel-texte">
+          <strong>À envoyer</strong>
+          <span className="ec-note">
+            {recus} sur {contenus.length}
+          </span>
+        </span>
+        <span className="ec-tdb-ligne-tel-fin" aria-hidden="true">
+          {tout ? "✓" : "›"}
+        </span>
+      </button>
+      {liste ? (
+        <Fenetre titre="À envoyer" sous={`${recus} sur ${contenus.length}`} onFermer={() => setListe(false)}>
+          <div className="ec-tdb-puces ec-tdb-puces--fenetre">{puces}</div>
+        </Fenetre>
+      ) : null}
       {ouvert ? (
         <FenetreContenu
           token={p.token}

@@ -1,9 +1,9 @@
 /* Les pages que « Vos goûts » montre (01/12/2026) : des dessins en CSS, portés de la
    maquette validée du 24/11 (`DUELS`, `F`), pas des images.
-   04/12 (D36, huit questions) : seuls les dessins de `dense`, `couleur`, `typo`, `rythme`
-   restent (mêmes clés, mêmes index). `ton`, `mots`, `gens`, `chapitres` ont un dessin
-   NEUTRE PROVISOIRE (`PagesNeutres`), à redessiner. Le mur et les duels `texte` / `recit`
-   sont rangés dans archive/gouts-mur-2026-12/.
+   04/12 (D36, huit questions) : les huit questions ont chacune un dessin par réponse
+   (`PagesDuel` : `dense`, `couleur`, `typo`, `rythme` de la maquette du 24/11 ; `PagesNouvelles` :
+   `ton`, `mots`, `gens`, `chapitres`). Le mur et les duels `texte` / `recit` sont rangés dans
+   archive/gouts-mur-2026-12/. Les titres d'exemple portent le nom de l'événement (`titre`).
 
    Une page est un bloc d'image et des lignes de texte schématiques. Les images sont des
    vignettes de l'édition elle-même (`photos`, déjà signées côté serveur) ; sans elles, des
@@ -21,11 +21,17 @@ export const estDessinee = (cle: CleQuestion): cle is CleDessinee => (QUESTIONS_
 
 export type Photos = readonly string[];
 
-/** Un bloc d'image : la vignette n°`n` de l'édition (on boucle), sinon un aplat neutre. */
+/** Un bloc d'image : la vignette n°`n` de l'édition. Avec moins de six vignettes, un bloc que les vraies photos
+ *  ne couvrent pas reste un aplat neutre (la même photo n'est jamais répétée) ; jamais une image d'un tiers. */
 function Ph({ n, photos, style }: { n: number; photos: Photos; style?: React.CSSProperties }) {
-  if (photos.length === 0) return <i className={`ec-gt-ph ec-gt-ph--${n % 6}`} style={style} />;
-  return <img className="ec-gt-ph" src={photos[n % photos.length]} alt="" loading="lazy" decoding="async" style={style} />;
+  const k = n % 6;
+  const src = photos[k];
+  if (!src) return <i className={`ec-gt-ph ec-gt-ph--${k}`} style={style} />;
+  return <img className="ec-gt-ph" src={src} alt="" loading="lazy" decoding="async" style={style} />;
 }
+
+/** Une ligne de texte schématique (largeur en %). */
+const Li = ({ w }: { w?: number }) => <i className="ec-gt-li" style={w ? { width: `${w}%` } : undefined} />;
 
 const Titre = ({ mod, children }: { mod?: boolean; children: React.ReactNode }) => <span className={mod ? "ec-gt-t ec-gt-t--mod" : "ec-gt-t"}>{children}</span>;
 
@@ -47,7 +53,7 @@ const Sp = ({ seule, children }: { seule?: boolean; children: React.ReactNode })
  * Les deux pages d'un duel : `option` 0 ou 1, comme les deux boutons de la maquette
  * (`DUELS[i][2]` et `[3]`). Même dessin, mêmes proportions.
  */
-export function PagesDuel({ cle, option, photos }: { cle: CleDessinee; option: 0 | 1; photos: Photos }) {
+export function PagesDuel({ cle, option, photos, titre = "Le titre" }: { cle: CleDessinee; option: 0 | 1; photos: Photos; titre?: string }) {
   switch (cle) {
     case "dense":
       return option === 0 ? (
@@ -83,7 +89,7 @@ export function PagesDuel({ cle, option, photos }: { cle: CleDessinee; option: 0
           </Pg>
           <Pg c={c ? `${c} ec-gt-pg--image-titre` : "ec-gt-pg--image-titre"}>
             <Ph n={4} photos={photos} />
-            <Titre>La côte</Titre>
+            <Titre>{titre}</Titre>
           </Pg>
         </Sp>
       );
@@ -95,8 +101,8 @@ export function PagesDuel({ cle, option, photos }: { cle: CleDessinee; option: 0
             <Ph n={1} photos={photos} />
           </Pg>
           <Pg c="ec-gt-pg--nuit ec-gt-pg--centre">
-            <span className="ec-gt-em">Jour 8</span>
-            <Titre mod={option === 1}>Le dernier soir</Titre>
+            <Li w={30} />
+            <Titre mod={option === 1}>{titre}</Titre>
           </Pg>
         </Sp>
       );
@@ -121,24 +127,165 @@ export function PagesDuel({ cle, option, photos }: { cle: CleDessinee; option: 0
   }
 }
 
-/**
- * PROVISOIRE (04/12) : le dessin neutre d'une réponse sans dessin de maquette (`ton`, `mots`, `gens`,
- * `chapitres`) : deux aplats, un par réponse en teinte, sans photo ni texte. Le libellé est sous le
- * dessin, dans le bouton. À remplacer par un vrai dessin.
- */
-export function PagesNeutres({ option }: { option: number }) {
-  return (
-    <Sp>
-      <Pg>
-        <i className={`ec-gt-ph ec-gt-ph--${option % 6}`} />
-      </Pg>
-      <Pg c="ec-gt-pg--sourd" />
-    </Sp>
-  );
+/** Les dessins des réponses de `ton`, `mots`, `gens`, `chapitres` (04/12). */
+export function PagesNouvelles({ cle, option, photos, titre }: { cle: CleQuestion; option: number; photos: Photos; titre: string }) {
+  const k = `${cle}:${option}`;
+  switch (k) {
+    case "ton:0":
+      /* Institutionnel : sobre, photo cadrée dans des marges avec sa légende, titre en capitales fines. */
+      return (
+        <Sp>
+          <Pg c="ec-gt-pg--cadre">
+            <Ph n={0} photos={photos} />
+            <Li w={60} />
+          </Pg>
+          <Pg c="ec-gt-pg--centre">
+            <span className="ec-gt-t ec-gt-t--fin">{titre}</span>
+            <i className="ec-gt-fil" />
+            <Li w={70} />
+            <Li w={55} />
+          </Pg>
+        </Sp>
+      );
+    case "ton:1":
+      /* Festif : photo à fond perdu, grand titre posé sur l'image, une seconde photo inclinée. */
+      return (
+        <Sp>
+          <Pg c="ec-gt-pg--nu">
+            <Ph n={0} photos={photos} />
+          </Pg>
+          <Pg c="ec-gt-pg--nu">
+            <Ph n={1} photos={photos} />
+            <span className="ec-gt-t ec-gt-sur-img">{titre}</span>
+            <span className="ec-gt-incl">
+              <Ph n={2} photos={photos} />
+            </span>
+          </Pg>
+        </Sp>
+      );
+    case "mots:0":
+      /* Presque pas de texte : des photos seules. */
+      return (
+        <Sp>
+          <Pg>
+            <Ph n={0} photos={photos} />
+          </Pg>
+          <Pg c="ec-gt-pg--2l">
+            <Ph n={1} photos={photos} />
+            <Ph n={2} photos={photos} />
+          </Pg>
+        </Sp>
+      );
+    case "mots:1":
+      /* Légendes : une ligne sous chaque photo. */
+      return (
+        <Sp>
+          <Pg c="ec-gt-pg--leg2">
+            <Ph n={0} photos={photos} />
+            <Li w={60} />
+            <Ph n={1} photos={photos} />
+            <Li w={45} />
+          </Pg>
+          <Pg c="ec-gt-pg--leg2">
+            <Ph n={2} photos={photos} />
+            <Li w={55} />
+            <Ph n={3} photos={photos} />
+            <Li w={65} />
+          </Pg>
+        </Sp>
+      );
+    case "mots:2":
+      /* Un vrai texte : une colonne de texte à côté d'une photo. */
+      return (
+        <Sp>
+          <Pg>
+            <Ph n={0} photos={photos} />
+          </Pg>
+          <Pg c="ec-gt-pg--texte">
+            <i className="ec-gt-barre" style={{ width: "55%" }} />
+            {[100, 96, 100, 92, 100, 98, 100, 90, 100, 60].map((w, i) => (
+              <Li key={i} w={w} />
+            ))}
+          </Pg>
+        </Sp>
+      );
+    case "gens:0":
+      /* Groupes partout : une grande photo de groupe sur chaque page. */
+      return (
+        <Sp>
+          <Pg c="ec-gt-pg--legende">
+            <Ph n={0} photos={photos} />
+            <Li w={50} />
+          </Pg>
+          <Pg c="ec-gt-pg--legende">
+            <Ph n={1} photos={photos} />
+            <Li w={60} />
+          </Pg>
+        </Sp>
+      );
+    case "gens:1":
+      /* Quelques-uns : un groupe parmi des photos plus petites. */
+      return (
+        <Sp>
+          <Pg c="ec-gt-pg--grand-petits">
+            <Ph n={0} photos={photos} style={{ gridColumn: "span 2" }} />
+            <Ph n={1} photos={photos} />
+            <Ph n={2} photos={photos} />
+          </Pg>
+          <Pg c="ec-gt-pg--2x2">
+            <Ph n={3} photos={photos} />
+            <Ph n={4} photos={photos} />
+            <Ph n={5} photos={photos} />
+            <Ph n={1} photos={photos} />
+          </Pg>
+        </Sp>
+      );
+    case "gens:2":
+      /* Fin du livre : une dernière page, la photo de groupe et « Merci ». */
+      return (
+        <Sp>
+          <Pg>
+            <Ph n={1} photos={photos} />
+          </Pg>
+          <Pg c="ec-gt-pg--fin">
+            <Ph n={0} photos={photos} />
+            <Titre>Merci</Titre>
+          </Pg>
+        </Sp>
+      );
+    case "chapitres:0":
+      /* Par moments : une page d'ouverture de chapitre face à une photo. */
+      return (
+        <Sp>
+          <Pg c="ec-gt-pg--debut">
+            <span className="ec-gt-t ec-gt-t--grand">Samedi soir</span>
+            <i className="ec-gt-fil" />
+          </Pg>
+          <Pg c="ec-gt-pg--nu">
+            <Ph n={0} photos={photos} />
+          </Pg>
+        </Sp>
+      );
+    default:
+      /* Un seul fil : des pages de photos qui s'enchaînent, sans intitulé. */
+      return (
+        <Sp>
+          <Pg c="ec-gt-pg--2l">
+            <Ph n={0} photos={photos} />
+            <Ph n={1} photos={photos} />
+          </Pg>
+          <Pg c="ec-gt-pg--2l">
+            <Ph n={2} photos={photos} />
+            <Ph n={3} photos={photos} />
+          </Pg>
+        </Sp>
+      );
+  }
 }
 
-/** Le dessin d'une réponse, quelle que soit la question. */
-export function DessinReponse({ cle, option, photos }: { cle: CleQuestion; option: number; photos: Photos }) {
-  if (estDessinee(cle) && (option === 0 || option === 1)) return <PagesDuel cle={cle} option={option} photos={photos} />;
-  return <PagesNeutres option={option} />;
+/** Le dessin d'une réponse, quelle que soit la question. `titre` : le nom de l'événement (« Le titre » à défaut). */
+export function DessinReponse({ cle, option, photos, titre }: { cle: CleQuestion; option: number; photos: Photos; titre?: string }) {
+  const t = titre?.trim() || "Le titre";
+  if (estDessinee(cle) && (option === 0 || option === 1)) return <PagesDuel cle={cle} option={option} photos={photos} titre={t} />;
+  return <PagesNouvelles cle={cle} option={option} photos={photos} titre={t} />;
 }

@@ -26,7 +26,7 @@ import { vuesDemandes } from '@/lib/collectif/demandes'
 import { peut } from '@/lib/collectif/droits'
 import { joursAvant, parler, phraseJours } from '@/lib/collectif/espace'
 import { LIBELLE_ETAT_EDITION, collecteOuverte, etatEffectif } from '@/lib/collectif/etats'
-import { TEXTES_GOUTS, TOTAL_QUESTIONS, avancementGouts, boutonGouts, goutsModifiables, lireGouts, phraseAvancement, styleOuvertPour } from '@/lib/collectif/gouts'
+import { TEXTES_GOUTS, TOTAL_QUESTIONS, avancementGouts, boutonGouts, goutsModifiables, lireGouts, lignesGoutsAtelier, phraseAvancement, styleOuvertPour, type Gouts } from '@/lib/collectif/gouts'
 import { stylesOuverts } from '@/lib/collectif/interrupteur'
 import { TEXTES_PROPOSITION, encartClient, estPubliee, type EtatProposition } from '@/lib/collectif/propositionStyle'
 import { origineDepuis } from '@/lib/collectif/liens'
@@ -77,28 +77,44 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
   const prenom = role === 'responsable' || acces.appareilInconnu ? (edition.responsable_nom ?? '').trim().split(/\s+/)[0] : ''
   const delai = edition.cloture_le ? phraseJours(joursAvant(edition.cloture_le, maintenant)) : ''
   const cloture = edition.cloture_le ? formaterJour(edition.cloture_le) : ''
+  /* L'état de la collecte, tel que l'écrit la pastille de l'ordinateur ; au téléphone il devient UNE ligne sous le titre (« Jusqu'au 13 décembre · 9 jours »). */
+  const libelleEtat = ouverte
+    ? 'Collecte ouverte'
+    : etat === 'preparation' || etat === 'composition'
+      ? 'Collecte terminée : l’atelier compose'
+      : etat === 'bat'
+        ? 'Bon à tirer à relire'
+        : LIBELLE_ETAT_EDITION[etat]
+  const joursRestants = edition.cloture_le ? joursAvant(edition.cloture_le, maintenant) : null
+  const delaiCourt = joursRestants !== null && joursRestants > 1 ? `${joursRestants} jours` : delai
+  const ligneEtat = edition.cloture_le && etat === 'preparation' ? `Jusqu’au ${cloture} · ${delaiCourt}` : libelleEtat
 
   return (
     <section className="ec-ecran ec-tdb">
-      <EnTeteEcran titre={edition.evenement} sous={prenom ? `Bonjour ${prenom}` : edition.organisation}>
-        <Link href={cheminSection(token, 'atelier')} prefetch={false} className="ec-bouton ec-bouton--discret ec-bouton--petit ec-tdb-parler">
-          Parler à l’atelier
+      <EnTeteEcran
+        titre={edition.evenement}
+        sous={
+          <>
+            <span className="ec-tdb-sous-ordi">{prenom ? `Bonjour ${prenom}` : edition.organisation}</span>
+            <span className="ec-tdb-sous-tel">{ligneEtat}</span>
+          </>
+        }
+      >
+        {/* Au téléphone, un bouton rond à hauteur du titre : une bulle de conversation, la pastille des non-lus (`data-nonlus` de la coquille). */}
+        <Link href={cheminSection(token, 'atelier')} prefetch={false} aria-label="Parler à l’atelier" className="ec-bouton ec-bouton--discret ec-bouton--petit ec-tdb-parler">
+          <span className="ec-tdb-parler-mot">Parler à l’atelier</span>
+          <svg className="ec-tdb-parler-icone" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 6.5A3.5 3.5 0 0 1 7.5 3h9A3.5 3.5 0 0 1 20 6.5v6a3.5 3.5 0 0 1-3.5 3.5h-5l-4 4v-4A3.5 3.5 0 0 1 4 12.5z" />
+          </svg>
+          <span className="ec-tdb-parler-point" aria-hidden="true" />
         </Link>
         {edition.cloture_le && etat === 'preparation' ? (
-          <span className="ec-pilule">
+          <span className="ec-pilule ec-tdb-pilule">
             <span className="ec-pilule-point" aria-hidden="true" />
             Tout avant le {cloture} · {delai}
           </span>
         ) : (
-          <span className="ec-pilule">
-            {ouverte
-              ? 'Collecte ouverte'
-              : etat === 'preparation' || etat === 'composition'
-                ? 'Collecte terminée : l’atelier compose'
-                : etat === 'bat'
-                  ? 'Bon à tirer à relire'
-                  : LIBELLE_ETAT_EDITION[etat]}
-          </span>
+          <span className="ec-pilule ec-tdb-pilule">{libelleEtat}</span>
         )}
       </EnTeteEcran>
 
@@ -128,7 +144,7 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
           />
 
           {etatProposition === 'publiee' || etatProposition === 'validee' || (styleOuvert && goutsComplets && propositions) ? (
-            <CarteProposition token={token} etat={etatProposition} couverture={premiereCouverture(propositions)} />
+            <CarteProposition token={token} etat={etatProposition} couverture={premiereCouverture(propositions)} gouts={edition.gouts} photos={tableau.mosaique} />
           ) : styleOuvert ? (
             <CarteGouts token={token} gouts={edition.gouts} ecrire={goutsModifiables({ role, styleOuvert: true, propositionPubliee: propositions?.publieeDansEdition ?? false }) && !acces.appareilInconnu} photos={tableau.mosaique} />
           ) : (
@@ -214,63 +230,137 @@ async function Eventail() {
   )
 }
 
+/* Les réponses données, en mots courts (« Festif », « Aérée »), au plus quatre : ce que la carte du téléphone montre en pastilles. */
+function reponsesEnPastilles(g: Gouts): string[] {
+  return lignesGoutsAtelier(g)
+    .filter((l) => !l.sansAvis)
+    .slice(0, 4)
+    .map((l) => l.choix)
+}
+
+/* La mini double page de la carte du téléphone : le dessin de « Vos goûts » (`PagesDuel`, en lecture), ou la couverture quand l'atelier a publié. */
+function VisuelCarte({ g, photos, couverture }: { g: Gouts; photos: string[]; couverture?: string | null }) {
+  if (couverture) {
+    return (
+      <span className="ec-tdb-mini ec-tdb-mini--couv" aria-hidden="true">
+        <img src={couverture} alt="" loading="lazy" decoding="async" />
+      </span>
+    )
+  }
+  const dense = g.duels.dense
+  return (
+    <span className="ec-tdb-mini" aria-hidden="true">
+      <PagesDuel cle="dense" option={dense === 1 ? 1 : 0} photos={photos} />
+    </span>
+  )
+}
+
 /* L'encart « Vos goûts » (lot 2, 01/12), à la place de l'encart Style quand l'atelier a ouvert le
    Style de CETTE édition : l'état sur huit, la consigne de la maquette, une jauge et UN bouton qui
-   mène à la page Style (« Commencer », « Continuer », « Revoir » ; « Voir » en lecture seule). */
+   mène à la page Style (« Commencer », « Continuer », « Revoir » ; « Voir » en lecture seule).
+   04/12, téléphone : TOUTE la carte est le lien (un lien dans un lien serait invalide : le bouton est
+   un faux bouton), elle montre une mini double page à droite, et, les huit questions faites, jusqu'à
+   quatre réponses en pastilles avec une seule phrase d'état (« Envoyés à l'atelier »). */
 function CarteGouts({ token, gouts, ecrire, photos }: { token: string; gouts: unknown; ecrire: boolean; photos: string[] }) {
   const g = lireGouts(gouts)
-  const { faits } = avancementGouts(g)
+  const { faits, complet } = avancementGouts(g)
   return (
-    <section className="ec-carte ec-tdb-carte ec-tdb-style ec-tdb-gouts" aria-labelledby="ec-tdb-gouts">
-      <div className="ec-tdb-carte-tete">
-        <span className="ec-tdb-etiquette">{TEXTES_GOUTS.titre}</span>
+    <Link href={cheminSection(token, 'style')} prefetch={false} className="ec-carte ec-tdb-carte ec-tdb-style ec-tdb-gouts ec-tdb-lien">
+      <div className="ec-tdb-ordi">
+        <div className="ec-tdb-carte-tete">
+          <span className="ec-tdb-etiquette">{TEXTES_GOUTS.titre}</span>
+        </div>
+        <h2 className="ec-tdb-titre" id="ec-tdb-gouts">
+          {phraseAvancement(g)}
+        </h2>
+        {ecrire ? <p className="ec-texte">{TEXTES_GOUTS.carteChapo}</p> : null}
+        <div className="ec-tdb-gouts-apercu" aria-hidden="true">
+          <PagesDuel cle="dense" option={0} photos={photos} />
+          <PagesDuel cle="dense" option={1} photos={photos} />
+        </div>
+        <div className="ec-gt-prog" role="progressbar" aria-label={TEXTES_GOUTS.titre} aria-valuemin={0} aria-valuemax={TOTAL_QUESTIONS} aria-valuenow={faits} aria-valuetext={`${faits} sur ${TOTAL_QUESTIONS}`}>
+          {Array.from({ length: TOTAL_QUESTIONS }, (_, i) => (
+            <i key={i} className={i < faits ? 'ec-gt-prog-on' : undefined} />
+          ))}
+        </div>
+        <span className="ec-bouton ec-bouton--plein">{ecrire ? boutonGouts(g) : 'Voir'}</span>
       </div>
-      <h2 className="ec-tdb-titre" id="ec-tdb-gouts">
-        {phraseAvancement(g)}
-      </h2>
-      {ecrire ? <p className="ec-texte">{TEXTES_GOUTS.carteChapo}</p> : null}
-      <div className="ec-tdb-gouts-apercu" aria-hidden="true">
-        <PagesDuel cle="dense" option={0} photos={photos} />
-        <PagesDuel cle="dense" option={1} photos={photos} />
+      <div className="ec-tdb-tel">
+        <div className="ec-tdb-tel-rang">
+          <div className="ec-tdb-tel-texte">
+            <strong className="ec-tdb-tel-titre">{TEXTES_GOUTS.titre}</strong>
+            <span className="ec-note">{complet ? 'Envoyés à l’atelier' : faits > 0 ? `${faits} sur ${TOTAL_QUESTIONS}` : `${TOTAL_QUESTIONS} questions`}</span>
+          </div>
+          <VisuelCarte g={g} photos={photos} />
+        </div>
+        {complet ? (
+          <div className="ec-tdb-tel-pastilles">
+            {reponsesEnPastilles(g).map((m) => (
+              <span key={m} className="ec-tdb-tel-pastille">
+                {m}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="ec-gt-prog" aria-hidden="true">
+            {Array.from({ length: TOTAL_QUESTIONS }, (_, i) => (
+              <i key={i} className={i < faits ? 'ec-gt-prog-on' : undefined} />
+            ))}
+          </div>
+        )}
       </div>
-      <div className="ec-gt-prog" role="progressbar" aria-label={TEXTES_GOUTS.titre} aria-valuemin={0} aria-valuemax={TOTAL_QUESTIONS} aria-valuenow={faits} aria-valuetext={`${faits} sur ${TOTAL_QUESTIONS}`}>
-        {Array.from({ length: TOTAL_QUESTIONS }, (_, i) => (
-          <i key={i} className={i < faits ? 'ec-gt-prog-on' : undefined} />
-        ))}
-      </div>
-      <Link href={cheminSection(token, 'style')} prefetch={false} className="ec-bouton ec-bouton--plein">
-        {ecrire ? boutonGouts(g) : 'Voir'}
-      </Link>
-    </section>
+    </Link>
   )
 }
 
 /* La proposition de style, à la place de « Vos goûts » une fois les goûts donnés (lot 2, tranche 3) : trois états, UN bouton au plus.
-   En attente : « L'atelier prépare votre proposition » (aucun bouton, rien à faire). Prête : « La voir ». Validée : le libellé du module. */
-function CarteProposition({ token, etat, couverture }: { token: string; etat: 'attente' | 'publiee' | 'validee'; couverture: string | null }) {
+   En attente : « L'atelier prépare votre proposition » (aucun bouton, rien à faire). Prête : « La voir ». Validée : le libellé du module.
+   04/12 : TOUTE la carte mène à Style dans les trois états (avant, « prépare » et « Validée » ne menaient nulle part). Au téléphone :
+   la même carte que « Vos goûts » (les réponses en pastilles, la couverture en petit) et une seule phrase d'état. */
+function CarteProposition({ token, etat, couverture, gouts, photos }: { token: string; etat: 'attente' | 'publiee' | 'validee'; couverture: string | null; gouts: unknown; photos: string[] }) {
   const e = encartClient(etat === 'validee' ? 'validee' : etat === 'publiee' ? 'publiee' : 'brouillon')
+  const g = lireGouts(gouts)
+  const mots = reponsesEnPastilles(g)
+  const phrase = etat === 'validee' ? 'Validée' : etat === 'publiee' ? 'Proposition prête' : 'Proposition en préparation'
   return (
-    <section className="ec-carte ec-tdb-carte ec-tdb-style ec-tdb-prop" aria-labelledby="ec-tdb-prop">
-      <div className="ec-tdb-carte-tete">
-        <span className="ec-tdb-etiquette">{TEXTES_PROPOSITION.documentNom}</span>
-        {etat === 'publiee' ? <span className="ec-tdb-etat">{TEXTES_PROPOSITION.documentAValider}</span> : null}
-        {etat === 'validee' ? <span className="ec-tdb-fait">{TEXTES_PROPOSITION.documentValidee}</span> : null}
-      </div>
-      <h2 className="ec-tdb-titre" id="ec-tdb-prop">
-        {e.titre}
-      </h2>
-      <p className="ec-texte">{e.texte}</p>
-      {couverture && etat !== 'attente' ? (
-        <div className="ec-tdb-prop-apercu" aria-hidden="true">
-          <img src={couverture} alt="" loading="lazy" decoding="async" />
+    <Link href={cheminSection(token, 'style')} prefetch={false} className="ec-carte ec-tdb-carte ec-tdb-style ec-tdb-prop ec-tdb-lien">
+      <div className="ec-tdb-ordi">
+        <div className="ec-tdb-carte-tete">
+          <span className="ec-tdb-etiquette">{TEXTES_PROPOSITION.documentNom}</span>
+          {etat === 'publiee' ? <span className="ec-tdb-etat">{TEXTES_PROPOSITION.documentAValider}</span> : null}
+          {etat === 'validee' ? <span className="ec-tdb-fait">{TEXTES_PROPOSITION.documentValidee}</span> : null}
         </div>
-      ) : null}
-      {e.bouton ? (
-        <Link href={cheminSection(token, 'style')} prefetch={false} className="ec-bouton ec-bouton--plein">
-          {e.bouton}
-        </Link>
-      ) : null}
-    </section>
+        <h2 className="ec-tdb-titre" id="ec-tdb-prop">
+          {e.titre}
+        </h2>
+        <p className="ec-texte">{e.texte}</p>
+        {couverture && etat !== 'attente' ? (
+          <div className="ec-tdb-prop-apercu" aria-hidden="true">
+            <img src={couverture} alt="" loading="lazy" decoding="async" />
+          </div>
+        ) : null}
+        {e.bouton ? <span className="ec-bouton ec-bouton--plein">{e.bouton}</span> : null}
+      </div>
+      <div className="ec-tdb-tel">
+        <div className="ec-tdb-tel-rang">
+          <div className="ec-tdb-tel-texte">
+            <strong className="ec-tdb-tel-titre">{mots.length ? TEXTES_GOUTS.titre : TEXTES_PROPOSITION.documentNom}</strong>
+            {mots.length ? <span className="ec-note">Envoyés à l’atelier</span> : null}
+          </div>
+          <VisuelCarte g={g} photos={photos} couverture={etat !== 'attente' ? couverture : null} />
+        </div>
+        {mots.length ? (
+          <div className="ec-tdb-tel-pastilles">
+            {mots.map((m) => (
+              <span key={m} className="ec-tdb-tel-pastille">
+                {m}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        <span className={etat === 'publiee' ? 'ec-tdb-tel-etat ec-tdb-tel-etat--prete' : 'ec-tdb-tel-etat'}>{phrase}</span>
+      </div>
+    </Link>
   )
 }
 

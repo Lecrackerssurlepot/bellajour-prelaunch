@@ -207,6 +207,10 @@ layouts (`layout.tsx`, `(atelier)/layout.tsx`, `numero/layout.tsx`) ; next/font 
      badge ou bouton qu'on y remettrait contredit la planche 10 (le harnais rend la grille et compare).
    - **Un geste de texte n'est JAMAIS un texte souligné** (21/10, retour de Mathias) : `.ec-ph-lien` (Photos), `.ec-dp-lien` (page du participant) sont de petites pilules douces,
      la zone qui répond au toucher dépasse de 6 px en haut et en bas (`::after`). Le harnais refuse `underline` dans ces règles.
+   - **Deux mises en page, une seule page (04/12, planches téléphone du tableau de bord et de Photos)** : `.ec-tdb-ordi` / `.ec-tdb-garde` sont des enveloppes `display: contents` au-dessus de 860 px (aucune boîte, la carte d'avant
+     est intacte) et `display: none` dessous, où `.ec-tdb-tel` prend le relais ; `.ec-tdb-lien` = une carte entière qui est un lien (son « bouton » est un `<span>`, jamais un lien dans un lien). Le QR d'invitation
+     (`_composants/QrInviter.tsx`, `qr-inviter.css`) sert le tableau de bord ET Photos : son CSS vit à côté de lui, `tableau.css` n'est pas chargé par `/photos`. La piste de la photo agrandie (`.ec-ag-piste`,
+     `.ec-ag-vol`, `.ec-ag-zoom`) n'a pas de boîte à l'ordinateur ; au téléphone `.ec-ag-photo` est `touch-action: none` et l'écart de 12 px entre photos est écrit deux fois (CSS et `ECART` d'`Agrandir.tsx`).
 
 ## Le questionnaire — chaque phrase est un correctif, pas du style
 

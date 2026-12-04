@@ -293,6 +293,12 @@
   color: var(--ec-on-accent);
   font-weight: 600;
 }
+/* Le nombre de photos d'un participant, à droite de son nom (feuille « Participants »). */
+.ec-espace .ec-s-choix-n {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
 .ec-espace .ec-s-choix:focus-visible {
   outline: 3px solid var(--ec-accent);
   outline-offset: 2px;
@@ -1047,5 +1053,91 @@
   .ec-espace .ec-ph-ligne .ec-ph-chiffres-fin {
     flex-direction: row;
     align-items: center;
+  }
+}
+
+/* ═════════ 04/12 : planches « 2 · Photos » (téléphone) ═════════
+   Jamais de vide (le QR code au centre), de grandes vignettes tant qu'il y a peu de photos, « Participants » dans la barre du bas. */
+.ec-espace .ec-ph-vide-gestes {
+  display: flex;
+  gap: var(--m-espace-3);
+  align-self: stretch;
+}
+.ec-espace .ec-ph-vide-gestes > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ec-espace .ec-ph-inviter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--m-espace-4);
+}
+.ec-espace .ec-ph-inviter-nom {
+  font-weight: 600;
+  text-align: center;
+}
+@media (max-width: 860px) {
+  /* L'écran vide : le QR, la phrase, deux gestes. */
+  .ec-espace .ec-ph-vide-qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--m-espace-3);
+    padding: var(--m-espace-6) var(--m-espace-5);
+    text-align: center;
+  }
+  .ec-espace .ec-ph-vide-titre {
+    font-family: var(--m-police-titre-famille);
+    font-weight: 400;
+    font-size: 22px;
+    line-height: 1.1;
+    color: var(--ec-titre);
+  }
+  /* Peu de photos : deux colonnes de grandes vignettes (le bouton de taille rend la grille serrée). */
+  .ec-espace .ec-ph-g--grand {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--m-espace-1);
+  }
+  .ec-espace .ec-ph-g--grand .ec-ph-t {
+    contain-intrinsic-size: auto 180px;
+  }
+  /* La dernière case : en pointillé, elle invite (QR code) puis disparaît dès qu'il y a plus de douze photos. */
+  .ec-espace .ec-ph-g .ec-ph-t--inviter {
+    display: grid;
+    place-content: center;
+    gap: var(--m-espace-1);
+    padding: 0;
+    border: 1.5px dashed var(--ec-line-fort);
+    background: none;
+    color: var(--ec-muted);
+    font: inherit;
+    font-size: var(--m-taille-petit);
+    text-align: center;
+    cursor: pointer;
+  }
+  .ec-espace .ec-ph-g .ec-ph-t--inviter:focus-visible {
+    outline: 3px solid var(--ec-accent);
+    outline-offset: 2px;
+  }
+  /* Quatre choix (Toutes, Favoris, Participants, Par lien) : des libellés un peu plus serrés pour que « Participants » tienne. */
+  .ec-espace .ec-s-onglets[data-n="4"] button {
+    padding: 0 2px;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  /* « Participants » : le point dit qu'au moins une personne est choisie. */
+  .ec-espace .ec-s-onglets button {
+    position: relative;
+  }
+  .ec-espace .ec-s-onglets button i {
+    position: absolute;
+    top: 8px;
+    left: calc(50% + 6px);
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ec-accent);
+    box-shadow: 0 0 0 2px var(--ec-glass);
   }
 }

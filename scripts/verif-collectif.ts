@@ -2935,7 +2935,7 @@ titre("— T-180 / T-181 : chaque personne nommée, les photos qui arrivent en d
   const collecte = lirePagePhotos();
   const carte = lire("src/app/edition/[token]/CartePhotos.tsx");
   ok("l'ecran : les personnes listees des la premiere (la colonne et la feuille), l'annonce « N nouvelles · Les voir » (une pastille au telephone, une ligne a l'ordinateur), le sondage de 30 s (pas 3,5 s) ; la vignette ne porte ni nom ni initiales",
-    /gens\.length >= 1/.test(lire("src/app/edition/[token]/photos/Listes.tsx")) && /placeholder="Chercher une personne"/.test(lire("src/app/edition/[token]/photos/FeuillePersonnes.tsx")) && /className="ec-s-nouvelles ec-ph-tel"/.test(collecte) && /className="ec-ph-annonce ec-ph-ordi"/.test(collecte) && /Les voir/.test(collecte) && /useSondage\(/.test(collecte) && /SONDAGE_PHOTOS_MS/.test(collecte)
+    /gens\.length >= 1/.test(lire("src/app/edition/[token]/photos/Listes.tsx")) && /placeholder="Chercher un participant"/.test(lire("src/app/edition/[token]/photos/FeuillePersonnes.tsx")) && /className="ec-s-nouvelles ec-ph-tel"/.test(collecte) && /className="ec-ph-annonce ec-ph-ordi"/.test(collecte) && /Les voir/.test(collecte) && /useSondage\(/.test(collecte) && /SONDAGE_PHOTOS_MS/.test(collecte)
       && !/ec-ph-qui/.test(lirePagePhotosCode()) && /useSondage\(/.test(carte) && /SONDAGE_TABLEAU_MS/.test(carte) && !/INTERVALLE_MESSAGES_MS/.test(collecte + carte));
   const depot = lire("src/app/depot/[token]/Depot.tsx");
   ok("le participant retrouve son prenom sur son telephone (lu sans setState d'hydratation) et il part avec les photos",
@@ -2966,7 +2966,7 @@ titre("— T-182 / D25 : le responsable termine la collecte, l'atelier voit la s
   const carte = lire("src/app/edition/[token]/CartePhotos.tsx");
   const finTsx = lire("src/app/edition/_composants/FinCollecte.tsx");
   ok("le tableau de bord : « Toutes les photos sont là ? » pour le responsable seulement, en DEUX temps (« Oui, terminer », dans la fenetre PARTAGEE avec la page Photos : FinCollecte.tsx porte l'appel)",
-    /p\.terminer && ouverte/.test(carte) && /Toutes les photos sont là \?/.test(carte) && /<FenetreTerminerCollecte/.test(carte) && !/\/api\/collectif\/collecte\/terminer/.test(carte) && !/<Fenetre /.test(carte)
+    /p\.terminer && ouverte/.test(carte) && /Toutes les photos sont là \?/.test(carte) && /<FenetreTerminerCollecte/.test(carte) && !/\/api\/collectif\/collecte\/terminer/.test(carte) && (carte.match(/<Fenetre /g) ?? []).length === 1 && /<Fenetre titre="Inviter"/.test(carte)
       && /Terminer\n/.test(finTsx) && /\/api\/collectif\/collecte\/terminer/.test(finTsx) && /Terminer la collecte \?/.test(finTsx)
       && /terminer=\{peut\(role, 'terminer_collecte'\)\}/.test(lire("src/app/edition/[token]/page.tsx")));
   const lot = lire("src/app/api/admin/collectif/editions/[id]/lot/route.ts");
@@ -6031,7 +6031,7 @@ titre("— 20/10 : la page Photos du responsable, des listes qui filtrent, coche
       && /APPUI_LONG_MS = 450/.test(grilleTsx) && /g\.onAppuiLong\(ph\)/.test(grilleTsx) && /-webkit-touch-callout: none/.test(css)
       && /if \(cocherActif\) cocher\(ph\.id, false\);\s*else \{\s*fermerAvis\(\);\s*setMenuPhoto\(ph\.id\);\s*\}/.test(collecteTsx) && /if \(!g\.ecrire \|\| e\.pointerType === "mouse"\) return;/.test(grilleTsx) && !/onEtoile|ec-ph-t-etoile/.test(vivantPage));
   ok("la photo agrandie : précédente / suivante au clavier, balayage au téléphone, Échap ferme ; ouverte DANS la colonne de contenu (portail) ; qui, quel lien, quand",
-    /e\.key === "ArrowLeft"/.test(agrandir) && /e\.key === "ArrowRight"/.test(agrandir) && /useEchap\(a\.onFermer\)/.test(agrandir) && /onTouchEnd=/.test(agrandir) && /Math\.abs\(dx\) > 50/.test(agrandir)
+    /e\.key === "ArrowLeft"/.test(agrandir) && /e\.key === "ArrowRight"/.test(agrandir) && /useEchap\(a\.onFermer\)/.test(agrandir) && /onPointerDown=\{pointeurBas\}/.test(agrandir) && /onPointerUp=/.test(agrandir) && /translate3d\(\$\{sansVoisine \? dx \* 0\.33 : dx\}px/.test(agrandir) && /prefers-reduced-motion: reduce/.test(agrandir)
       && /document\.querySelector\("\.ec-contenu"\)/.test(agrandir) && /createPortal\(vue, hote\)/.test(agrandir) && /<dt>Lien<\/dt>/.test(agrandir) && /<dt>Arrivée<\/dt>/.test(agrandir) && /<dt>Prise<\/dt>/.test(agrandir));
   /* Lot w2 : la même intention (Ne pas publier réversible) ; « Supprimer » a désormais son bouton, branché sur la corbeille, jamais pour l'équipe. */
   ok("le CŒUR passe par la route existante (`marquer`, `preselection`) et revient si elle refuse ; « Supprimer » = la corbeille de 30 jours, « Annuler » rend les MÊMES ids, et n'existe que pour le responsable ; plus de « Ne pas publier » chez le client (les marques `signalee` restent en base)",
@@ -6990,7 +6990,7 @@ async function verifPhotosW2() {
       && F.phraseNomPropose({ nom: "Léa Marin", le: "2026-11-07T14:02:00Z" }, false).endsWith("renommez la personne.")
       && /\{f\.ecrire && p\?\.nomPropose \? \(/.test(personneTsx) && !/nomPropose/.test(lirePagePhotosCode()) && /\{p\.nomPropose && !renommage \? \(/.test(panneauAtelier) && /renommez la personne/.test(panneauAtelier));
   ok("la visionneuse : la vignette tout de suite, l'original par-dessus dès qu'il arrive ; les voisines préchargent leur photo en grand",
-    /className=\{grandes\[p\.id\] \? "ec-ag-img ec-ag-img--grande ec-ag-img--la" : "ec-ag-img ec-ag-img--grande"\}/.test(lire("src/app/edition/[token]/photos/Agrandir.tsx")) && /\.map\(\(x\) => x\?\.grande \?\? x\?\.vignette\)/.test(collecte));
+    /className=\{grandeArrivee \? "ec-ag-img ec-ag-img--grande ec-ag-img--la" : "ec-ag-img ec-ag-img--grande"\}/.test(lire("src/app/edition/[token]/photos/Agrandir.tsx")) && /a\.precedente\.grande \?\? a\.precedente\.vignette/.test(lire("src/app/edition/[token]/photos/Agrandir.tsx")) && /new Image\(\)/.test(lire("src/app/edition/[token]/photos/Agrandir.tsx")) && /precedente=\{visibles\[iAgrandi - 1\] \?\? null\}/.test(collecte));
 }
 
 
@@ -8778,8 +8778,8 @@ function verifBarreFiltres() {
     ok("le choix « Toutes · Par lien » : un verre de 64 px, deux choix qui remplissent la hauteur, le choix actif sur une capsule pleine (`aria-current`) ; le rond « Personnes » de 64 px, avec un point quand des personnes sont choisies, et seulement dans « Toutes »",
       dans(simple, "  \\.ec-espace \\.ec-s-onglets,\\s*\\.ec-espace \\.ec-s-bas", /height: var\(--ec-fl-h\);\s*box-sizing: border-box;\s*border-radius: 999px;/) && dans(simple, "  \\.ec-espace \\.ec-s-onglets button\\[aria-current=\"true\"\\]", /background: var\(--ec-accent-soft\);/)
         && /width: var\(--ec-fl-h\);\s*height: var\(--ec-fl-h\);[\s\S]*border-radius: 50%;/.test(regle(simple, "  \\.ec-espace \\.ec-s-bas-rond")) && /aria-expanded=\{feuillePersonnes\}/.test(collecte) && /\{f\.personnes\.length \? <i aria-hidden="true" \/> : null\}/.test(collecte) && /\{f\.mode === "tout" \? \(\s*<button type="button" className="ec-s-bas-rond"/.test(collecte));
-    ok("trois choix, dans cet ordre : Toutes, Favoris (28/10), Par lien (`aria-current` suit `f.mode`), puis le rond « Personnes » ; « Personnes » n'est plus un choix de la barre (ni segment, ni mosaïque, ni mode)",
-      /aria-current=\{f\.mode === "tout" && !f\.favoris \? "true" : undefined\}[\s\S]{0,320}Toutes[\s\S]{0,900}Favoris[\s\S]{0,420}aria-current=\{f\.mode === "liens" \? "true" : undefined\}[\s\S]{0,320}Par lien[\s\S]{0,700}className="ec-s-bas-rond"/.test(collecte) && !/mode === "personnes"|genre="personne"/.test(collecte) && V.mode === "tout");
+    ok("quatre choix, dans cet ordre (04/12) : Toutes, Favoris (28/10), Participants (la feuille de recherche), Par lien (`aria-current` suit `f.mode`, seulement à partir de deux liens de groupe, sinon dans le « … ») ; « Participants » n'est pas une vue (ni segment, ni mosaïque, ni mode)",
+      /aria-current=\{f\.mode === "tout" && !f\.favoris \? "true" : undefined\}[\s\S]{0,320}Toutes[\s\S]{0,900}Favoris[\s\S]{0,900}aria-haspopup="dialog"[\s\S]{0,700}Participants[\s\S]{0,700}aria-current=\{f\.mode === "liens" \? "true" : undefined\}[\s\S]{0,320}Par lien/.test(collecte) && /const voirParLien = nbLiensDeGroupe >= 2 \|\| f\.mode === "liens";/.test(collecte) && /cle: "parlien", libelle: "Par lien"/.test(collecte) && /boutonTaille\("ec-s-bas-rond"\)/.test(collecte) && !/mode === "personnes"|genre="personne"/.test(collecte) && V.mode === "tout");
     ok("en « Sélectionner », la MÊME place devient la barre des deux gestes (le cœur, Supprimer en rouge), par LE MÊME `agir()` (mêmes routes) ; le titre dit « N sélectionnées », « Terminé » est en haut",
       dans(simple, "  \\.ec-espace \\.ec-s-bas button", /flex: 1;/) && /color: var\(--ec-danger\);/.test(regle(simple, "  \\.ec-espace \\.ec-s-bas \\.ec-s-danger")) && /\) : cocherActif \? \(\s*<div className="ec-fl ec-ph-tel">/.test(collecte) && /<div className="ec-s-bas" role="toolbar" aria-label="Agir sur les photos sélectionnées">/.test(collecte)
         && /void agir\(toutesEnCoeur\(\) \? "retirer" : "poser"\)/.test(collecte) && /void agir\("supprimer"\)/.test(collecte) && !/void agir\("(?:ajouter|cacher)"\)/.test(collecte)
@@ -9012,7 +9012,7 @@ function verifMosaique() {
     ok("la feuille de la mosaïque : tout sous `.ec-espace`, aucune couleur en dur (des jetons), aucun `dvh`, aucun z-index numérique ; le voile de la tuile éteinte est celui du thème",
       css.split("{").slice(0, -1).every((b) => /\.ec-espace /.test(b.split("}").pop() ?? "") || /@media/.test(b.split("}").pop() ?? "")) && !/#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d/.test(css) && !/dvh/.test(css) && !/z-index:\s*\d{2,}/.test(css) && /background: var\(--ec-voile\);/.test(css));
     ok("l'album d'un lien (3C) : sa TUILE plus basse en tête (210 px, nom à 56 px), puis ses personnes en PASTILLES, puis la grille rangée par jour : aucune liste à part, aucune barre de plafond, aucun « Voir ses photos » ; le retour est la capsule « ‹ Par lien » (planche 12), jamais un lien de texte",
-      /<TuileDeLAlbum t=\{tuileDeLAlbum\} \/>/.test(collecte) && /<PastillesDePersonnes/.test(collecte) && !/Dernières photos/.test(collecte) && /height: 210px;/.test(regle(css, "\\.ec-espace \\.ec-tu--ouvert")) && /--tu-nom: 56px;/.test(regle(css, "\\.ec-espace \\.ec-tu--ouvert"))
+      /<TuileDeLAlbum t=\{tuileDeLAlbum\} \/>/.test(collecte) && /aria-label="Participants choisis"/.test(collecte) && !/<PastillesDePersonnes/.test(collecte) && !/Dernières photos/.test(collecte) && /height: 210px;/.test(regle(css, "\\.ec-espace \\.ec-tu--ouvert")) && /--tu-nom: 56px;/.test(regle(css, "\\.ec-espace \\.ec-tu--ouvert"))
         && !/ec-li-barre|Voir les \$\{autres\}|Voir ses photos|Tout le monde<\/b>/.test(collecte + mosaiqueTsx) && /tuileActive && telLienOuvert && !cocherActif\s*\? \{ texte: "Par lien", faire: \(\) => appliquer\(avecLien\(f, null\)\) \}/.test(collecte) && /className="ec-s-retour/.test(collecte) && !/FlecheRetour|ec-ph-fleche/.test(collecte + mosaiqueTsx + css));
     ok("l'en-tête d'un lien ouvert au téléphone : le grand titre et la ligne de chiffres se taisent (la tuile porte le nom et les chiffres) ; UNE ligne : la capsule « ‹ Par lien » à gauche, le « + » et le « … » à droite ; ces règles valent (0,4,0) : photos.css, chargée après, ne les écrase pas",
       /\.ec-espace \.ec-collecte\.ec-collecte--tuile \.ec-ecran-titres,\s*\.ec-espace \.ec-collecte\.ec-collecte--tuile \.ec-ph-mligne \{\s*display: none;/.test(tel) && /justify-content: flex-end;/.test(tel)
@@ -9151,7 +9151,7 @@ async function verifPhotosSimples() {
   ok("l'appui long : Favori, « Voir qui l'a envoyée », puis après un filet Supprimer en rouge ; une photo de l'atelier n'a pas de « Voir qui l'a envoyée » ; un favori se montre posé ; l'équipe n'a pas de menu",
     libs(photoMenu()) === "Favori | Voir qui l'a envoyée | Supprimer" && photoMenu().map((x) => `${x.danger ? "r" : "-"}${x.filetAvant ? "f" : "-"}`).join() === "--,--,rf" && libs(photoMenu({ voirQui: false })) === "Favori | Supprimer" && photoMenu({ favori: true })[0].pose === true && photoMenu({ ecrire: false }).length === 0);
   ok("l'écran branche ces deux listes (`entreesDuMenuHaut`, `entreesDuMenuPhoto`) sans en réécrire le contenu ; le « … » est UN bouton rond (`aria-haspopup=\"menu\"`) à côté du « + » de dépôt, et il n'existe pas sans ligne à montrer",
-    /entreesDuMenuHaut\(\{/.test(collecte) && /entreesDuMenuPhoto\(\{ ecrire: p\.ecrire/.test(collecte) && /aria-label="Plus d'options"\s*aria-haspopup="menu"/.test(collecte) && /entreesHaut\.length \? boutonPlus : null/.test(collecte) && /aria-label="Déposer des photos"/.test(collecte));
+    /entreesDuMenuHaut\(\{/.test(collecte) && /entreesDuMenuPhoto\(\{ ecrire: p\.ecrire/.test(collecte) && /aria-label="Plus d'options"\s*aria-haspopup="menu"/.test(collecte) && /actionsHaut\.length \? boutonPlus : null/.test(collecte) && /aria-label="Déposer des photos"/.test(collecte));
 
   /* ── 5. Terminer la collecte : deux choix ── */
   const journal: string[] = [];

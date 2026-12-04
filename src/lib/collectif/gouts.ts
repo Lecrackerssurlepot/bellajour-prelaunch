@@ -85,6 +85,12 @@ export const TEXTES_GOUTS = {
   vosReglages: "Vos réglages",
   sansAvis: "Sans avis",
   recommencer: "Recommencer",
+  /* 04/12 : le récapitulatif en liste, un seul titre par écran. */
+  position: (question: number) => `Vos goûts · ${question + 1} sur ${TOTAL_QUESTIONS}`,
+  envoyes: "Envoyés à l'atelier",
+  toutRefaire: "Tout refaire",
+  retour: "Retour",
+  plus: "Plus d'actions",
   /* Le tableau de bord : l'encart et la ligne. */
   carteChapo: "Huit questions, une touche.",
   commencer: "Commencer",

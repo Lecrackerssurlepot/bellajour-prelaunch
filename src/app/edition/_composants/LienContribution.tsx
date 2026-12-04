@@ -398,7 +398,7 @@ function FenetrePartageDuLien({ lien, contexte, onFermer, onQr }: { lien: LienPa
 }
 
 /** Ce que la page imprimée dit sous le nom du lien : le nombre de photos et la clôture. */
-function detailsDuQr(lien: LienPartage, contexte: ContexteMessage): string {
+export function detailsDuQr(lien: LienPartage, contexte: ContexteMessage): string {
   return `${lien.plafond}${contexte.cloture ? `, ouvert jusqu'au ${contexte.cloture}` : ""}`;
 }
 

@@ -17,3 +17,7 @@ Remplacés par `src/lib/collectif/gouts.ts` (huit questions, `QUESTIONS_GOUTS`) 
 
 Pour revenir en arrière : recopier les trois fichiers à leur place ; les lignes écrites depuis le 04/12 (clés `ton`, `mots`,
 `gens`, `chapitres`) seraient alors ignorées par l'ancien `lireGouts`, jamais refusées.
+
+## CSS rangé le 04/12/2026 (front)
+`gouts-mur.css` : les règles `.ec-gt-mur*`, `.ec-gt-aime*`, `.ec-gt-coeur`, `.ec-gt-trois`, `.ec-gt-puces`, `.ec-gt-puce`, retirées de
+`gouts.css` après vérification par recherche (plus aucune utilisation dans `src/`). Les règles sont telles quelles, sous `.ec-espace`.

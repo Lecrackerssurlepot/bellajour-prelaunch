@@ -59,6 +59,7 @@ import { EnTeteEcran } from "../../_composants/Ecran";
 import Fenetre from "../../_composants/Fenetre";
 import { ActionsFinCollecte, ChoixFinCollecte, ID_LIGNE_FIN, LigneFinCollecte, terminerLaCollecte, type FinDeCollecte } from "../../_composants/FinCollecte";
 import { copierLeMessage, donneesDePartage, FenetreCreerLien, FenetrePartage, FenetreQr, FeuilleQr, useTelephonePartageur, type ContexteMessage, type LienCree, type LienPartage } from "../../_composants/LienContribution";
+import { BoutonImprimerQr, BoutonPartager, CadreQr, useQrDuLien } from "../../_composants/QrInviter";
 import { useSondage } from "../../_composants/useSondage";
 import Agrandir from "./Agrandir";
 import Corbeille, { BASE_PAS_A_JOUR, type PhotoCorbeille } from "./Corbeille";
@@ -95,7 +96,7 @@ import { actionsDuLien, EtatSansLien, FenetreModifierLien, type Liens } from "./
 import Listes from "./Listes";
 import { MenuLien, useMenuLien, type ActionMenu } from "./MenuLien";
 import MenuPhoto from "./MenuPhoto";
-import { Mosaique, PastillesDePersonnes, TuileDeLAlbum, type PersonneDuLien, type TuileVue } from "./Mosaique";
+import { Mosaique, TuileDeLAlbum, type PersonneDuLien, type TuileVue } from "./Mosaique";
 import "./photos.css";
 import "./simple.css";
 
@@ -132,6 +133,10 @@ type Props = {
 };
 
 const REQUETE_TELEPHONE = "(max-width: 860px)";
+/** La bande de vignettes de la photo agrandie : autant de voisines de chaque côté. */
+const BANDE_DEMI = 8;
+/** « Peu de photos » : jusqu'à ce nombre, la grille du téléphone est à deux colonnes de grandes vignettes, avec la case « Inviter ». */
+const PEU_DE_PHOTOS = 12;
 const AUCUNE: Coches = { tout: false, ids: new Set() };
 /** Aucune pastille de personne cochée (« Tout le monde »). */
 const PASTILLES_VIDES: { lien: string | null; cles: ReadonlySet<string> } = { lien: null, cles: new Set() };
@@ -259,6 +264,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const [annonce, setAnnonce] = useState<{ texte: string; court: string; noms: string[]; depuis: string | null } | null>(null);
   /* Les feuilles et menus du 22/10. */
   const [feuillePersonnes, setFeuillePersonnes] = useState(false);
+  /* La fenêtre « Inviter » (la case « Inviter · QR code » de la grille, le QR de l'écran vide) : le QR du lien le plus récent, Partager, Imprimer. */
+  const [inviter, setInviter] = useState(false);
   const [choixFin, setChoixFin] = useState(false);
   const [confirmerSelection, setConfirmerSelection] = useState(false);
   const [menuPhoto, setMenuPhoto] = useState<string | null>(null);
@@ -366,6 +373,15 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
     version.current++;
     void charger(0, f);
   };
+  /* Le QR d'invitation (04/12, téléphone) : celui du lien de groupe le plus récent ; sans lien, UN geste « Créer le QR code » (jamais à l'affichage). */
+  const dernierLien = liens && liens.liens.length ? liens.liens[liens.liens.length - 1] : null;
+  const qr = useQrDuLien({
+    token: p.token,
+    max: p.max,
+    evenement: p.evenement,
+    existant: dernierLien ? { libelle: dernierLien.nom, url: lienDeGroupe(p.lienParticipants, dernierLien.cle), plafond: dernierLien.plafond, recues: dernierLien.n } : null,
+    onCree: relire,
+  });
 
   useEffect(() => {
     void charger(0, filtresDepuis(p.dossierInitial, p.modeTout));
@@ -1064,6 +1080,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const vide = stats?.photos === 0 && !stats.corbeille;
   /* La tuile en tête d'un lien (3C) : un lien ouvert qui a des photos. Sans aucune photo dans l'édition, l'écran d'accueil prend la place. */
   const tuileActive = Boolean(lienDePastilles) && !vide;
+  const videQr = Boolean(vide) && p.ecrire && p.ouverte;
   const total = stats?.photos ?? 0;
   const nomOuvert = ouvertNoeud ? (ouvertNoeud.cle === "vous" ? nomVous : ouvertNoeud.nom) : "";
   const titre = prefereesActif
@@ -1086,6 +1103,16 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const filtree = Boolean(f.lien || f.personnes.length || f.dossier || f.favoris);
   /* « Favoris » n'est proposé que s'il y en a au moins un, ou si on est déjà dans cette vue (30/11) : sans favori, le choix n'est qu'une vue vide. */
   const voirFavoris = (compteurs?.selection ?? 0) > 0 || f.favoris;
+  /* Peu de photos dans l'édition : de grandes vignettes, et (tant que la grille est celle de « Toutes ») une case pour inviter. */
+  const peu = total > 0 && total <= PEU_DE_PHOTOS;
+  const casePourInviter = p.ecrire && p.ouverte && !albums && !filtree && !cocherActif && !prefereesActif;
+  /* « Par lien » n'est proposé qu'à partir de deux liens de groupe (ou déjà ouvert) ; sinon il reste dans le « ··· ». */
+  const nbLiensDeGroupe = arbre ? arbre.liens.filter((n) => n.cle.startsWith("lien:")).length : 0;
+  const voirParLien = nbLiensDeGroupe >= 2 || f.mode === "liens";
+  /* « Participants » : dans « Toutes », dès qu'il y a des personnes à chercher ; sur un lien ouvert, ses personnes (au moins deux). */
+  const participantsDuLien = Boolean(tuileActive) && personnesDuLien.length >= 2;
+  const voirParticipants = f.mode === "tout" ? personnesDeLaFeuille(arbre).length > 0 || f.personnes.length > 0 : participantsDuLien;
+  const participantsChoisis = f.mode === "tout" ? f.personnes.length : nomsChoisis.size;
   const note = albums
     ? ""
     : f.mode === "liens" && ouvertNoeud && !dossierNoeud
@@ -1359,7 +1386,30 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
         />
       ) : null}
       {feuillePersonnes ? (
-        <FeuillePersonnes personnes={personnesDeLaFeuille(arbre)} choisies={f.personnes} nomPersonne={nomPersonne} onBasculer={(cle) => appliquer(avecPersonne(f, cle))} onFermer={() => setFeuillePersonnes(false)} />
+        f.mode === "liens" && participantsDuLien ? (
+          <FeuillePersonnes personnes={personnesDuLien} choisies={[...nomsChoisis]} nomPersonne={(x) => x.nom} onBasculer={basculerPastille} onFermer={() => setFeuillePersonnes(false)} />
+        ) : (
+          <FeuillePersonnes personnes={personnesDeLaFeuille(arbre)} choisies={f.personnes} nomPersonne={nomPersonne} onBasculer={(cle) => appliquer(avecPersonne(f, cle))} onFermer={() => setFeuillePersonnes(false)} />
+        )
+      ) : null}
+      {inviter ? (
+        <Fenetre titre="Inviter" onFermer={() => setInviter(false)}>
+          <div className="ec-ph-inviter">
+            <CadreQr qr={qr} />
+            {qr.lien ? <strong className="ec-ph-inviter-nom">{qr.lien.libelle}</strong> : null}
+            {qr.lien ? (
+              <div className="ec-ph-vide-gestes">
+                <BoutonPartager lien={qr.lien} contexte={contexte} />
+                <BoutonImprimerQr lien={qr.lien} contexte={contexte} />
+              </div>
+            ) : null}
+            {qr.lien ? (
+              <button type="button" className="ec-bouton ec-bouton--clair" onClick={() => { setInviter(false); setCreerLien(""); }}>
+                Nouveau lien
+              </button>
+            ) : null}
+          </div>
+        </Fenetre>
       ) : null}
     </>
   );
@@ -1410,13 +1460,18 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
     ordinateur: !telephone,
     ouverte: p.ouverte,
   });
-  const actionsHaut: ActionMenu[] = entreesHaut.map((e) =>
+  const actionsDesEntrees: ActionMenu[] = entreesHaut.map((e) =>
     e.cle === "selectionner"
       ? { cle: e.cle, libelle: e.libelle, icone: ICONES.coche, filetAvant: e.filetAvant, faire: () => setModeCocher(true) }
       : e.cle === "supprimees"
         ? { cle: e.cle, libelle: e.libelle, icone: ICONES.corbeille, filetAvant: e.filetAvant, faire: () => appliquer(avecCorbeille(f)) }
         : { cle: e.cle, libelle: e.libelle, icone: ICONES.drapeau, filetAvant: e.filetAvant, faire: () => { fermerAvis(); setChoixFin(true); } }
   );
+  /* Téléphone : « Par lien » n'est dans la barre du bas qu'à partir de deux liens ; avant, il reste ICI (les liens, « Mes photos », « Nouveau lien » ne se perdent pas). */
+  const actionsHaut: ActionMenu[] =
+    telephone && grilleVisible && !vide && !voirParLien
+      ? [{ cle: "parlien", libelle: "Par lien", icone: ICONES.liens, faire: () => appliquer({ ...f, mode: "liens", lien: null, dossier: null, personnes: [], favoris: false }) }, ...actionsDesEntrees]
+      : actionsDesEntrees;
   const boutonPlus = (
     <>
       <button
@@ -1613,7 +1668,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
           </button>
         ) : null}
         {!prefereesActif && !f.corbeille ? <ActionsFinCollecte ecrire={p.ecrire} ouverte={p.ouverte} variante="ordi" /> : null}
-        {!cocherActif && !prefereesActif && !f.corbeille && entreesHaut.length ? boutonPlus : null}
+        {!cocherActif && !prefereesActif && !f.corbeille && actionsHaut.length ? boutonPlus : null}
       </EnTeteEcran>
 
       {erreur && !supprimer && !modifier ? (
@@ -1777,9 +1832,19 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   </div>
                 ) : null}
                 {tuileActive && !cocherActif ? partageTel : null}
-                {tuileActive && lienDePastilles && personnesDuLien.length >= 2 ? (
+                {/* Les personnes choisies dans « Participants » (04/12 : plus de rangée de pastilles sans recherche), chacune avec sa croix. */}
+                {tuileActive && chipsPersonnesDuLien.length ? (
                   <div className="ec-ph-tel">
-                    <PastillesDePersonnes personnes={personnesDuLien} total={lienDePastilles.n} choisies={nomsChoisis} toutes={() => setChoixPastilles({ lien: f.lien, cles: new Set() })} basculer={basculerPastille} />
+                    <div className="ec-s-puces" role="group" aria-label="Participants choisis">
+                      {chipsPersonnesDuLien.map((x) => (
+                        <span key={x.cle} className="ec-s-puce">
+                          {x.nom}
+                          <button type="button" aria-label={`Retirer « ${x.nom} » du filtre`} onClick={() => basculerPastille(x.cle)}>
+                            <Trace d={TRACE.fermer} taille={14} epais={2.4} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 ) : null}
 
@@ -1840,8 +1905,22 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   </>
                 ) : null}
 
+                {/* Téléphone, aucune photo (04/12, planche « Jamais de vide ») : le QR code au centre, « Partager » et « Imprimer » ; l'ordinateur et la lecture seule gardent l'accueil d'avant. */}
+                {videQr ? (
+                  <div className="ec-ph-vide-qr ec-ph-tel">
+                    <CadreQr qr={qr} taille={200} />
+                    <strong className="ec-ph-vide-titre">Scannez pour déposer</strong>
+                    <span className="ec-note">Ou envoyez le lien</span>
+                    {qr.lien ? (
+                      <div className="ec-ph-vide-gestes">
+                        <BoutonPartager lien={qr.lien} contexte={contexte} />
+                        <BoutonImprimerQr lien={qr.lien} contexte={contexte} />
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
                 {vide ? (
-                  <div className="ec-ph-accueil">
+                  <div className={videQr ? "ec-ph-accueil ec-ph-ordi" : "ec-ph-accueil"}>
                     <strong className="ec-ph-accueil-titre">Les photos arriveront ici</strong>
                     <p className="ec-texte">
                       {p.ecrire
@@ -1907,6 +1986,15 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     }}
                     onCocherJour={p.ecrire ? cocherLeJour : null}
                     serre={serre}
+                    grand={peu && !serre}
+                    caseFin={
+                      peu && casePourInviter ? (
+                        <button type="button" className="ec-ph-t ec-ph-t--inviter ec-ph-tel" onClick={() => { fermerAvis(); setInviter(true); }}>
+                          <span>Inviter</span>
+                          <span>QR code</span>
+                        </button>
+                      ) : null
+                    }
                   />
                 ) : null}
                 <div ref={fin} />
@@ -1988,7 +2076,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
             </div>
           ) : (
             <div className="ec-fl ec-ph-tel" role="toolbar" aria-label="Regarder les photos">
-              <div className={f.mode === "tout" ? "ec-s-onglets" : "ec-s-onglets ec-s-onglets--seul"} role="group" aria-label="Regarder">
+              <div className="ec-s-onglets" data-n={1 + (voirFavoris ? 1 : 0) + (voirParticipants ? 1 : 0) + (voirParLien ? 1 : 0)} role="group" aria-label="Regarder">
                 {/* Chaque choix ramène à SA vue d'ensemble, d'où qu'on vienne (un lien ouvert, une personne choisie) : « Toutes » = toutes les photos, « Par lien » = la
                     mosaïque des liens. Un seul toucher, jamais un retour à refaire plusieurs fois. */}
                 <button type="button" aria-current={f.mode === "tout" && !f.favoris ? "true" : undefined} onClick={() => appliquer({ ...f, mode: "tout", lien: null, dossier: null, favoris: false })}>
@@ -2002,17 +2090,21 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     Favoris
                   </button>
                 ) : null}
-                <button type="button" aria-current={f.mode === "liens" ? "true" : undefined} onClick={() => appliquer({ ...f, mode: "liens", lien: null, dossier: null, personnes: [], favoris: false })}>
-                  <Trace d={ICONES.liens} taille={24} plein={f.mode === "liens"} epais={1.8} />
-                  Par lien
-                </button>
+                {/* « Participants » (04/12) : la feuille de recherche des personnes, avec le nombre de photos de chacune ; sur un lien ouvert, ses seules personnes. */}
+                {voirParticipants ? (
+                  <button type="button" aria-haspopup="dialog" aria-expanded={feuillePersonnes} aria-label={participantsChoisis ? `Participants (${participantsChoisis} choisi${participantsChoisis > 1 ? "s" : ""})` : "Participants"} onClick={() => { fermerAvis(); setFeuillePersonnes(true); }}>
+                    <Trace d={ICONES.personnes} taille={24} epais={1.8} />
+                    Participants
+                    {participantsChoisis ? <i aria-hidden="true" /> : null}
+                  </button>
+                ) : null}
+                {voirParLien ? (
+                  <button type="button" aria-current={f.mode === "liens" ? "true" : undefined} onClick={() => appliquer({ ...f, mode: "liens", lien: null, dossier: null, personnes: [], favoris: false })}>
+                    <Trace d={ICONES.liens} taille={24} plein={f.mode === "liens"} epais={1.8} />
+                    Par lien
+                  </button>
+                ) : null}
               </div>
-              {f.mode === "tout" ? (
-                <button type="button" className="ec-s-bas-rond" aria-haspopup="dialog" aria-expanded={feuillePersonnes} aria-label={f.personnes.length ? `Personnes (${f.personnes.length} choisie${f.personnes.length > 1 ? "s" : ""})` : "Personnes"} onClick={() => { fermerAvis(); setFeuillePersonnes(true); }}>
-                  <Trace d={ICONES.personnes} taille={24} epais={1.8} />
-                  {f.personnes.length ? <i aria-hidden="true" /> : null}
-                </button>
-              ) : null}
               {!albums ? boutonTaille("ec-s-bas-rond") : null}
             </div>
           )}
@@ -2038,7 +2130,10 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
             };
           })()}
           ecrire={p.ecrire}
-          voisines={[visibles[iAgrandi - 1], visibles[iAgrandi + 1]].map((x) => x?.grande ?? x?.vignette).filter((x): x is string => Boolean(x))}
+          precedente={visibles[iAgrandi - 1] ?? null}
+          suivante={visibles[iAgrandi + 1] ?? null}
+          bande={visibles.slice(Math.max(0, iAgrandi - BANDE_DEMI), iAgrandi + BANDE_DEMI + 1)}
+          onAller={setAgrandi}
           onPrecedente={iAgrandi > 0 ? () => setAgrandi(visibles[iAgrandi - 1].id) : null}
           onSuivante={
             iAgrandi < visibles.length - 1
