@@ -14,20 +14,23 @@ import { styleValide, type StyleMagazine } from "../style";
 import { FORMAT_PREMIER_JET, VERSION_PREMIER_JET, lirePremierJet, type PremierJet } from "../editeur/premierJet";
 import { controler } from "./controle";
 import { PAIRE_DU_PROFIL, chapitrer, devinerFiche, ficheEffective, lieuDuVoyage, profilDe, sobreDe, tailleACompose } from "./fiche";
-import { Poseur, type Resultat as ResultatPose, type Trame } from "./pose";
-import { candidatDuCatalogue, nuancierDeLAccord, proposerAccords, type CandidatAccord } from "../accordsCouleurs";
+import { Poseur, memoPose, type MemoPose, type Resultat as ResultatPose, type Trame } from "./pose";
+import { candidatDuCatalogue, nuancierDeLAccord, proposerAccords, type CandidatAccord, type NiveauAccord } from "../accordsCouleurs";
 import { REGLAGES_ACCORDS } from "./accords";
-import type { Controle, ResultatAccords } from "./types";
+import type { ChoixDeTitreCompo, Controle, ResultatAccords } from "./types";
 import { enMotsSimples } from "./choixGabarit";
 import { charger, entonnoir } from "./selection";
 import { entonnoirV2 } from "./selectionV2";
+import { appliquerNotesJustes } from "./notesJustes";
+import { boitesQuiProtegent, textesSurLeSujet } from "./coupesSures";
 import { PARAMETRES_PROFIL } from "./reglagesCompositeur";
 import { themeDeLOccasion } from "./fiche";
 import { activiteMontree, coupleDevine, lireDossierClient, pourquoiActivite, pourquoiCouple, pourquoiCoupleDevine, pourquoiTheme, selfieADeux } from "./dossierClient";
-import type { EntreeCompo as Entree, PhotoCompo } from "./types";
-import { ImpasseComposition, construireTrame, phraseAjustement } from "./trame";
+import type { AmbianceFiche, EntreeCompo as Entree, PhotoCompo } from "./types";
+import { ImpasseComposition, construireTrame, phraseAjustement, pleinDef } from "./trame";
+import { pageDuCadre as pageDuCadreLD } from "./place";
 import { motLaissee, motPlace } from "./mots";
-import { REGLAGES_COMPO, REGLAGES_GEOMETRIE, REGLAGES_V2 } from "./reglagesCompositeur";
+import { REGLAGES_COMPO, REGLAGES_GEOMETRIE, REGLAGES_MAGAZINE_AZ, REGLAGES_V2 } from "./reglagesCompositeur";
 import { bandesResiduelles, tientUneBande } from "./geometrie";
 import type { Ph } from "./selection";
 import type { Profil } from "./types";
@@ -67,12 +70,15 @@ export function fondreChapitresMinuscules(P: ReadonlyMap<string, Ph>, cand: read
   }
 }
 import { templateParId, type Magazine } from "../magazine";
-import type { Decision, EntreeCompo, EtatPhoto, GabaritRetenu, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
+import type { Decision, EntreeCompo, EtatPhoto, OptionsCompo, GabaritRetenu, IssueCompo, PhotoChoisie, PropositionCouvertureCompo, ResultatCompo } from "./types";
 import { gabaritDuModele, type Couverture } from "../couverture";
-import { POLICE_MOT_TITRE_V3, couvertureV3, encreProfonde, habillerCouverture, lumiereDesPhotos, motTitreDuClient } from "./couvertures";
+import { POLICE_MOT_TITRE_V3, couvertureLisible, couvertureV3, encreProfonde, habillerCouverture, lumiereDesPhotos, motTitreDuClient } from "./couvertures";
+import { estUneDate, sansRedite, textesLisibles } from "./lisibilite";
 import { paireDuMagazine, releverPetitsTextes } from "./typo";
-import { budgetDeCouleur } from "./budgetCouleur";
-import { GABARIT_NOM_AU_PLI, nomDeLieuPropre, nomsAuPli } from "./titres";
+import { budgetDeCouleur, reteinterTextes } from "./budgetCouleur";
+import { GABARIT_NOM_AU_PLI, cleDeTitre, nomDeLieuPropre, nomsAuPli, titresSurLaPhoto } from "./titres";
+import { lireLeRecit, titreAuTemps, type ChoixTitre, type Recit } from "./recit";
+import { versRecit } from "./trame";
 import { policeDesGestes } from "./gestes";
 import { T, dateFr } from "./selection";
 
@@ -117,14 +123,31 @@ const reglesDe = (s: string, defaut: string): string[] => { const m = s.match(RE
 
 /** CG-25 (C25, réglage `accords.nuancier`, sous `niveauGraphique`) : les nuanciers candidats du catalogue et le retenu (« auto » = le
  *  premier ; un id du catalogue = celui-là, calé sur le lot). Null hors réglage : rien ne change. */
-function accordsDeCouleur(e: EntreeCompo): { candidats: CandidatAccord[]; retenu: CandidatAccord | null } | null {
+function accordsDeCouleur(e: EntreeCompo, gout?: { ambiance: AmbianceFiche | undefined; gardees: ReadonlySet<string> }): { candidats: CandidatAccord[]; retenu: CandidatAccord | null; raison?: string } | null {
   const n = e.v2?.niveauGraphique ? e.v2.accords?.nuancier : undefined;
   if (!n) return null;
-  const photos = e.photos.filter((p) => p.palette.length && !p.ecart).map((p) => ({ palette: p.palette }));
-  const { candidats } = proposerAccords(photos);
+  /* CG-73 (réglage `couleurUnique`) : seules les photos GARDÉES votent (la réserve ne choisit pas la couleur du magazine) */
+  const votent = (p: PhotoCompo) => p.palette.length > 0 && !p.ecart && (!gout || gout.gardees.has(p.id));
+  const photos = e.photos.filter(votent).map((p) => ({ palette: p.palette }));
+  const { candidats } = proposerAccords(photos.length ? photos : e.photos.filter((p) => p.palette.length && !p.ecart).map((p) => ({ palette: p.palette })));
+  if (gout && n === "auto") {
+    /* CG-73 : le goût du client fixe les NIVEAUX permis, la note choisit parmi eux (jamais l'ordre des niveaux à la place de la note) */
+    const niveaux = NIVEAUX_PAR_AMBIANCE[gout.ambiance ?? "equilibre"];
+    const permis = candidats.filter((c) => niveaux.includes(c.niveau));
+    const retenu = permis.reduce<CandidatAccord | null>((m, c) => (!m || c.note > m.note ? c : m), null) ?? candidats[0] ?? null;
+    const autres = candidats.filter((c) => c !== retenu).map((c) => `${c.id}, ${c.niveau}, ${c.note}`).join(" ; ");
+    const dit = gout.ambiance ? `goût « ${gout.ambiance} »` : "aucun goût dit";
+    const raison = retenu ? (permis.length ? `${retenu.id} retenu : la mieux notée (${retenu.note}) parmi ${niveaux.join(" et ")} (${dit}) ; ${autres || "aucun autre candidat"}` : `aucun candidat ${niveaux.join(" ni ")} (${dit}) : ${retenu.id}, le premier, retenu`) : "aucun accord candidat";
+    return { candidats, retenu, raison };
+  }
   const retenu = n === "auto" ? candidats[0] ?? null : candidats.find((c) => c.id === n) ?? candidatDuCatalogue(n, photos);
   return { candidats, retenu };
 }
+
+/** CG-73 : les niveaux d'accord permis par le goût dit dans la fiche (l'affirmé jamais en automatique pour un magazine sobre ou équilibré). */
+const NIVEAUX_PAR_AMBIANCE: Readonly<Record<AmbianceFiche, readonly NiveauAccord[]>> = {
+  sobre: ["sobre"], equilibre: ["sobre", "éditorial"], stylise: ["éditorial", "affirmé"],
+};
 
 /** Le style proposé quand l'atelier n'en impose pas : la paire du profil, le nuancier tiré des couleurs réelles des photos (R-C-01). */
 function styleDe(e: EntreeCompo, paire: string, accord: CandidatAccord | null = null): StyleMagazine | null {
@@ -161,6 +184,9 @@ const FAUTES_RETOUR = new Set(["page presque vide", "page presque vide, même co
   /* CG-29 (réglage `place`) : elle n'existe que sous ce réglage */
   "personne en pied coupée"]);
 
+/** CG-119 : les idées de double qui n'ont la place d'aucune photo de plus (chaque photo y tient une page ou la double). */
+export const IDEES_SANS_PLACE: ReadonlySet<string> = new Set(["deux_pleines", "seule", "double_paysage", "pano"]);
+
 /**
  * CG-27 (C25) : le RETOUR sélection ← mise en page. Pour chaque double qui garde une faute de `FAUTES_RETOUR` (jamais la page 1, la
  * dernière ni une ouverture) : UNE photo (celle que la faute cite, sinon la moins bien notée) part vers une voisine du même chapitre, sinon
@@ -186,7 +212,10 @@ function retourSelection<Tr extends Trame & { faits: string[] }>(trame0: Tr, pos
     const citee = ids.find((id) => faute.detail.includes(trame.photos[id]?.fichier ?? "\u0000"));
     const notes = trame.choix?.notes ?? {};
     const photo = citee ?? [...ids].sort((a, b) => (notes[a] ?? 0) - (notes[b] ?? 0) || (a < b ? -1 : 1))[0];
-    const voisines = [i - 1, i + 1].filter((j) => libre(trame.planches[j]) && trame.planches[j].chapitre === pl.chapitre && !intouchables.has(j) && idsDe(trame.planches[j]).length < REGLAGES_V2.PHOTOS_MAX_DOUBLE);
+    /* CG-119 (04/12, réglage `formeAvantFond`) : une double dont l'idée ne laisse aucune place (deux pleines, une seule, double paysage,
+       panorama) ne reçoit jamais une photo cédée : la photo de plus casserait sa forme (Martinique : deux pleines devenues deux vignettes) */
+    const accueille = (j: number) => !trame.formeAvantFond || !IDEES_SANS_PLACE.has(String(trame.planches[j].idee ?? ""));
+    const voisines = [i - 1, i + 1].filter((j) => libre(trame.planches[j]) && trame.planches[j].chapitre === pl.chapitre && !intouchables.has(j) && idsDe(trame.planches[j]).length < REGLAGES_V2.PHOTOS_MAX_DOUBLE && accueille(j));
     let mieux: { trame: Tr; pose: ResultatPose; controle: Controle; vers: number | "réserve" } | null = null;
     for (const vers of [...voisines, "réserve" as const]) {
       if (essais >= REGLAGES_ACCORDS.RETOUR_ESSAIS_MAX) break;
@@ -234,7 +263,7 @@ function herosGarde(avant: ResultatPose, apres: ResultatPose, i: number): boolea
   return !!ici && ici.cadre.l * ici.cadre.h >= b[0].cadre.l * b[0].cadre.h - 1e-6;
 }
 
-function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose, P: ReadonlyMap<string, Ph>) {
+function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose, P: ReadonlyMap<string, Ph>, plafond: number | null = null) {
   let trame: Tr = trame0, pose = pose0, controle = controle0;
   const reprises: { photo: string; vers: number; n: number; page: "gauche" | "droite"; bande: number }[] = [];
   let essais = 0;
@@ -245,6 +274,8 @@ function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, 
     if (essais >= REGLAGES_GEOMETRIE.REPRISE_ESSAIS_MAX) break;
     const pl = trame.planches[bd.i];
     if (!pl || pl.type === "page1" || pl.type === "derniere") continue;
+    /* CG-124 : jamais au-dessus du plafond de densité du profil */
+    if (!sousLePlafond(trame.planches, plafond)) continue;
     const posees = new Set(trame.planches.flatMap(idsDe));
     const ici = idsDe(pl);
     const moments = new Set(ici.map((id) => P.get(id)?.moment).filter((m): m is string => !!m));
@@ -270,6 +301,158 @@ function repriseDeLaReserve<Tr extends Trame & { faits: string[] }>(trame0: Tr, 
     trame = t2; pose = r2; controle = c2;
   }
   return { trame, pose, controle, reprises, essais };
+}
+
+/**
+ * CG-115 (réglage `formeAvantFond`, refonte lot D) : UNE FORME AVANT UN FOND. Une page qui porte des photos et qui a reçu à la pose un fond
+ * plein que la trame ne voulait pas (M-07 : la photo y est restée petite, agrandir n'a pas suffi) cherche une autre forme, dans l'ordre :
+ * (a) une photo de la RÉSERVE du même moment (sinon du même jour) et du même chapitre la rejoint ; (b) une autre photo du moment, qui tient
+ * une pleine page, prend la place de la petite (qui va en réserve) ; (c) la planche en deux pages devient une double. Dernière page
+ * comprise, jamais la page 1. Chaque essai repose le magazine entier ; il n'est gardé que si les fautes dures ne montent pas et que la page
+ * n'a plus de fond. `FORME_ESSAIS_MAX` poses au plus ; une photo reprise ne l'est qu'une fois. Pur, déterministe.
+ */
+/** CG-124 (04/12) : une photo de plus sur les doubles intérieures tient-elle sous le plafond de densité du profil (N-47b) ? */
+export function sousLePlafond(planches: readonly { type?: string; photos?: unknown[] | null; gauche?: { photos?: unknown[] | null } | null; droite?: { photos?: unknown[] | null } | null }[], plafond: number | null): boolean {
+  if (plafond === null) return true;
+  const int = planches.filter((pl) => pl.type !== "page1" && pl.type !== "derniere");
+  const n = int.reduce((a, pl) => a + (pl.photos?.length ?? 0) + (pl.gauche?.photos?.length ?? 0) + (pl.droite?.photos?.length ?? 0), 0);
+  return n + 1 <= plafond * Math.max(1, int.length) + 1e-9;
+}
+function formeAvantFond<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poser: (t: Trame) => ResultatPose, P: ReadonlyMap<string, Ph>, plafond: number | null = null) {
+  let trame: Tr = trame0, pose = pose0, controle = controle0;
+  const formes: { n: number; i: number; cote: "gauche" | "droite"; sorte: "ajout" | "remplacement" | "double" | "voisine"; photo: string | null; avant: string | null; de?: number }[] = [];
+  const restes: { n: number; cote: string; raison: string }[] = [];
+  let essais = 0;
+  const prises = new Set<string>();
+  const idsDe = (pl: Tr["planches"][number]) => [...(pl.photos ?? []), ...(pl.gauche?.photos ?? []), ...(pl.droite?.photos ?? [])].map((p) => p.id);
+  const cas = (ps: ResultatPose, tr: Tr): { i: number; cote: "gauche" | "droite" }[] => {
+    const out: { i: number; cote: "gauche" | "droite" }[] = [];
+    ps.magazine.planches.forEach((pl, i) => {
+      const pt = tr.planches[i];
+      if (i === 0 || !pt || pt.type === "page1" || ["itineraire"].includes(String(pt.idee ?? ""))) return;
+      const photosIci = ps.planches[i]?.parties.flatMap((x) => x.photos) ?? [];
+      for (const cote of (pt.type === "derniere" ? ["gauche"] : ["gauche", "droite"]) as ("gauche" | "droite")[]) {
+        const avecPhoto = photosIci.some((b) => pageDuCadreLD(b.cadre) === cote || (pageDuCadreLD(b.cadre) === null && pl.mode === "double"));
+        if (pl.fond?.[cote] && !pt.fond?.[cote] && avecPhoto) { out.push({ i, cote }); continue; }
+        /* CG-114 : une page sans photo qui ne porte qu'une date n'est pas une page de texte (l'ouverture que la trame n'a pas pu combler) */
+        if (!avecPhoto && pt.idee === "ouverture") {
+          const ecrits = [pl.double, pl.gauche, pl.droite].flatMap((d) => d?.textes ?? []).map((x) => x.contenu.trim()).filter(Boolean);
+          if (!ecrits.length || ecrits.every(estUneDate)) out.push({ i, cote });
+        }
+      }
+    });
+    return out;
+  };
+  /* une page de photo, sans photo ni texte écrit (pour qu'une forme n'en crée pas une ailleurs) */
+  const vides = (ps: ResultatPose): number => ps.magazine.planches.reduce((n, pl, i) => n + (["gauche", "droite"] as const).filter((cote) => {
+    if ((i === 0 && cote === "gauche") || (i === ps.magazine.planches.length - 1 && cote === "droite")) return false;
+    const photos = (ps.planches[i]?.parties ?? []).flatMap((x) => x.photos).some((b) => pageDuCadreLD(b.cadre) !== (cote === "gauche" ? "droite" : "gauche"));
+    const textes = [pl.double, pl.gauche, pl.droite].some((d) => d?.textes.some((t) => t.contenu.trim()));
+    return !photos && !textes;
+  }).length, 0);
+  /* les fonds derrière une petite photo d'abord (ils prennent la réserve du moment), les pages qui ne portent qu'une date ensuite */
+  const ordre = cas(pose0, trame0).sort((a, b) => Number(trame0.planches[a.i]?.idee === "ouverture") - Number(trame0.planches[b.i]?.idee === "ouverture") || a.i - b.i);
+  for (const c0 of ordre) {
+    const pl = trame.planches[c0.i];
+    if (!pl) continue;
+    const derniere = pl.type === "derniere";
+    const deLaPage = derniere ? (pl.gauche?.photos ?? pl.photos ?? []) : pl.type === "double" ? (pl.photos ?? []) : (pl[c0.cote]?.photos ?? []);
+    const ici = deLaPage.map((p) => p.id);
+    const tous = idsDe(pl);
+    const moments = new Set(tous.map((id) => P.get(id)?.moment).filter((m): m is string => !!m));
+    const jours = new Set(tous.map((id) => P.get(id)?.date?.slice(0, 10)).filter((j): j is string => !!j));
+    const chap = P.get(tous[0] ?? "")?.chap ?? null;
+    const posees = new Set(trame.planches.flatMap(idsDe));
+    const cand = [...P.values()].filter((x) => !!x.reserve && !x.ecart && !x.tropPetite && !x.msg && x.s >= REGLAGES_COMPO.PLANCHER && !posees.has(x.id) && !prises.has(x.id) && !!trame.photos[x.id]
+      && x.chap === chap && ((!!x.moment && moments.has(x.moment)) || (!!x.date && jours.has(x.date.slice(0, 10)))))
+      .sort((a, b) => Number(!!b.moment && moments.has(b.moment)) - Number(!!a.moment && moments.has(a.moment)) || b.s - a.s || (a.id < b.id ? -1 : 1));
+    const essaisIci: { sorte: "ajout" | "remplacement" | "double" | "voisine"; photo: string | null; avant: string | null; t2: Tr; de?: number }[] = [];
+    const versChoisies = (t2: Tr, entre: string | null, sort: string | null) => {
+      if (!t2.tri) return;
+      t2.tri.choisies = [...new Set([...(t2.tri.choisies ?? []).filter((id) => id !== sort), ...(entre ? [entre] : [])])].sort();
+      t2.tri.reserve = [...new Set([...(t2.tri.reserve ?? []).filter((id) => id !== entre), ...(sort ? [sort] : [])])].sort();
+    };
+    /* (a) une photo du même moment en plus ; CG-124 : dans l'éditeur, le profil prime, jamais au-dessus de son plafond de densité */
+    const place = derniere || sousLePlafond(trame.planches, plafond);
+    if (place) for (const x of cand.slice(0, 2)) {
+      const t2 = structuredClone(trame) as Tr;
+      const q = t2.planches[c0.i];
+      const ajout = { id: x.id, role: "satellite", poids: 0.35 };
+      if (derniere) { if (q.gauche) q.gauche = { ...q.gauche, photos: [...(q.gauche.photos ?? []), ajout] }; else q.photos = [...(q.photos ?? []), ajout]; }
+      else if (q.type === "double") q.photos = [...(q.photos ?? []), ajout];
+      else q[c0.cote] = { ...(q[c0.cote] ?? {}), photos: [...(q[c0.cote]?.photos ?? []), ajout] };
+      versChoisies(t2, x.id, null);
+      essaisIci.push({ sorte: "ajout", photo: x.id, avant: null, t2 });
+    }
+    /* (b) une autre photo du moment, qui tient une pleine page, à la place de la petite */
+    const pleine = cand.find((x) => pleinDef(x));
+    if (ici.length === 1 && pleine) {
+      const t2 = structuredClone(trame) as Tr;
+      const q = t2.planches[c0.i];
+      const rempl = <X extends { id: string; role: string }>(l?: X[]): X[] | undefined => l?.map((p) => (p.id === ici[0] ? { ...p, id: pleine.id, role: derniere || q.type !== "double" ? "pleine" : p.role } : p));
+      q.photos = rempl(q.photos); if (q.gauche) q.gauche = { ...q.gauche, photos: rempl(q.gauche.photos) }; if (q.droite) q.droite = { ...q.droite, photos: rempl(q.droite.photos) };
+      versChoisies(t2, pleine.id, ici[0]);
+      essaisIci.push({ sorte: "remplacement", photo: pleine.id, avant: ici[0], t2 });
+    }
+    /* (c) la planche en deux pages devient une double */
+    if (pl.type === "pages" && (pl.gauche?.photos?.length ?? 0) > 0 && (pl.droite?.photos?.length ?? 0) > 0) {
+      const t2 = structuredClone(trame) as Tr;
+      const q = t2.planches[c0.i];
+      q.type = "double"; q.gabarit = null;
+      q.photos = [...(q.gauche?.photos ?? []), ...(q.droite?.photos ?? [])];
+      q.textes = [...(q.gauche?.textes ?? []), ...(q.droite?.textes ?? [])];
+      q.gauche = null; q.droite = null;
+      essaisIci.push({ sorte: "double", photo: null, avant: null, t2 });
+    }
+    /* CG-114 : l'ouverture unique (SG-06) dont la page de titre ne porte qu'une date : une photo du même moment vient sur cette page */
+    if (pl.idee === "ouverture" && pl.type === "double" && (pl.photos?.length ?? 0) === 1) {
+      essaisIci.length = 0;
+      if (place) for (const x of cand.slice(0, 2)) {
+        const t2 = structuredClone(trame) as Tr;
+        const q = t2.planches[c0.i];
+        const o = { ...q.photos![0], role: "pleine" };
+        const nouvelle = { id: x.id, role: pleinDef(x) ? "pleine" : "heros", poids: 1.0 };
+        const avecO = c0.cote === "droite" ? "gauche" : "droite";
+        q.type = "pages"; q.gabarit = null;
+        q[avecO] = { photos: [o], textes: [] };
+        q[c0.cote] = { photos: [nouvelle], textes: q.textes ?? [] };
+        q.photos = undefined; q.textes = undefined;
+        versChoisies(t2, x.id, null);
+        essaisIci.push({ sorte: "ajout", photo: x.id, avant: null, t2 });
+      }
+    }
+    /* (d) une photo du même jour d'une planche voisine du chapitre qui en garde au moins deux la rejoint */
+    const voisines = trame.planches.map((v, j) => ({ v, j })).filter(({ v, j }) => j !== c0.i && j > 0 && v.type !== "page1" && v.type !== "derniere" && !["ouverture", "itineraire"].includes(String(v.idee ?? ""))
+      && (derniere ? j === c0.i - 1 : v.chapitre === pl.chapitre) && idsDe(v).length >= 3).sort((a, b) => Math.abs(a.j - c0.i) - Math.abs(b.j - c0.i));
+    for (const { v, j } of voisines) for (const x of idsDe(v).map((id) => P.get(id)).filter((y): y is Ph => !!y && !!y.date && jours.has(y.date.slice(0, 10)) && !prises.has(y.id))
+      .sort((a, b) => Number(!!b.moment && moments.has(b.moment)) - Number(!!a.moment && moments.has(a.moment)) || a.s - b.s || (a.id < b.id ? -1 : 1)).slice(0, 3)) {
+      const t2 = structuredClone(trame) as Tr;
+      const q = t2.planches[c0.i], w = t2.planches[j];
+      const sans = <X extends { id: string }>(l?: X[] | null): X[] | undefined => l?.filter((p) => p.id !== x.id);
+      w.photos = sans(w.photos); if (w.gauche) w.gauche = { ...w.gauche, photos: sans(w.gauche.photos) }; if (w.droite) w.droite = { ...w.droite, photos: sans(w.droite.photos) };
+      const ajout = { id: x.id, role: "satellite", poids: 0.35 };
+      if (derniere) { if (q.gauche) q.gauche = { ...q.gauche, photos: [...(q.gauche.photos ?? []), ajout] }; else q.photos = [...(q.photos ?? []), ajout]; }
+      else if (q.type === "double") q.photos = [...(q.photos ?? []), ajout];
+      else q[c0.cote] = { ...(q[c0.cote] ?? {}), photos: [...(q[c0.cote]?.photos ?? []), ajout] };
+      essaisIci.push({ sorte: "voisine", photo: x.id, avant: null, t2, de: v.n });
+    }
+    let garde = false;
+    for (const e2 of essaisIci) {
+      if (essais >= REGLAGES_MAGAZINE_AZ.FORME_ESSAIS_MAX) break;
+      essais++;
+      const r2 = poser(e2.t2);
+      const c2 = controler(e2.t2, r2, r2.magazine);
+      const avant = new Set(cas(pose, trame).map((x) => `${x.i}|${x.cote}`));
+      const apres = cas(r2, e2.t2);
+      if (c2.fautes.length > controle.fautes.length || apres.some((x) => x.i === c0.i) || apres.some((x) => !avant.has(`${x.i}|${x.cote}`)) || vides(r2) > vides(pose)) continue;
+      formes.push({ n: pl.n, i: c0.i, cote: c0.cote, sorte: e2.sorte, photo: e2.photo, avant: e2.avant, ...(e2.de !== undefined ? { de: e2.de } : {}) });
+      if (e2.photo) prises.add(e2.photo);
+      trame = e2.t2; pose = r2; controle = c2; garde = true;
+      break;
+    }
+    if (!garde) restes.push({ n: pl.n, cote: c0.cote, raison: essaisIci.length ? `${essaisIci.length} forme(s) essayée(s) (${essaisIci.map((x) => x.sorte).join(", ")}), aucune sans fond ni sans faute de plus` : "aucune photo du même moment en réserve, la planche n'a qu'une page de photos" });
+  }
+  return { trame, pose, controle, formes, restes, essais };
 }
 
 /**
@@ -322,9 +505,9 @@ function deplacerLesVues<Tr extends Trame & { faits: string[] }>(trame0: Tr, pos
 }
 
 /** M-14 : le compositeur ne jette JAMAIS à l'écran : une issue, ou une phrase qui dit la cause et le geste. */
-export function composerSur(e: EntreeCompo): IssueCompo {
+export function composerSur(e: EntreeCompo, o: OptionsCompo = {}): IssueCompo {
   try {
-    return { ok: true, r: composer(e) };
+    return { ok: true, r: composer(e, o) };
   } catch (err) {
     if (err instanceof ImpasseComposition) return { ok: false, phrase: err.phrase, cause: err.cause, geste: err.geste, technique: err.technique };
     const t = err instanceof Error ? err.message : String(err);
@@ -332,13 +515,33 @@ export function composerSur(e: EntreeCompo): IssueCompo {
   }
 }
 
-export function composer(e0: EntreeCompo): ResultatCompo {
-  return composerAvecTrame(e0).resultat;
+export function composer(e0: EntreeCompo, o: OptionsCompo = {}): ResultatCompo {
+  return composerAvecTrame(e0, o).resultat;
 }
 
 /** BANC A/B (03/12/2026) : la composition ET sa trame (ce que la pose a reçu), pour rejouer une planche sur d'autres formes
  *  (`Poseur.variantesDePlanche`). Le résultat est celui de `composer`, à l'identique. */
-export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; trame: Trame } {
+export function composerAvecTrame(e0: EntreeCompo, o: OptionsCompo = {}): { resultat: ResultatCompo; trame: Trame } {
+  const memo = memoPose();
+  /* 04/12 : la progression (« double i sur n »), comptée sur toutes les poses de la composition ; elle n'entre pas dans le résultat */
+  let passe = 0;
+  const surAvance = o.surAvance;
+  const nouvellePasse = surAvance ? (): ((double: number, doubles: number) => void) => { passe += 1; const k = passe; return (double, doubles) => surAvance({ passe: k, double, doubles }); } : null;
+  const r = composerUneFois(e0, null, memo, nouvellePasse);
+  /* CG-120 (04/12, réglage `couvertureRetenueSeule`) : la couverture RETENUE a été retirée à la pose (visage coupé, titre illisible) : la
+     suivante deviendrait active alors que ses photos sont restées au corps (CG-107), deux fautes M-10. Le magazine est recomposé UNE fois,
+     la 1re de couverture refusée n'étant plus proposée en 1re ; la seconde pose n'est gardée que si elle a moins de fautes dures. */
+  if (r.horsCouverture && e0.v2?.couvertureRetenueSeule) {
+    const r2 = composerUneFois(e0, r.horsCouverture, memo, nouvellePasse);
+    if (r2.sortie.resultat.controle.fautes.length < r.sortie.resultat.controle.fautes.length) {
+      r2.sortie.resultat.decisions.push({ quoi: "couverture", ou: "retenue", detail: `CG-120 : la couverture retenue (1re ${[...r.horsCouverture].map((id) => e0.photos.find((p) => p.id === id)?.nom ?? id).join(", ")}) était retirée à la pose ; recomposé sans elle en 1re (fautes dures ${r.sortie.resultat.controle.fautes.length} → ${r2.sortie.resultat.controle.fautes.length})`, regles: ["CG-120", "CG-107"] });
+      return r2.sortie;
+    }
+  }
+  return r.sortie;
+}
+
+function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | null, memo: MemoPose = memoPose(), nouvellePasse: (() => (double: number, doubles: number) => void) | null = null): { sortie: { resultat: ResultatCompo; trame: Trame }; horsCouverture: ReadonlySet<string> | null } {
   let e = e0.v2 ? appliquerCorrections(e0) : e0;
   const journal: Decision[] = [];
   const devinee = devinerFiche(e.photos, e.voyage);
@@ -396,15 +599,54 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     }
     for (const a of dossier.activites) journal.push({ quoi: "activité", ou: a.nom, detail: pourquoiActivite(a, n.get(a.id) ?? 0) + ((n.get(a.id) ?? 0) ? " : elles sortent en dernier si la place manque" : " : aucune photo ne la montre, rien ne change"), regles: ["CG-41"] });
   }
+  /* CG-83 à CG-87 (réglage `recit`) : le récit du séjour : trajets, nuits, base, classe des jours, forme ; les chapitres au temps ET au lieu
+     (forme en étoile ou en itinérance), sinon au temps (N-32, sans le voyage lu) ; leurs titres et leurs choix. Les étapes saisies priment. */
+  let recit: Recit | null = null;
+  const titresRecit = new Map<number, { titre: string; choix: ChoixTitre[]; raison: string }>();
+  if (e.v2?.recit && !chap.fiche.size) {
+    const vivants = [...P.values()].filter((x) => !x.ecart);
+    const PR = new Map(vivants.map((x) => [x.id, versRecit(x)]));
+    recit = lireLeRecit([...PR.values()], REGLAGES_COMPO.CHAPITRES_MAX);
+    for (const ph of recit.phrases) journal.push({ quoi: "récit", ou: ph.slice(0, 5), detail: ph, regles: [ph.slice(0, 5)] });
+    let de: Map<string, number>;
+    if (recit.chapitres.length) {
+      de = new Map();
+      for (const c of recit.chapitres) { for (const id of c.photos) de.set(id, c.numero); titresRecit.set(c.numero, { titre: c.titre, choix: c.choix, raison: c.raison }); }
+    } else {
+      /* repli honnête : au temps (N-32), sans le voyage lu ; les titres disent la date, le jour, le moment */
+      const tps = chapitrer(e.photos, fiche, null);
+      de = tps.chapitreDe;
+      const prises = new Set<string>();
+      for (const num of [...tps.nom.keys()].sort((a, b) => a - b)) {
+        const ids = [...de].filter(([id, n]) => n === num && PR.has(id)).map(([id]) => id);
+        if (ids.length) titresRecit.set(num, titreAuTemps(ids, recit, PR, prises));
+      }
+      journal.push({ quoi: "récit", ou: "CG-86", detail: `CG-86 : séjour ${recit.forme} : chapitres au temps (N-32), ${titresRecit.size} chapitre(s) : ${[...titresRecit].map(([n, r]) => `${n} « ${r.titre} »`).join(", ")}`, regles: ["CG-86", "N-32"] });
+    }
+    chap.nom.clear();
+    for (const [n, r] of titresRecit) chap.nom.set(n, r.titre);
+    /* une photo que le récit n'a pas rangée (sans date) suit sa voisine de dépôt */
+    const ordre = e.photos.map((p) => p.id);
+    for (const x of P.values()) {
+      let n = de.get(x.id);
+      for (let d = 1; n === undefined && d < ordre.length; d++) n = de.get(ordre[x.ordre - d] ?? "") ?? de.get(ordre[x.ordre + d] ?? "");
+      if (n !== undefined) { x.chap = n; x.chapSource = "récit du séjour (CG-86)"; }
+    }
+  }
   let selV2: ReturnType<typeof entonnoirV2> | null = null;
   if (e.v2) {
     const coeurs = new Set([...(e.marques?.coeurs ?? []), ...(fiche.preferees ?? [])]);
     const sorties = new Set(e.corrections?.marques?.sorties ?? []);
     for (const x of P.values()) { if (coeurs.has(x.id)) x.v2!.coeur = true; if (sorties.has(x.id)) x.v2!.sortie = true; }
+    /* CG-94, CG-96, CG-105 (réglages `notesJustes`, `coupesSures`) : la netteté du sujet, les défauts non enlevables */
+    if (e.v2.notesJustes || e.v2.coupesSures) {
+      const mesures = new Map(e.photos.filter((p) => typeof p.netteteSujetMesuree === "number").map((p) => [p.id, { valeur: p.netteteSujetMesuree!, source: p.netteteSujetSource ?? null }]));
+      appliquerNotesJustes(P, mesures, journal, { notes: !!e.v2.notesJustes, coupes: !!e.v2.coupesSures });
+    }
     /* DA-11, DA-12 (01/12) : seulement quand leur réglage est actif */
     selV2 = entonnoirV2(P, fiche.personnes, journal, {
       ...(e.v2.passants && profil === "couple" ? { groupeProfil: REGLAGES_V2.GROUPE_COUPLE } : {}), ...(e.v2.plancherNote ? { plancherNote: true } : {}),
-      ...(dossier?.activites.length ? { activites: true } : {}),
+      ...(dossier?.activites.length ? { activites: true } : {}), ...(e.v2.notesJustes ? { notesJustes: true } : {}),
     });
   }
   const { cand } = selV2 ?? entonnoir(P, e.piles, journal);
@@ -438,7 +680,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
       `${cand.length} candidates sur ${tous.length} (minimum ${REGLAGES_COMPO.PHOTOS_MIN})`,
     );
   }
-  const couleurs = accordsDeCouleur(e);
+  const couleurs = accordsDeCouleur(e, e.v2?.couleurUnique ? { ambiance: fiche.ambiance, gardees: new Set(cand.map((x) => x.id)) } : undefined);
   /* CG-58 (réglage `typoProfil`) : la paire d'après le profil et le niveau graphique ; sinon la paire du profil (T-13), à l'octet */
   const choixPaire = e.v2?.typoProfil ? paireDuMagazine(profil, e.v2.niveauGraphique, PAIRE_DU_PROFIL[profil]) : null;
   if (choixPaire) journal.push({ quoi: "style", ou: "paire", detail: choixPaire.raison, regles: ["CG-58"] });
@@ -454,20 +696,27 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
      à confirmer par Mathias) ; inconnu, « aucune » ou absent : rien ne change */
   const gabaritModele = gabaritDuModele(e.modeleCouverture);
   if (gabaritModele) journal.push({ quoi: "couverture", ou: "modèle du client", detail: `« ${String(e.modeleCouverture).trim()} » : ${gabaritModele} en tête de la première proposition (lecture de l'atelier, à confirmer)`, regles: ["C22"] });
+  const ctxCouvertures = !!motCouv;
   const t = construireTrame({
-    P, cand, chapNom: chap.nom, chapFiche: chap.fiche, parLieux, lieux: lieux ? { chapitres: lieux.chapitres, ancre: lieux.ancre } : null,
-    fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele, ...(enCouple ? { couple: true } : {}),
+    P, cand, chapNom: chap.nom, chapFiche: chap.fiche, parLieux, lieux: lieux ? { chapitres: recit ? {} : lieux.chapitres, ancre: lieux.ancre } : null,
+    ...(recit ? { recit: { titres: titresRecit, trajets: new Set(recit.trajets) } } : {}),
+    ...(e.v2?.couverturesDabord && tt.origine === "machine" ? { tailleMachine: (n: number) => tailleDeLaMachine(n, densiteVisee(profil, sobre, fiche.ambiance === "stylise")) } : {}),
+    fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele, ...(enCouple ? { couple: true } : {}), ...(horsCouverture ? { horsCouverture } : {}),
     ...(motCouv ? { couvertures: { mot: motCouv.mot, annee: motCouv.annee, ...(e.v2?.couverturesV3 ? { lumiere: lumiereDesPhotos(e.photos, e.luminances) } : {}) } } : {}),
     v2: e.v2 && selV2 ? { reglages: e.v2, profil: PARAMETRES_PROFIL[profil], groupe: selV2.groupe, ordreDeSortie: selV2.ordreDeSortie, stylise: fiche.ambiance === "stylise" } : null,
   }, journal);
 
+  /* CG-81 : la taille recomptée sur le corps */
+  if (t.tailleCorps !== undefined) { tt.taille = t.tailleCorps; fiche.taille = t.tailleCorps; }
   /* CG-26 : l'accord retenu va à la pose (le fond de chaque double) */
   if (couleurs?.retenu) {
     const r = couleurs.retenu;
     t.trame.accords = { ...(t.trame.accords ?? {}), couleur: { id: r.id, nom: r.nom, clair: r.roles.clair, profond: r.roles.profond, fondClair: !!e.v2?.accords?.fondClair } };
     journal.push({ quoi: "couleurs", ou: "magazine", detail: `accord « ${r.nom} » (${r.id}, ${r.niveau}) retenu parmi ${couleurs.candidats.map((c) => c.id).join(", ")} : ${r.raison}`, regles: ["CG-25"] });
+    if (couleurs.raison) journal.push({ quoi: "couleurs", ou: "goût", detail: couleurs.raison, regles: ["CG-73"] });
   }
-  const poserTrame = (tr: Trame): ResultatPose => { const r = new Poseur(tr, e.luminances, e.quand).poser(); sansCadreVidePage1(r.magazine); return r; };
+  /* 04/12 (temps de l'éditeur) : une mémoire des recadrages pour toutes les poses de cette composition, CG-120 compris (`MemoPose`, sortie identique) */
+  const poserTrame = (tr: Trame): ResultatPose => { const r = new Poseur(tr, e.luminances, e.quand, memo, nouvellePasse ? nouvellePasse() : null).poser(); sansCadreVidePage1(r.magazine); return r; };
   let pose = poserTrame(t.trame);
   /* CG-27 (C25, réglage `accords.retour`) : une double qui garde une faute dure cède une photo, si le magazine y gagne */
   let retours: NonNullable<ResultatAccords["retours"]> | null = null;
@@ -506,7 +755,7 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
   }
   /* CG-35 (réglage `geometrie`) : une bande vide qu'aucun cadre n'a prise reçoit une photo de la réserve, si le magazine y gagne */
   if (t.trame.geometrie) {
-    const r = repriseDeLaReserve(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P);
+    const r = repriseDeLaReserve(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, e.v2?.formeAvantFond ? PARAMETRES_PROFIL[profil].plafond : null);
     for (const m of r.reprises) {
       const x = P.get(m.photo);
       const pv = r.trame.planches[m.vers];
@@ -519,6 +768,25 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     }
     if (r.reprises.length) { t.trame = r.trame; pose = r.pose; }
     else if (r.essais) journal.push({ quoi: "reprise", ou: "magazine", detail: `aucune photo de la réserve ne ferme une bande vide sans faute de plus (${r.essais} essai${r.essais > 1 ? "s" : ""}) (CG-35)`, regles: ["CG-35"] });
+  }
+  /* CG-115 (réglage `formeAvantFond`) : une page à fond plein derrière une petite photo cherche d'abord une autre forme */
+  if (e.v2?.formeAvantFond) {
+    const r = formeAvantFond(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, PARAMETRES_PROFIL[profil].plafond);
+    for (const m of r.formes) {
+      const x = m.photo ? P.get(m.photo) : null;
+      const pv = r.trame.planches[m.i];
+      if (m.photo) { t.place.set(m.photo, `double ${m.n} (${pv?.idee ?? ""})`); t.lieu.set(m.photo, { n: Number(m.n), type: String(pv?.type ?? "double"), idee: String(pv?.idee ?? ""), role: m.sorte === "remplacement" ? "pleine" : "satellite" }); }
+      if (m.avant) { const y = P.get(m.avant); if (y) y.reserve = [`remplacée par ${x?.nom ?? m.photo} : elle restait petite devant un fond plein`, "CG-115"]; t.place.delete(m.avant); t.lieu.delete(m.avant); }
+      const dit = m.sorte === "voisine" ? `${x?.nom ?? m.photo} (même jour) quitte la double ${m.de} pour la page ${m.cote} : une autre forme plutôt qu'un fond plein derrière une petite photo ou une page qui ne porte qu'une date (CG-115)`
+        : m.sorte === "ajout" ? `${x?.nom ?? m.photo} (même moment, de la réserve) rejoint la page ${m.cote} : une autre forme plutôt qu'un fond plein derrière une petite photo ou une page qui ne porte qu'une date (CG-115)`
+        : m.sorte === "remplacement" ? `${x?.nom ?? m.photo} (même moment, pleine page) prend la place de ${P.get(m.avant ?? "")?.nom ?? m.avant} sur la page ${m.cote} : plutôt qu'un fond plein derrière une petite photo (CG-115)`
+          : `les deux pages deviennent une double : plutôt qu'un fond plein derrière une petite photo (CG-115)`;
+      const dd = t.doubles.find((d) => d.planche === m.n);
+      if (dd) { dd.phrase = `${dd.phrase} ; ${dit}`; dd.regles = [...new Set([...dd.regles, "CG-115"])]; }
+      journal.push({ quoi: `planche ${m.n}`, ou: pv?.idee ? String(pv.idee) : "double", detail: dit, regles: ["CG-115"] });
+    }
+    for (const x of r.restes) journal.push({ quoi: `planche ${x.n}`, ou: "fond", detail: `page ${x.cote} : le fond reste derrière une petite photo : ${x.raison} (CG-115, dernier recours)`, regles: ["CG-115"] });
+    if (r.formes.length) { t.trame = r.trame; pose = r.pose; }
   }
   /* M-13 : les marques de l'atelier restent dans le tri du magazine proposé : ses coups de cœur restent des coups de cœur, ses gardées
      restent gardées (même hors des pages), aucune ne passe en réserve */
@@ -591,13 +859,23 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
     couverture: pose.magazine.couverture && premiere ? { premiere: premiere.premiere, quatrieme: premiere.quatrieme ?? [] } : null,
     propositionsCouverture,
     gabarits: gabaritsRetenus(pose.planches),
+    ...(recit ? { recit: {
+      forme: recit.forme, raisonForme: recit.raisonForme, sansGps: recit.sansGps, trajets: [...recit.trajets],
+      base: recit.base ? { nom: recit.base.nom, preuve: recit.base.preuve, raison: recit.base.raison } : null,
+      jours: recit.jours.map((j) => ({ jour: j.jour, rang: j.rang, classe: j.classe, nuit: `${j.nuit.sorte} : ${j.nuit.preuve}`, raison: j.raison, photos: j.photos.length })),
+      chapitres: [...titresRecit].map(([numero, r]) => ({ numero, jours: recit!.chapitres.find((c) => c.numero === numero)?.jours ?? [], sorte: recit!.chapitres.find((c) => c.numero === numero)?.sorte ?? "temps", titre: r.titre, raison: r.raison })),
+    } } : {}),
+    ...(t.titres ? { titres: titresApresLaPose(t.titres, apres.titresChanges) } : {}),
     ...(couleurs || retours ? { accords: {
       ...(couleurs ? { candidats: couleurs.candidats.map((c) => ({ id: c.id, nom: c.nom, niveau: c.niveau, famille: c.famille, note: c.note, raison: c.raison, inversionTient: c.inversionTient, roles: { ...c.roles } })), retenu: couleurs.retenu?.id ?? null } : {}),
       ...(pose.fondsAccord ? { fonds: pose.fondsAccord } : {}),
       ...(retours ? { retours } : {}),
     } } : {}),
   };
-  return { resultat, trame: t.trame };
+  /* CG-120 : la 1re de la couverture retenue, quand la pose l'a retirée (une seule fois : jamais sur une recomposition) */
+  const retenue = t.trame.couvertures?.[0];
+  const retiree = !horsCouverture && e.v2?.couvertureRetenueSeule && ctxCouvertures && !e.couverture?.premiere.length && retenue && pose.couvertures[0] && pose.couvertures[0].couverture === null ? new Set(retenue.premiere) : null;
+  return { sortie: { resultat, trame: t.trame }, horsCouverture: retiree };
 }
 
 /**
@@ -607,8 +885,21 @@ export function composerAvecTrame(e0: EntreeCompo): { resultat: ResultatCompo; t
  * (l'identité sert à dire laquelle est active). Les champs du magazine de la POSE (un objet neuf, local à `composerAvecTrame`) sont
  * remplacés ; les planches et couvertures d'entrée ne sont jamais modifiées.
  */
-function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | null, trame: Trame, journal: Decision[]): { phrasesCouverture: Map<Couverture, string[]> } {
+type ChangeDeTitre = ReturnType<typeof titresSurLaPhoto>["changes"][number];
+/** CG-91, CG-92 : la liste des choix suit le titre VRAIMENT imprimé (un titre relu sur sa photo passe en tête, l'ancien reste un choix). */
+function titresApresLaPose(titres: ChoixDeTitreCompo[], changes: readonly ChangeDeTitre[] | undefined): ChoixDeTitreCompo[] {
+  if (!changes?.length) return titres;
+  return titres.map((t) => {
+    const ch = changes.find((x) => x.planche === t.planche && x.avant === t.titre);
+    if (!ch) return t;
+    const choix = [{ texte: ch.apres, sorte: ch.sorte, raison: ch.apres ? ch.raison : `${ch.raison} ; son lieu et son jour sont déjà posés ailleurs : aucun titre (CG-90)` }, ...t.choix.filter((c) => c.texte !== ch.apres)].slice(0, REGLAGES_MAGAZINE_AZ.TITRE_CHOIX_MAX);
+    return { ...t, titre: ch.apres, choix };
+  });
+}
+
+function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | null, trame: Trame, journal: Decision[]): { phrasesCouverture: Map<Couverture, string[]>; titresChanges?: ChangeDeTitre[] } {
   const phrasesCouverture = new Map<Couverture, string[]>();
+  let titresChanges: ChangeDeTitre[] | undefined;
   const v2 = e.v2;
   if (!v2) return { phrasesCouverture };
   const remplacer = (avant: Couverture, apres: Couverture) => {
@@ -628,10 +919,13 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
       const h0 = habillerCouverture(c, photos, e.luminances, papier, v2.couverturesV3 ? encreProfonde : undefined);
       /* CG-60, CG-61 (réglage `couverturesV3`) : la forme v3, police display centrée et année au rapport mesuré */
       const v3 = v2.couverturesV3 ? couvertureV3(h0.couverture, style) : null;
-      const h = v3 ? { couverture: v3.couverture, phrases: [...h0.phrases, ...v3.phrases] } : h0;
+      const h1 = v3 ? { couverture: v3.couverture, phrases: [...h0.phrases, ...v3.phrases] } : h0;
+      /* CG-112 (réglage `couverturesLisibles`, avec `couverturesV3`) : un mot-titre lisible : corps minimal, zone calme, contraste mesuré */
+      const lis = v3 && v2.couverturesLisibles ? couvertureLisible(h1.couverture, new Map(e.photos.map((p) => [p.id, { l: p.l, h: p.h, palette: p.palette, nom: p.nom, chaleur: p.chaleur ?? null }])), e.luminances, style, papier) : null;
+      const h = lis ? { couverture: lis.couverture, phrases: [...h1.phrases, ...lis.phrases] } : h1;
       remplacer(c, h.couverture);
       phrasesCouverture.set(h.couverture, h.phrases);
-      for (const ph of h.phrases) journal.push({ quoi: "couverture", ou: h.couverture.templateId, detail: ph, regles: [/^CG-[456]\d/.exec(ph)?.[0] ?? "CG-46", "CG-48"] });
+      for (const ph of h.phrases) journal.push({ quoi: "couverture", ou: h.couverture.templateId, detail: ph, regles: [/^CG-(?:[456]\d|112)/.exec(ph)?.[0] ?? "CG-46", "CG-48"] });
     }
   }
   /* CG-52 (réglage `titresVrais`, OUV-N01) : une double pleine au lieu de deux mots et au ciel calme porte le nom coupé par le pli */
@@ -652,13 +946,48 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
     pose.magazine.planches = r.planches;
     for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "nom au pli", detail: x.phrase, regles: ["CG-52"] });
   }
+  /* CG-91 (réglage `titresJustes`, TI-01) : chaque titre de lieu posé se relit sur la photo VRAIMENT dessous */
+  if (v2.titresJustes) {
+    const P = new Map(e.photos.map((p) => [p.id, p]));
+    const lieux = new Set<string>();
+    for (const p of e.photos) { if (p.ville) lieux.add(cleDeTitre(p.ville)); const lu = nomDeLieuPropre(p.ia?.lieuLu, p.ia).nom; if (lu) lieux.add(cleDeTitre(lu)); }
+    const poses = new Set(pose.magazine.planches.flatMap((pl) => [pl.double, pl.gauche, pl.droite]).flatMap((d) => d?.textes ?? []).map((t) => cleDeTitre(t.contenu)).filter(Boolean));
+    const r = titresSurLaPhoto(pose.magazine, (id) => {
+      const p = P.get(id);
+      return p ? { id, nom: p.nom, date: p.date, ville: p.ville ?? null, typeEndroit: p.ia?.typeEndroit ?? null, motif: p.ia?.motif ?? null, lu: nomDeLieuPropre(p.ia?.lieuLu, p.ia).nom } : null;
+    }, lieux, poses);
+    pose.magazine.planches = r.planches;
+    const faitsT = (trame as Trame & { faits?: string[] }).faits;
+    if (faitsT) for (const f of r.faits) if (!faitsT.includes(f)) faitsT.push(f);
+    titresChanges = r.changes;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "titre", detail: x.phrase, regles: ["CG-91"] });
+  }
+  /* CG-106 (réglage `coupesSures`, R-C5) : chaque texte écrit sur une photo se relit sur la photo VRAIMENT dessous ; s'il gêne, il va sur
+     le papier (avant le budget de couleur, qui re-teinte les textes sur leur fond définitif) */
+  if (v2.coupesSures) {
+    const P = new Map(e.photos.map((p) => [p.id, p]));
+    const r = textesSurLeSujet(pose.magazine, (id) => {
+      const p = P.get(id);
+      return p ? { nom: p.nom, l: p.l, h: p.h, visages: p.visages, chaleur: p.chaleur ?? null, garder: p.ia?.garder ? boitesQuiProtegent(p.ia.garder).map((g) => ({ boite: g.boite, rang: g.rang })) : null } : null;
+    });
+    pose.magazine.planches = r.planches;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "texte", detail: x.phrase, regles: ["CG-106"] });
+  }
   /* CG-68, CG-69 (réglages `gestesForts` et `couverturesV3`) : les géants des gestes forts dans la capitale display du mot-titre */
   if (v2.gestesForts && v2.couverturesV3) pose.magazine.planches = policeDesGestes(pose.magazine, POLICE_MOT_TITRE_V3);
   if (v2.budgetCouleur && v2.niveauGraphique) {
-    const b = budgetDeCouleur(pose.magazine, trame, e.photos, v2.niveauGraphique);
+    /* CG-74 (réglage `couleurUnique`) : le budget prend ses fonds dans l'accord RETENU (ses rôles), plus jamais dans un autre accord */
+    const cu = trame.couleurUnique && trame.accords?.couleur ? trame.accords.couleur : null;
+    const b = budgetDeCouleur(pose.magazine, trame, e.photos, v2.niveauGraphique, cu ? { id: cu.id, nom: cu.nom, clair: cu.clair, profond: cu.profond } : null, !!v2.pasDePageVide, !!v2.agrandirAvantFond);
     pose.magazine.planches = b.planches;
     for (const d of b.decisions) journal.push({ quoi: `planche ${d.planche}`, ou: d.code, detail: d.phrase, regles: d.regles });
     journal.push({ quoi: "couleurs", ou: "budget", detail: b.bilan, regles: ["CG-53"] });
+  }
+  /* CG-77 (réglage `couleurUnique`) : la dernière passe de couleur : chaque texte reprend une couleur lisible sur son fond définitif */
+  if (trame.couleurUnique) {
+    const r = reteinterTextes(pose.magazine, style);
+    pose.magazine.planches = r.planches;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "texte", detail: x.phrase, regles: ["CG-77"] });
   }
   if (v2.typoProfil) {
     const avant = { c: pose.magazine.couverture, p: [...(pose.magazine.couverturesProposees ?? [])] };
@@ -670,7 +999,25 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
     }
     for (const x of r.releves) journal.push({ quoi: "texte", ou: "corps", detail: x, regles: ["CG-59"] });
   }
-  return { phrasesCouverture };
+  /* CG-113 (réglage `uneInfoUneFois`) : jamais deux textes qui disent la même information sur une double */
+  if (v2.uneInfoUneFois) {
+    const r = sansRedite(pose.magazine);
+    pose.magazine.planches = r.planches;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "texte", detail: x.phrase, regles: ["CG-113"] });
+  }
+  /* CG-109 à CG-111 (réglage `textesLisibles`) : la DERNIÈRE passe, fonds et couleurs définitifs : un texte se lit (zone calme, contraste
+     mesuré), ne déborde jamais, et un titre de chapitre est un titre */
+  if (v2.textesLisibles) {
+    const P = new Map(e.photos.map((p) => [p.id, p]));
+    const chapitres = new Set(trame.planches.map((pt, i) => (pt.idee === "ouverture" ? i : -1)).filter((i) => i >= 0));
+    const r = textesLisibles(pose.magazine, (id) => {
+      const p = P.get(id);
+      return p ? { nom: p.nom, l: p.l, h: p.h, visages: p.visages, chaleur: p.chaleur ?? null, garder: p.ia?.garder ? boitesQuiProtegent(p.ia.garder).map((g) => ({ boite: g.boite, rang: g.rang })) : null, lum: e.luminances?.get(id) ?? null } : null;
+    }, chapitres);
+    pose.magazine.planches = r.planches;
+    for (const x of r.phrases) journal.push({ quoi: `planche ${x.planche}`, ou: "texte", detail: x.phrase, regles: [/CG-11[01]/.exec(x.phrase)?.[0] ?? "CG-109"] });
+  }
+  return { phrasesCouverture, ...(titresChanges ? { titresChanges } : {}) };
 }
 
 /** C23 : pour chaque partie posée, le gabarit retenu, pourquoi, et les deux suivants avec la règle qui les a écartés, en mots simples.

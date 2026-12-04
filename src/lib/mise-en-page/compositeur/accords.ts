@@ -221,12 +221,16 @@ export const EMPLACEMENTS: readonly LigneEmplacement[] = [
 export const emplacementDe = (aireRel: number): Emplacement => (aireRel >= R.AIRE_PRINCIPALE ? "principale" : aireRel < R.AIRE_DETAIL ? "detail" : "accompagnement");
 
 /** CG-22 : ce que coûte de poser une photo (ses tags) dans un cadre (son emplacement, son côté). */
+/** 04/12 (temps de l'éditeur) : les lignes d'`EMPLACEMENTS` qui tiennent pour ces tags, lues une fois par objet de tags (la pose redemande
+ *  le même pour chaque cadre de chaque gabarit) ; dans l'ordre de la table : le même résultat, à l'octet. */
+const lignesQuiTiennent = new WeakMap<TagsAccord, readonly LigneEmplacement[]>();
 export function coutEmplacement(t: TagsAccord, aireRel: number, cote: "gauche" | "droite" | "pli"): { cout: number; lignes: string[] } {
   const e = emplacementDe(aireRel);
   let cout = 0;
   const lignes: string[] = [];
-  for (const l of EMPLACEMENTS) {
-    if (!tient(t, l.quand)) continue;
+  let tiennent = lignesQuiTiennent.get(t);
+  if (!tiennent) { tiennent = EMPLACEMENTS.filter((l) => tient(t, l.quand)); lignesQuiTiennent.set(t, tiennent); }
+  for (const l of tiennent) {
     const contre = l.veut === "principale" ? e !== "principale" : l.veut === "pas-principale" ? e === "principale" : l.veut === "pas-detail" ? e === "detail"
       : l.veut === "detail" ? e === "principale" : cote !== "pli" && cote !== l.veut;
     if (contre) { cout += l.poids ?? R.POIDS_EMPLACEMENT; lignes.push(l.id); }

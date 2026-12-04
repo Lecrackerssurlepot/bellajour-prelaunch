@@ -5,7 +5,7 @@
  * absent, et ce que le couple change (profil, deux personnes, dernière page, selfie à deux), avec ses phrases de « pourquoi ».
  */
 
-import { composer, entreeDepuisEditeur, REGLAGES_EDITEUR, REGLAGES_V2_DEFAUT, type EntreeCompo, type Fiche, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { composer, entreeDepuisEditeur, REGLAGES_EDITEUR, REGLAGES_EDITEUR_AVANT, REGLAGES_V2_DEFAUT, type EntreeCompo, type Fiche, type IAPhoto, type PhotoCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
 import { activiteMontree, casesDeLOccasion, coupleDevine, ficheAvecDossier, lireDossierClient, selfieADeux } from "@/lib/mise-en-page/compositeur/dossierClient";
 import { REGLAGES_V2 } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
 import { regleParId } from "@/lib/mise-en-page/regles";
@@ -50,8 +50,15 @@ export async function verifierMepDossierClient(ok: Ok, titre: (t: string) => voi
 
   /* le registre et le réglage */
   ok("dossier client : CG-37 à CG-41 au registre, codées, chacune avec son contrôle", ["CG-37", "CG-38", "CG-39", "CG-40", "CG-41"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
-  ok("dossier client : le réglage n'est allumé NULLE PART (ni dans l'éditeur, ni par défaut) ; son seuil est nommé (CG-38)",
-    REGLAGES_EDITEUR.dossierClient === undefined && REGLAGES_V2_DEFAUT.dossierClient === undefined && REGLAGES_V2.COUPLE_PHOTOS_A_DEUX_MIN === 3);
+  ok("dossier client : le réglage est allumé dans l'éditeur le 04/12, oui de Mathias (absent de l'éditeur d'avant et des réglages par défaut) ; son seuil est nommé (CG-38)",
+    REGLAGES_EDITEUR.dossierClient === true && REGLAGES_EDITEUR_AVANT.dossierClient === undefined && REGLAGES_V2_DEFAUT.dossierClient === undefined && REGLAGES_V2.COUPLE_PHOTOS_A_DEUX_MIN === 3);
+  /* 04/12 : l'éditeur passe le VRAI dossier du projet (`Projet.dossier`, Composer.tsx) sous le réglage allumé ; sans dossier, la fiche telle quelle */
+  {
+    const f0: Fiche = { theme: "road_trip" };
+    const d0 = { catalogue: new Map(), lecture: { mesures: {}, zones: {}, floues: [], piles: [] }, lectureIA: null, ecarteesAtelier: new Set<string>(), fiche: f0, titre: "Essai", quand: "2026-12-04T00:00:00.000Z" } as unknown as Parameters<typeof entreeDepuisEditeur>[0];
+    ok("dossier client (04/12, éditeur) : sous `REGLAGES_EDITEUR`, le dossier du projet remplit la fiche ; sans dossier, la fiche reste la même",
+      entreeDepuisEditeur({ ...d0, dossier: { occasion: OCCASION, histoire: null, titre: "Du client" } }).fiche.titreClient === "Du client" && entreeDepuisEditeur({ ...d0, dossier: null }).fiche === f0);
+  }
 
   /* CG-37 : la fiche et les cases */
   const f0: Fiche = { theme: "plage" };
@@ -83,18 +90,18 @@ export async function verifierMepDossierClient(ok: Ok, titre: (t: string) => voi
   /* le réglage absent : à l'octet */
   const photos = lot({ selfie: true });
   const ficheClient = ficheAvecDossier({}, { occasion: OCCASION, histoire: HISTOIRE });
-  const avant = composer(entree(photos, REGLAGES_EDITEUR, ficheClient));
+  const avant = composer(entree(photos, REGLAGES_EDITEUR_AVANT, ficheClient));
   ok("dossier client : réglage absent, à false ou undefined = le magazine, la sélection et les décisions d'avant, à l'octet",
-    empreinte(avant) === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, dossierClient: false }, ficheClient)))
-      && empreinte(avant) === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR, dossierClient: undefined }, ficheClient))));
+    empreinte(avant) === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR_AVANT, dossierClient: false }, ficheClient)))
+      && empreinte(avant) === empreinte(composer(entree(photos, { ...REGLAGES_EDITEUR_AVANT, dossierClient: undefined }, ficheClient))));
   const cat = new Map(), lect = { floues: [], piles: [], mesurees: 0, zones: {} };
   const ed = (reglages: ReglagesV2, version?: 1) => entreeDepuisEditeur({ catalogue: cat, lecture: lect, lectureIA: null, ecarteesAtelier: new Set(), fiche: f0, titre: "", quand: "", reglages, dossier: { occasion: OCCASION, histoire: HISTOIRE, titre: "Du client" }, ...(version ? { version } : {}) });
   ok("CG-37 : `entreeDepuisEditeur` ne lit le dossier que sous le réglage (éteint, ou en v1 : la fiche est le MÊME objet)",
-    ed(REGLAGES_EDITEUR).fiche === f0 && ed({ ...REGLAGES_EDITEUR, dossierClient: true }, 1).fiche === f0
-      && ed({ ...REGLAGES_EDITEUR, dossierClient: true }).fiche.occasion === OCCASION && ed({ ...REGLAGES_EDITEUR, dossierClient: true }).fiche.titreClient === "Du client");
+    ed(REGLAGES_EDITEUR_AVANT).fiche === f0 && ed({ ...REGLAGES_EDITEUR_AVANT, dossierClient: true }, 1).fiche === f0
+      && ed({ ...REGLAGES_EDITEUR_AVANT, dossierClient: true }).fiche.occasion === OCCASION && ed({ ...REGLAGES_EDITEUR_AVANT, dossierClient: true }).fiche.titreClient === "Du client");
 
   /* le réglage allumé : le couple du client */
-  const avec = composer(entree(photos, { ...REGLAGES_EDITEUR, dossierClient: true }, ficheClient));
+  const avec = composer(entree(photos, { ...REGLAGES_EDITEUR_AVANT, dossierClient: true }, ficheClient));
   const dit = (re: RegExp, regle: string) => avec.decisions.some((d) => d.regles.includes(regle) && re.test(d.detail));
   ok(`CG-38 : « en amoureux » fixe le profil couple, même quand le thème (road trip) en donnerait un autre (sans le réglage : ${avant.profil})`,
     avec.profil === "couple" && dit(/^couple : vous avez écrit « en amoureux »$/, "CG-38") && dit(/vous avez écrit « Un road trip »/, "CG-37"));
@@ -109,11 +116,11 @@ export async function verifierMepDossierClient(ok: Ok, titre: (t: string) => voi
   ok(`dossier client : aucune faute dure de plus avec le réglage (${avant.controle.fautes.length} sans, ${avec.controle.fautes.length} avec)`, avec.controle.fautes.length <= avant.controle.fautes.length);
 
   /* l'atelier prime ; la machine devine */
-  const atelier = composer(entree(photos, { ...REGLAGES_EDITEUR, dossierClient: true }, { ...ficheClient, profil: "sejour_court" }));
+  const atelier = composer(entree(photos, { ...REGLAGES_EDITEUR_AVANT, dossierClient: true }, { ...ficheClient, profil: "sejour_court" }));
   ok("CG-38 : un profil saisi par l'atelier prime sur les mots du client", atelier.profil === "sejour_court" && !atelier.decisions.some((d) => d.regles.includes("CG-38")));
-  const devine = composer(entree(lot(), { ...REGLAGES_EDITEUR, dossierClient: true }, {}));
+  const devine = composer(entree(lot(), { ...REGLAGES_EDITEUR_AVANT, dossierClient: true }, {}));
   ok("CG-38 : sans mots du client, la machine devine le couple et le dit", devine.profil === "couple" && devine.decisions.some((d) => d.regles.includes("CG-38") && /^couple : deviné/.test(d.detail)));
-  const pasCouple = composer(entree(lot({ trois: true }), { ...REGLAGES_EDITEUR, dossierClient: true }, {}));
+  const pasCouple = composer(entree(lot({ trois: true }), { ...REGLAGES_EDITEUR_AVANT, dossierClient: true }, {}));
   ok("CG-38 : une photo à trois, et la machine ne devine rien", pasCouple.profil !== "couple" && !pasCouple.decisions.some((d) => d.regles.includes("CG-38")));
 }
 

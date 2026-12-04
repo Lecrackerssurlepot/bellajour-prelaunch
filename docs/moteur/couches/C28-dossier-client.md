@@ -1,7 +1,7 @@
 # C28 : ce que le client a dit (le dossier de /composer dans la fiche)
 
-**Statut** : sur branche (`feat/magazine-a-z`, 03/12), PAS en prod. Réglage `dossierClient` de `ReglagesV2`, ALLUMÉ NULLE PART
-(seul `scripts/magazine-a-z.ts` le joue). Seuil de départ à faire valider par Mathias (`COUPLE_PHOTOS_A_DEUX_MIN`).
+**Statut** : sur branche (`feat/magazine-a-z`, 03/12), PAS en prod. Réglage `dossierClient` de `ReglagesV2`, **allumé dans l'éditeur le 04/12/2026, oui de Mathias** (`REGLAGES_EDITEUR` = `REGLAGES_MOTEUR_REFAIT`, branche `feat/refonte-moteur`, pas encore en prod) : l'éditeur passe le vrai `Projet.dossier`
+(`entreeDepuisEditeur`) ; sans dossier, la fiche reste celle d'avant. Seuil de départ à faire valider par Mathias (`COUPLE_PHOTOS_A_DEUX_MIN`).
 
 ## Le constat
 Le questionnaire de /composer enregistre `occasion`, `histoire`, `titre` dans `numeros` ; l'éditeur les charge (`Projet.dossier`) et

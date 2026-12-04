@@ -6,6 +6,7 @@
 
 import { RECADRAGE_NEUTRE, cadrer } from "../recadrage";
 import { REGLAGES_COMPO } from "./reglagesCompositeur";
+import { defautsNonEnlevables, estFlore, personnesDuVoyage } from "./notesJustes";
 import type { CauseEcart, CinqNotes, Decision, EntreeCompo, Forme, IAPhoto, LieuxChapitres, PhotoCompo } from "./types";
 
 export type Boite4 = [number, number, number, number];
@@ -29,6 +30,9 @@ export type Ph = {
   s: number; regles: string[]; ancre: string | null;
   /** 01/12 (DA-15, DA-18) : la ville du GPS (un fait), lue seulement par les réglages de la revue du DA. */
   ville?: string | null;
+  /** 03/12 nuit (CG-83 à CG-85, réglage `recit`) : le GPS et le décalage horaire de la photo, lus seulement par le récit. */
+  gps?: { lat: number; lon: number } | null;
+  decalage?: string | null;
   /** v2 seulement (absent en v1 : le témoin reste à l'identique). */
   v2?: PhV2;
 };
@@ -54,6 +58,10 @@ export type PhV2 = {
   chaleur?: string | null; conseil?: string | null; zone21?: import("./recadrageV2").ZoneV2; recadrable?: boolean;
   /** M-31 : les côtés protégés (des personnes peut-être au bord, non détectées) : aucun recadrage ne les entame. */
   proteges?: import("./recadrageV2").Cotes & { raison: string };
+  /** 03/12 nuit (CG-94, réglage `notesJustes`) : d'où vient la netteté du sujet qui a remplacé celle de l'image. Absent = celle de l'image. */
+  netSujet?: string;
+  /** 03/12 nuit (CG-96, CG-105) : un défaut NON enlevable lu : jamais en grand, en couverture ni en ouverture (la raison). Absent = non. */
+  plafonne?: string;
 };
 
 /* ─────────────────────────── petits outils, au comportement de Python ─────────────────────────── */
@@ -145,6 +153,7 @@ export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe
       /* M-13 : une photo gardée par l'atelier n'est jamais écartée par une mesure de la machine (floue, rafale, doublon) */
       ecart: p.ecart && !(p.gardee && p.ecart.regle !== "atelier") ? [p.ecart.raison, p.ecart.regle] : null, reserve: null,
       oeuvre: false, douteuse: false, gardee: !!p.gardee, s: 0, regles: [], ancre: null, ...(p.ville ? { ville: p.ville } : {}),
+      ...(p.gps ? { gps: { lat: p.gps.lat, lon: p.gps.lon } } : {}), ...(p.decalage ? { decalage: p.decalage } : {}),
       ...(e.v2 ? { v2: {
         ia, empreinte: p.empreinte ?? null, galerie: p.numeroGalerie ?? null, coeur: false, floue: p.ecart?.regle === "S-023", sortie: false,
         personnesDeduites: exact === null && !(pers && (pers === "groupe" || /^\d+$/.test(pers))),
@@ -181,15 +190,22 @@ export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe
 
 /** S-001 : l'intérêt en quatre parts. L'IA (intérêt 0 à 1) en porte l'essentiel ; puis le récit (des gens, un lieu lu) ; puis la valeur
  *  d'image (netteté du sujet relative à la médiane) ; les défauts connus la font descendre. */
-export function score(x: Ph): [number, string[]] {
+export function score(x: Ph, justes = false): [number, string[]] {
   let s = x.interet;
   const regles = ["S-001"];
-  if (x.nbPers >= 1) { s += x.sujet === "personnes" ? 0.1 : 0.05; regles.push("M-08"); }
+  /* CG-99 (réglage `notesJustes`, N6) : le bonus des personnes ne vaut que pour les gens DU VOYAGE, visibles (pas tous de dos), sans défaut
+     non enlevable */
+  const voyage = justes ? personnesDuVoyage(x).n - (x.v2?.ia?.deDos ?? 0) > 0 && !defautsNonEnlevables(x.v2?.ia).length : true;
+  if (x.nbPers >= 1 && voyage) { s += x.sujet === "personnes" ? 0.1 : 0.05; regles.push("M-08"); }
+  else if (x.nbPers >= 1) regles.push("CG-99");
   if (x.nbPers >= 3) { s += 0.04; regles.push("S-008"); }
   if (x.lieuSur) { s += 0.03; regles.push("S-012"); }
   s += 0.04 * Math.max(-1.0, Math.min(1.0, x.net - 1.0));
   if (x.msg && x.nbPers < 3) { s -= 0.12; regles.push("S-022"); }
-  if ((x.sujet === "objet" || x.sujet === "autre") && x.plan === "serre" && x.interet < 0.5) { s -= 0.08; regles.push("S-010"); }
+  /* CG-100 (réglage `notesJustes`, N7) : S-010 vise l'objet quelconque, jamais la flore ni l'animal */
+  const vivant = justes && (estFlore(x.v2?.ia).oui || x.v2?.ia?.sujetSpecial === "animal");
+  if ((x.sujet === "objet" || x.sujet === "autre") && x.plan === "serre" && x.interet < 0.5 && !vivant) { s -= 0.08; regles.push("S-010"); }
+  else if ((x.sujet === "objet" || x.sujet === "autre") && x.plan === "serre" && x.interet < 0.5) regles.push("CG-100");
   return [rond(s, 3), regles];
 }
 

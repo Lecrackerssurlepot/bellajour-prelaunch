@@ -290,13 +290,90 @@ export const GABARITS_COUVERTURE_V3: readonly GabaritCouvertureTeinte[] = [
     decor: [], dos: "blanc",
   },
 ];
+/**
+ * 03/12 nuit (CG-112, réglage `couverturesLisibles`, refonte lot D) : les formes v3 quand le mot-titre ne se lit pas. Un mot-titre LONG
+ * passe sur deux ou trois lignes dans un cadre LARGE (toute la zone sûre : 180 mm, 52 mm de haut) : CV-22 à CV-26 sont CV-17 à CV-21 avec ce
+ * cadre ; un titre que la photo ne laisse pas lire va sur le PAPIER : CV-24 (le tirage devant, cadre large), CV-27 et CV-28 (la grille de
+ * quatre au dos, le tirage devant sous le titre, cadre mesuré puis cadre large). Même ordre de cadres que la forme qu'elles remplacent : une
+ * couverture passe de l'une à l'autre sans toucher ses affectations. Hors du catalogue proposé. Réglages de départ, à faire valider.
+ */
+const TITRE_LONG_L = 180, TITRE_LONG_H = 52;
+const titreLong = (y: number): Rect => ({ x: (PAGE_L - TITRE_LONG_L) / 2, y, l: TITRE_LONG_L, h: TITRE_LONG_H });
+const anneeLong = (y: number): Rect => ({ x: (PAGE_L - TITRE_LONG_L) / 2, y: y + TITRE_LONG_H + 1.5, l: TITRE_LONG_L, h: 10 });
+const Y_LONG_CIEL = 24, Y_LONG_PIED = 214, Y_LONG_PAPIER = 17;
+/** Le tirage du devant sous un titre de papier : sous le cadre mesuré (CV-19), sous le cadre large. */
+const TIRAGE_1RE_PAPIER: Rect = { x: 8, y: 48, l: 194, h: 243 };
+const TIRAGE_1RE_PAPIER_LONG: Rect = { x: 24, y: 85, l: 162, h: 201 };
+export const GABARITS_COUVERTURE_LISIBLES: readonly GabaritCouvertureTeinte[] = [
+  {
+    id: "CV-22", nom: "Pleine devant, tirage au dos, titre long dans le ciel", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [photo("quatrieme", TIRAGE_4E_V3, FILET_EPAIS), photo("premiere", PLEINE_1RE), motTitre("premiere", titreLong(Y_LONG_CIEL), true), ligne("premiere", anneeLong(Y_LONG_CIEL), 19, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-23", nom: "Pleine devant, tirage au dos, titre long au pied", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [photo("quatrieme", TIRAGE_4E_V3, FILET_EPAIS), photo("premiere", PLEINE_1RE), motTitre("premiere", titreLong(Y_LONG_PIED), true), ligne("premiere", anneeLong(Y_LONG_PIED), 19, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-24", nom: "Pleine au dos, tirage devant sous un titre long", idees: ["COUV-N01", "COUV-N02"], filetTeinte: true,
+    cadres: [photo("quatrieme", PLEINE_4E), motTitre("premiere", titreLong(Y_LONG_PAPIER), false), ligne("premiere", anneeLong(Y_LONG_PAPIER), 19, false), photo("premiere", TIRAGE_1RE_PAPIER_LONG, FILET_EPAIS)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-25", nom: "Pleine devant, grille de quatre au dos, titre long dans le ciel", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [...GRILLE_4E.map((r) => photo("quatrieme", r, FILET_FIN)), photo("premiere", PLEINE_1RE), motTitre("premiere", titreLong(Y_LONG_CIEL), true), ligne("premiere", anneeLong(Y_LONG_CIEL), 19, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-26", nom: "Pleine devant, grille de quatre au dos, titre long au pied", idees: ["COUV-N01", "COUV-N05"], filetTeinte: true,
+    cadres: [...GRILLE_4E.map((r) => photo("quatrieme", r, FILET_FIN)), photo("premiere", PLEINE_1RE), motTitre("premiere", titreLong(Y_LONG_PIED), true), ligne("premiere", anneeLong(Y_LONG_PIED), 19, true)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-27", nom: "Grille de quatre au dos, tirage devant sous le titre centré", idees: ["COUV-N01", "COUV-N02"], filetTeinte: true,
+    cadres: [...GRILLE_4E.map((r) => photo("quatrieme", r, FILET_FIN)), photo("premiere", TIRAGE_1RE_PAPIER, FILET_EPAIS), motTitre("premiere", titreV3(CAP_PAPIER), false), ligne("premiere", anneeV3(CAP_PAPIER), 19, false)],
+    decor: [], dos: "blanc",
+  },
+  {
+    id: "CV-28", nom: "Grille de quatre au dos, tirage devant sous un titre long", idees: ["COUV-N01", "COUV-N02"], filetTeinte: true,
+    cadres: [...GRILLE_4E.map((r) => photo("quatrieme", r, FILET_FIN)), photo("premiere", TIRAGE_1RE_PAPIER_LONG, FILET_EPAIS), motTitre("premiere", titreLong(Y_LONG_PAPIER), false), ligne("premiere", anneeLong(Y_LONG_PAPIER), 19, false)],
+    decor: [], dos: "blanc",
+  },
+];
+/** CG-112 : la forme au cadre de titre large d'une forme v3 (CV-17 → CV-22 … CV-21 → CV-26, CV-27 → CV-28), la teinte du filet gardée ;
+ *  la même si elle l'est déjà ; null hors des formes v3. */
+export function couvertureTitreLong(id: string): string | null {
+  const m = /^CV-(\d+)(~[0-9a-f]{6})?$/.exec(id);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const v = n >= 17 && n <= 21 ? n + 5 : n === 27 ? 28 : n >= 22 && n <= 26 || n === 28 ? n : null;
+  return v === null ? null : `CV-${v}${m[2] ?? ""}`;
+}
+/** CG-112 : la forme au titre dans l'AUTRE bande de la photo (ciel ↔ pied), ou null (titre sur le papier, hors v3). */
+export function couvertureAutreBande(id: string): string | null {
+  const m = /^CV-(\d+)(~[0-9a-f]{6})?$/.exec(id);
+  if (!m) return null;
+  const paires: Record<number, number> = { 17: 18, 18: 17, 20: 21, 21: 20, 22: 23, 23: 22, 25: 26, 26: 25 };
+  const v = paires[Number(m[1])];
+  return v ? `CV-${v}${m[2] ?? ""}` : null;
+}
+/** CG-112 : la forme au titre sur le PAPIER (le tirage devant sous le titre), ou null (déjà sur le papier, hors v3). */
+export function couvertureTitrePapier(id: string): string | null {
+  const m = /^CV-(\d+)(~[0-9a-f]{6})?$/.exec(id);
+  if (!m) return null;
+  const paires: Record<number, number> = { 17: 19, 18: 19, 20: 27, 21: 27, 22: 24, 23: 24, 25: 28, 26: 28 };
+  const v = paires[Number(m[1])];
+  return v ? `CV-${v}${m[2] ?? ""}` : null;
+}
+
 /** CG-61 : le gabarit v3 qui remplace un gabarit d'aperçu (CV-12 → CV-17 … CV-16 → CV-21), la teinte du filet gardée ; null sinon. */
 export function gabaritCouvertureV3(id: string): string | null {
   const m = /^CV-1([2-6])(~[0-9a-f]{6})?$/.exec(id);
   return m ? `CV-${Number(m[1]) + 15}${m[2] ?? ""}` : null;
 }
 
-const PAR_ID = new Map<string, GabaritCouvertureTeinte>([...GABARITS_COUVERTURE, ...GABARITS_COUVERTURE_APERCU, ...GABARITS_COUVERTURE_V3].map((g) => [g.id, g]));
+const PAR_ID = new Map<string, GabaritCouvertureTeinte>([...GABARITS_COUVERTURE, ...GABARITS_COUVERTURE_APERCU, ...GABARITS_COUVERTURE_V3, ...GABARITS_COUVERTURE_LISIBLES].map((g) => [g.id, g]));
 /** CG-46 : l'id d'un gabarit à filet teinté porte la couleur du filet (`CV-12~8a4b2f`, six chiffres hexadécimaux minuscules). */
 const ID_TEINTE = /^(CV-\d+)~([0-9a-f]{6})$/;
 const TEINTES = new Map<string, GabaritCouverture>();

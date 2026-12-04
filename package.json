@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "tsx --tsconfig tsconfig.json scripts/bundle-worker-compositeur.ts",
     "dev": "next dev",
+    "prebuild": "tsx --tsconfig tsconfig.json scripts/bundle-worker-compositeur.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

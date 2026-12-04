@@ -52,7 +52,12 @@ export const VERSION_LECTURE_IA_5 = 5;
  *  « statue ») : ce qu'elle montre, en deux à quatre mots génériques, pour garder ensemble les photos d'un même sujet. Facultatif : une
  *  lecture sans motif reste lisible, un motif absent veut dire « pas lu ». Les versions 1 à 5 se lisent toujours, à l'identique. */
 export const VERSION_LECTURE_IA_6 = 6;
-export const VERSIONS_LECTURE_IA = [VERSION_LECTURE_IA, VERSION_LECTURE_IA_2, VERSION_LECTURE_IA_3, VERSION_LECTURE_IA_4, VERSION_LECTURE_IA_5, VERSION_LECTURE_IA_6] as const;
+/** 03/12 (refonte du moteur, lot C, consigne « v3-garder ») : la version 7, ce que la lecture rend EN PLUS pour que chaque champ serve une
+ *  règle (audits iconographe §3 et DA des titres §4) : boîtes à garder, défauts, recadrage proposé en boîte, rôle narratif, personnes du
+ *  voyage et de dos, taille de la plus grande personne, lumière, flore, type d'endroit, activité, « même endroit que », textes qui nomment
+ *  un lieu et leur portée. Tous facultatifs (absent = pas lu). Les versions 1 à 6 se lisent toujours, à l'identique. */
+export const VERSION_LECTURE_IA_7 = 7;
+export const VERSIONS_LECTURE_IA = [VERSION_LECTURE_IA, VERSION_LECTURE_IA_2, VERSION_LECTURE_IA_3, VERSION_LECTURE_IA_4, VERSION_LECTURE_IA_5, VERSION_LECTURE_IA_6, VERSION_LECTURE_IA_7] as const;
 export type VersionLectureIA = (typeof VERSIONS_LECTURE_IA)[number];
 /** Bornes TECHNIQUES (octets du fichier, nombre de photos) : un magazine en porte quelques centaines. */
 export const TAILLE_MAX_LECTURE_IA = 8 * 1024 * 1024;
@@ -92,7 +97,141 @@ export type PhotoIA = {
   couverture_classee?: CouvertureClassee;
   /* v6 seulement : le motif (DA-19), une chaîne courte NORMALISÉE (`normaliserMotif`) ; jamais une personne */
   motif?: string;
+  /* v7 seulement (consigne « v3-garder », 03/12) : chaque champ cite la règle qui le lit ; aucun n'est une identité (D29) */
+  /** Lu par N2 (histoire) et IC-N14 (page 1 = départ ou arrivée, dernière page = retour), N8 (ne sort pas s'il est le seul de son rôle). */
+  role_narratif?: RoleNarratifIA;
+  /** Lu par la note image (doré +), CG-63 (contre-jour : en tirage), IC-N04 (l'intrus de lumière change de double). */
+  lumiere?: LumiereIA;
+  /** La photo montre d'abord des plantes ou des fleurs : N7 (S-010 ne frappe plus la flore), IC-N12 (le détail en satellite). */
+  flore?: boolean;
+  /** Personnes du PREMIER PLAN, visages visibles, passants exclus (un compte) : N5, N6 (bonus gens), CG-43 (couverture « les nôtres »), DA-11. */
+  personnes_voyage?: number;
+  /** Personnes du premier plan vues de dos (un compte) : N5, N6, « groupe entier », DA-11. */
+  de_dos?: number;
+  /** Hauteur du plus grand corps, fraction de la hauteur de la photo ; null = personne. REPLI de N5 et DA-11 (passant sous 8 %) quand
+   *  aucun visage n'est mesuré (gens de dos, MediaPipe muet) ; un visage mesuré prime toujours. */
+  taille_personne?: number | null;
+  /** Lu par TI-03 (jamais la commune sur la nature) et TI-02 (le site connu doit être d'un type compatible). */
+  type_endroit?: TypeEndroitIA;
+  /** Lu par TI-08 (l'activité en titre, seulement si dite par le client ET vue) et GEO-05 (le chapitre d'activité). */
+  activite?: ActiviteIA;
+  /** Le NOM DE FICHIER d'une photo de la même planche qui montre la même vue : GEO-06 (la même vue chaque soir = la base). */
+  meme_endroit_que?: string;
+  /** Les boîtes à ne pas couper, 6 au plus : R-C1 (zone = leur union), R-C2 (pas de demi-objet au bord), R-C5 (rien posé dessus), N1. */
+  garder?: GarderIA[];
+  /** Les défauts vus, 6 au plus : R-C3 (enlevable : on l'enlève), R-C4 (non enlevable : plafond de taille), N3, N5. */
+  defauts?: DefautIA[];
+  /** Le recadrage proposé (boîte) et le défaut qu'il retire ; null = rien à retirer : R-C3 (premier candidat de `meilleurRecadrage`). */
+  recadrage_propose?: RecadrageProposeIA | null;
+  /** Les textes lisibles qui nomment un lieu et leur PORTÉE : TI-04 (seul « ici » fait un titre), TI-02 (lieu lu sur place d'abord). */
+  textes_lieu?: TexteLieuIA[];
 };
+/* ── v7 (03/12, consigne « v3-garder ») : les listes FERMÉES ── */
+export const ROLES_NARRATIFS_IA = ["depart", "arrivee", "trajet", "hebergement", "repas", "activite", "visite", "retour", "aucun"] as const;
+export type RoleNarratifIA = (typeof ROLES_NARRATIFS_IA)[number];
+export const LUMIERES_IA = ["douce", "doree", "dure", "contre_jour", "couvert", "nuit", "interieur"] as const;
+export type LumiereIA = (typeof LUMIERES_IA)[number];
+/** La liste de la DA des titres (§4), plus « autre » : sans elle, le modèle forcerait un type faux. */
+export const TYPES_ENDROIT_IA = [
+  "ville", "village", "port", "plage", "piscine_naturelle", "foret", "sentier", "montagne", "cascade", "jardin", "monument", "belvedere",
+  "interieur", "restaurant", "hebergement", "avion", "aeroport", "route", "autre",
+] as const;
+export type TypeEndroitIA = (typeof TYPES_ENDROIT_IA)[number];
+/** La liste de la DA des titres (§4), plus « aucune » (rien ne se lit : TI-08 n'écrit alors jamais d'activité). */
+export const ACTIVITES_IA = ["randonnee", "baignade", "repas", "visite", "promenade", "trajet", "repos", "aucune"] as const;
+export type ActiviteIA = (typeof ACTIVITES_IA)[number];
+export const QUOI_GARDER_IA = ["sujet_principal", "personne", "animal", "texte", "monument", "objet"] as const;
+export type QuoiGarderIA = (typeof QUOI_GARDER_IA)[number];
+export const RANGS_GARDER_IA = ["principal", "secondaire"] as const;
+export type RangGarderIA = (typeof RANGS_GARDER_IA)[number];
+export const TYPES_DEFAUT_IA = [
+  "bras_premier_plan", "doigt", "passant", "tete_coupee_bord", "poteau", "fil", "rambarde", "reflet_vitre", "bord_hublot", "soleil_eblouissant", "horizon_penche",
+] as const;
+export type TypeDefautIA = (typeof TYPES_DEFAUT_IA)[number];
+/** TI-04 : le texte nomme l'endroit où l'on est, ce que l'image représente (azulejo, affiche, carte), ou un ailleurs. */
+export const PORTEES_TEXTE_IA = ["ici", "represente", "ailleurs"] as const;
+export type PorteeTexteIA = (typeof PORTEES_TEXTE_IA)[number];
+/** Une boîte en FRACTIONS de la photo : [x, y, largeur, hauteur], origine en haut à gauche, x + l ≤ 1 et y + h ≤ 1, l et h > 0. */
+export type BoiteIA = [number, number, number, number];
+export type GarderIA = { quoi: QuoiGarderIA; boite: BoiteIA; rang: RangGarderIA };
+export type DefautIA = { type: TypeDefautIA; boite: BoiteIA; enlevable: boolean };
+export type RecadrageProposeIA = { boite: BoiteIA; raison: TypeDefautIA };
+export type TexteLieuIA = { texte: string; portee: PorteeTexteIA };
+export const GARDER_MAX = 6;
+export const DEFAUTS_MAX = 6;
+export const TEXTES_LIEU_MAX = 4;
+/** Le débord toléré d'une boîte (arrondi du modèle) avant refus ; dans la tolérance, la boîte est ramenée dans la photo. */
+export const BOITE_TOLERANCE = 0.01;
+/** Une boîte relue : 4 nombres finis, dans la photo à `BOITE_TOLERANCE` près (ramenée dedans), aire non nulle ; sinon null. */
+export function boiteIA(v: unknown): BoiteIA | null {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === "number" && Number.isFinite(n))) return null;
+  const [x, y, l, h] = v as number[];
+  const t = BOITE_TOLERANCE;
+  if (x < -t || y < -t || l <= 0 || h <= 0 || x + l > 1 + t || y + h > 1 + t) return null;
+  const r = (n: number) => Math.round(n * 1e4) / 1e4;
+  const x0 = Math.max(0, x), y0 = Math.max(0, y);
+  const b: BoiteIA = [r(x0), r(y0), r(Math.min(1, x + l) - x0), r(Math.min(1, y + h) - y0)];
+  return b[2] > 0 && b[3] > 0 ? b : null;
+}
+/** Les champs v7 d'une photo, relus. Partagé par le validateur du fichier et la relecture des réponses (`lireLesPhotos.ts`) : une seule
+ *  vérité. Une clé absente reste absente ; une valeur hors liste ou une boîte illisible rend une phrase (refus). */
+export function lireChampsV7(x: Record<string, unknown>, ou: string): string | Partial<PhotoIA> {
+  const p: Partial<PhotoIA> = {};
+  const compte = (v: unknown) => Number.isInteger(v) && entre(v, 0, PERSONNES_NOMBRE_MAX);
+  if (x.role_narratif !== undefined) { if (!dans(ROLES_NARRATIFS_IA, x.role_narratif)) return `${ou} : rôle narratif inconnu (${ROLES_NARRATIFS_IA.join(", ")}).`; p.role_narratif = x.role_narratif; }
+  if (x.lumiere !== undefined) { if (!dans(LUMIERES_IA, x.lumiere)) return `${ou} : lumière inconnue (${LUMIERES_IA.join(", ")}).`; p.lumiere = x.lumiere; }
+  if (x.flore !== undefined) { if (typeof x.flore !== "boolean") return `${ou} : « flore » est vrai ou faux.`; p.flore = x.flore; }
+  if (x.personnes_voyage !== undefined) { if (!compte(x.personnes_voyage)) return `${ou} : « personnes_voyage » est un compte de 0 à ${PERSONNES_NOMBRE_MAX}, jamais une identité.`; p.personnes_voyage = x.personnes_voyage as number; }
+  if (x.de_dos !== undefined) { if (!compte(x.de_dos)) return `${ou} : « de_dos » est un compte de 0 à ${PERSONNES_NOMBRE_MAX}.`; p.de_dos = x.de_dos as number; }
+  if (x.taille_personne !== undefined) { if (!(x.taille_personne === null || (entre(x.taille_personne, 0, 1) && x.taille_personne > 0))) return `${ou} : « taille_personne » est une fraction de 0 à 1 (null sans personne).`; p.taille_personne = x.taille_personne as number | null; }
+  if (x.type_endroit !== undefined) { if (!dans(TYPES_ENDROIT_IA, x.type_endroit)) return `${ou} : type d'endroit inconnu (${TYPES_ENDROIT_IA.join(", ")}).`; p.type_endroit = x.type_endroit; }
+  if (x.activite !== undefined) { if (!dans(ACTIVITES_IA, x.activite)) return `${ou} : activité inconnue (${ACTIVITES_IA.join(", ")}).`; p.activite = x.activite; }
+  if (x.meme_endroit_que !== undefined) { if (!texte(x.meme_endroit_que, NOM_FICHIER_MAX)) return `${ou} : « meme_endroit_que » est le nom de fichier d'une autre photo.`; p.meme_endroit_que = x.meme_endroit_que.trim(); }
+  if (x.garder !== undefined) {
+    if (!Array.isArray(x.garder) || x.garder.length > GARDER_MAX) return `${ou} : « garder » est une liste de ${GARDER_MAX} boîtes au plus.`;
+    const l: GarderIA[] = [];
+    for (const g of x.garder) {
+      const b = estObjet(g) ? boiteIA(g.boite) : null;
+      if (!estObjet(g) || clesEn(g, ["quoi", "boite", "rang"]) || !dans(QUOI_GARDER_IA, g.quoi) || !dans(RANGS_GARDER_IA, g.rang) || !b) return `${ou} : une boîte à garder = { quoi (${QUOI_GARDER_IA.join(", ")}), boite [x, y, l, h] en fractions, rang (${RANGS_GARDER_IA.join(", ")}) }.`;
+      l.push({ quoi: g.quoi, boite: b, rang: g.rang });
+    }
+    p.garder = l;
+  }
+  if (x.defauts !== undefined) {
+    if (!Array.isArray(x.defauts) || x.defauts.length > DEFAUTS_MAX) return `${ou} : « defauts » est une liste de ${DEFAUTS_MAX} défauts au plus.`;
+    const l: DefautIA[] = [];
+    for (const d of x.defauts) {
+      const b = estObjet(d) ? boiteIA(d.boite) : null;
+      if (!estObjet(d) || clesEn(d, ["type", "boite", "enlevable"]) || !dans(TYPES_DEFAUT_IA, d.type) || typeof d.enlevable !== "boolean" || !b) return `${ou} : un défaut = { type (${TYPES_DEFAUT_IA.join(", ")}), boite [x, y, l, h] en fractions, enlevable }.`;
+      l.push({ type: d.type, boite: b, enlevable: d.enlevable });
+    }
+    p.defauts = l;
+  }
+  if (x.recadrage_propose !== undefined) {
+    const r = x.recadrage_propose;
+    if (r === null) p.recadrage_propose = null;
+    else {
+      const b = estObjet(r) ? boiteIA(r.boite) : null;
+      if (!estObjet(r) || clesEn(r, ["boite", "raison"]) || !dans(TYPES_DEFAUT_IA, r.raison) || !b) return `${ou} : « recadrage_propose » = { boite [x, y, l, h] en fractions, raison (un type de défaut) } ou null.`;
+      p.recadrage_propose = { boite: b, raison: r.raison };
+    }
+  }
+  if (x.textes_lieu !== undefined) {
+    if (!Array.isArray(x.textes_lieu) || x.textes_lieu.length > TEXTES_LIEU_MAX) return `${ou} : « textes_lieu » est une liste de ${TEXTES_LIEU_MAX} textes au plus.`;
+    const l: TexteLieuIA[] = [];
+    for (const t of x.textes_lieu) {
+      if (!estObjet(t) || clesEn(t, ["texte", "portee"]) || !texte(t.texte, 120) || !dans(PORTEES_TEXTE_IA, t.portee)) return `${ou} : un texte de lieu = { texte (120 signes au plus), portee (${PORTEES_TEXTE_IA.join(", ")}) }.`;
+      l.push({ texte: t.texte.trim(), portee: t.portee });
+    }
+    p.textes_lieu = l;
+  }
+  return p;
+}
+/** Les clés v7 d'une photo (ordre du type). */
+export const CLES_V7 = [
+  "role_narratif", "lumiere", "flore", "personnes_voyage", "de_dos", "taille_personne", "type_endroit", "activite", "meme_endroit_que", "garder", "defauts",
+  "recadrage_propose", "textes_lieu",
+] as const;
 /** Le motif tient en `MOTIF_MOTS_MAX` mots et `MOTIF_SIGNES_MAX` signes (consigne de la planche). */
 export const MOTIF_MOTS_MAX = 4;
 export const MOTIF_SIGNES_MAX = 40;
@@ -226,13 +365,14 @@ const CLES_PHOTO_V3 = [...CLES_PHOTO_V2, "plan", "moment_journee", "ambiance", "
 const CLES_PHOTO_V4 = [...CLES_PHOTO_V3, "personnes_nombre", "sujet_special", "force_image", "pose", "geste", "insolite"] as const;
 const CLES_PHOTO_V5 = [...CLES_PHOTO_V4, "expression", "yeux_fermes", "point_accroche", "accroche", "regard_vers", "couverture_classee"] as const;
 const CLES_PHOTO_V6 = [...CLES_PHOTO_V5, "motif"] as const;
+const CLES_PHOTO_V7 = [...CLES_PHOTO_V6, ...CLES_V7] as const;
 /** Un texte de mots comptés : vide permis, 120 signes au plus. */
 const motsAuPlus = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= 120 && mots(v) <= max;
 
 function lirePhoto(nom: string, x: unknown, version: VersionLectureIA): string | PhotoIA {
   const ou = `la photo « ${nom} »`;
   if (!estObjet(x)) return `${ou} doit être un objet.`;
-  const admises: readonly string[] = version === VERSION_LECTURE_IA ? CLES_PHOTO_V1 : version === VERSION_LECTURE_IA_2 ? CLES_PHOTO_V2 : version === VERSION_LECTURE_IA_3 ? CLES_PHOTO_V3 : version === VERSION_LECTURE_IA_4 ? CLES_PHOTO_V4 : version === VERSION_LECTURE_IA_5 ? CLES_PHOTO_V5 : CLES_PHOTO_V6;
+  const admises: readonly string[] = version === VERSION_LECTURE_IA ? CLES_PHOTO_V1 : version === VERSION_LECTURE_IA_2 ? CLES_PHOTO_V2 : version === VERSION_LECTURE_IA_3 ? CLES_PHOTO_V3 : version === VERSION_LECTURE_IA_4 ? CLES_PHOTO_V4 : version === VERSION_LECTURE_IA_5 ? CLES_PHOTO_V5 : version === VERSION_LECTURE_IA_6 ? CLES_PHOTO_V6 : CLES_PHOTO_V7;
   const k = clesEn(x, admises);
   if (k) return `${ou} : le champ « ${k} » n'existe pas (${admises.join(", ")}). Aucune identité de personne n'est admise.`;
   const p: PhotoIA = {};
@@ -301,19 +441,19 @@ function lirePhoto(nom: string, x: unknown, version: VersionLectureIA): string |
     if (c.sujet !== undefined && !dans(SUJETS_IA, c.sujet)) return `${ou} : sujet corrigé inconnu (${SUJETS_IA.join(", ")}).`;
     p.corrige = { ...(dans(ROLES_IA, c.role) ? { role: c.role } : {}), ...(dans(SUJETS_IA, c.sujet) ? { sujet: c.sujet } : {}) };
   }
-  if (version !== VERSION_LECTURE_IA_3 && version !== VERSION_LECTURE_IA_4 && version !== VERSION_LECTURE_IA_5 && version !== VERSION_LECTURE_IA_6) return p;
+  if (version !== VERSION_LECTURE_IA_3 && version !== VERSION_LECTURE_IA_4 && version !== VERSION_LECTURE_IA_5 && version !== VERSION_LECTURE_IA_6 && version !== VERSION_LECTURE_IA_7) return p;
   if (x.plan !== undefined) { if (!dans(PLANS_IA, x.plan)) return `${ou} : plan inconnu (${PLANS_IA.join(", ")}).`; p.plan = x.plan; }
   if (x.moment_journee !== undefined) { if (!dans(MOMENTS_IA, x.moment_journee)) return `${ou} : moment de la journée inconnu (${MOMENTS_IA.join(", ")}).`; p.moment_journee = x.moment_journee; }
   if (x.ambiance !== undefined) { if (!dans(AMBIANCES_IA, x.ambiance)) return `${ou} : ambiance inconnue (${AMBIANCES_IA.join(", ")}).`; p.ambiance = x.ambiance; }
   if (x.personnes !== undefined) { if (!dans(PERSONNES_IA, x.personnes)) return `${ou} : « personnes » est un compte en mots (${PERSONNES_IA.join(", ")}), jamais une identité.`; p.personnes = x.personnes; }
-  if (version !== VERSION_LECTURE_IA_4 && version !== VERSION_LECTURE_IA_5 && version !== VERSION_LECTURE_IA_6) return p;
+  if (version !== VERSION_LECTURE_IA_4 && version !== VERSION_LECTURE_IA_5 && version !== VERSION_LECTURE_IA_6 && version !== VERSION_LECTURE_IA_7) return p;
   if (x.personnes_nombre !== undefined) { if (!Number.isInteger(x.personnes_nombre) || !entre(x.personnes_nombre, 0, PERSONNES_NOMBRE_MAX)) return `${ou} : « personnes_nombre » est un compte de 0 à ${PERSONNES_NOMBRE_MAX}, jamais une identité.`; p.personnes_nombre = x.personnes_nombre as number; }
   if (x.sujet_special !== undefined) { if (!dans(SUJETS_SPECIAUX_IA, x.sujet_special)) return `${ou} : sujet spécial inconnu (${SUJETS_SPECIAUX_IA.join(", ")}).`; p.sujet_special = x.sujet_special; }
   if (x.force_image !== undefined) { if (!entre(x.force_image, 0, 1)) return `${ou} : « force_image » va de 0 à 1.`; p.force_image = x.force_image as number; }
   if (x.pose !== undefined) { if (!dans(POSES_IA, x.pose)) return `${ou} : « pose » inconnue (${POSES_IA.join(", ")}).`; p.pose = x.pose; }
   if (x.geste !== undefined) { if (typeof x.geste !== "boolean") return `${ou} : « geste » est vrai ou faux.`; p.geste = x.geste; }
   if (x.insolite !== undefined) { if (typeof x.insolite !== "boolean") return `${ou} : « insolite » est vrai ou faux.`; p.insolite = x.insolite; }
-  if (version !== VERSION_LECTURE_IA_5 && version !== VERSION_LECTURE_IA_6) return p;
+  if (version !== VERSION_LECTURE_IA_5 && version !== VERSION_LECTURE_IA_6 && version !== VERSION_LECTURE_IA_7) return p;
   if (x.expression !== undefined) { if (!dans(EXPRESSIONS_IA, x.expression)) return `${ou} : expression inconnue (${EXPRESSIONS_IA.join(", ")}).`; p.expression = x.expression; }
   if (x.yeux_fermes !== undefined) { if (!dans(YEUX_FERMES_IA, x.yeux_fermes)) return `${ou} : « yeux_fermes » inconnu (${YEUX_FERMES_IA.join(", ")}).`; p.yeux_fermes = x.yeux_fermes; }
   if (x.point_accroche !== undefined) { if (typeof x.point_accroche !== "boolean") return `${ou} : « point_accroche » est vrai ou faux.`; p.point_accroche = x.point_accroche; }
@@ -326,13 +466,17 @@ function lirePhoto(nom: string, x: unknown, version: VersionLectureIA): string |
     }
     p.couverture_classee = { rang: c.rang as number, type: c.type, raison: (c.raison as string).trim() };
   }
-  if (version !== VERSION_LECTURE_IA_6) return p;
+  if (version !== VERSION_LECTURE_IA_6 && version !== VERSION_LECTURE_IA_7) return p;
   if (x.motif !== undefined) {
     const m = normaliserMotif(x.motif);
     if (typeof x.motif !== "string" || x.motif.length > 120 || !m) return `${ou} : le motif est un nom court de ${MOTIF_MOTS_MAX} mots au plus (« jardin japonais »), jamais une personne.`;
     p.motif = m;
   }
-  return p;
+  if (version !== VERSION_LECTURE_IA_7) return p;
+  const v7 = lireChampsV7(x, ou);
+  if (typeof v7 === "string") return v7;
+  if (v7.meme_endroit_que !== undefined && nomComparable(v7.meme_endroit_que) === nomComparable(nom)) return `${ou} : « meme_endroit_que » désigne une AUTRE photo.`;
+  return { ...p, ...v7 };
 }
 
 const courte = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
@@ -419,9 +563,9 @@ export function lireLectureIA(entree: unknown): LectureLectureIA {
   }
   if (!estObjet(x)) return refus("Ce fichier n'est pas une lecture : il faut un objet JSON.");
   if (x.format !== FORMAT_LECTURE_IA) return refus(`Ce JSON n'est pas une lecture IA Bellajour : le champ « format » doit valoir « ${FORMAT_LECTURE_IA} ».`);
-  if (x.version !== VERSION_LECTURE_IA && x.version !== VERSION_LECTURE_IA_2 && x.version !== VERSION_LECTURE_IA_3 && x.version !== VERSION_LECTURE_IA_4 && x.version !== VERSION_LECTURE_IA_5 && x.version !== VERSION_LECTURE_IA_6) return refus(`Version ${typeof x.version === "number" || typeof x.version === "string" ? String(x.version) : "absente"} inconnue : seules les versions 1 à 6 se chargent.`);
+  if (x.version !== VERSION_LECTURE_IA && x.version !== VERSION_LECTURE_IA_2 && x.version !== VERSION_LECTURE_IA_3 && x.version !== VERSION_LECTURE_IA_4 && x.version !== VERSION_LECTURE_IA_5 && x.version !== VERSION_LECTURE_IA_6 && x.version !== VERSION_LECTURE_IA_7) return refus(`Version ${typeof x.version === "number" || typeof x.version === "string" ? String(x.version) : "absente"} inconnue : seules les versions 1 à 7 se chargent.`);
   const version: VersionLectureIA = x.version;
-  const racine = ["format", "version", "projet", "photos", "rafales", "groupes", "couleurs", ...(version !== VERSION_LECTURE_IA ? ["lecture"] : []), ...(version === VERSION_LECTURE_IA_3 || version === VERSION_LECTURE_IA_4 || version === VERSION_LECTURE_IA_5 || version === VERSION_LECTURE_IA_6 ? ["voyage", "lieux"] : [])];
+  const racine = ["format", "version", "projet", "photos", "rafales", "groupes", "couleurs", ...(version !== VERSION_LECTURE_IA ? ["lecture"] : []), ...(version === VERSION_LECTURE_IA_3 || version === VERSION_LECTURE_IA_4 || version === VERSION_LECTURE_IA_5 || version === VERSION_LECTURE_IA_6 || version === VERSION_LECTURE_IA_7 ? ["voyage", "lieux"] : [])];
   const k = clesEn(x, racine);
   if (k) return refus(`Le champ « ${k} » n'existe pas dans une lecture (${racine.join(", ")}).`);
 

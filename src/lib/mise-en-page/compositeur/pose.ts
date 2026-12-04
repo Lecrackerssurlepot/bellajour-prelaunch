@@ -28,7 +28,7 @@ import {
   GABARITS_COUVERTURE, GABARIT_COUVERTURE_DEFAUT, PROPOSITIONS_COUVERTURE_MAX, cadresPhotoCouverture, cadresTexteCouverture, gabaritCouverture, titreSurLeSujet,
   type Couverture, type CadreCouverture, type GabaritCouverture,
 } from "../couverture";
-import { MARGES as MARGES_PAGE, type Rect } from "../geometrie";
+import { MARGES as MARGES_PAGE, PAGE_L, type Rect } from "../geometrie";
 import { largeurEmPolice, roleDeTeinte, styleValide, texteSousStyle, texteStyle, type StyleMagazine } from "../style";
 import { ROLES_COULEUR, contraste } from "../nuancier";
 import { gabaritsClasses, noterGabarit, partDansLePli, perteCadre } from "../editeur/operations";
@@ -46,6 +46,7 @@ import { etiquettesDe } from "../etiquettes";
 import { signatureHorsProposition } from "../signatures";
 import { bibliothequePour, entreeBibliotheque, estIdBibliotheque, photosVontAuGabarit } from "../bibliotheque";
 import type { Luminance } from "./types";
+import { MOT_ROLE_FOND, roleDeFond, type AccordDuMagazine } from "./budgetCouleur";
 
 /** Le moteur de l'éditeur, par ses modules purs (le poseur du banc les recevait par chemin ; ici par import, rien n'est copié). */
 const MOTEUR = {
@@ -68,6 +69,8 @@ export const horsCompositeur = (t: Template): boolean => t.origine === "style";
 export type Boite = [number, number, number, number];
 export type PhotoTrame = {
   fichier: string; l: number; h: number; visages?: Boite[] | null; zone?: Boite | null; date?: string | null; corps?: Boite[] | null; personnes?: number; teinte?: string | null; teinteProfonde?: string | null;
+  /** 03/12 nuit (CG-75, réglage `couleurUnique` seulement) : la palette de la photo, pour qu'un fond ne touche pas un ciel de même teinte. */
+  palette?: readonly string[];
   /** M-31 (v2.1) : les côtés qu'aucun recadrage n'entame (des personnes peut-être au bord, non détectées). Absent = rien de plus que les visages. */
   proteges?: { gauche: boolean; droite: boolean; haut: boolean; bas: boolean };
   /** 01/12 (CG-07) : la carte de chaleur 16 × 16 (256 chiffres de 0 à 9) : une photo posée dessus ne tombe que sur ses cases froides. */
@@ -85,6 +88,12 @@ export type PhotoTrame = {
   /** 02/12 soir (CG-30, réglage `place`) : la lecture dit cette photo DÉTAIL (objet ou plat serré, rôle détail, document) : elle accepte le
    *  plus petit cadre. Absent = non. */
   detailOk?: true;
+  /** 03/12 nuit (CG-102, CG-103, réglage `coupesSures`) : les boîtes « à garder » lues (fractions) et leur rang. Absent = pas lues. */
+  garder?: { boite: Boite; rang: "principal" | "secondaire" }[];
+  /** 03/12 nuit (CG-104) : les défauts que la lecture dit enlevables par recadrage, et leur boîte. Absent = aucun. */
+  defautsEnlevables?: { type: string; boite: Boite }[];
+  /** 03/12 nuit (CG-104) : le recadrage proposé par le regard fin (une boîte en fractions). Absent = aucun. */
+  recadragePropose?: Boite;
 };
 export type RolePhoto = "pleine" | "double" | "heros" | "satellite" | "detail" | "vue_ensemble";
 export type PhotoPlanche = { id: string; role: RolePhoto | string; poids?: number | null; fond_perdu?: boolean };
@@ -128,6 +137,20 @@ export type Trame = {
   /** 03/12 soir (CG-64, v3 du magazine de A à Z) : jamais la même FAMILLE DE TYPES de pages (`typeDeGabarit` de chaque page, une pleine
    *  page comprise) deux fois dans une fenêtre de `FENETRE_VARIETE` planches ; relâchable comme la répétition. Absent = la pose d'avant. */
   rythme?: boolean;
+  /** 03/12 nuit (CG-71, réglage `doubleEntiere`) : une planche « pages » est aussi posée en double entière, la meilleure reste. */
+  doubleEntiere?: boolean;
+  /** 03/12 nuit (CG-102 à CG-104, réglage `coupesSures`) : la pose lit les boîtes à garder, les défauts enlevables et le recadrage proposé. */
+  coupesSures?: boolean;
+  /** 03/12 nuit (CG-108, réglage `agrandirAvantFond`) : une page peu remplie fait grandir ses photos avant de recevoir un fond. */
+  agrandirAvantFond?: boolean;
+  /** 03/12 nuit (CG-115, réglage `formeAvantFond`) : une photo seule et couchée d'une page peu remplie, qu'agrandir dans les marges n'a pas
+   *  sauvée, passe en bandeau à fond perdu (toute la largeur de sa page) avant tout fond. */
+  formeAvantFond?: boolean;
+  /** 03/12 nuit (CG-72, réglage `heros`) : les formes qui tiennent les rôles passent devant ; « dernier recours » dit seulement s'il a joué. */
+  heros?: boolean;
+  /** 03/12 nuit (CG-73 à CG-77, réglage `couleurUnique`) : les fonds de la pose sont des RÔLES de l'accord retenu ; `budget` : le budget
+   *  de couleur tranche ensuite (CG-26 décrit sans poser). */
+  couleurUnique?: { budget: boolean };
   /** 02/12 nuit (CG-33 à CG-36, `geometrie.ts`) : LA GÉOMÉTRIE du maquettiste, avec la place seulement. Absent = la pose d'avant, à l'identique. */
   geometrie?: boolean;
   /** 03/12 (C25) : les ACCORDS photos ↔ gabarits, chacun présent seulement sous son réglage (`ReglagesV2.accords`). `table` (CG-22, CG-23) :
@@ -153,6 +176,9 @@ export type BilanPhoto = {
   zone_perdue: number; zone_cachee: number; visages: number; visages_coupes: number; visages_au_bord: number; visages_hors_secondaires: number; visages_hors: number; visages_pli: number; visages_sous_texte: number; visages_sous_photo: number; corps_pli: number; dpi: number;
   /** M-31 (v2.1) : personnes coupées par ce recadrage (un corps détecté coupé en largeur, ou un côté protégé entamé). */
   personnes_coupees: number;
+  /** 03/12 nuit (CG-102 à CG-104, réglage `coupesSures` seulement) : boîtes « principal » coupées, demi-objets au bord, défauts enlevables
+   *  restés visibles. Absents sans le réglage. */
+  garder_coupes?: number; demi_objets?: number; defauts_visibles?: number;
   /** 01/12 (CG-07) : une photo posée par-dessus cache son sujet (case chaude, zone, visage, ou carte absente) : la raison. Absent = rien de caché. */
   sujet_cache?: string;
   /** 02/12 (CG-28) : ce recadrage retire plus que `retraitMaxSansSujet` d'une photo dont aucun visage ne dit où est le sujet. Absent = non. */
@@ -204,7 +230,7 @@ export type VarianteDePlanche = {
   pagesImprimees: { page: string; part: number }[];
 };
 /** CG-26 : le fond de chaque double sous les accords de couleur (présent seulement sous ce réglage). */
-export type FondAccord = { planche: number; cote: "gauche" | "droite" | null; sorte: "aucun" | "clair" | "profond" | "inversé"; raison: string };
+export type FondAccord = { planche: number; cote: "gauche" | "droite" | null; sorte: "aucun" | "clair" | "profond" | "inversé" | "teinte de photo"; raison: string };
 export type Resultat = { magazine: Magazine; photosTable: Record<string, string>; raisons: Record<string, string>; planches: PosePlanche[]; couvertures: PoseCouverture[]; ecarts: string[]; fondsAccord?: FondAccord[] };
 
 /* ─────────────────────────── Outils ─────────────────────────── */
@@ -265,7 +291,19 @@ export function hongrois(c: number[][]): number[] {
 
 /** Règle DA 5 : le plus grand rectangle VIDE dans l'enveloppe des cadres photo d'une page (parts de la largeur et de la hauteur de page),
  *  sur une grille de 3 mm. Null si la page porte moins de deux cadres (une photo seule n'a pas de trou dans son enveloppe). */
+/** 04/12 (temps de l'éditeur) : `trouEnveloppe` est pur et redemandé à l'identique à chaque essai de la retouche : sa réponse se garde
+ *  (bornée, vidée pleine). Sortie identique à l'octet. */
+const MEMO_TROU_MAX = 100000;
+const memoTrou = new Map<string, { l: number; h: number } | null>();
 export function trouEnveloppe(cadres: Rect[], page: Rect): { l: number; h: number } | null {
+  const cle = `${cadres.map(cleRect).join(";")}|${cleRect(page)}`;
+  if (memoTrou.has(cle)) { const d = memoTrou.get(cle)!; return d ? { ...d } : null; }
+  const r = trouEnveloppeCalcule(cadres, page);
+  if (memoTrou.size >= MEMO_TROU_MAX) memoTrou.clear();
+  memoTrou.set(cle, r);
+  return r ? { ...r } : null;
+}
+function trouEnveloppeCalcule(cadres: Rect[], page: Rect): { l: number; h: number } | null {
   const rs = cadres.map((c) => interRect(c, page)).filter((r): r is Rect => !!r && r.l > 1 && r.h > 1);
   if (rs.length < 2) return null;
   const x0 = Math.min(...rs.map((r) => r.x)), y0 = Math.min(...rs.map((r) => r.y));
@@ -273,13 +311,19 @@ export function trouEnveloppe(cadres: Rect[], page: Rect): { l: number; h: numbe
   const P = 3, W = Math.max(1, Math.round((x1 - x0) / P)), H = Math.max(1, Math.round((y1 - y0) / P));
   const haut = new Array(W).fill(0);
   let best = { l: 0, h: 0, a: 0 };
+  /* 04/12 (temps de l'éditeur) : les colonnes et les lignes que chaque cadre couvre, lues une fois (mêmes centres, mêmes comparaisons qu'avant :
+     le résultat est le même, à l'octet) ; la grille ne refait plus le tour de tous les cadres pour chaque case */
+  const plage = (n: number, c0: number, lo: number, hi: number): [number, number] => {
+    let a = 0; while (a < n && !(c0 + (a + 0.5) * P >= lo)) a++;
+    let b = n - 1; while (b >= a && !(c0 + (b + 0.5) * P <= hi)) b--;
+    return [a, b];
+  };
+  const cols = rs.map((r) => plage(W, x0, r.x - 2, r.x + r.l + 2)), rows = rs.map((r) => plage(H, y0, r.y - 2, r.y + r.h + 2));
+  const couvre = new Uint8Array(W);
   for (let j = 0; j < H; j++) {
-    const cy = y0 + (j + 0.5) * P;
-    for (let i = 0; i < W; i++) {
-      const cx = x0 + (i + 0.5) * P;
-      const plein = rs.some((r) => cx >= r.x - 2 && cx <= r.x + r.l + 2 && cy >= r.y - 2 && cy <= r.y + r.h + 2);
-      haut[i] = plein ? 0 : haut[i] + 1;
-    }
+    couvre.fill(0);
+    for (let k = 0; k < rs.length; k++) if (j >= rows[k][0] && j <= rows[k][1]) for (let i = cols[k][0]; i <= cols[k][1]; i++) couvre[i] = 1;
+    for (let i = 0; i < W; i++) haut[i] = couvre[i] ? 0 : haut[i] + 1;
     /* le plus grand rectangle sous l'histogramme */
     const pile: number[] = [];
     for (let i = 0; i <= W; i++) {
@@ -299,7 +343,9 @@ export function trouEnveloppe(cadres: Rect[], page: Rect): { l: number; h: numbe
 
 type InfoPhoto = { id: string; ref: PhotoRef; visages: Rect[]; zone: Rect | null; px: { l: number; h: number }; corps: Rect[]; personnes: number; proteges: PhotoTrame["proteges"] | null; chaleur: string | null; zoneLue?: Rect | null; vueLarge?: boolean; lue: Rect | null;
   /** CG-29, CG-30 (réglage `place`) : en pied (verticale à personnes), paysage large, détail accepté. */
-  enPied?: boolean; large?: boolean; detailOk?: boolean };
+  enPied?: boolean; large?: boolean; detailOk?: boolean;
+  /** CG-102 à CG-104 (réglage `coupesSures`) : les boîtes à garder, les défauts enlevables, le recadrage proposé (fractions). */
+  garder?: { boite: Rect; rang: "principal" | "secondaire" }[]; defauts?: { type: string; boite: Rect }[]; propose?: Rect | null };
 /** Ce qui entoure un cadre au recadrage : le pli, les textes posés, les photos posées PAR-DESSUS (calques suivants). */
 type Ctx = { pli: boolean; textes: Rect[]; dessus?: Rect[] };
 type TexteGabarit = { role: RoleTexte; rect: Rect; cadre: Cadre; index: number; surPhoto: boolean };
@@ -341,6 +387,14 @@ export const estDate = (s: string): boolean =>
 /** P4-03 : peut-il devenir un mot géant ? Seul un TITRE de la trame qui n'est pas une date (un lieu, les mots du client, un mois, une année). */
 const geantPermis = (t: { role: string; contenu: string }): boolean => t.role === "titre" && !estDate(t.contenu);
 
+/** 04/12 (temps de l'éditeur) : la mémoire des recadrages PARTAGÉE entre les poses d'une même composition. Chaque essai de la retouche
+ *  (retour de sélection, reprise, forme avant fond, CG-120) repose le magazine entier ; le recadrage d'une photo dans un cadre ne dépend que
+ *  de la photo telle que la pose la lit (sa signature), du cadre et de ce qui l'entoure (pli, textes, photos dessus) : il se lit ici au
+ *  lieu de se recalculer. Sortie identique à l'octet (harnais). */
+export type MemoPose = { signatures: Map<string, number>; recadrages: Map<string, { cout: number; bilan: ReturnType<Poseur["evaluer"]>["bilan"]; editeur: Recadrage }> };
+export const memoPose = (): MemoPose => ({ signatures: new Map(), recadrages: new Map() });
+const cleRect = (r: Rect): string => `${r.x},${r.y},${r.l},${r.h}`;
+
 export class Poseur {
   private readonly M: Moteur;
   private readonly trame: Trame;
@@ -362,8 +416,17 @@ export class Poseur {
   /** L'horodatage du magazine (un module pur ne lit pas l'horloge). */
   private readonly quand: string;
 
-  constructor(trame: Trame, lum?: ReadonlyMap<string, Luminance>, quand = "2026-11-18T00:00:00.000Z") {
+  private readonly memo: MemoPose | null;
+  /** la signature (numéro) de chaque photo dans `memo` : ce qui compte pour son recadrage */
+  private readonly sigs = new Map<string, number>();
+
+  /** 04/12 : la progression de la pose (planche en cours, nombre de planches) ; observe seulement, ne change rien au résultat. */
+  private readonly surPlanche: ((double: number, doubles: number) => void) | null;
+
+  constructor(trame: Trame, lum?: ReadonlyMap<string, Luminance>, quand = "2026-11-18T00:00:00.000Z", memo: MemoPose | null = null, surPlanche: ((double: number, doubles: number) => void) | null = null) {
     this.M = MOTEUR;
+    this.surPlanche = surPlanche;
+    this.memo = memo;
     this.quand = quand;
     this.trame = trame;
     this.lum = lum ?? new Map();
@@ -380,7 +443,22 @@ export class Poseur {
       /* CG-28 (24-A, v2.1) : la boîte protégée d'un visage monte jusqu'au crâne (la zone et la référence gardent la boîte lue) */
       const protegees = trame.recadrage ? visages.map(visageAvecCrane) : visages;
       this.infos.set(id, { id, ref, visages: protegees, zone, px: { l: p.l, h: p.h }, corps, personnes: p.personnes ?? 0, proteges: p.proteges ?? null, chaleur: p.chaleur ?? null, zoneLue: boiteEnRect(p.zoneLue), vueLarge: !!p.vueLarge, lue: boiteEnRect(p.zoneLue) ?? (p.zoneDeChaleur ? null : zone),
-        ...(trame.place && trame.recadrage ? { enPied: enPied({ l: p.l, h: p.h }, p.personnes ?? 0, visages.length), large: !!p.large || !!p.vueLarge, detailOk: !!p.detailOk } : {}) });
+        ...(trame.place && trame.recadrage ? { enPied: enPied({ l: p.l, h: p.h }, p.personnes ?? 0, visages.length), large: !!p.large || !!p.vueLarge, detailOk: !!p.detailOk } : {}),
+        ...(trame.coupesSures ? {
+          garder: (p.garder ?? []).map((g) => ({ boite: boiteEnRect(g.boite), rang: g.rang })).filter((g): g is { boite: Rect; rang: "principal" | "secondaire" } => !!g.boite),
+          defauts: (p.defautsEnlevables ?? []).map((d) => ({ type: d.type, boite: boiteEnRect(d.boite) })).filter((d): d is { type: string; boite: Rect } => !!d.boite),
+          propose: boiteEnRect(p.recadragePropose ?? null),
+        } : {}) });
+    }
+    if (memo) {
+      const rc = trame.recadrage;
+      const glob = JSON.stringify([!!rc, rc?.mode ?? null, !!trame.coupesSures]);
+      for (const [id, info] of this.infos) {
+        const sig = `${glob}|${JSON.stringify(info)}|${rc ? `${rc.toutLeCadre.includes(id)}|${JSON.stringify(rc.air?.[id] ?? null)}` : ""}`;
+        let n = memo.signatures.get(sig);
+        if (n === undefined) { n = memo.signatures.size; memo.signatures.set(sig, n); }
+        this.sigs.set(id, n);
+      }
     }
     const st = trame.style ? { paire: trame.style.paire, couleurs: { ...trame.style.couleurs } } : null;
     this.style = st && this.M.style.styleValide(st) ? (st as StyleMagazine) : null;
@@ -751,13 +829,31 @@ export class Poseur {
       if (p) for (const k of ["gauche", "droite", "haut", "bas"] as const) if (p[k] && coupe[k] > T) personnesCoupees++;
       cout += R.PEN_VISAGE_DUR * personnesCoupees;
     }
+    /* CG-102 à CG-104 (réglage `coupesSures`, R-C1 à R-C3) : une boîte « principal » reste visible à `COUPE_GARDER_PRINCIPAL` (sinon une
+       faute) ; une autre boîte au bord est dedans ou dehors à `COUPE_DEMI_OBJET` (pas de demi-objet) ; un défaut enlevable reste visible à
+       `COUPE_DEFAUT_VISIBLE` au plus */
+    let coupesS: { garder_coupes: number; demi_objets: number; defauts_visibles: number } | null = null;
+    if (this.trame.coupesSures) {
+      const A = REGLAGES_MAGAZINE_AZ;
+      const vu = (b: Rect) => { const i = interRect(b, win); return i ? aire(i) / Math.max(1e-9, aire(b)) : 0; };
+      coupesS = { garder_coupes: 0, demi_objets: 0, defauts_visibles: 0 };
+      for (const g of info.garder ?? []) {
+        const f = vu(g.boite);
+        if (g.rang === "principal" && f < A.COUPE_GARDER_PRINCIPAL - 1e-9) { coupesS.garder_coupes++; cout += R.PEN_VISAGE_DUR * (1 - f) * 4 + 1; }
+        else if (f > 1 - A.COUPE_DEMI_OBJET + 1e-9 && f < A.COUPE_DEMI_OBJET - 1e-9) { coupesS.demi_objets++; cout += 2 * R.W_ZONE * Math.min(f, 1 - f); }
+      }
+      for (const d of info.defauts ?? []) {
+        const f = vu(d.boite);
+        if (f > A.COUPE_DEFAUT_VISIBLE + 1e-9) { coupesS.defauts_visibles++; cout += R.W_ZONE * f; }
+      }
+    }
     const dpi = Math.round(info.px.l / (c.l / 25.4));
     /* CG-28 (02/12) : sans visage qui dise où est le sujet, retirer plus que `retraitMaxSansSujet` de la photo est une faute (v2.1 seulement) */
     const juge = this.trame.recadrage ? { px: info.px, part: coupe.part, win, lue: info.lue, toutLeCadre: this.trame.recadrage.toutLeCadre.includes(info.id), connu: sujetConnu(info.visages.length, info.proteges) } : null;
     const aveugle = !!juge && !info.vueLarge && estAveugle(juge), serre = !aveugle && !!juge && estSerre(juge);
     return {
       cout,
-      bilan: { recadrage: { zoom: r2(c.zoom), dx: r2(c.dx), dy: r2(c.dy) }, coupe, zone_perdue: r3(zonePerdue), zone_cachee: r3(zoneCachee), visages: info.visages.length, visages_coupes: coupes, visages_au_bord: bord, visages_hors_secondaires: horsSec, visages_hors: hors, visages_pli: pli, visages_sous_texte: sousTexte, visages_sous_photo: sousPhoto, corps_pli: corpsPli, dpi, personnes_coupees: personnesCoupees, ...(aveugle ? { recadrage_aveugle: 1 as const } : {}), ...(serre ? { recadrage_serre: 1 as const } : {}) },
+      bilan: { recadrage: { zoom: r2(c.zoom), dx: r2(c.dx), dy: r2(c.dy) }, coupe, zone_perdue: r3(zonePerdue), zone_cachee: r3(zoneCachee), visages: info.visages.length, visages_coupes: coupes, visages_au_bord: bord, visages_hors_secondaires: horsSec, visages_hors: hors, visages_pli: pli, visages_sous_texte: sousTexte, visages_sous_photo: sousPhoto, corps_pli: corpsPli, dpi, personnes_coupees: personnesCoupees, ...(coupesS ?? {}), ...(aveugle ? { recadrage_aveugle: 1 as const } : {}), ...(serre ? { recadrage_serre: 1 as const } : {}) },
     };
   }
 
@@ -770,6 +866,14 @@ export class Poseur {
   /** P-14 : le recadrage de l'éditeur (`recadrageParContenu`, zone au centre) d'abord ; s'il coupe un visage, en met un dans le pli ou
    *  sous un texte, on cherche le glissement (puis le zoom, jusqu'à 1,5) qui l'évite en perdant le moins de la zone. */
   meilleurRecadrage(info: InfoPhoto, F: Rect, ctx: Ctx): { cout: number; bilan: ReturnType<Poseur["evaluer"]>["bilan"]; editeur: Recadrage } {
+    const sig = this.memo && this.infos.get(info.id) === info ? this.sigs.get(info.id) : undefined;
+    if (sig === undefined) return this.recadrerSansMemo(info, F, ctx);
+    const cle = `${sig}|${cleRect(F)}|${ctx.pli ? 1 : 0}|${ctx.textes.map(cleRect).join(";")}|${(ctx.dessus ?? []).map(cleRect).join(";")}`;
+    let r = this.memo!.recadrages.get(cle);
+    if (!r) { r = this.recadrerSansMemo(info, F, ctx); this.memo!.recadrages.set(cle, r); }
+    return { cout: r.cout, bilan: { ...r.bilan, recadrage: { ...r.bilan.recadrage }, coupe: { ...r.bilan.coupe } }, editeur: { ...r.editeur } };
+  }
+  private recadrerSansMemo(info: InfoPhoto, F: Rect, ctx: Ctx): { cout: number; bilan: ReturnType<Poseur["evaluer"]>["bilan"]; editeur: Recadrage } {
     const rc0 = this.trame.recadrage;
     /* CG-28 (a, 02/12) : en v2.1, la coupe verticale se prend surtout en bas, la zone (avec son air) toujours entière ; avant, la zone au
        centre retirait le haut (têtes, sommets, horizon) parce que la chaleur, qui ignore le ciel, la mettait bas */
@@ -795,8 +899,21 @@ export class Poseur {
         if (e1.cout - R2_ZOOM * (z - 1) <= e0.cout + 1e-9 && e1.bilan.dpi >= 200) r0 = essai;
       }
     }
+    /* CG-104 (réglage `coupesSures`, R-C3) : le recadrage proposé par le regard fin est essayé d'abord : la fenêtre au rapport du cadre,
+       centrée sur sa boîte, au plus serré qui la tient ; gardé s'il ne coûte pas plus et tient 200 dpi */
+    if (this.trame.coupesSures && info.propose) {
+      const b = info.propose;
+      const c1 = this.M.rec.cadrer(info.px, F, { zoom: 1, dx: 0, dy: 0 });
+      const wf = F.l / c1.l, hf = F.h / c1.h;
+      const z = Math.min(REGLAGES_POSE.ZOOMS[REGLAGES_POSE.ZOOMS.length - 1], Math.max(1, wf / Math.max(1e-6, b.l), hf / Math.max(1e-6, b.h)));
+      const cz = this.M.rec.cadrer(info.px, F, { zoom: z, dx: 0, dy: 0 });
+      const essai: Recadrage = { zoom: r2(z), dx: r2((0.5 - (b.x + b.l / 2)) * cz.l), dy: r2((0.5 - (b.y + b.h / 2)) * cz.h) };
+      const e0 = this.evaluer(info, F, r0, ctx), e1 = this.evaluer(info, F, essai, ctx);
+      if (e1.cout - REGLAGES_POSE.W_ZOOM * (z - 1) <= e0.cout + 1e-9 && e1.bilan.dpi >= REGLAGES_MAGAZINE_AZ.AGRANDIR_DPI_MIN) r0 = { ...essai, ...e1.bilan.recadrage };
+    }
     let best = this.evaluer(info, F, r0, ctx);
-    const probleme = (b: typeof best) => b.bilan.personnes_coupees + b.bilan.corps_pli + b.bilan.visages_coupes + b.bilan.visages_pli + b.bilan.visages_sous_texte + b.bilan.visages_sous_photo + b.bilan.visages_hors > 0 || b.bilan.zone_cachee > 0.05;
+    const probleme = (b: typeof best) => b.bilan.personnes_coupees + b.bilan.corps_pli + b.bilan.visages_coupes + b.bilan.visages_pli + b.bilan.visages_sous_texte + b.bilan.visages_sous_photo + b.bilan.visages_hors > 0 || b.bilan.zone_cachee > 0.05
+      || (b.bilan.garder_coupes ?? 0) + (b.bilan.demi_objets ?? 0) + (b.bilan.defauts_visibles ?? 0) > 0;
     if (!probleme(best)) return { ...best, editeur: r0 };
     for (const zoom of REGLAGES_POSE.ZOOMS) {
       const c0 = this.M.rec.cadrer(info.px, F, { zoom, dx: 0, dy: 0 });
@@ -1160,7 +1277,9 @@ export class Poseur {
       if (pl.fond?.gauche || pl.fond?.droite) {
         dernier = i;
         const cote = pl.fond.gauche ? "gauche" : "droite", v = pl.fond[cote];
-        return dire(cote, v === "aplatClair" || v === coul.clair ? "clair" : "profond", "posé par M-07 (page presque vide : obligatoire, hors rythme)");
+        /* CG-76 (réglage `couleurUnique`) : la trace dit vrai : « profond » seulement pour le profond de l'accord, sinon une teinte de photo */
+        const sorteM07: FondAccord["sorte"] = v === "aplatClair" || v === coul.clair ? "clair" : !this.trame.couleurUnique || v === "aplatSourd" || v === coul.profond ? "profond" : "teinte de photo";
+        return dire(cote, sorteM07, this.trame.couleurUnique ? `posé par M-07 (page presque vide : obligatoire, hors rythme), ${sorteM07 === "teinte de photo" ? `${v}, pas une couleur de l'accord ${coul.id}` : `${sorteM07} de l'accord ${coul.id} « ${coul.nom} »`}` : "posé par M-07 (page presque vide : obligatoire, hors rythme)");
       }
       if (idee === "ouverture" || idee === "itineraire") return dire(null, "aucun", "page de titre");
       const nPh = poses[i].parties.flatMap((x) => x.photos).length;
@@ -1176,8 +1295,12 @@ export class Poseur {
       const d = pl.mode === "pages" ? pl[cote] : null;
       const textes = (d?.textes ?? []).filter(ecrit);
       const sorte: FondAccord["sorte"] = coul.fondClair ? "clair" : textes.length ? "inversé" : "profond";
-      pl.fond = { ...(pl.fond ?? {}), [cote]: sorte === "clair" ? coul.clair : coul.profond } as NonNullable<Planche["fond"]>;
-      if (sorte === "inversé") for (const t of textes) t.couleur = coul.clair as typeof t.couleur;
+      /* CG-74 (réglage `couleurUnique`) : sous le budget de couleur, CG-26 DÉCRIT sans poser (le budget est le seul juge) ; sans lui, il pose
+         des RÔLES de l'accord (un fond suit le nuancier), et le texte passe au rôle clair */
+      const uc = this.trame.couleurUnique;
+      if (uc?.budget) { dernier = i; return dire(cote, sorte, `${coul.nom} (${coul.id}), page imprimée à ${Math.round(c.part * 100)} % : proposé, le budget de couleur tranche (CG-74)`); }
+      pl.fond = { ...(pl.fond ?? {}), [cote]: uc ? (sorte === "clair" ? "aplatClair" : "aplatSourd") : sorte === "clair" ? coul.clair : coul.profond } as NonNullable<Planche["fond"]>;
+      if (sorte === "inversé") for (const t of textes) t.couleur = (uc ? "aplatClair" : coul.clair) as typeof t.couleur;
       dernier = i;
       dire(cote, sorte, `${coul.nom} (${coul.id}), page imprimée à ${Math.round(c.part * 100)} %`);
     });
@@ -1748,6 +1871,11 @@ export class Poseur {
   }
 
   /** CG-29 à CG-32 : la place n'est lue qu'avec son réglage ET le recadrage v2.1. */
+  /** CG-74 (réglage `couleurUnique`) : l'accord retenu, seul plan de couleur ; null hors réglage ou sans accord. */
+  private get accordUnique(): AccordDuMagazine | null {
+    const c = this.trame.accords?.couleur;
+    return this.trame.couleurUnique && c ? { id: c.id, nom: c.nom, clair: c.clair, profond: c.profond } : null;
+  }
   private get placeActif(): boolean { return !!this.trame.place && !!this.trame.recadrage; }
 
   /** CG-33 à CG-36 : la géométrie n'est lue qu'avec son réglage, la place ET le recadrage v2.1. */
@@ -2135,6 +2263,77 @@ export class Poseur {
     return false;
   }
 
+  /**
+   * CG-108 (réglage `agrandirAvantFond`, règle c du coloriste) : une page qui porte des photos et qui s'imprime sous `OCCUPATION_MIN` fait
+   * d'abord GRANDIR son bloc de photos : la même forme à une échelle plus grande (chaque cadre garde son rapport, donc son recadrage relatif),
+   * dans la page moins ses marges, tant que chaque photo tient `AGRANDIR_DPI_MIN` ; un gain sous `AGRANDIR_GAIN_MIN` ne vaut pas la retouche.
+   * Aucune photo à cheval sur le pli, aucun texte écrit sur la page. Les cadres de texte vides suivent le bloc. Les bilans et la part imprimée
+   * suivent. Rend la phrase, ou null si la page ne peut pas grandir (elle garde alors son fond, M-07).
+   */
+  private agrandirPage(pl: Planche, pose: PosePlanche, cote: "gauche" | "droite", perdu = false): string | null {
+    const x0 = cote === "gauche" ? 0 : 210;
+    const tous = pose.parties.flatMap((x) => x.photos);
+    if (tous.some((b) => pageDuCadre(b.cadre) === null && b.cadre.x < x0 + 210 && b.cadre.x + b.cadre.l > x0)) return null;
+    const ici = tous.filter((b) => pageDuCadre(b.cadre) === cote);
+    if (!ici.length) return null;
+    const cible: Cible = pl.mode === "double" ? "double" : cote;
+    const d = pl.mode === "double" ? pl.double : pl[cote];
+    if (!d) return null;
+    const miroir = cible === "double" && !!d.miroir;
+    const base = d.cadres ?? templateParId(d.templateId)?.cadres;
+    if (!base) return null;
+    const B = { x: Math.min(...ici.map((b) => b.cadre.x)), y: Math.min(...ici.map((b) => b.cadre.y)) } as Rect;
+    B.l = Math.max(...ici.map((b) => b.cadre.x + b.cadre.l)) - B.x;
+    B.h = Math.max(...ici.map((b) => b.cadre.y + b.cadre.h)) - B.y;
+    const Z = zoneUtile(cote);
+    /* CG-115 (`perdu`) : une photo seule et couchée prend toute la largeur de sa page, fond perdu au bord extérieur, jamais au pli */
+    if (perdu && (ici.length !== 1 || B.l <= B.h)) return null;
+    const L: Rect = perdu ? { x: cote === "gauche" ? -3 : PAGE_L, y: Z.y, l: PAGE_L + 3, h: Z.h } : Z;
+    if (B.x < Z.x - 0.5 || B.y < Z.y - 0.5 || B.x + B.l > Z.x + Z.l + 0.5 || B.y + B.h > Z.y + Z.h + 0.5) return null;
+    const A = REGLAGES_MAGAZINE_AZ;
+    const sDpi = Math.min(...ici.map((b) => b.dpi / A.AGRANDIR_DPI_MIN));
+    const s = Math.floor(Math.min(L.l / B.l, L.h / B.h, sDpi) * 100) / 100;
+    if (s < A.AGRANDIR_GAIN_MIN) return null;
+    const l = B.l * s, h = B.h * s;
+    const nx = Math.min(Math.max(B.x + B.l / 2 - l / 2, L.x), L.x + L.l - l), ny = Math.min(Math.max(B.y + B.h / 2 - h / 2, L.y), L.y + L.h - h);
+    const tr = (r: Rect): Rect => ({ x: r2(nx + (r.x - B.x) * s), y: r2(ny + (r.y - B.y) * s), l: r2(r.l * s), h: r2(r.h * s) });
+    /* les cadres de la disposition (repère du gabarit) : les photos de la page grandissent, les textes vides de la page suivent le bloc */
+    let jp = -1, jt = -1;
+    const cadres = base.map((c) => {
+      const P0 = versPlanche(c, cible, miroir);
+      if (c.role === "photo") jp++; else jt++;
+      if (pageDuCadre(P0) !== cote) return { ...c };
+      if (c.role !== "photo") {
+        const t = d.textes[jt];
+        if (t?.contenu?.trim()) return { ...c };
+        const n = tr(P0);
+        const q = { ...P0, x: Math.min(Math.max(n.x, L.x), L.x + L.l - P0.l), y: Math.min(Math.max(n.y, L.y), L.y + L.h - P0.h) };
+        const g = versGabarit(q, cible, miroir);
+        return { ...c, x: g.x, y: g.y };
+      }
+      const g = versGabarit({ ...P0, ...tr(P0) }, cible, miroir);
+      return { ...c, x: g.x, y: g.y, l: g.l, h: g.h };
+    });
+    void jp;
+    const ancienne = ici.reduce((t, b) => t + inter(b.cadre, COUPES[cote]), 0);
+    d.cadres = cadres;
+    d.photos = d.photos.map((a) => {
+      if (!a.photoId || !ici.some((b) => b.id === a.photoId) || !a.recadrage) return a;
+      return { ...a, recadrage: { ...a.recadrage, dx: r2(a.recadrage.dx * s), dy: r2(a.recadrage.dy * s) } };
+    });
+    for (const b of ici) {
+      const n = tr(b.cadre);
+      b.cadre = { ...n, aire_rel: r2(b.cadre.aire_rel * s * s) };
+      b.recadrage = { ...b.recadrage, dx: r2(b.recadrage.dx * s), dy: r2(b.recadrage.dy * s) };
+      b.dpi = Math.round(b.dpi / s);
+    }
+    const nouvelle = ici.reduce((t, b) => t + inter(b.cadre, COUPES[cote]), 0);
+    let part = 0;
+    for (const x of pose.parties) for (const pi of x.pages_imprimees ?? []) if (pi.page === cote) { pi.part = r3(Math.min(1, pi.part + (nouvelle - ancienne) / aire(COUPES[cote]))); part = pi.part; }
+    if (perdu) return `page ${cote} : sa photo couchée passe en bandeau à fond perdu, toute la largeur de la page, plutôt qu'un fond derrière elle (imprimée à ${Math.round(part * 100)} %, ${Math.min(...ici.map((b) => b.dpi))} dpi) (CG-115)`;
+    return `page ${cote} : ses ${ici.length} photo(s) grandissent de ${Math.round((s - 1) * 100)} % avant tout fond (imprimée à ${Math.round(part * 100)} %, ${Math.min(...ici.map((b) => b.dpi))} dpi au plus petit) (CG-108)`;
+  }
+
   /** M-31 : le cadre de la photo `b` devient celui de la photo (son rapport, centré dans la case), recadrage neutre ; la disposition est
    *  retouchée (`Disposition.cadres`), le bilan suit. Rend faux si le cadre n'a pas été trouvé. */
   private ajusterAuxPersonnes(k: Construit, b: BilanPhoto, cible: Cible = "double"): boolean {
@@ -2455,6 +2654,8 @@ export class Poseur {
       if (b.personnes_coupees > 0) f.push(`${b.id} : personne coupée`);
       if (b.sujet_cache !== undefined) f.push(`${b.id} : ${b.sujet_cache}`);
       if (b.visages_sous_photo > 0) f.push(`${b.id} : visage sous une photo`);
+      /* CG-121 (04/12) : la boîte « principal » coupée (CG-102, réglage `coupesSures`) est une faute dure du contrôle : la pose la compte aussi */
+      if ((b.garder_coupes ?? 0) > 0) f.push(`${b.id} : sujet à garder coupé (CG-102)`);
       if (b.zone_perdue > REGLAGES_CHOIX.ZONE_ENTAMEE_MAX) f.push(`${b.id} : zone importante entamée de ${Math.round(b.zone_perdue * 100)} %`);
       if (b.recadrage_aveugle && !k.souples?.get(b.id)) f.push(`${b.id} : recadrage de ${Math.round(b.coupe.part * 100)} % sans sujet connu (CG-28)`);
       if ((this.infos.get(b.id)?.personnes ?? 0) >= 1 && (Math.min(b.cadre.l, b.cadre.h) < REGLAGES_POSE.PERSONNES_COTE_MIN || b.cadre.l * b.cadre.h < REGLAGES_POSE.PERSONNES_AIRE_MIN)) f.push(`${b.id} : personnes en vignette`);
@@ -2472,7 +2673,10 @@ export class Poseur {
     return f;
   }
 
-  poserPartie(partie: Partie, precedent: string | null): { disposition: Disposition | null; pages?: { gauche: Disposition; droite: Disposition }; pose: PosePartie | null; ajoutes: Ajoute[] } {
+  /** `opts.essai` (CG-71) : la partie est posée sans rien écrire dans les compteurs (usages, familles, reconnaissables) ; ils s'écrivent par
+   *  `compter()` si elle est retenue. `opts.mesurer` : les fautes dures de la forme posée (`fautes`), comptées comme le banc A/B. Sans
+   *  `opts`, la pose d'avant, à l'octet. */
+  poserPartie(partie: Partie, precedent: string | null, opts?: { essai?: boolean; mesurer?: boolean }): { disposition: Disposition | null; pages?: { gauche: Disposition; droite: Disposition }; pose: PosePartie | null; ajoutes: Ajoute[]; compter?: () => void; fautes?: string[] } {
     const vides = { disposition: null, pose: null, ajoutes: [] };
     const ecarts: string[] = [];
     const max = partie.portee === "page" ? 6 : 12;
@@ -2519,20 +2723,34 @@ export class Poseur {
     /* CG-13 : en dernier recours, les règles relâchables du choix (CG-08, CG-04, CG-03, CG-02) cèdent ENSEMBLE : chaque forme qu'elles écartaient
        revient, au prix d'un point par règle qu'elle enfreint encore (toutes comptées, pas seulement la première) ; la moins fautive gagne.
        Les règles dures (CG-01, CG-05, CG-06, CG-07) ne cèdent jamais. */
+    /* CG-72 (réglage `heros`) : les formes rouvertes ici, pour ne dire « dernier recours » que si l'une d'elles est posée */
+    const rouvertes13 = new Set<Candidat>();
     if (this.trame.choix && !ouvertesHorsPlace(ouverts)) {
       for (const c of cands) if (c.exclu && /^CG-0[2348]/.test(c.exclu)) {
         const r = this.premierTour(p2, c.g, precedent);
         const v = this.violationsRelachables(p2, c.g, r.perm, r.raisons);
         Object.assign(c, { perm: r.perm, note: r.note, s1: r.s1 + REGLAGES_POSE.PEN_REPETITION_FORCEE * Math.max(1, v.length), raisons: [...r.raisons, ...v.map((x) => `relâchée (CG-13) : ${x}`)], exclu: null, pagesS1: r.pagesS1 });
+        rouvertes13.add(c);
       }
       ouverts = cands.filter((c) => !c.exclu);
-      if (ouverts.length) ecarts.push("dernier recours (CG-13) : aucune forme ne tenait toutes les règles du choix, la moins fautive est posée");
+      if (ouverts.length && !this.trame.heros) ecarts.push("dernier recours (CG-13) : aucune forme ne tenait toutes les règles du choix, la moins fautive est posée");
     }
     if (!ouverts.length) { ecarts.push("aucun gabarit de l'éditeur ne convient"); return vides; }
     ouverts.sort((a, b) => a.s1 - b.s1 || a.rang - b.rang);
     /* P-13 bis : un rôle de la trame passe avant la répétition, mais seulement quand AUCUNE forme non répétée ne le tient ; la forme reprise
        paie un point (elle ne gagne que si elle vaut plus d'un point de mieux) */
     const tientLesRoles = (c: Candidat) => !c.raisons.some((r) => /pas en pleine page|ne traverse pas le pli|pas dans le plus grand cadre|traverse le pli sans/.test(r));
+    /* CG-72 (réglage `heros`) : quand au moins une forme ouverte tient les rôles de la trame (le héros dans le plus grand cadre, la pleine en
+       pleine page, la double au pli), les autres attendent : elles ne reviennent que si toutes les tenantes laissent une faute dure */
+    let horsRoles: Candidat[] = [];
+    if (this.trame.heros) {
+      const tenantes = ouverts.filter(tientLesRoles);
+      if (tenantes.length && tenantes.length < ouverts.length) {
+        horsRoles = ouverts.filter((c) => !tientLesRoles(c));
+        ouverts = tenantes;
+        ecarts.push(`CG-72 : ${tenantes.length} forme(s) tiennent les rôles de la trame ; les ${horsRoles.length} autres (héros hors du plus grand cadre, pleine ou pli non tenus) ne passent qu'en dernier`);
+      }
+    }
     if (!ouverts.slice(0, REGLAGES_POSE.TOP_K).some(tientLesRoles)) {
       const repris: Candidat[] = [];
       for (const c of cands) {
@@ -2671,6 +2889,17 @@ export class Poseur {
     }
     const mg = miroirGagnant as { de: string; vers: string } | null;
     if (mg && meilleur && meilleur.c.g.t.id === mg.vers) ecarts.push(`${mg.de} laissait une faute dure : son miroir est posé avant un autre gabarit (CG-15)`);
+    /* CG-72 : une faute dure pèse plus qu'un rôle : si toutes les tenantes en laissent une, les formes hors rôles concourent */
+    if (horsRoles.length && meilleur && (ch ? nDur(meilleur.k) > 0 : dur(meilleur.k))) {
+      const avant = meilleur.c;
+      for (const c of horsRoles.slice(0, REGLAGES_POSE.TOP_K * 2)) {
+        if (construits.has(c)) continue;
+        const k = construire(c);
+        construits.set(c, k);
+        if (ch ? mieux(k, meilleur.k) : !dur(k) && dur(meilleur.k)) meilleur = { c, k };
+      }
+      if (meilleur.c !== avant) ecarts.push(`CG-72 : toutes les formes qui tiennent les rôles laissaient une faute dure ; ${meilleur.c.g.t.id} en laisse moins, sans tenir le rôle`);
+    }
     /* P3-00 : la règle des visages passe AVANT la répétition : si toutes les formes ouvertes coupent un visage, les formes écartées pour
        répétition (planche voisine comprise) reviennent, avec le point de répétition forcée */
     if (meilleur && dur(meilleur.k)) {
@@ -2749,6 +2978,7 @@ export class Poseur {
       if (meilleur.c !== avant) ecarts.push(`un paysage en plan large était dans le plus petit cadre : ${meilleur.c.g.t.id} lui donne un cadre plus grand (CG-30)`);
     }
     const { c, k } = meilleur!;
+    if (this.trame.heros && rouvertes13.has(c)) ecarts.push("dernier recours (CG-13) : aucune forme ne tenait toutes les règles du choix, la moins fautive est posée (CG-72 : elle vient des formes rouvertes)");
     /* M-31 (N-60) : si AUCUNE forme ne garde une personne entière, le cadre se plie à la photo (dans sa case, centré) : un peu de blanc,
        jamais une personne coupée (« dans le doute, on ne coupe pas ») */
     if (this.trame.recadrage) for (const b of k.photos) if (b.personnes_coupees + b.visages_coupes + b.visages_hors > 0 && this.ajusterAuxPersonnes(k, b, p2.cible)) ecarts.push(`${b.id} : aucune forme ne la gardait entière : cadre ajusté à la photo, personne n'est coupé (M-31)`);
@@ -2855,12 +3085,36 @@ export class Poseur {
         ].join(" ; "),
         suivants: ecartes.slice(0, 2).map((x) => ({ id: x.id, raison: enMotsSimples(x.raison) })),
       };
-      if (!partie.force && !partie.repetitionVoulue) for (const t of Poseur.templatesDe(c.g)) {
-        if (!etiquettesDe(t).reconnaissable) continue;
-        const cle = this.famille(t);
-        this.usagesReconnaissables.set(cle, (this.usagesReconnaissables.get(cle) ?? 0) + 1);
-        this.totalReconnaissables++;
-      }
+    }
+    if (!opts?.essai) this.compterPartie(c, p2, partie);
+    return {
+      disposition: k.disposition, ...(k.pages ? { pages: k.pages } : {}), pose, ajoutes: k.ajoutes,
+      ...(opts?.essai ? { compter: () => this.compterPartie(c, p2, partie) } : {}),
+      /* 04/12 (CG-121) : la mesure de CG-71 compte aussi le pli, comme le contrôle (P-15, DA-3) : sans lui, une double entière qui pose un
+         visage ou un corps dans le pli passait pour « 0 faute » contre deux pages saines (révélé par `texteHorsDuPli`, fusion de main) */
+      ...(opts?.mesurer ? { fautes: [...this.fautesDuresDe(p2, k), ...fautesDuPli(k.photos)] } : {}),
+    };
+  }
+
+  /** CG-71 : les pages de cette pose que M-07 habillerait d'un fond : imprimées sous `OCCUPATION_MIN` sans texte écrit (une page sans
+   *  pose est vide, donc unie). */
+  private pagesUnies(pose: PosePartie | null, cotes: readonly ("gauche" | "droite")[]): number {
+    if (!pose) return cotes.length;
+    return cotes.filter((pg) => {
+      const part = pose.pages_imprimees?.find((x) => x.page === pg)?.part ?? 0;
+      if (part >= REGLAGES_POSE.OCCUPATION_MIN) return false;
+      return !pose.textes.some((t) => !!t.contenu?.trim() && !/^(Titre|Texte|Légende)$/.test(t.contenu) && !!t.cadre && inter(t.cadre, COUPES[pg]) > 0);
+    }).length;
+  }
+
+  /** Les COMPTEURS d'une partie posée (CG-11 reconnaissables, P-13 usages, CG-64 familles), sortis de `poserPartie` tels quels (03/12 nuit,
+   *  CG-71) : appelés pour la forme retenue seulement, jamais pour un essai. */
+  private compterPartie(c: Candidat, p2: Partie, partie: Partie): void {
+    if (this.trame.choix && !partie.force && !partie.repetitionVoulue) for (const t of Poseur.templatesDe(c.g)) {
+      if (!etiquettesDe(t).reconnaissable) continue;
+      const cle = this.famille(t);
+      this.usagesReconnaissables.set(cle, (this.usagesReconnaissables.get(cle) ?? 0) + 1);
+      this.totalReconnaissables++;
     }
     for (const cle of this.clesForme(c.g)) {
       const u = this.usages.get(cle) ?? [];
@@ -2872,7 +3126,21 @@ export class Poseur {
       const ft = this.familleIci(c.g, p2);
       if (ft) this.usagesTypes.set(ft, [...(this.usagesTypes.get(ft) ?? []), p2.index]);
     }
-    return { disposition: k.disposition, ...(k.pages ? { pages: k.pages } : {}), pose, ajoutes: k.ajoutes };
+  }
+
+  /** CG-71 : l'état des compteurs, pour revenir en arrière après un essai (les tableaux sont copiés : `usages` les allonge sur place). */
+  private instantaneCompteurs() {
+    return {
+      usages: new Map([...this.usages].map(([k, v]) => [k, [...v]])), usagesTypes: new Map([...this.usagesTypes].map(([k, v]) => [k, [...v]])),
+      gaucheIci: this.gaucheIci, reconnaissables: new Map(this.usagesReconnaissables), total: this.totalReconnaissables,
+    };
+  }
+  private restaurerCompteurs(x: ReturnType<Poseur["instantaneCompteurs"]>): void {
+    this.usages.clear(); for (const [k, v] of x.usages) this.usages.set(k, [...v]);
+    this.usagesTypes.clear(); for (const [k, v] of x.usagesTypes) this.usagesTypes.set(k, [...v]);
+    this.gaucheIci = x.gaucheIci;
+    this.usagesReconnaissables.clear(); for (const [k, v] of x.reconnaissables) this.usagesReconnaissables.set(k, v);
+    this.totalReconnaissables = x.total;
   }
 
   /* ───── la couverture (P-18) ───── */
@@ -3128,6 +3396,7 @@ export class Poseur {
     /* CG-19 (goût, 03/12) : la forme d'ouverture voulue par la trame s'impose une ouverture sur deux ; l'autre concourt avec la bibliothèque */
     let ouvertureForcee = false;
     planchesT.forEach((pt, i) => {
+      if (this.surPlanche) { try { this.surPlanche(i + 1, planchesT.length); } catch { /* la progression n'arrête jamais la pose */ } }
       const premiere = i === 0, derniere = aDerniere && i === planchesT.length - 1;
       let force = pt.gabarit ?? null;
       if (force && !signatureHorsProposition(force) && goutAllume(this.trame, "CG-19")) {
@@ -3151,6 +3420,8 @@ export class Poseur {
       const parties: PosePartie[] = [];
       const precedent = (cible: Cible) => prec[cible];
       const nouvelle: Planche = { id, mode: "pages", double: null, gauche: null, droite: null };
+      /* CG-71 : la double entière a gagné : le fond de la trame (page d'en face) n'a plus de page vide où se poser */
+      let doubleGagnee = false;
       const ex = (c: CoteTrame | null | undefined) => c ?? { photos: [], textes: [] };
       const poserCote = (cible: "gauche" | "droite", cote: CoteTrame | null | undefined) => {
         const r = this.poserPartie(partie(cible, ex(cote).photos ?? [], textesDe(cote)), precedent(cible));
@@ -3172,6 +3443,44 @@ export class Poseur {
         if (r.pose) parties.push(r.pose);
         this.aEclairer.push(...r.ajoutes.filter((a) => a.surPhoto).map((a) => ({ planche: id, cible: (a.cote ?? "double") as Cible, a })));
         if (typeof pt.densite === "number" && pt.densite !== (pt.photos ?? []).length) ecartsP.push(`densité ${pt.densite} annoncée, ${(pt.photos ?? []).length} photo(s) données : posées telles quelles`);
+      } else if (this.trame.doubleEntiere && pt.type === "pages" && (ex(pt.gauche).photos ?? []).length + (ex(pt.droite).photos ?? []).length > 0) {
+        /* CG-71 (réglage `doubleEntiere`) : la planche « pages » est AUSSI posée en double entière, les mêmes photos et textes réunis, en
+           essai (aucun compteur écrit) ; puis en deux pages comme avant. La meilleure reste : moins de fautes dures, puis moins de pages unies
+           (M-07 : imprimée sous OCCUPATION_MIN sans texte), puis la note. Les compteurs sont ceux de la retenue seulement. */
+        if (couleurOk) ecartsP.push(`couleur ${couleurOk} sur deux pages : aucun gabarit de page n'a d'aplat, non posée`);
+        const avant = this.instantaneCompteurs();
+        const photosD = [...(ex(pt.gauche).photos ?? []), ...(ex(pt.droite).photos ?? [])];
+        const textesD = [...textesDe(pt.gauche), ...textesDe(pt.droite)];
+        const rX = this.poserPartie({ ...partie("double", photosD, textesD), couleur: null }, precedent("double"), { essai: true, mesurer: true });
+        const rG = this.poserPartie(partie("gauche", ex(pt.gauche).photos ?? [], textesDe(pt.gauche)), precedent("gauche"), { mesurer: true });
+        const rD = this.poserPartie(partie("droite", ex(pt.droite).photos ?? [], textesDe(pt.droite)), precedent("droite"), { mesurer: true });
+        const uP = this.pagesUnies(rG.pose, ["gauche"]) + this.pagesUnies(rD.pose, ["droite"]);
+        const uX = rX.pose ? this.pagesUnies(rX.pose, ["gauche", "droite"]) : 2;
+        const fP = (rG.fautes?.length ?? 0) + (rD.fautes?.length ?? 0), fX = rX.fautes?.length ?? Infinity;
+        const sP = (rG.pose?.score ?? 0) + (rD.pose?.score ?? 0), sX = rX.pose?.score ?? Infinity;
+        const double = !!rX.pose && !!(rX.disposition || rX.pages) && (fX < fP || (fX === fP && (uX < uP || (uX === uP && sX < sP - 1e-9))));
+        const bilan = `fautes dures ${fX} contre ${fP}, pages unies ${uX} contre ${uP}, note ${Number.isFinite(sX) ? sX.toFixed(2) : "—"} contre ${sP.toFixed(2)}`;
+        if (double) {
+          this.restaurerCompteurs(avant);
+          rX.compter?.();
+          if (rX.pages) { nouvelle.mode = "pages"; nouvelle.gauche = rX.pages.gauche; nouvelle.droite = rX.pages.droite; }
+          else { nouvelle.mode = "double"; nouvelle.double = rX.disposition; }
+          const dit = `double entière préférée à « ${uP ? "photo + page unie" : "deux pages"} » : ${bilan} (CG-71)`;
+          rX.pose!.ecarts.push(dit);
+          ecartsP.push(dit);
+          parties.push(rX.pose!);
+          this.aEclairer.push(...rX.ajoutes.filter((a) => a.surPhoto).map((a) => ({ planche: id, cible: (a.cote ?? "double") as Cible, a })));
+          doubleGagnee = true;
+        } else {
+          for (const [cible, r] of [["gauche", rG], ["droite", rD]] as const) {
+            nouvelle[cible] = r.disposition;
+            if (r.pose) parties.push(r.pose);
+            this.aEclairer.push(...r.ajoutes.filter((a) => a.surPhoto).map((a) => ({ planche: id, cible, a })));
+          }
+          const garde = `CG-71 : deux pages gardées, la double entière ne fait pas mieux (${bilan})`;
+          ecartsP.push(garde);
+          (rG.pose ?? rD.pose)?.ecarts.push(garde);
+        }
       } else {
         if (pt.type !== "pages") ecartsP.push(`type « ${pt.type} » inconnu au milieu du magazine : posé en deux pages`);
         if (couleurOk) ecartsP.push(`couleur ${couleurOk} sur deux pages : aucun gabarit de page n'a d'aplat, non posée`);
@@ -3185,7 +3494,8 @@ export class Poseur {
       };
       /* compositeur du 17/11 : le fond (lot G, `Planche.fond`) passe tel quel, un rôle du nuancier par côté ; la page 1 n'a que la droite,
          la dernière que la gauche */
-      if (pt.fond) {
+      if (pt.fond && doubleGagnee) ecartsP.push("fond de la trame non posé : la double entière n'a plus de page vide (CG-71)");
+      if (pt.fond && !doubleGagnee) {
         const roles = this.M.nuancier.ROLES_COULEUR as readonly string[];
         const f: { gauche?: string; droite?: string } = {};
         for (const c of ["gauche", "droite"] as const) {
@@ -3206,16 +3516,38 @@ export class Poseur {
 
     /* M-07 (Mathias, 17/11) : jamais de vide complet : une page imprimée sous le seuil, sans texte, reçoit un fond pris dans la plus grande
        photo de la planche (C-047, la teinte calculée par le décideur), sinon l'aplat clair du nuancier */
+    let profondsM07 = 0;
+    const profondsM07Max = Math.max(1, Math.floor(Math.max(0, planches.length - 2) / REGLAGES_MAGAZINE_AZ.PROFOND_UNE_SUR));
     planches.forEach((pl, i) => {
       const parts = poses[i]?.parties.flatMap((x) => x.pages_imprimees ?? []) ?? [];
       for (const cote of ["gauche", "droite"] as const) {
         if ((i === 0 && cote === "gauche") || (i === planches.length - 1 && cote === "droite")) continue;
         const pi = parts.find((x) => x.page === cote);
         /* CG-17 (03/12, sous le réglage `gout`) : une page en BLANC MORT (CG-16) reçoit aussi son fond, comme une page presque vide */
+        /* CG-108 (réglage `agrandirAvantFond`) : une page peu remplie qui porte des photos les fait d'abord grandir ; le fond ne vient qu'ensuite */
+        if (this.trame.agrandirAvantFond && pi && pi.part < REGLAGES_POSE.OCCUPATION_MIN && !pl.fond?.[cote]) {
+          const d0 = pl.mode === "double" ? pl.double : pl[cote];
+          const ecrit = (d0?.textes ?? []).some((t) => t.contenu && t.contenu.trim() && !/^(Titre|Texte|Légende)$/.test(t.contenu));
+          const dit = ecrit ? null : this.agrandirPage(pl, poses[i], cote);
+          if (dit) poses[i].ecarts.push(dit);
+          /* CG-115 (réglage `formeAvantFond`) : toujours trop peu remplie, une photo seule et couchée passe en bandeau à fond perdu */
+          const pi2 = poses[i].parties.flatMap((x) => x.pages_imprimees ?? []).find((x) => x.page === cote);
+          if (this.trame.formeAvantFond && !ecrit && pi2 && pi2.part < REGLAGES_POSE.OCCUPATION_MIN) {
+            const dit2 = this.agrandirPage(pl, poses[i], cote, true);
+            if (dit2) poses[i].ecarts.push(dit2);
+          }
+        }
         const mortCg17 = goutAllume(this.trame, "CG-17") && !!pi && pi.part < REGLAGES_BLANC.OCCUPATION_MAX && !pl.fond?.[cote] && this.pageMorte(pl, cote, poses[i]);
         if (!pi || (pi.part >= REGLAGES_POSE.OCCUPATION_MIN && !mortCg17) || pl.fond?.[cote]) continue;
         const d = pl.mode === "double" ? pl.double : pl[cote];
         if (!mortCg17 && (d?.textes ?? []).some((t) => t.contenu && t.contenu.trim() && !/^(Titre|Texte|Légende)$/.test(t.contenu))) continue;
+        /* CG-108 : jamais un fond sur les deux pages d'une double derrière de petites photos : quand l'autre page porte des photos et a déjà
+           reçu le sien, celle-ci reste au papier */
+        if (this.trame.agrandirAvantFond && pl.fond?.[cote === "gauche" ? "droite" : "gauche"] && poses[i].parties.flatMap((x) => x.photos).some((b) => pageDuCadre(b.cadre) === cote)
+          && poses[i].parties.flatMap((x) => x.photos).some((b) => pageDuCadre(b.cadre) === (cote === "gauche" ? "droite" : "gauche"))) {
+          poses[i].ecarts.push(`page ${cote} imprimée à ${Math.round(pi.part * 100)} % : pas de second fond derrière de petites photos, la page reste au papier (CG-108)`);
+          continue;
+        }
         const grande = poses[i].parties.flatMap((x) => x.photos).sort((a, b) => b.cadre.l * b.cadre.h - a.cadre.l * a.cadre.h)[0];
         /* CG-20 (goût) : la teinte PROFONDE de la photo au lieu de la pâle (au banc, la pâle se lit comme du blanc) */
         const profonde = goutAllume(this.trame, "CG-20") && grande ? this.trame.photos[grande.id]?.teinteProfonde ?? null : null;
@@ -3223,6 +3555,18 @@ export class Poseur {
         const teinte = this.trame.accords?.couleur?.profond ?? profonde ?? (grande ? this.trame.photos[grande.id]?.teinte : null);
         /* CG-17 : une page morte qui porte un texte prend l'aplat clair du nuancier (le texte reste lisible), sinon la teinte de sa photo */
         const avecTexte = mortCg17 && (d?.textes ?? []).some((t) => t.contenu && t.contenu.trim());
+        /* CG-74, CG-75 (réglage `couleurUnique`) : le fond de M-07 est un RÔLE de l'accord retenu (le profond tant que la part des profonds
+           le permet, sinon le clair), jamais une teinte de photo */
+        const unique = this.accordUnique;
+        if (unique && !avecTexte) {
+          const pals = poses[i].parties.flatMap((x) => x.photos).map((b) => this.trame.photos[b.id]?.palette ?? []);
+          const r = roleDeFond("vide", unique, pals, profondsM07 < profondsM07Max);
+          if (r.role === "aplatSourd") profondsM07++;
+          const role = r.role ?? "aplatSourd";
+          pl.fond = { ...(pl.fond ?? {}), [cote]: role } as NonNullable<Planche["fond"]>;
+          poses[i].ecarts.push(`M-07 : page ${cote} imprimée à ${Math.round(pi.part * 100)} %, sans texte : fond ${MOT_ROLE_FOND[role]} (${role}), ${r.raison} (CG-74)`);
+          continue;
+        }
         const fondPose = avecTexte ? "aplatClair" : (teinte ?? "aplatClair");
         pl.fond = { ...(pl.fond ?? {}), [cote]: fondPose } as NonNullable<Planche["fond"]>;
         poses[i].ecarts.push(mortCg17 && pi.part >= REGLAGES_POSE.OCCUPATION_MIN ? `CG-17 : page ${cote} en blanc mort (imprimée à ${Math.round(pi.part * 100)} %) : fond ${fondPose}` : `M-07 : page ${cote} imprimée à ${Math.round(pi.part * 100)} %, sans texte : fond ${teinte ?? "aplatClair"}`);
@@ -3331,3 +3675,14 @@ export class Poseur {
 }
 
 export type { CadreCouverture };
+
+/** CG-121 (04/12) : les fautes du PLI d'une forme posée, celles que le contrôle compte dures (P-15 visage dans le pli, DA-3 corps sur le pli).
+ *  Lues par la mesure de CG-71 seulement (`poserPartie(…, { mesurer: true })`). */
+export function fautesDuPli(photos: readonly { id: string; visages_pli: number; corps_pli: number }[]): string[] {
+  const f: string[] = [];
+  for (const b of photos) {
+    if (b.visages_pli > 0) f.push(`${b.id} : visage dans le pli (P-15)`);
+    if (b.corps_pli > 0) f.push(`${b.id} : personne sur le pli (DA-3)`);
+  }
+  return f;
+}
