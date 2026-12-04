@@ -11,7 +11,7 @@
  */
 
 import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L } from "../geometrie";
-import { cadresPropres, coteSeul, dispositionDe, type ContourTexte, type Disposition, type Magazine, type Planche, type RefCadre, type TexteCadre } from "../magazine";
+import { cadresPropres, coteSeul, dispositionDe, type ContourTexte, type Disposition, type Magazine, type Planche, type RefCadre, type RegleBord, type TexteCadre } from "../magazine";
 import { CONTOUR_TEXTE_MAX_MM } from "../sauvegarde";
 import { FLOU_MAX_MM, FLOU_MIN_MM, cadrer, flouDe, quartDe, type Recadrage } from "../recadrage";
 import { couleurLibreValide, type CouleurLibre } from "../couleursLibres";
@@ -181,6 +181,67 @@ export function habillerPhotos(m: Magazine, ref: RefCadre, portee: PorteeHabilla
   });
   if (planches.every((p, i) => p === m.planches[i])) return issue(m, "rien");
   return issue({ ...m, planches }, null);
+}
+
+/* ─────────────────────────── la règle qui reste (lot 4 UX, 03/12) ─────────────────────────── */
+
+/** Le réglage qu'une règle pose : ses seules clés présentes (une règle « ombre » ne retire pas le bord d'une photo). */
+const reglageDeRegle = (r: RegleBord): ReglageBord => ({
+  ...(r.bord !== undefined ? { bord: r.bord } : {}), ...(r.couleurBord !== undefined ? { couleurBord: r.couleurBord } : {}),
+  ...(r.rayon !== undefined ? { rayon: r.rayon } : {}), ...(r.ombre ? { ombre: true } : {}),
+});
+
+/** Une règle tirée d'un réglage de bord (bornes tenues par `bordApplique`) ; null quand il ne reste rien à poser. */
+export function regleDuReglage(r: ReglageBord): RegleBord | null {
+  const c = bordApplique({ role: "photo", x: 0, y: 0, l: 10, h: 10 } as Cadre, r);
+  const regle: RegleBord = {
+    ...(c.bord ? { bord: c.bord } : {}), ...(c.bord && c.couleurBord ? { couleurBord: c.couleurBord } : {}),
+    ...(c.rayon ? { rayon: c.rayon } : {}), ...(c.ombre ? { ombre: true as const } : {}),
+  };
+  return Object.keys(regle).length ? regle : null;
+}
+
+/**
+ * La règle des photos superposées posée sur les planches `seules` (toutes sans liste) : chaque photo qui en chevauche une autre prend la
+ * règle (`photosSuperposees`). Sans règle, le magazine même (rien ne change, à l'octet).
+ */
+export function avecRegles(m: Magazine, seules?: ReadonlySet<string>): Magazine {
+  const r = m.regles?.superposees;
+  if (!r) return m;
+  const reglage = reglageDeRegle(r);
+  let change = false;
+  const planches = m.planches.map((p) => {
+    if (seules && !seules.has(p.id)) return p;
+    let q = p;
+    for (const cible of CIBLES) {
+      const d = dispositionDe(q, cible);
+      if (!d || (p.mode === "double") !== (cible === "double")) continue;
+      const ks = photosSuperposees(d, cible);
+      if (!ks.length) continue;
+      const n = habillerDisposition(d, cible, ks, reglage);
+      if (n !== d) q = avecDispo(q, cible, n);
+    }
+    if (q !== p) change = true;
+    return q;
+  });
+  return change ? { ...m, planches } : m;
+}
+
+/** Après un geste : la règle sur les seules planches que ce geste a changées (ce qui était déjà réglé ne bouge pas). */
+export function avecReglesApres(avant: Magazine, apres: Magazine): Magazine {
+  if (!apres.regles?.superposees || apres === avant) return apres;
+  const changees = new Set(apres.planches.filter((p) => plancheDe(avant, p.id) !== p).map((p) => p.id));
+  return changees.size ? avecRegles(apres, changees) : apres;
+}
+
+/** Poser (ou retirer, `null`) la règle des photos superposées : elle est écrite dans le magazine et posée tout de suite partout. */
+export function reglerRegle(m: Magazine, regle: RegleBord | null): Issue {
+  const { regles, ...reste } = m;
+  const autres = { ...(regles ?? {}) };
+  delete autres.superposees;
+  const suite: Magazine = regle ? { ...reste, regles: { ...autres, superposees: regle } } : Object.keys(autres).length ? { ...reste, regles: autres } : reste;
+  if (egal(suite.regles ?? null, m.regles ?? null)) return issue(m, "rien");
+  return issue(avecRegles(suite), null);
 }
 
 /* ─────────────────────────── l'image dans son cadre ─────────────────────────── */

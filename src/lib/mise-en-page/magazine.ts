@@ -109,7 +109,15 @@ export const VISEES_MAX = 5000;
  * des photos (`utilisations`), ni dans M-10, ni dans l'export (IDML, PDF). Une proposition qui ne se relit pas est écartée à la lecture
  * (`couverturesProposeesDe`, sauvegarde.ts) : elle ne fait jamais refuser le magazine. Tout lecteur passe par cette fonction.
  */
-export type Magazine = { version: 1; id: string; titre: string; planches: Planche[]; creeLe: string; modifieLe: string; tri?: TriMagazine; style?: StyleMagazine; couverture?: Couverture; couverturesProposees?: Couverture[]; derniere?: true };
+/**
+ * Lot 4 UX (03/12) : une RÈGLE d'habillage qui reste (`Magazine.regles`, facultative, écrite seulement quand elle existe). `superposees` :
+ * le bord des photos qui en chevauchent une autre, posé aussi sur celles qui le deviendront (editeur/habillage.ts, `avecRegles`). Seules
+ * les clés présentes s'appliquent ; la règle vit dans les cadres, l'export ne la lit jamais.
+ */
+export type RegleBord = { bord?: number; couleurBord?: CouleurLibre; rayon?: number; ombre?: true };
+export type ReglesMagazine = { superposees?: RegleBord };
+
+export type Magazine = { version: 1; id: string; titre: string; planches: Planche[]; creeLe: string; modifieLe: string; tri?: TriMagazine; style?: StyleMagazine; couverture?: Couverture; couverturesProposees?: Couverture[]; derniere?: true; regles?: ReglesMagazine };
 
 /* ─────────────────────────── Les pages seules : la première et la dernière ─────────────────────────── */
 

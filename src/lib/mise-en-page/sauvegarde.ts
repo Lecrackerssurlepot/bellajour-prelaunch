@@ -376,6 +376,17 @@ export function clesAdmises(x: Record<string, unknown>, base: readonly string[],
  * (`CLES_FACULTATIVES_TEXTE`) : un rôle du nuancier ou `#rrggbb` minuscule. Absentes, la sauvegarde est celle d'avant, octet pour
  * octet. Même sens unique : un déploiement d'avant le lot G REFUSE un magazine qui porte un fond ou une couleur de texte.
  */
+/** Lot 4 UX : une règle de bord, au moins une clé, chacune à sa forme (celle d'un cadre photo) ; `regles` n'admet que `superposees`. */
+function regleBordValide(v: unknown): boolean {
+  if (!estObjet(v) || Object.keys(v).length === 0) return false;
+  if (!clesAdmises(v, [], [
+    { cle: "bord", valide: (x) => estFini(x) && x > 0 }, { cle: "couleurBord", valide: couleurLibreValide },
+    { cle: "rayon", valide: (x) => estFini(x) && x > 0 }, { cle: "ombre", valide: (x) => x === true },
+  ])) return false;
+  return v.couleurBord === undefined || v.bord !== undefined;
+}
+const reglesValides = (v: unknown): boolean => estObjet(v) && clesAdmises(v, [], [{ cle: "superposees", valide: regleBordValide }]) && Object.keys(v).length > 0;
+
 const CLES_FACULTATIVES: readonly CleFacultative[] = [
   { cle: "tri", valide: triValide },
   /* Lot C (12/11) : la feuille de style, relue EXACTEMENT par `styleValide` (style.ts) : une paire du catalogue, six couleurs #rrggbb. */
@@ -390,6 +401,8 @@ const CLES_FACULTATIVES: readonly CleFacultative[] = [
      cette clé se relisent ensemble dans `contenuValide` (au moins deux planches, la dernière en page gauche). Absente : l'ancien
      format, lu tel quel ; l'éditeur le complète à l'ouverture (`avecDerniere`, magazine.ts). */
   { cle: "derniere", valide: (v) => v === true },
+  /* Lot 4 UX (03/12) : la règle des photos superposées (magazine.ts, `ReglesMagazine`). Sens unique, comme les autres. */
+  { cle: "regles", valide: reglesValides },
 ];
 /** Les noms des clés facultatives connues, pour le harnais. */
 export const NOMS_CLES_FACULTATIVES: readonly string[] = CLES_FACULTATIVES.map((c) => c.cle);

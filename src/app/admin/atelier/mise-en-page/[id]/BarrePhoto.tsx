@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { COULEUR_BORD_DEFAUT, REGLAGES_HABILLAGE, cibleDetourage, idsPlanche, type CadrePhoto, type PorteeHabillage, type ReglageBord } from "@/lib/mise-en-page/editeur";
+import { COULEUR_BORD_DEFAUT, REGLAGES_HABILLAGE, cibleDetourage, idsPlanche, regleDuReglage, type CadrePhoto, type PorteeHabillage, type ReglageBord } from "@/lib/mise-en-page/editeur";
 import { dispositionDe } from "@/lib/mise-en-page/magazine";
 import { flouDe } from "@/lib/mise-en-page/recadrage";
 import { useEd } from "./contexte";
@@ -17,6 +17,8 @@ import { grandeDe } from "./images";
  * (archive/habiller-volet-2026-12/). En tête, cinq styles prêts ; puis le bord, les coins, l'image, le fond, la photo doublée.
  * « Appliquer à » dit où va le bord (cette photo, la page, la double, tout le magazine, les photos superposées) : choisir une portée
  * y pose d'un geste le bord de cette photo, et les réglages suivants y vont aussi. Chaque bouton est UN geste annulable (habillage.ts).
+ * Lot 4 (03/12) : « Toujours » fait du bord de cette photo la RÈGLE des photos superposées (`reglerRegle`) : posée partout, et sur
+ * celles qui le deviendront ; un second clic la retire (les bords posés restent).
  */
 
 const H = REGLAGES_HABILLAGE;
@@ -63,6 +65,8 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
   const pl = etat.magazine.planches.find((p) => p.id === ref.plancheId);
   /* sur une double d'un seul tenant, « la page » est la double : une seule entrée */
   const portees: PorteeHabillage[] = ref.cible === "double" ? ["cadre", "planche", "magazine", "superposees"] : ["cadre", "page", "planche", "magazine", "superposees"];
+  const regle = etat.magazine.regles?.superposees ?? null;
+  const regleNeuve = regleDuReglage(actuel);
   const choisirPortee = (p: PorteeHabillage) => { setPortee(p); if (p !== "cadre") habiller(actuel, p); };
   const corps = (
     <section className="ed-rp" aria-label="Réglage de la photo" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
@@ -99,6 +103,14 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
             {portees.map((p) => <option key={p} value={p}>{MOT_PORTEE[p]}</option>)}
           </select>
         </label>
+        {/* lot 4 UX (03/12) : « Toujours » = la RÈGLE des photos superposées, posée aussi sur celles qui le deviendront */}
+        {portee === "superposees" || regle ? (
+          <span className="ed-hab-ligne" role="group" aria-label="Règle">
+            <em>Règle</em>
+            <button type="button" aria-pressed={!!regle} disabled={ro || (!regle && !regleNeuve)} title={regle ? "Retirer la règle" : regleNeuve ? "Les prochaines aussi" : "Choisir un bord d'abord"}
+              onClick={() => envoyer({ type: "reglerRegle", regle: regle ? null : regleNeuve })}>{regle ? "Superposées · toujours" : "Toujours"}</button>
+          </span>
+        ) : null}
       </div>
       <div className="ed-rp-sec">
         <span className="ed-hab-ligne" role="group" aria-label="Image">
