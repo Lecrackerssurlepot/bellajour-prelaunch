@@ -8,7 +8,7 @@ import { flouDe } from "@/lib/mise-en-page/recadrage";
 import { useEd } from "./contexte";
 import { useColonne } from "./colonne";
 import { Nuances } from "./Nuances";
-import { Deroule } from "./BandeDouble";
+import { Deroule, FermerBande } from "./BandeDouble";
 import { hexDeCouleur } from "@/lib/mise-en-page/couleursLibres";
 import { Detoureur } from "./Detoureur";
 import { useHd } from "./hd";
@@ -39,6 +39,19 @@ const STYLES: Style[] = [
   { nom: "Arrondi", reglage: (f) => ({ rayon: egalA(f.rayon, H.CRANS_RAYON_MM[2]) ? null : H.CRANS_RAYON_MM[2] }), actif: (f) => egalA(f.rayon, H.CRANS_RAYON_MM[2]) },
   { nom: "Ombre", reglage: (f) => ({ ombre: !f.ombre }), actif: (f) => f.ombre },
 ];
+
+/* les petits dessins : un carré au trait de plus en plus épais ; un coin de plus en plus rond ; un rond de plus en plus doux */
+const SVG = { viewBox: "0 0 20 20", width: 18, height: 18, fill: "none", stroke: "currentColor", "aria-hidden": true } as const;
+const dessinBord = (i: number) => i === 0
+  ? <svg {...SVG} strokeWidth={1.2} strokeDasharray="2 2"><rect x="3.5" y="3.5" width="13" height="13" /></svg>
+  : <svg {...SVG} strokeWidth={[0, 1.2, 2.4, 4][i] ?? 4}><rect x="4" y="4" width="12" height="12" /></svg>;
+const dessinCoin = (i: number) => <svg {...SVG} strokeWidth={1.8} strokeLinecap="round"><path d={["M4 16V4h12", "M4 16V8a4 4 0 0 1 4-4h8", "M4 16v-3a9 9 0 0 1 9-9h3"][i] ?? "M4 16V4h12"} /></svg>;
+const dessinFlou = (i: number) => (
+  <svg viewBox="0 0 20 20" width={18} height={18} aria-hidden="true">
+    <defs><radialGradient id={`ed-flou-${i}`}><stop offset={`${[100, 70, 45, 15][i] ?? 15}%`} stopColor="currentColor" /><stop offset="100%" stopColor="currentColor" stopOpacity="0" /></radialGradient></defs>
+    <circle cx="10" cy="10" r={i === 0 ? 6 : 8} fill={`url(#ed-flou-${i})`} />
+  </svg>
+);
 
 const MOT_PORTEE: Record<PorteeHabillage, string> = {
   cadre: "Cette photo", page: "Cette page", planche: "La double", magazine: "Tout le magazine", superposees: "Photos superposées",
@@ -79,32 +92,32 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
           </button>
         ))}
       </span>
-      <span className="ed-bh-g ed-hab-ligne" role="group" aria-label="Bord">
+      {/* 05/12 : bord, coins et flou en petits dessins (les mots prenaient la moitié de la bande) ; le mot reste au survol */}
+      <span className="ed-bh-g ed-bh-ico" role="group" aria-label="Bord">
         <em>Bord</em>
         {H.CRANS_BORD_MM.map((mm, i) => (
-          <button key={mm} type="button" aria-pressed={egalA(f.bord, mm)} disabled={ro}
-            onClick={() => habiller({ bord: mm || null, ...(mm && !f.couleurBord ? { couleurBord: COULEUR_BORD_DEFAUT } : {}) })}>{MOT_BORD[i] ?? `${mm} mm`}</button>
+          <button key={mm} type="button" aria-pressed={egalA(f.bord, mm)} disabled={ro} title={`Bord ${(MOT_BORD[i] ?? `${mm} mm`).toLowerCase()}`} aria-label={`Bord ${MOT_BORD[i] ?? `${mm} mm`}`}
+            onClick={() => habiller({ bord: mm || null, ...(mm && !f.couleurBord ? { couleurBord: COULEUR_BORD_DEFAUT } : {}) })}>{dessinBord(i)}</button>
         ))}
         {f.bord ? (
           <Deroule id="bp-bord" titre="Couleur du bord" label={<i className="ed-bh-pastille" style={{ background: hexDeCouleur(f.couleurBord ?? COULEUR_BORD_DEFAUT, etat.magazine.style) }} aria-label="Couleur du bord" />}>
-            <Nuances valeur={f.couleurBord} photos={pl ? idsPlanche(pl) : []} retirer="Papier" onChoix={(c) => habiller({ couleurBord: c })} />
+            <Nuances compact valeur={f.couleurBord} photos={pl ? idsPlanche(pl) : []} retirer="Papier" onChoix={(c) => habiller({ couleurBord: c })} />
           </Deroule>
         ) : null}
       </span>
-      <span className="ed-bh-g ed-hab-ligne" role="group" aria-label="Coins">
+      <span className="ed-bh-g ed-bh-ico" role="group" aria-label="Coins">
         <em>Coins</em>
         {H.CRANS_RAYON_MM.map((mm, i) => (
-          <button key={mm} type="button" aria-pressed={egalA(f.rayon, mm)} disabled={ro} onClick={() => habiller({ rayon: mm || null })}>{MOT_COINS[i] ?? `${mm} mm`}</button>
+          <button key={mm} type="button" aria-pressed={egalA(f.rayon, mm)} disabled={ro} title={`Coins ${(MOT_COINS[i] ?? `${mm} mm`).toLowerCase()}`} aria-label={`Coins ${MOT_COINS[i] ?? `${mm} mm`}`}
+            onClick={() => habiller({ rayon: mm || null })}>{dessinCoin(i)}</button>
         ))}
       </span>
-      <span className="ed-bh-g ed-hab-ligne" role="group" aria-label="Flou">
-        <Deroule id="bp-flou" titre="Flou" label={<>Flou{flou ? ` · ${MOT_FLOU[H.CRANS_FLOU_MM.findIndex((mm) => egalA(flou, mm))] ?? ""}` : ""}</>}>
-          <div className="ed-dr-liste ed-hab-ligne" role="group" aria-label="Flou">
-            {H.CRANS_FLOU_MM.map((mm, i) => (
-              <button key={mm} type="button" aria-pressed={egalA(flou, mm)} disabled={ro} onClick={() => envoyer({ type: "reglerImage", ref, action: "flou", flou: mm })}>{MOT_FLOU[i] ?? `${mm} mm`}</button>
-            ))}
-          </div>
-        </Deroule>
+      <span className="ed-bh-g ed-bh-ico" role="group" aria-label="Flou">
+        <em>Flou</em>
+        {H.CRANS_FLOU_MM.map((mm, i) => (
+          <button key={mm} type="button" aria-pressed={egalA(flou, mm)} disabled={ro} title={`Flou ${(MOT_FLOU[i] ?? `${mm} mm`).toLowerCase()}`} aria-label={`Flou ${MOT_FLOU[i] ?? `${mm} mm`}`}
+            onClick={() => envoyer({ type: "reglerImage", ref, action: "flou", flou: mm })}>{dessinFlou(i)}</button>
+        ))}
       </span>
       <span className="ed-bh-g ed-hab-ligne" role="group" aria-label="Détourer">
         <button type="button" disabled={ro || !photo || !srcDetour} onClick={() => setDetourer(true)}>{det ? "Retoucher le détourage" : "Détourer"}</button>
@@ -147,6 +160,7 @@ export function BarrePhoto({ f }: { f: CadrePhoto }) {
           </span>
         ) : null}
       </span>
+      <FermerBande onFermer={() => envoyer({ type: "activerCadre", ref: null })} />
     </section>
   );
   return (

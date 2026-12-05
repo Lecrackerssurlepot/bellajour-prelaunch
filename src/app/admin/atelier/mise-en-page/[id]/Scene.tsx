@@ -35,7 +35,7 @@ import { alertesSujet, type AlerteSujet } from "./modeleAlertes";
 import { GrilleEcran } from "./GrilleArtiste";
 import { Nuances } from "./Nuances";
 import { DansColonne } from "./colonne";
-import { Deroule } from "./BandeDouble";
+import { Deroule, FermerBande } from "./BandeDouble";
 
 /* La double page, en grand. Aucun calcul du magazine ici : on envoie des gestes, on dessine l'état rendu.
    Pendant un glisser, le module pur joue le dépôt à blanc (`glisser.apercu`) : on le montre en transparence. */
@@ -678,7 +678,7 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
         {infoReg ? <BarreTexte plancheId={refT.plancheId} cible={refT.cible} info={infoReg} onDeplace={setTire} mode="colonne" /> : null}
         <span className="ed-bh-g">
           <Deroule id="txt-couleur" titre="Couleur du texte" label={<span className="ed-bh-a" aria-label="Couleur du texte">A<i style={{ background: teinteCss }} /></span>}>
-            <Nuances valeur={f.teinte} photos={plSel ? idsPlanche(plSel) : []} retirer="Couleur du gabarit"
+            <Nuances compact valeur={f.teinte} photos={plSel ? idsPlanche(plSel) : []} retirer="Couleur du gabarit"
               onChoix={(c) => envoyer({ type: "colorerTexte", ref: refT, couleur: c })} />
           </Deroule>
         </span>
@@ -687,6 +687,7 @@ function TexteVue({ f, st: stBase, fantome }: { f: CadreTexte; st: React.CSSProp
         <span className="ed-bh-g">
           <Deroule id="txt-forme" titre="Forme du texte" label="Forme">{barreForme}</Deroule>
         </span>
+        <FermerBande onFermer={() => { if (document.querySelector(".ed-txt--edit")) fermerTexteDom(envoyer); majUi({ texteSel: null, menu: null }); }} />
       </section>
     </DansColonne>
   ) : null;

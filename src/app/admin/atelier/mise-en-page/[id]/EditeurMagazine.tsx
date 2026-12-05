@@ -27,7 +27,8 @@ import { useLecons } from "./leconsClient";
 import { useLectureIAGardee } from "./lectureIAClient";
 import { variablesStyle } from "@/lib/mise-en-page/style";
 import { StylePanneau } from "./StylePanneau";
-import { BandeDouble, BandeNuancier } from "./BandeDouble";
+import { BandeDouble } from "./BandeDouble";
+import { Rail } from "./Rail";
 import { GabaritsBibliotheque } from "./GabaritsBibliotheque";
 
 /**
@@ -202,7 +203,7 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
       if (!t || !t.closest) return;
       setUi((u) => {
         let n = u;
-        if (u.menu && !t.closest(".ed-menu, .ed-ancre, .ed-cf-menu-bt")) n = { ...n, menu: null };
+        if (u.menu && !t.closest(".ed-menu, .ed-ancre, .ed-dr-pop, .ed-cf-menu-bt")) n = { ...n, menu: null };
         if (u.rangee && !t.closest(".ed-rangee-gab, .ed-pastille")) n = { ...n, rangee: null, apercuGab: null };
         return n;
       });
@@ -335,6 +336,8 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
     }
     if (e.key === "Escape" && G.current) { annulerGlisser(); return; }
     if (e.key === "Escape" && (ui.rangee || ui.menu)) { majUi({ rangee: null, menu: null, apercuGab: null }); return; }
+    /* 05/12 : Échap ferme la bande d'un texte choisi (avant, rien ne la fermait qu'un clic sur la page) */
+    if (e.key === "Escape" && ui.texteSel) { e.preventDefault(); majUi({ texteSel: null }); return; }
     const dansGrille = t && t.closest && t.closest(".ed-grille, .ed-cf-piste");
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && dansGrille && !e.altKey) return;
     if (e.key === "Enter" && t && t.tagName === "BUTTON") return;
@@ -392,7 +395,7 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
           if (etat.recadrage && !t.closest(".ed-cadre--recadrage, .ed-recadre")) envoyer({ type: "fermerRecadrage" });
           if (etat.texte && !t.closest(".ed-txt--edit")) fermerTexteDom(envoyer);
           /* le texte sélectionné (sa barre de réglages) reste tant qu'on ne clique pas ailleurs */
-          if (ui.texteSel && !t.closest(".ed-txt, .ed-txt-reg, .ed-txt-outils, .ed-nuances, .ed-ctx, .ed-dr-pop")) majUi({ texteSel: null });
+          if (ui.texteSel && !t.closest(".ed-txt, .ed-txt-reg, .ed-txt-outils, .ed-nuances, .ed-ctx, .ed-dr-pop, .ed-rail")) majUi({ texteSel: null });
         }}>
         <Barre projet={projet} sv={sv} reessayer={sauve.reessayer} lien={retour} selecteur={selecteur} onExporter={(apercu) => { if (etat.recadrage) envoyer({ type: "fermerRecadrage" }); majUi({ exportOuvert: true, exportApercu: apercu }); }} />
         {/* refonte UX (04/12 soir) : la BANDE sous la barre change selon ce qu'on a cliqué (photo, texte, rien : la double) ;
@@ -401,7 +404,6 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
           <div className="ed-ctx">
             <div className="ed-ctx-sel" />
             {etat.cadreActif || etat.cadresSel.length || ui.texteSel ? null : <BandeDouble />}
-            <BandeNuancier />
           </div>
         )}
         {ui.style ? <StylePanneau /> : null}
@@ -418,6 +420,8 @@ export default function EditeurMagazine({ catalogue, source, cle, projet, archiv
             {ui.rangee && !d && !ro ? (surCouverture ? <RangeeCouverture /> : planche ? <Rangee key={`${planche.id}|${ui.rangee}`} pl={planche} cible={ui.rangee} /> : null) : null}
             {ui.grand ? null : <Toast />}
           </div>
+          {/* 05/12 : les couleurs, les motifs et le pourquoi, à droite de la page, toujours à portée de glisser */}
+          {ui.grand || ui.confronter ? null : <Rail />}
           {ui.confronter && !ui.grand ? <Confrontation /> : null}
         </div>
         <div className="ed-sr" aria-live="polite">{annonce}</div>
