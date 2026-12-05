@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "tsx --tsconfig tsconfig.json scripts/bundle-worker-compositeur.ts",
     "dev": "next dev",
+    "prebuild": "tsx --tsconfig tsconfig.json scripts/bundle-worker-compositeur.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -46,6 +48,7 @@
     "@fontsource/caveat": "5.3.0",
     "@fontsource/eb-garamond": "5.3.0",
     "@fontsource/fraunces": "5.3.0",
+    "@fontsource/gravitas-one": "5.3.0",
     "@fontsource/hanken-grotesk": "5.3.0",
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@fontsource/ibm-plex-sans-condensed": "5.3.0",

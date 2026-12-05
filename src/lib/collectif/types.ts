@@ -138,6 +138,14 @@ export type EditionLigne = {
   rdv_url: string | null;
   /** L'interlocuteur de l'atelier (D23) ; absent tant que la migration 20261015 n'est pas passée. */
   interlocuteur_cle?: string | null;
+  /**
+   * Lot 2 (01/12), migration 20261201, ABSENTES tant qu'elle n'est pas appliquée (`undefined`) :
+   * le Style ouvert pour CETTE édition (`styleOuvertPour`), les goûts du responsable (jsonb brut,
+   * toujours relu par `lireGouts`) et leur dernière écriture. Toutes trois dans gouts.ts.
+   */
+  style_ouvert_le?: Horodatage | null;
+  gouts?: unknown;
+  gouts_maj_le?: Horodatage | null;
   livraison: Livraison;
   demo: boolean;
   archive_le: Horodatage | null;

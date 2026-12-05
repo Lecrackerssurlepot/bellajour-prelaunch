@@ -29,10 +29,25 @@ import { valeursReglages, versionReglages } from "./reglages";
 import { nomComparable } from "./premierJet";
 import {
   CANDIDATES_IA, COUVERTURES_IA, FORMAT_LECTURE_IA, IDEE_REGARD_MOTS_MAX, MOMENT_MOTS_MAX, MOT_ROLE, MOT_SUJET, RECADRAGE_MOTS_MAX, REGLE_IA,
-  AMBIANCES_IA, MOMENTS_IA, PERSONNES_IA, PLANS_IA, lireLectureIA, PROFILS_IA, QUI_IA, ROLES_PLANCHE, SUJETS_IA, TONS_IA, TYPES_VOYAGE_IA, VERSION_LECTURE_IA_2, VERSION_LECTURE_IA_3, VERSION_LECTURE_IA_4, VERSION_LECTURE_IA_5, VERSION_LECTURE_IA_6, MOTIF_MOTS_MAX, normaliserMotif, POSES_IA, SUJETS_SPECIAUX_IA, PERSONNES_NOMBRE_MAX,
+  AMBIANCES_IA, MOMENTS_IA, PERSONNES_IA, PLANS_IA, lireLectureIA, PROFILS_IA, QUI_IA, ROLES_PLANCHE, SUJETS_IA, TONS_IA, TYPES_VOYAGE_IA, VERSION_LECTURE_IA_2, VERSION_LECTURE_IA_3, VERSION_LECTURE_IA_4, VERSION_LECTURE_IA_5, VERSION_LECTURE_IA_6, VERSION_LECTURE_IA_7, MOTIF_MOTS_MAX, normaliserMotif, POSES_IA, SUJETS_SPECIAUX_IA, PERSONNES_NOMBRE_MAX,
   type AmbianceIA, type CandidateIA, type CouvertureIA, type LectureIA, type LieuxIA, type MomentIA, type PersonnesIA, type PhotoIA, type PlanIA, type RoleIA,
   type RolePlanche, type SujetIA, type VoyageIA,
+  ACTIVITES_IA, CLES_V7, LUMIERES_IA, PORTEES_TEXTE_IA, QUOI_GARDER_IA, RANGS_GARDER_IA, ROLES_NARRATIFS_IA, TYPES_DEFAUT_IA, TYPES_ENDROIT_IA, lireChampsV7,
+  type ActiviteIA, type DefautIA, type GarderIA, type LumiereIA, type RecadrageProposeIA, type RoleNarratifIA, type TexteLieuIA, type TypeEndroitIA,
 } from "./lectureIA";
+
+/* ─────────────────────────── la version de la CONSIGNE ─────────────────────────── */
+
+/**
+ * 03/12 (refonte du moteur, lot C) : la consigne « v3-garder » demande EN PLUS ce que les règles nouvelles lisent (audits iconographe §3
+ * et DA des titres §4). C'est un PARAMÈTRE facultatif de `corpsPlanche6`, `corpsRegard`, `lireReponsePlanche6` et `lireReponseRegard` :
+ * ABSENT, la requête et la relecture sont celles d'avant à l'octet (l'éditeur en production n'en passe aucun ; le harnais le tient).
+ * Seul le banc du tunnel la passe aujourd'hui (`BANC_CONSIGNE=v3-garder`). Rien de cette consigne n'a encore été joué sur de vraies
+ * photos : la précision des boîtes n'est PAS mesurée (audit iconographe §3, « Coût »).
+ */
+export const CONSIGNES_LECTURE = ["v3-garder"] as const;
+export type ConsigneLecture = (typeof CONSIGNES_LECTURE)[number];
+export const estConsigneLecture = (v: unknown): v is ConsigneLecture => typeof v === "string" && (CONSIGNES_LECTURE as readonly string[]).includes(v);
 
 /* ─────────────────────────── les modèles et leurs prix ─────────────────────────── */
 
@@ -173,6 +188,11 @@ export type LuPlanche = {
   personnes_nombre?: number; sujet_special?: (typeof SUJETS_SPECIAUX_IA)[number]; force_image?: number; pose?: (typeof POSES_IA)[number]; geste?: boolean; insolite?: boolean;
   /* B7 (01/12, DA-19) : le motif, normalisé (`normaliserMotif`) ; absent = pas lu, ou « aucun » */
   motif?: string;
+  /* consigne « v3-garder » (03/12) : la règle qui lit chaque champ est dite sur `PhotoIA` (lectureIA.ts) */
+  role_narratif?: RoleNarratifIA; lumiere?: LumiereIA; flore?: boolean; personnes_voyage?: number; de_dos?: number;
+  type_endroit?: TypeEndroitIA; activite?: ActiviteIA;
+  /** Le NUMÉRO d'une autre vignette de la même planche (GEO-06) ; devient un nom de fichier dans `versLectureIA`. */
+  meme_endroit_que?: number;
 };
 
 /* ─────────────────────────── C. le regard fin ─────────────────────────── */
@@ -218,7 +238,11 @@ Regarde cette photo, pressentie comme ${pourquoi === "panneau" ? "un panneau à 
 Interdit : identifier ou nommer une personne. Réponds en français.`;
 }
 
-export type LuRegard = { couverture: boolean; type: TypeCouvertureRegard; lieu: string; plat: string; moment: string; idee: string; recadrage: string };
+export type LuRegard = {
+  couverture: boolean; type: TypeCouvertureRegard; lieu: string; plat: string; moment: string; idee: string; recadrage: string;
+  /* consigne « v3-garder » (03/12) : facultatifs, absents d'un regard d'avant ; la règle qui les lit est dite sur `PhotoIA` */
+  garder?: GarderIA[]; defauts?: DefautIA[]; recadrage_propose?: RecadrageProposeIA | null; taille_personne?: number | null; textes_lieu?: TexteLieuIA[];
+};
 
 /* ─────────────────────────── les corps de requête (Responses API) ─────────────────────────── */
 
@@ -230,10 +254,10 @@ export type CorpsOpenAI = {
   model: ModeleLecture;
   reasoning: { effort: Effort };
   input: { role: "user"; content: ({ type: "input_text"; text: string } | { type: "input_image"; image_url: string; detail: "high" })[] }[];
-  text: { format: { type: "json_schema"; name: string; schema: typeof SCHEMA_B | typeof SCHEMA_C; strict: true } };
+  text: { format: { type: "json_schema"; name: string; schema: typeof SCHEMA_B | typeof SCHEMA_C | typeof SCHEMA_C3; strict: true } };
 };
 
-function corps(model: ModeleLecture, effort: Effort, consigne: string, image: string, schema: typeof SCHEMA_B | typeof SCHEMA_C, name: string): CorpsOpenAI {
+function corps(model: ModeleLecture, effort: Effort, consigne: string, image: string, schema: typeof SCHEMA_B | typeof SCHEMA_C | typeof SCHEMA_C3, name: string): CorpsOpenAI {
   return {
     model, reasoning: { effort },
     input: [{ role: "user", content: [{ type: "input_text", text: consigne }, { type: "input_image", image_url: image, detail: "high" }] }],
@@ -241,8 +265,11 @@ function corps(model: ModeleLecture, effort: Effort, consigne: string, image: st
   };
 }
 export const corpsPlanche = (image: string): CorpsOpenAI => corps(MODELE_PLANCHE, "low", CONSIGNE_B, image, SCHEMA_B, "lecture_planche");
-export const corpsRegard = (image: string, pourquoi: PourquoiRegard, indice: string, effort: Effort = "none"): CorpsOpenAI =>
-  corps(MODELE_REGARD, effort, consigneRegard(pourquoi, indice), image, SCHEMA_C, "regard_fin");
+/** `consigne` absente : le regard d'avant, à l'octet. « v3-garder » : `consigneRegardV3` et `SCHEMA_C3` (même modèle, même effort, même nom). */
+export const corpsRegard = (image: string, pourquoi: PourquoiRegard, indice: string, effort: Effort = "none", consigne?: ConsigneLecture): CorpsOpenAI =>
+  consigne === "v3-garder"
+    ? corps(MODELE_REGARD, effort, consigneRegardV3(pourquoi, indice), image, SCHEMA_C3, "regard_fin")
+    : corps(MODELE_REGARD, effort, consigneRegard(pourquoi, indice), image, SCHEMA_C, "regard_fin");
 
 /* ─────────────────────────── la relecture des réponses ─────────────────────────── */
 
@@ -307,7 +334,8 @@ export function lireReponsePlanche(x: unknown, n0: number, n: number): Relu<{ ph
 }
 
 /** La réponse d'un regard fin (schéma C) : les sept champs, ni plus ni moins ; les textes coupés à leurs mots, un lieu de plus de 120 signes refusé. */
-export function lireReponseRegard(x: unknown): Relu<LuRegard> {
+export function lireReponseRegard(x: unknown, consigne?: ConsigneLecture): Relu<LuRegard> {
+  if (consigne === "v3-garder") return lireReponseRegardV3(x);
   const r = json(x);
   const CLES = ["couverture", "type_couverture", "lieu_lu", "plat", "moment", "idee", "recadrage"];
   if (!estObjet(r) || !clesExactes(r, CLES)) return { ok: false, phrase: "regard : il faut exactement couverture, type_couverture, lieu_lu, plat, moment, idee, recadrage" };
@@ -430,7 +458,9 @@ export type ResultatsLecture = {
 
 /** La version la plus BASSE qui porte tout (une 3 seulement si un champ de la 3 existe, une 4 si un champ du complément existe : un fichier
  *  relu par un éditeur d'avant reste lisible). */
-export function versionPour(photos: Readonly<Record<string, PhotoIA>>, voyage?: VoyageIA, lieux?: LieuxIA): 2 | 3 | 4 | 5 | 6 {
+export function versionPour(photos: Readonly<Record<string, PhotoIA>>, voyage?: VoyageIA, lieux?: LieuxIA): 2 | 3 | 4 | 5 | 6 | 7 {
+  /* v7 (03/12, consigne « v3-garder ») : un champ v7, quel qu'il soit */
+  if (Object.values(photos).some((p) => CLES_V7.some((k) => p[k] !== undefined))) return VERSION_LECTURE_IA_7;
   /* v6 (01/12, DA-19) : le motif */
   if (Object.values(photos).some((p) => p.motif)) return VERSION_LECTURE_IA_6;
   /* v5 (18/11) : le regard complémentaire ou le classement des couvertures */
@@ -456,13 +486,19 @@ function cleDe(l: Record<string, PhotoIA>, nom: string): string {
  */
 export function versLectureIA(avant: LectureIA | null, cat: Catalogue, r: ResultatsLecture): LectureIA {
   const photos: Record<string, PhotoIA> = { ...(avant?.photos ?? {}) };
+  /* « v3-garder » : le numéro de planche de chaque photo lue, pour « même endroit que » (GEO-06) */
+  const parNumero = new Map<number, string>();
+  for (const [id, b] of r.planche) parNumero.set(b.numero, id);
   for (const [id, b] of r.planche) {
     const ph = cat.get(id);
     if (!ph) continue;
     const k = cleDe(photos, ph.nom);
-    const vieux = photos[k] ?? {};
+    /* comme le regard d'avant (`regard` retiré ci-dessous), les champs v7 d'avant ne survivent pas à une relecture */
+    const vieux = sansChampsV7(photos[k] ?? {}, "tout");
     const { role: _r, sujet: _s, candidate: _c, texte: _t, regard: _g, plan: _p, moment_journee: _m, ambiance: _a, personnes: _n, ...garde } = vieux;
     void _r; void _s; void _c; void _t; void _g; void _p; void _m; void _a; void _n;
+    const autre = b.meme_endroit_que !== undefined ? parNumero.get(b.meme_endroit_que) : undefined;
+    const autreNom = autre && autre !== id ? cat.get(autre)?.nom : undefined;
     const c = r.regard.get(id);
     const role: RoleIA = b.candidate === "pleine" || b.candidate === "double" ? b.candidate : b.role;
     const couverture: CouvertureIA | null = c && c.couverture && c.type !== "aucune" ? c.type : null;
@@ -476,10 +512,15 @@ export function versLectureIA(avant: LectureIA | null, cat: Catalogue, r: Result
       ...(b.force_image !== undefined ? { force_image: b.force_image } : {}), ...(b.pose ? { pose: b.pose } : {}),
       ...(b.geste !== undefined ? { geste: b.geste } : {}), ...(b.insolite !== undefined ? { insolite: b.insolite } : {}),
       ...(b.motif ? { motif: b.motif } : {}),
+      ...(b.role_narratif ? { role_narratif: b.role_narratif } : {}), ...(b.lumiere ? { lumiere: b.lumiere } : {}),
+      ...(b.flore !== undefined ? { flore: b.flore } : {}), ...(b.personnes_voyage !== undefined ? { personnes_voyage: b.personnes_voyage } : {}),
+      ...(b.de_dos !== undefined ? { de_dos: b.de_dos } : {}), ...(b.type_endroit ? { type_endroit: b.type_endroit } : {}),
+      ...(b.activite ? { activite: b.activite } : {}), ...(autreNom ? { meme_endroit_que: cleDe(photos, autreNom) } : {}),
     };
     if (c) {
       p.regard = { moment: c.moment, idee: c.idee, recadrage: c.recadrage, plat: c.plat };
       if (c.lieu) p.lieu = { nom: c.lieu, confiance: CONFIANCE_LIEU_LU, source: "ia", statut: "sur", preuve: "panneau" };
+      Object.assign(p, champsV7DuRegard(c));
     }
     photos[k] = p;
   }
@@ -489,9 +530,9 @@ export function versLectureIA(avant: LectureIA | null, cat: Catalogue, r: Result
     const ph = cat.get(id);
     if (!ph) continue;
     const k = cleDe(photos, ph.nom);
-    const vieux = photos[k];
-    if (!vieux) continue;
-    const p: PhotoIA = { ...vieux, regard: { moment: c.moment, idee: c.idee, recadrage: c.recadrage, plat: c.plat } };
+    if (!photos[k]) continue;
+    const vieux = sansChampsV7(photos[k], "regard");
+    const p: PhotoIA = { ...vieux, regard: { moment: c.moment, idee: c.idee, recadrage: c.recadrage, plat: c.plat }, ...champsV7DuRegard(c) };
     if (c.lieu) p.lieu = { nom: c.lieu, confiance: CONFIANCE_LIEU_LU, source: "ia", statut: "sur", preuve: "panneau" };
     if (vieux.role) {
       const { couverture: _x, ...sans } = vieux.role;
@@ -509,6 +550,25 @@ export function versLectureIA(avant: LectureIA | null, cat: Catalogue, r: Result
     ...(avant?.couleurs ? { couleurs: avant.couleurs } : {}),
     lecture: { modeles, dollars: (avant?.lecture?.dollars ?? 0) + r.dollars, quand: r.quand },
     ...(voyage ? { voyage } : {}), ...(lieux ? { lieux } : {}),
+  };
+}
+
+/** Les champs v7 que porte la PLANCHE, et ceux que porte le REGARD (consigne « v3-garder »). */
+const V7_PLANCHE = ["role_narratif", "lumiere", "flore", "personnes_voyage", "de_dos", "type_endroit", "activite", "meme_endroit_que"] as const;
+const V7_REGARD = ["garder", "defauts", "recadrage_propose", "taille_personne", "textes_lieu"] as const;
+/** Une photo RELUE perd les champs v7 de l'étape relue (une lecture neuve ne garde pas l'avis d'avant). Sans champ v7 (toute lecture
+ *  d'avant le 03/12) : la photo telle quelle, le même objet. */
+function sansChampsV7(p: PhotoIA, etape: "planche" | "regard" | "tout"): PhotoIA {
+  const cles: readonly string[] = etape === "planche" ? V7_PLANCHE : etape === "regard" ? V7_REGARD : [...V7_PLANCHE, ...V7_REGARD];
+  if (!cles.some((k) => Object.hasOwn(p, k))) return p;
+  return Object.fromEntries(Object.entries(p).filter(([k]) => !cles.includes(k))) as PhotoIA;
+}
+/** Les champs v7 d'un regard, seulement ceux qui ont été lus (un regard d'avant n'en a aucun : objet vide). */
+function champsV7DuRegard(c: LuRegard): Partial<PhotoIA> {
+  return {
+    ...(c.garder ? { garder: c.garder } : {}), ...(c.defauts ? { defauts: c.defauts } : {}),
+    ...(c.recadrage_propose !== undefined ? { recadrage_propose: c.recadrage_propose } : {}),
+    ...(c.taille_personne !== undefined ? { taille_personne: c.taille_personne } : {}), ...(c.textes_lieu ? { textes_lieu: c.textes_lieu } : {}),
   };
 }
 
@@ -556,7 +616,7 @@ export function corrigerTag(l: LectureIA, cat: Catalogue, id: string, quoi: Corr
   const { corrige: _v, ...sans } = p;
   void _v;
   const np: PhotoIA = Object.keys(corrige).length ? { ...sans, corrige } : sans;
-  const lecture: LectureIA = { ...l, version: l.version === VERSION_LECTURE_IA_3 || l.version === VERSION_LECTURE_IA_4 || l.version === VERSION_LECTURE_IA_5 || l.version === VERSION_LECTURE_IA_6 ? l.version : VERSION_LECTURE_IA_2, photos: { ...l.photos, [k]: np } };
+  const lecture: LectureIA = { ...l, version: l.version === VERSION_LECTURE_IA_3 || l.version === VERSION_LECTURE_IA_4 || l.version === VERSION_LECTURE_IA_5 || l.version === VERSION_LECTURE_IA_6 || l.version === VERSION_LECTURE_IA_7 ? l.version : VERSION_LECTURE_IA_2, photos: { ...l.photos, [k]: np } };
   const mot = (v: string | undefined): string => (v === undefined ? "rien" : champ === "role" ? (MOT_ROLE[v as RoleIA] ?? v) : (MOT_SUJET[v as SujetIA] ?? v));
   const lecon: Lecon | null = voulu === propose ? null : {
     type: "tag_corrige", regle: REGLE_IA, photos: [id],
@@ -635,14 +695,16 @@ export const CONSIGNE_B6 = `${CONSIGNE_B5}
 - geste : true si une action se lit (saut, plongeon, danse, toast, course, jeu) ;
 - insolite : true pour le détail inattendu qui touche, celui qu'on n'aurait pas choisi (rare : un ou deux par planche au plus).`;
 
-export const corpsPlanche6 = (image: string): CorpsCompo => ({
+/** `consigne` absente : la planche B6 d'avant, à l'octet. « v3-garder » : `CONSIGNE_B8` et `SCHEMA_B8` (même modèle, même effort, même nom). */
+export const corpsPlanche6 = (image: string, consigne?: ConsigneLecture): CorpsCompo => ({
   model: MODELE_PLANCHE, reasoning: { effort: "low" },
-  input: [{ role: "user", content: [{ type: "input_text", text: CONSIGNE_B6 }, { type: "input_image", image_url: image, detail: "high" }] }],
-  text: { format: { type: "json_schema", name: "lecture_planche", schema: SCHEMA_B6, strict: true } },
+  input: [{ role: "user", content: [{ type: "input_text", text: consigne === "v3-garder" ? CONSIGNE_B8 : CONSIGNE_B6 }, { type: "input_image", image_url: image, detail: "high" }] }],
+  text: { format: { type: "json_schema", name: "lecture_planche", schema: consigne === "v3-garder" ? SCHEMA_B8 : SCHEMA_B6, strict: true } },
 });
 
 /** La planche B6 : la relecture stricte de B5, plus les six champs du complément, chacun dans ses bornes (un nombre hors 0 à 7 est refusé). */
-export function lireReponsePlanche6(x: unknown, n0: number, n: number): Relu<{ photos: LuPlanche[]; absents: number[] }> {
+export function lireReponsePlanche6(x: unknown, n0: number, n: number, consigne?: ConsigneLecture): Relu<{ photos: LuPlanche[]; absents: number[] }> {
+  if (consigne === "v3-garder") return lireReponsePlanche8(x, n0, n);
   const r = json(x);
   if (!estObjet(r) || !clesExactes(r, ["photos"]) || !Array.isArray(r.photos)) return { ok: false, phrase: "planche : il faut { photos: [...] }, rien d'autre" };
   const extra = new Map<number, Pick<LuPlanche, "personnes_nombre" | "sujet_special" | "force_image" | "pose" | "geste" | "insolite">>();
@@ -660,6 +722,137 @@ export function lireReponsePlanche6(x: unknown, n0: number, n: number): Relu<{ p
   const lu = lireReponsePlanche5({ photos: base }, n0, n);
   if (!lu.ok) return lu;
   return { ok: true, valeur: { photos: lu.valeur.photos.map((p) => ({ ...p, ...extra.get(p.numero) })), absents: lu.valeur.absents } };
+}
+
+/* ═══════════════════════════ 03/12 : la consigne « v3-garder » (refonte du moteur, lot C) ═══════════════════════════
+   Ce que les règles nouvelles lisent, et rien d'autre (chaque champ cite sa règle sur `PhotoIA`, lectureIA.ts). La PLANCHE (petites
+   vignettes) ne rend que des listes fermées et des comptes ; les BOÎTES ne se lisent qu'au REGARD, une photo à 1 024 px (audit
+   iconographe §3 : « une vignette de 376 px est trop petite pour placer une boîte »). Refusés par l'audit, donc absents : qualité de
+   couverture, zone de titre, flou, ambiance nouvelle, émotion, force d'image nouvelle. `moment_journee` et `personnes_nombre` restent
+   (le compositeur les lit) ; `lumiere`, `personnes_voyage` et `de_dos` s'y ajoutent. */
+
+/** B8 = B6 + les champs de planche de la v3 ; `sujet_special` y admet « flore » (relu en `sujet_special: "aucun"` + `flore: true`, la
+ *  liste fermée de la production ne bouge pas). */
+export const SCHEMA_B8 = {
+  type: "object", additionalProperties: false, required: ["photos"], properties: {
+    photos: {
+      type: "array", items: {
+        type: "object", additionalProperties: false,
+        required: [...SCHEMA_B6.properties.photos.items.required, "role_narratif", "personnes_voyage", "de_dos", "lumiere", "type_endroit", "activite", "meme_endroit_que"],
+        properties: {
+          ...SCHEMA_B6.properties.photos.items.properties,
+          sujet_special: { type: "string", enum: [...SUJETS_SPECIAUX_IA, "flore"] },
+          role_narratif: { type: "string", enum: [...ROLES_NARRATIFS_IA] },
+          personnes_voyage: { type: "integer" },
+          de_dos: { type: "integer" },
+          lumiere: { type: "string", enum: [...LUMIERES_IA] },
+          type_endroit: { type: "string", enum: [...TYPES_ENDROIT_IA] },
+          activite: { type: "string", enum: [...ACTIVITES_IA] },
+          meme_endroit_que: { type: "integer" },
+        },
+      },
+    },
+  },
+} as const;
+export const CONSIGNE_B8 = `${CONSIGNE_B6}
+Rends encore, pour chaque numéro :
+- sujet_special peut aussi valoir flore (des plantes ou des fleurs sont le sujet) ;
+- role_narratif : la place de la photo dans le récit : depart (on part : bagages, voiture chargée, quai), arrivee (on arrive : premier regard sur le lieu, entrée du logement), trajet (en route : avion, voiture, bateau, route), hebergement (le logement), repas, activite (on fait quelque chose : baignade, marche, jeu), visite (un site, un monument, un musée), retour (on rentre), sinon aucun ;
+- personnes_voyage : combien de personnes du PREMIER PLAN ont le visage visible (0 à 6 ; 7 pour sept et plus). Les passants et les gens au loin ne comptent pas ;
+- de_dos : combien de personnes du premier plan sont vues de dos (0 à 6 ; 7 pour sept et plus) ;
+- lumiere : douce, doree (rasante et chaude), dure (soleil haut, ombres noires), contre_jour, couvert, nuit, interieur ;
+- type_endroit : ville, village, port, plage, piscine_naturelle, foret, sentier, montagne, cascade, jardin, monument, belvedere, interieur, restaurant, hebergement, avion, aeroport, route, sinon autre ;
+- activite : ce qu'on VOIT faire : randonnee, baignade, repas, visite, promenade, trajet, repos, sinon aucune ;
+- meme_endroit_que : le numéro d'une AUTRE vignette de cette planche qui montre la même vue depuis le même point (la même terrasse, la même fenêtre, la même plage), sinon 0.
+Compte, n'identifie jamais.`;
+
+const CLES_B8 = ["role_narratif", "personnes_voyage", "de_dos", "lumiere", "type_endroit", "activite", "meme_endroit_que"] as const;
+
+/** La planche B8 : la relecture stricte de B6, plus les champs v3. Un champ v3 ABSENT reste absent (pas lu) ; une valeur hors liste, un
+ *  compte hors 0 à 7 ou un « même endroit » hors de la planche (ou la photo elle-même) refuse la planche, comme partout ailleurs. */
+function lireReponsePlanche8(x: unknown, n0: number, n: number): Relu<{ photos: LuPlanche[]; absents: number[] }> {
+  const r = json(x);
+  if (!estObjet(r) || !clesExactes(r, ["photos"]) || !Array.isArray(r.photos)) return { ok: false, phrase: "planche : il faut { photos: [...] }, rien d'autre" };
+  const extra = new Map<number, Partial<LuPlanche>>();
+  const base: unknown[] = [];
+  for (const e of r.photos) {
+    if (!estObjet(e)) return { ok: false, phrase: "planche : une entrée n'est pas un objet" };
+    const v3: Record<string, unknown> = {};
+    const reste: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(e)) ((CLES_B8 as readonly string[]).includes(k) ? v3 : reste)[k] = v;
+    const ou = `planche (n° ${String(e.numero)})`;
+    const { meme_endroit_que: meme, ...listes } = v3;
+    const lu = lireChampsV7(listes, ou);
+    if (typeof lu === "string") return { ok: false, phrase: lu };
+    const p: Partial<LuPlanche> = { ...lu } as Partial<LuPlanche>;
+    if (meme !== undefined) {
+      if (typeof meme !== "number" || !Number.isInteger(meme) || (meme !== 0 && (meme < n0 || meme >= n0 + n || meme === e.numero))) return { ok: false, phrase: `${ou} : « meme_endroit_que » = le numéro d'une AUTRE vignette de la planche, ou 0` };
+      if (meme !== 0) p.meme_endroit_que = meme;
+    }
+    if (reste.sujet_special === "flore") { reste.sujet_special = "aucun"; p.flore = true; }
+    else if (reste.sujet_special !== undefined) p.flore = false;
+    if (typeof e.numero === "number") extra.set(e.numero, p);
+    base.push(reste);
+  }
+  const lu = lireReponsePlanche6({ photos: base }, n0, n);
+  if (!lu.ok) return lu;
+  return { ok: true, valeur: { photos: lu.valeur.photos.map((p) => ({ ...p, ...extra.get(p.numero) })), absents: lu.valeur.absents } };
+}
+
+/** Une boîte en fractions [x, y, largeur, hauteur] (le schéma strict ne borne pas la longueur : la relecture exige 4 nombres). */
+const SCHEMA_BOITE = { type: "array", items: { type: "number" } } as const;
+const { recadrage: _recadrageTexte, ...PROPRIETES_C_SANS_RECADRAGE } = SCHEMA_C.properties;
+void _recadrageTexte;
+/** C3 = C sans le recadrage en mots (il ne servait à rien : audit iconographe, fait 3), plus les boîtes, la taille de la plus grande
+ *  personne et les textes qui nomment un lieu. */
+export const SCHEMA_C3 = {
+  type: "object", additionalProperties: false,
+  required: ["couverture", "type_couverture", "lieu_lu", "plat", "moment", "idee", "garder", "defauts", "recadrage_propose", "taille_personne", "textes_lieu"],
+  properties: {
+    ...PROPRIETES_C_SANS_RECADRAGE,
+    garder: { type: "array", items: { type: "object", additionalProperties: false, required: ["quoi", "boite", "rang"], properties: {
+      quoi: { type: "string", enum: [...QUOI_GARDER_IA] }, boite: SCHEMA_BOITE, rang: { type: "string", enum: [...RANGS_GARDER_IA] } } } },
+    defauts: { type: "array", items: { type: "object", additionalProperties: false, required: ["type", "boite", "enlevable"], properties: {
+      type: { type: "string", enum: [...TYPES_DEFAUT_IA] }, boite: SCHEMA_BOITE, enlevable: { type: "boolean" } } } },
+    recadrage_propose: { anyOf: [
+      { type: "object", additionalProperties: false, required: ["boite", "raison"], properties: { boite: SCHEMA_BOITE, raison: { type: "string", enum: [...TYPES_DEFAUT_IA] } } },
+      { type: "null" },
+    ] },
+    taille_personne: { type: ["number", "null"] },
+    textes_lieu: { type: "array", items: { type: "object", additionalProperties: false, required: ["texte", "portee"], properties: {
+      texte: { type: "string" }, portee: { type: "string", enum: [...PORTEES_TEXTE_IA] } } } },
+  },
+} as const;
+
+const LIGNE_RECADRAGE_C = "- recadrage : ce qu'on peut enlever sans perte (bord, élément gênant), 10 mots au plus, ou vide.\n";
+const LIGNES_C3 = `- garder : ce qu'un recadrage ne doit jamais couper, 6 au plus : quoi (sujet_principal, personne, animal, texte, monument, objet), boite [x, y, largeur, hauteur] en fractions de la photo (0 à 1, origine en haut à gauche), rang (principal ou secondaire) ;
+- defauts : ce qui gâche la photo, 6 au plus, liste vide s'il n'y en a pas : type (bras_premier_plan, doigt, passant, tete_coupee_bord, poteau, fil, rambarde, reflet_vitre, bord_hublot, soleil_eblouissant, horizon_penche), boite, enlevable (vrai si un recadrage l'enlève sans couper ce qu'il faut garder) ;
+- recadrage_propose : la boîte de la photo SANS son défaut enlevable le plus gênant, et ce défaut en raison ; null si rien n'est à enlever ;
+- taille_personne : la hauteur du plus grand corps humain, en fraction de la hauteur de la photo ; null s'il n'y a personne ;
+- textes_lieu : chaque texte LISIBLE qui nomme un lieu (panneau, enseigne, nom peint sur une barque, plaque, carte), 4 au plus, recopié tel quel, avec sa portee : ici (il nomme l'endroit où l'on est), represente (il nomme ce que l'image montre : un azulejo, une affiche, une carte), ailleurs (un autre endroit) ; liste vide sinon.
+`;
+/** La consigne C d'avant, la ligne du recadrage en mots remplacée par les lignes de la v3 ; tout le reste (indice, lieu lu, interdit) tel quel. */
+export function consigneRegardV3(pourquoi: PourquoiRegard, indice: string): string {
+  return consigneRegard(pourquoi, indice).replace(LIGNE_RECADRAGE_C, LIGNES_C3);
+}
+
+const CLES_C_BASE = ["couverture", "type_couverture", "lieu_lu", "plat", "moment", "idee"] as const;
+const CLES_C3 = ["garder", "defauts", "recadrage_propose", "taille_personne", "textes_lieu"] as const;
+/** Le regard C3 : les six champs d'avant, stricts ; les champs v3 relus par `lireChampsV7` (absent = pas lu ; hors liste, boîte hors de la
+ *  photo ou en trop = refus). `recadrage` (en mots) n'est plus demandé : il vaut "" (le recadrage est dans `recadrage_propose`). */
+function lireReponseRegardV3(x: unknown): Relu<LuRegard> {
+  const r = json(x);
+  if (!estObjet(r)) return { ok: false, phrase: "regard : réponse illisible" };
+  const inconnue = Object.keys(r).find((k) => !(CLES_C_BASE as readonly string[]).includes(k) && !(CLES_C3 as readonly string[]).includes(k));
+  if (inconnue) return { ok: false, phrase: `regard : le champ « ${inconnue} » n'existe pas` };
+  const base: Record<string, unknown> = { recadrage: "" };
+  const v3: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(r)) ((CLES_C3 as readonly string[]).includes(k) ? v3 : base)[k] = v;
+  const lu = lireReponseRegard(base);
+  if (!lu.ok) return lu;
+  const p = lireChampsV7(v3, "regard");
+  if (typeof p === "string") return { ok: false, phrase: p };
+  return { ok: true, valeur: { ...lu.valeur, ...(p as Pick<LuRegard, (typeof CLES_C3)[number]>) } };
 }
 
 /**

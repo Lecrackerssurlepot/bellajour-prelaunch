@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { isValidRefCode } from '@/lib/validation'
 import { LOCALES, type Locale, type LegalDoc, type LocalizedDoc } from './types'
+import { imagesOpenGraph, imagesTwitter } from '@/content/partage'
 
 const SITE = 'https://www.bellajour.fr'
 
@@ -75,6 +76,24 @@ export function legalRouteMetadata(slug: string, lang: Locale, doc: LocalizedDoc
     title: `${d.title} · Bellajour`,
     alternates: legalAlternates(slug, lang, doc),
     openGraph: legalOpenGraph(slug, lang, d.title),
+    ...legalPartage(lang, d.title),
+  }
+}
+
+/* La description et la carte de partage d'une page légale (02/12, audit SEO). Sans elles, une page
+   anglaise ou portugaise héritait de la description FRANÇAISE de l'accueil (« Vous envoyez vos
+   photos… ») et de son titre Twitter. Une phrase par langue, qui nomme la page ; aucun texte
+   légal n'est réécrit. */
+const DESCRIPTION_LEGALE: Record<Locale, (titre: string) => string> = {
+  fr: (t) => `${t} de Bellajour, le magazine photo imprimé composé par l’atelier.`,
+  en: (t) => `${t} of Bellajour, the printed photo magazine composed by our atelier.`,
+  pt: (t) => `${t} da Bellajour, a revista fotográfica impressa composta pelo atelier.`,
+}
+export function legalPartage(lang: Locale, titre: string): Pick<Metadata, 'description' | 'twitter'> {
+  const description = DESCRIPTION_LEGALE[lang](titre)
+  return {
+    description,
+    twitter: { card: 'summary_large_image', title: `${titre} · Bellajour`, description, images: imagesTwitter },
   }
 }
 
@@ -92,6 +111,8 @@ export function legalOpenGraph(slug: string, lang: Locale, titre: string): Metad
     type: 'website',
     url: SITE + legalPath(slug, lang),
     title: `${titre} · Bellajour`,
+    description: DESCRIPTION_LEGALE[lang](titre),
+    images: imagesOpenGraph,
     locale: lang === 'fr' ? 'fr_FR' : lang === 'pt' ? 'pt_PT' : 'en_GB',
   }
 }

@@ -25,7 +25,7 @@ import { convientSignature, fondPropose } from "../signatures";
 import { baseDeId, idRegle, reglagesDeId, reglagesPropres, type ReglagesGabarit } from "../reglagesGabarit";
 import type { CouleurLibre } from "../couleursLibres";
 import {
-  BONUS_ORIGINE, CIBLES, LIBELLE, MALUS_RUPTURE, MALUS_SIGNATURE_HORS, MALUS_VIDE, PENALITE_PLI, PENALITE_REPETITION, POIDS_GRANDE_COUPE, TOLERANCE_RAPPORT,
+  BONUS_ORIGINE, CIBLES, LIBELLE, MALUS_RUPTURE, MALUS_SIGNATURE_HORS, MALUS_STYLE, MALUS_VIDE, PENALITE_PLI, PENALITE_REPETITION, POIDS_GRANDE_COUPE, TOLERANCE_RAPPORT,
   affectation, borner, cadresPhoto, cadresPhotoDe, cadresTexte, cadresTexteDe, dimsCadre, dimsDeRef, egal, estCouverture, estEntier, estNeutre, idsDispo, idsMagazine, idsPlanche,
   indexPlanche, maxDe, neutre, photosDe, plancheDe, porteeDe, saisi, texteDe, textesInitiaux,
 } from "./outils";
@@ -93,6 +93,8 @@ export function noterGabarit(t: Template, photos: readonly (Dims & { zone?: { x:
   if (t.origine === "genere") s += MALUS_VIDE * videDe(t) + MALUS_RUPTURE * partEnRupture(t);
   /* lot Signatures (R183) : une signature qui ne convient pas aux photos (un fait sans date, deux jours pour une journée) passe derrière les dessinés */
   if (t.origine === "signature" && !convientSignature(t, photos)) s += MALUS_SIGNATURE_HORS;
+  /* 02/12 : une double style ne se propose jamais d'office (au tiroir et sous R) */
+  if (t.origine === "style") s += MALUS_STYLE;
   return s;
 }
 

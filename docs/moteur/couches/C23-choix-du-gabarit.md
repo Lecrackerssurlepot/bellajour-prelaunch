@@ -97,7 +97,7 @@ relevé, étiquettes, variantes, template). Appliquer : `choisirGabarit` (ou `id
 lire : `reglagesDeDisposition` ou `reglagesDeId`. Bornes : `BORNES_REGLAGES`. Planches filaires : `rejeu/catalogue-gabarits/` (hors git),
 dont `REGLAGES.jpg` (cinq gabarits sous les sept réglages).
 
-## 8. Les règles de goût (banc A/B du 03/12, `REGLES_GOUT`, réglage `gout`, toutes ÉTEINTES par défaut)
+## 8. Les règles de goût (banc A/B du 03/12, `REGLES_GOUT`, réglage `gout`, éteintes par défaut ; CG-16, CG-20, CG-21 allumées dans l'éditeur le 04/12/2026, oui de Mathias)
 Nées du banc A/B (`scripts/banc-ab.ts`, sorties hors git dans `design-explorations/banc-ab-2026-12-03/`, `RESULTATS.pdf`). Chacune ne
 joue que si son id est dans `ReglagesV2.gout` (sous `niveauGraphique`) ; absentes, vide ou inconnues : le magazine est le même à l'octet
 (harnais, et empreintes du banc de Madère et du voyage en famille relevées avant et après : identiques).
@@ -202,10 +202,10 @@ Ce qui n'est pas tenu (banc du 02/12 soir, `design-explorations/banc-ab-2026-12-
 - Les cascades : changer une forme change les comptes de répétition des planches suivantes (variante « tous », planche 26 : page
   droite 85 → 67 %).
 
-## 12. La géométrie des cadres (CG-33 à CG-36, 02/12 nuit, réglage `geometrie`, ÉTEINT PARTOUT)
+## 12. La géométrie des cadres (CG-33 à CG-36, 02/12 nuit, réglage `geometrie` ; allumé dans l'éditeur le 04/12/2026, oui de Mathias)
 
 Règles du maquettiste du 02/12 (MQ-N01 à MQ-N06), lues sur les paires du banc de la place. Réglage `ReglagesV2.geometrie`, qui ne joue
-qu'avec `place` et le recadrage v2.1 ; il n'est allumé NULLE PART (ni `REGLAGES_EDITEUR`, ni le banc A/B) : seul `scripts/banc-geometrie.ts`
+qu'avec `place` et le recadrage v2.1 ; il était allumé NULLE PART jusqu'au 04/12 ; depuis, allumé dans l'éditeur (`REGLAGES_EDITEUR`), oui de Mathias ; `scripts/banc-geometrie.ts`
 le joue. Sans lui, le magazine d'avant à l'octet (harnais). Géométrie pure dans `compositeur/geometrie.ts`, seuils dans `REGLES_GEOMETRIE`
 (`reglagesCompositeur.ts`), TOUS des réglages de départ à faire valider par Mathias. Au registre : `regles/geometrie0212.ts`.
 

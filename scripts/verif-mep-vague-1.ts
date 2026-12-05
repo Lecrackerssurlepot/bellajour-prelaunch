@@ -204,9 +204,10 @@ function verifierT213(ok: Rapporter): void {
 function verifierT209(ok: Rapporter): void {
   const RETIRES = ["E-D8c", "E-D14a", "E-D14b"];
   const COPIES: [string, string][] = [["E-D8c", "E-D8f"], ["E-D14a", "E-D14c"], ["E-D14b", "E-D14d"]];
-  ok("T-209 : les trois gabarits à aplat sont retirés (E-D8c, E-D14a, E-D14b), et ce sont bien les seuls gabarits dessinés qui portaient un aplat",
+  /* 02/12 : les doubles STYLE (styles.ts) portent des MOTIFS (bandeau, damier, rayures), pas un fond uni : hors de cette règle, tenues par verif-mep-styles.ts */
+  ok("T-209 : les trois gabarits à aplat sont retirés (E-D8c, E-D14a, E-D14b), et ce sont bien les seuls gabarits dessinés, hors doubles style, qui portaient un aplat",
     [...EPINGLES_RETIREES].sort().join() === [...RETIRES].sort().join() && RETIRES.every((id) => (templateParId(id)?.decor?.length ?? 0) > 0)
-      && TEMPLATES_DESSINES.filter((t) => !EPINGLES_RETIREES.has(t.id)).every((t) => !(t.decor?.length)));
+      && TEMPLATES_DESSINES.filter((t) => !EPINGLES_RETIREES.has(t.id) && t.origine !== "style").every((t) => !(t.decor?.length)));
   ok("T-209 : leurs dispositions restent proposées SANS aplat, sous un nouvel id (mêmes cadres, aucun décor)",
     COPIES.every(([a, b]) => { const ta = templateParId(a), tb = templateParId(b); return !!ta && !!tb && !tb.decor && JSON.stringify(ta.cadres) === JSON.stringify(tb.cadres) && ta.nbPhotos === tb.nbPhotos; }));
 

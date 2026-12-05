@@ -29,11 +29,15 @@ def poser(fond, im, cx, cy, angle, ombre=36, cadre=0):
     fond.alpha_composite(r, (int(cx - r.width / 2), int(cy - r.height / 2)))
 
 # 1. La pile de numéros, inclinés sur le papier (Polaroid « summer vibes », Artifact Uprising)
-f = Image.new('RGBA', (1200, 860), (255, 255, 255, 255))
+# Fond TRANSPARENT (02/12) : sur fond blanc, Gmail en mode sombre gardait un rectangle blanc autour
+# de la pile. En PNG transparent, la pile se pose sur le fond, clair ou sombre. Le pile.jpg d'avant
+# reste en ligne : les gabarits Brevo actuels le lisent jusqu'à leur remplacement.
+f = Image.new('RGBA', (1200, 860), (0, 0, 0, 0))
 poser(f, ouvrir('v2/accueil/couverture-lisbonne-640.webp', 380), 330, 440, 9)
 poser(f, ouvrir('v2/accueil/couverture-rio-700.webp', 400), 860, 430, -7)
 poser(f, ouvrir('v2/accueil/couverture-aussie-640.webp', 420), 600, 450, 1.5)
-f.convert('RGB').save(O + 'pile.jpg', quality=84)
+# 256 couleurs avec transparence : 550 Ko en vraies couleurs, trop lourd pour un mail.
+f.resize((900, 645), Image.LANCZOS).quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(O + 'pile.png', optimize=True)
 
 # 2. Les tirages éparpillés de l'étape « vos photos » (photos à bord blanc, en vrac)
 f = Image.new('RGBA', (1200, 760), (17, 17, 17, 255))

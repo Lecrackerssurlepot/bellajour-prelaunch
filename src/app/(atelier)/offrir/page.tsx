@@ -23,6 +23,7 @@ import { noelAuSite } from '@/lib/atelier/carteCadeau'
 import { compteOuvert } from '@/lib/compte/session'
 import { COMPOSER_HREF, CTA_LABEL } from '../content'
 import Achat from './Achat'
+import { imagesOpenGraph, imagesTwitter } from '@/content/partage'
 import './carte.css'
 import '../magazine/magazine.css'
 import './offrir.css'
@@ -33,6 +34,17 @@ export const revalidate = 300
 export const metadata: Metadata = {
   title: 'Offrir une carte cadeau · Bellajour',
   robots: { index: false, follow: false },
+  /* 02/12 (audit SEO) : sans bloc à elle, la page héritait de l'openGraph ENTIER de l'accueil
+     (piège D6) : un lien /offrir partagé annonçait l'accueil, à son adresse. */
+  openGraph: {
+    type: 'website',
+    url: 'https://www.bellajour.fr/offrir',
+    title: 'Offrir une carte cadeau · Bellajour',
+    description: 'Offrez un magazine Bellajour : une carte cadeau, et l’atelier compose ses photos.',
+    images: imagesOpenGraph,
+    locale: 'fr_FR',
+  },
+  twitter: { card: 'summary_large_image', title: 'Offrir une carte cadeau · Bellajour', images: imagesTwitter },
 }
 
 export default async function OffrirPage() {

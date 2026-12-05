@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import LegalPage from '../legal/LegalPage'
 import { LIVRAISON } from '../legal/content/livraison'
-import { legalAlternates, legalOpenGraph } from '../legal/resolve'
+import { legalAlternates, legalOpenGraph, legalPartage } from '../legal/resolve'
 
 export const metadata: Metadata = {
   title: 'Livraison · Bellajour',
@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   /* Sans ce bloc, un partage de cette page affiche la carte de l'ACCUEIL :
      Next hérite l'openGraph entier du layout racine (piège D6). */
   openGraph: legalOpenGraph('livraison', 'fr', 'Livraison'),
+  twitter: legalPartage('fr', 'Livraison').twitter,
 }
 
 /* ⚠️ AUCUN `searchParams` — c'est ce qui garde cette page FIGÉE, comme les

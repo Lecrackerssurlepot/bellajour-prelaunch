@@ -15,6 +15,7 @@
 import { REGLAGES_V2 } from "./reglagesCompositeur";
 import { auMoins, cleHeros, distanceEmpreinte, noterCinq } from "./notes";
 import { T, score, type Ph } from "./selection";
+import { RANG_CRAN, defautsNonEnlevables } from "./notesJustes";
 import type { Decision } from "./types";
 
 const R = REGLAGES_V2;
@@ -55,11 +56,11 @@ export function groupeDuLot(P: Iterable<Ph>, fiche: number | undefined, groupePr
 }
 
 /** 01/12 : ce que la revue du DA ajoute à la sélection, chacun derrière son réglage (absent = la sélection d'avant). */
-export type OptionsRevue = { groupeProfil?: number; plancherNote?: boolean };
+export type OptionsRevue = { groupeProfil?: number; plancherNote?: boolean; activites?: boolean; notesJustes?: boolean };
 
 export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined, journal: Decision[], revue: OptionsRevue = {}): ResultatSelectionV2 {
   const tous = [...P.values()];
-  for (const x of tous) { [x.s, x.regles] = score(x); x.reserve = null; x.ancre = null; }
+  for (const x of tous) { [x.s, x.regles] = score(x, !!revue.notesJustes); x.reserve = null; x.ancre = null; }
 
   /* 1. les cinq causes fermées d'écarter (N-41) : tout autre écart de la lecture locale redevient une photo vivante */
   for (const x of tous) {
@@ -81,7 +82,7 @@ export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined,
   const groupe = groupeDuLot(vivantes, groupeFiche, revue.groupeProfil);
   const passants = vivantes.filter((x) => x.v2?.passants);
   if (passants.length) journal.push({ quoi: "personnes", ou: "lot", detail: `${passants.length} photo(s) en plan large sans visage mesuré : les personnes lues sont des passants, elles ne comptent pas (${passants.map((x) => x.nom).join(", ")})`, regles: ["DA-11"] });
-  noterCinq(vivantes, groupe);
+  noterCinq(vivantes, groupe, !!revue.notesJustes);
 
   /* 3. la réserve des faibles : jamais sur un seul signal (V2-NOT-03) ; les marques de l'atelier priment (M-13, D12) */
   for (const x of vivantes) {
@@ -163,8 +164,19 @@ export function entonnoirV2(P: Map<string, Ph>, groupeFiche: number | undefined,
   /* V2-NOT-05 : le dixième le plus fort du lot en note « image » ne sort jamais pour la taille */
   const images = cand.map((x) => x.v2!.notes!.image.valeur).sort((a, b) => b - a);
   const seuilTop = images.length ? images[Math.max(0, Math.ceil(images.length * R.PART_TOP_IMAGE) - 1)] : Infinity;
+  /* CG-41 (03/12, réglage `dossierClient`) : une photo qui montre une activité écrite par le client sort après les autres (avant les gens, M-08) */
+  const act = (x: Ph): number => (revue.activites && x.v2!.activite ? 1 : 0);
+  /* CG-101 (réglage `notesJustes`, N8) : l'IMAGE d'abord : une photo à défaut non enlevable sort la première, puis le cran d'image (faible
+     d'abord) ; les gens (M-08), l'activité, l'unicité et l'histoire ne départagent qu'à cran d'image égal */
+  if (revue.notesJustes) {
+    const defaut = (x: Ph): number => (defautsNonEnlevables(x.v2!.ia).length ? 0 : 1);
+    const cran = (x: Ph): number => RANG_CRAN[x.v2!.notes!.image.cran] ?? 0;
+    const ordreJuste = (l: readonly Ph[]): Ph[] => l.filter((x) => !x.gardee && !x.v2!.coeur && !x.v2!.seuleTrace && x.v2!.notes!.image.valeur < seuilTop)
+      .sort((a, b) => defaut(a) - defaut(b) || cran(a) - cran(b) || Number(a.nbPers > 0) - Number(b.nbPers > 0) || act(a) - act(b) || a.v2!.notes!.unicite.valeur - b.v2!.notes!.unicite.valeur || a.v2!.notes!.histoire.valeur - b.v2!.notes!.histoire.valeur || a.v2!.notes!.image.valeur - b.v2!.notes!.image.valeur || a.ordre - b.ordre);
+    return { cand, groupe, ordreDeSortie: ordreJuste };
+  }
   const ordreDeSortie = (l: readonly Ph[]): Ph[] => l.filter((x) => !x.gardee && !x.v2!.coeur && !x.v2!.seuleTrace && x.v2!.notes!.image.valeur < seuilTop)
-    .sort((a, b) => Number(a.nbPers > 0) - Number(b.nbPers > 0) || Number(a.v2!.notes!.image.cran === "forte") - Number(b.v2!.notes!.image.cran === "forte") || a.v2!.notes!.unicite.valeur - b.v2!.notes!.unicite.valeur || a.v2!.notes!.histoire.valeur - b.v2!.notes!.histoire.valeur || a.v2!.notes!.image.valeur - b.v2!.notes!.image.valeur || a.ordre - b.ordre);
+    .sort((a, b) => Number(a.nbPers > 0) - Number(b.nbPers > 0) || act(a) - act(b) || Number(a.v2!.notes!.image.cran === "forte") - Number(b.v2!.notes!.image.cran === "forte") || a.v2!.notes!.unicite.valeur - b.v2!.notes!.unicite.valeur || a.v2!.notes!.histoire.valeur - b.v2!.notes!.histoire.valeur || a.v2!.notes!.image.valeur - b.v2!.notes!.image.valeur || a.ordre - b.ordre);
   return { cand, groupe, ordreDeSortie };
 }
 
@@ -173,6 +185,8 @@ export function belle(x: Ph, dpiDouble150: boolean): "double" | "pleine" | null 
   const v = x.v2;
   if (!v?.notes) return null;
   if (v.coeur) return x.dpi.pleine >= R.BELLE_DPI_PLEINE && x.r <= 0.9 ? "pleine" : dpiDouble150 && x.r >= 1.6 && x.dpi.double >= R.BELLE_DPI_DOUBLE && !x.visages.length ? "double" : x.dpi.pleine >= R.BELLE_DPI_PLEINE ? "pleine" : null;
+  /* CG-96, CG-105 : un défaut non enlevable plafonne la taille (seulement posé sous `notesJustes` ou `coupesSures`) */
+  if (v.plafonne) return null;
   if (v.notes.image.cran !== "forte") return null;
   if (x.oeuvre || x.msg || v.ia?.yeuxFermes === "oui" || v.ia?.expression === "grimace_subie") return null;
   if (x.nbPers === 0 && v.ia?.pointAccroche === false) return null;

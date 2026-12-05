@@ -2210,6 +2210,11 @@
 .mep-editeur .ed-compo-trace code { display: block; margin-top: var(--m-espace-1); white-space: pre-wrap; word-break: break-word; }
 .mep-editeur .ed-compo-douteuse { font-weight: 600; }
 .mep-editeur .ed-compo-confirmer { display: inline-flex; align-items: center; gap: var(--m-espace-2); }
+/* 04/12 : un calcul du compositeur dans le worker (« Double 7 sur 22 », « Annuler ») */
+.mep-editeur .ed-calcul { display: inline-flex; align-items: center; gap: var(--m-espace-2); font-size: var(--m-taille-petit); }
+.mep-editeur .ed-calcul-barre { display: inline-block; width: 96px; height: 4px; border-radius: 2px; background: var(--m-couleur-papier-ligne); overflow: hidden; }
+.mep-editeur .ed-calcul-barre > span { display: block; height: 100%; background: var(--m-couleur-accent); transition: width 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .mep-editeur .ed-calcul-barre > span { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .mep-editeur .ed-compo-etape--encours .ed-compo-pastille { animation: none; } }
 @media (max-width: 560px) { .mep-editeur .ed-compo { padding: var(--m-espace-3) var(--m-espace-4); } .mep-editeur .ed-compo-groupe ul { grid-template-columns: 1fr; } }
 

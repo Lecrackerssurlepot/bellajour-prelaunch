@@ -226,3 +226,54 @@ export const COLONNE_MOYENNE = "moyenne_key";
 export function moyenneAbsente(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
   return Boolean(e && colonneAbsente(e.code) && (e.message ?? "").includes(COLONNE_MOYENNE));
 }
+
+/* ─────────────────── le Style par édition et « Vos goûts » (lot 2, tranche 1, 01/12) ─────────────────── */
+
+/**
+ * Trois colonnes de `collectif_editions` : `style_ouvert_le`, `gouts`,
+ * `gouts_maj_le`. ÉCRITE le 01/12, PAS appliquée. Les LECTURES n'ont rien à
+ * replier (`select("*")` : les clés manquent, le Style est fermé, rien n'est
+ * dit). Les ÉCRITURES n'ont PAS de repli : 503 `migration_style_absente` qui
+ * nomme le fichier. Un repli d'écriture effacerait les goûts en silence.
+ */
+export const MIGRATION_STYLE_GOUTS = "supabase/migrations/20261201_collectif_style_gouts.sql";
+export const ERREUR_STYLE_ABSENTE = "migration_style_absente";
+export const MESSAGE_STYLE_ABSENTE =
+  "La mise à jour de la base pour le Style et les goûts n'est pas encore appliquée (20261201_collectif_style_gouts.sql) : rien n'a été enregistré.";
+export const COLONNES_STYLE_GOUTS = ["style_ouvert_le", "gouts", "gouts_maj_le"] as const;
+
+/**
+ * Cette erreur dit-elle que la migration 20261201 manque ? Une colonne inconnue
+ * (42703 en lecture, PGRST204 en écriture) qui NOMME l'une des trois. ⚠️ `gouts`
+ * est contenu dans `gouts_maj_le` : la recherche porte sur le nom entre
+ * séparateurs, pas sur une sous-chaîne d'un autre mot.
+ */
+export function styleGoutsAbsent(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!e || !colonneAbsente(e.code)) return false;
+  const m = e.message ?? "";
+  return COLONNES_STYLE_GOUTS.some((c) => new RegExp(`(^|[^a-z_])${c}([^a-z_]|$)`).test(m));
+}
+
+/* ─────────────────── la proposition de style (lot 2, tranche 3, 01/12) ─────────────────── */
+
+/**
+ * Une table NEUVE, `collectif_propositions_style`. ÉCRITE le 01/12, PAS appliquée.
+ * Sans elle : toute LECTURE rend « pas de proposition » (à préparer, rien de
+ * publié, les goûts restent modifiables) ; toute ÉCRITURE (enregistrer,
+ * publier, remettre en brouillon) répond 503 `migration_proposition_style_absente`
+ * qui nomme le fichier. Aucun repli d'écriture : il n'y a nulle part où l'écrire.
+ */
+export const MIGRATION_PROPOSITION_STYLE = "supabase/migrations/20261202_collectif_propositions_style.sql";
+export const TABLE_PROPOSITION_STYLE = "collectif_propositions_style";
+export const ERREUR_PROPOSITION_STYLE_ABSENTE = "migration_proposition_style_absente";
+export const MESSAGE_PROPOSITION_STYLE_ABSENTE =
+  "La mise à jour de la base pour la proposition de style n'est pas encore appliquée (20261202_collectif_propositions_style.sql) : rien n'a été enregistré.";
+
+/**
+ * Cette erreur dit-elle que la table manque ? PGRST205 (PostgREST) ou 42P01
+ * (PostgreSQL) qui NOMME la table. Une autre table absente ne compte pas : sa
+ * migration a sa propre phrase.
+ */
+export function propositionStyleAbsente(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  return Boolean(e && tableAbsente(e.code) && (e.message ?? "").includes(TABLE_PROPOSITION_STYLE));
+}

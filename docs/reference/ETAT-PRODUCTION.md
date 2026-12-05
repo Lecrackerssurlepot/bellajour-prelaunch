@@ -10,6 +10,54 @@ Un fait sans date ne vaut rien — chaque ligne porte la sienne.
 
 ---
 
+## 01/12/2026 — Édition collective, lot 2 tranche 4 (le client lit, choisit, note, valide) : le SOCLE sur branche, AUCUNE migration
+
+- Branche `feat/espace-responsable-lot-2` (worktree `bellajour-espace-lot1`), rien de committé ni poussé à cette date. Le socle
+  seulement, **aucun écran** : règle pure (`lireGesteClient`, `appliquerChoix`, `choixEffectif`, `manquesPourValider`,
+  `prochainAutreStyle`, `retenuPourAtelier`, `ligneDocumentProposition` dans `propositionStyle.ts`), route
+  `POST /api/collectif/proposition-style` (couverture, titre, ambiance, note, « Autre style », valider), lecture du client
+  enrichie (`version`, `effectif`, `retenu`, `document`), `retenu` dans le GET de la fiche, trois phrases du journal, harnais
+  (31 épreuves de plus, « la proposition de style, côté client (tranche 4) »).
+- **Aucune migration** : tout tient dans `choix`, `validee_le`, `validee_par` (20261202, appliquée le 01/12) et
+  `collectif_messages`. Aucun mail. Aucune ligne n'est écrite dans `collectif_documents` (la ligne « Proposition de style » de
+  Documents est dérivée de l'état : une ligne sans fichier s'y lirait « indisponible »).
+- **Jamais essayée contre la vraie base** à cette date : rien n'a été écrit. À vérifier sur une édition d'ESSAI une fois l'écran
+  branché (jamais celle d'Audencia) : après une couverture choisie, `choix` porte la photo et `version` monte ; après une note,
+  une ligne `collectif_messages` « Proposition de style · <temps> : … » et `proposition_style_note` au journal ; après
+  « Valider », `validee_le`, `validee_par` et `choix` figé, et `proposition_style_validee` au journal :
+  `select version, choix, validee_le, validee_par from collectif_propositions_style where edition_id = '<essai>';`
+- ⚠️ L'atelier connecté (cookie admin) qui ouvre le lien du client reçoit 403 `atelier_pas_client` sur tous ces gestes : pour
+  essayer, une fenêtre privée sur le lien du responsable.
+
+## 01/12/2026 — Édition collective, lot 2 tranche 3 (la proposition de style) : le SOCLE sur branche, migration APPLIQUÉE le 01/12 avec l'accord de Mathias, vérifiée en SQL (14 colonnes, RLS, 0 ligne)
+
+- Branche `feat/espace-responsable-lot-2` (worktree `bellajour-espace-lot1`), rien de committé ni poussé à cette date. Le socle
+  seulement : module pur `src/lib/collectif/propositionStyle.ts`, lectures serveur `propositionStyleServeur.ts`, droits
+  `publier_proposition_style` (atelier) et `valider_proposition_style` (responsable, tranche 4, inutilisé), route
+  `GET | POST /api/admin/collectif/editions/[id]/proposition-style` (enregistrer, publier, remettre en brouillon), lecture du
+  client `src/app/edition/[token]/donneesProposition.ts`, gel des goûts (`POST /api/collectif/gouts` : 409 `gouts_figes`),
+  phrases du journal, harnais (section « 01/12 : la proposition de style », 57 épreuves). **Aucun écran**, aucun mail.
+- **`supabase/migrations/20261202_collectif_propositions_style.sql` : APPLIQUÉE le 01/12 avec l'accord de Mathias, vérifiée en SQL (14 colonnes, RLS, 0 ligne).** Une table neuve
+  `collectif_propositions_style` (une ligne par magazine, RLS fermée), rien d'autre ne bouge. Sans elle : toute lecture dit
+  « pas de proposition » (rien de publié, goûts modifiables), toute écriture répond 503 `migration_proposition_style_absente`.
+  Après l'avoir appliquée : les requêtes de vérification sont en tête du fichier, puis un brouillon enregistré et publié sur une
+  édition d'ESSAI doit arriver en base (version qui monte, `publiee_le` posé) avec ses lignes `proposition_style_*` au journal.
+- La machine à états de l'édition ne bouge pas : l'état de la proposition est dérivé de ses dates. Un magazine qui porte une
+  proposition ne se retire plus en réglages ; « Rouvrir la collecte » est refusé sous une proposition publiée ou validée.
+
+## 01/12/2026 — Édition collective, lot 2 tranche 1 (le Style par édition, « Vos goûts ») : le SOCLE sur branche, migration APPLIQUÉE le 01/12 (vérifiée en SQL)
+
+- Branche `feat/espace-responsable-lot-2` (worktree `bellajour-espace-lot1`), rien de committé ni poussé à cette date. Le socle
+  seulement : migration, module pur `src/lib/collectif/gouts.ts`, droit `dire_gouts` (responsable seul), route
+  `POST /api/collectif/gouts`, `{ style: "ouvrir" | "fermer" }` sur `PATCH /api/admin/collectif/editions/[id]`, phrases du
+  journal, harnais (section « 01/12 : les goûts », 33 épreuves). **Aucun écran** : ni la page « Vos goûts », ni le bouton de la fiche.
+- **`supabase/migrations/20261201_collectif_style_gouts.sql` : APPLIQUÉE le 01/12 avec l'accord de Mathias, vérifiée en SQL (trois colonnes nullables sans défaut, 0 édition sur 3 modifiée).** Trois colonnes nullables sans
+  défaut sur `collectif_editions` (`style_ouvert_le`, `gouts`, `gouts_maj_le`) : aucune ligne ne change. Sans elle : le Style est
+  fermé partout, les deux routes d'écriture répondent 503 `migration_style_absente` (aucun repli). Après l'avoir appliquée, la
+  requête de vérification est en tête du fichier, puis une ouverture et une réponse sur une édition d'ESSAI doivent arriver en base.
+- Ni `COLLECTIF_STYLES`, ni le mur, ni l'état des éditions ne bougent. Les visuels du mur de douze pages de la maquette sont des
+  pages d'exemple : de vraies pages restent à fournir avant l'écran.
+
 ## 19/11/2026 — Le socle du moteur inscrit en données : sur branche, PAS en production, RIEN DE CÂBLÉ
 
 - Branche `feat/socle-enregistre` (T-219, poussée, pas de PR) : le socle du 19/11 (sept moteurs, P0 à P7) en données dans

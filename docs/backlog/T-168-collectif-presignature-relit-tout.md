@@ -71,3 +71,9 @@ après sur une édition d'essai (règle : mesurer avant de conclure).
 - Après la migration, à vérifier : `select sum(n) from collectif_photos_resume where edition_id =
   …` = le nombre de photos arrivées, puis une page de la grille d'une vraie édition.
 - 20/10 au soir : migration `20261022` appliquée par Mathias (après correction de la colonne `appareil`, PR #285) et vérifiée : la vue compte les 1 203 photos confirmées, l'API la lit, la grille passe par le résumé.
+- 04/12 (relu pour T-220, événement de 300 à 500 personnes) : côté PARTICIPANT, plus rien ne relit toutes les
+  photos. `depot/presign` compte en base (`compterPourPlafond`, des `limit(0)`), lit les seules clés du lot et
+  les lance ensemble (`presign/route.ts:261`), et ouvre la porte du dépôt d'abord (`chargerAccesDepot`,
+  `acces.ts:135`) ; `depot/album` lit une page, la vue `collectif_photos_album` pour ses comptes, et son
+  sondage de 45 s ne coûte qu'une requête quand rien n'est arrivé. Ce qui reste est côté responsable et
+  atelier (« Tout sélectionner ce dossier », renommage de dossier, fiche de l'atelier) : inchangé.

@@ -54,6 +54,13 @@ export type CtxDensite = {
   pleinEcran?: ReadonlySet<string>;
   /** 02/12 soir (CG-29, réglage `place`) : une page qui réunit une verticale en pied et deux très larges coûte (`PEN_PAGE_EN_PIED`). */
   place?: boolean;
+  /** 03/12 soir (CG-65, CG-66, réglage `rythme`) : présent = les coûts de rythme du découpage (`coutDeRythme`, rythme.ts), le pic de chaque
+   *  chapitre lu sur sa suite (`picDuChapitre`). Absent = le découpage d'avant, à l'identique. */
+  rythme?: { actif: true };
+  /** 03/12 nuit (CG-78, CG-79, réglage `pasDePageVide`) : aucune recette ne laisse une page vide (la photo traverse la double si elle la
+   *  tient, sinon elle coûte `PEN_SEULE_SANS_REMEDE`) ; deux doubles d'une seule photo ne se suivent pas ; `seuleAvant` : la double qui
+   *  précède le chapitre (son ouverture, ou la dernière du chapitre d'avant) n'avait qu'une photo. Absent = à l'identique. */
+  pasDePageVide?: { seuleAvant: boolean };
 };
 
 export type Voulu = { cible: number; min: number; max: number; regles: string[]; belle: Ph | null; serie: boolean; personnes: boolean; moment: number };

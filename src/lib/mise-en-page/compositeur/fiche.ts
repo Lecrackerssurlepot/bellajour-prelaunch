@@ -47,6 +47,8 @@ export function lireFiche(x: unknown): Fiche {
   if (Array.isArray(x.preferees)) { const l = x.preferees.filter((v): v is string => typeof v === "string" && v.length <= 80).slice(0, 10); if (l.length) f.preferees = l; }
   if (typeof x.occasion === "string" && x.occasion.trim()) f.occasion = x.occasion.replace(/\s+/g, " ").trim().slice(0, 200);
   if (typeof x.titreClient === "string" && x.titreClient.trim()) f.titreClient = x.titreClient.replace(/\s+/g, " ").trim().slice(0, 80);
+  /* 03/12 (CG-37) : l'histoire du dossier, sous le réglage `dossierClient` */
+  if (typeof x.histoire === "string" && x.histoire.trim()) f.histoire = x.histoire.replace(/\s+/g, " ").trim().slice(0, 4000);
   /* la page Analyse (M-34) : le « où » et le profil corrigés, les chapitres renommés */
   if (typeof x.pays === "string" && x.pays.trim()) f.pays = x.pays.replace(/\s+/g, " ").trim().slice(0, 60);
   if (typeof x.profil === "string" && (PROFILS as readonly string[]).includes(x.profil)) f.profil = x.profil as Profil;

@@ -10,7 +10,7 @@ import sharp from "sharp";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { Magazine, Planche } from "@/lib/mise-en-page/magazine";
 import { avecLieuxParDefaut } from "@/lib/mise-en-page/editeur";
-import { QUALITE_JPEG_PDF, clePolice, decoupe, ecrirePdf, photosDuPlan, planPdf, policesDuPlan } from "@/lib/mise-en-page/pdf";
+import { QUALITE_JPEG_PDF, clePolice, decoupe, ecrirePdf, photosDuPlan, planPdf, policesDuPlan, type PagePdf } from "@/lib/mise-en-page/pdf";
 import { cheminPolice } from "@/lib/mise-en-page/style";
 
 type Toile = { getContext: (t: "2d") => unknown; toBuffer: (m: "image/jpeg", q: number) => Buffer };
@@ -37,7 +37,12 @@ export function magazineDUnePlanche(m: Magazine, planche: Planche): Magazine {
 /** La planche `i` du magazine, en JPEG de `largeur` px (la double entière, 426 × 303 mm avec le fond perdu, comme l'export). */
 export async function rendrePlancheJpeg(m: Magazine, i: number, s: SourcesRendu, largeur: number, fichier: string, qualite = 0.85): Promise<{ alertes: string[] }> {
   const mag = avecLieuxParDefaut(m, new Map());
-  const pages = [planPdf(mag)[i]];
+  return rendrePageJpeg(planPdf(mag)[i], s, largeur, fichier, qualite);
+}
+
+/** 03/12 (`magazine-a-z.ts`) : le même rendu pour UNE page de plan PDF déjà faite (une planche, ou la couverture de `planPdfCouverture`). */
+export async function rendrePageJpeg(page: PagePdf, s: SourcesRendu, largeur: number, fichier: string, qualite = 0.85): Promise<{ alertes: string[] }> {
+  const pages = [page];
   const images = new Map<string, Uint8Array>();
   for (const [id, objets] of photosDuPlan(pages)) {
     const nom = s.fichierDe.get(id);

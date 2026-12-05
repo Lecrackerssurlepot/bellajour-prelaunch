@@ -9,7 +9,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { composerAvecTrame, REGLAGES_V2_DEFAUT, REGLAGES_REVUE_DA, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { ACCORDS_TOUS, composerAvecTrame, REGLAGES_BANC_MOTEUR, REGLAGES_V2_DEFAUT, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
 import { etiquettesDe } from "@/lib/mise-en-page/etiquettes";
 import type { Magazine } from "@/lib/mise-en-page/magazine";
 import { completerChaleur, entreeDuBanc, luminancesDuBanc, ouvrirBanc } from "./compositeur-banc";
@@ -20,8 +20,11 @@ export const BASE_BANC_AB = "/Users/mathiasdurand/bellajour-prelaunch/design-exp
 export const BANCS_REJOUABLES = [
   { nom: "madere", banc: "../madere-2026-12-01/rejeu/banc-2", projet: "madere", type: "voyage nature, couple" },
   { nom: "joelle", banc: "../tunnel-2026-11-17", projet: "joelle", type: "long voyage en famille" },
+  /* 03/12 nuit (refonte lot C) : un second voyage SANS dossier client (la fiche « la machine propose ») ; lecture v7 « v3-garder » */
+  { nom: "martinique", banc: "../tunnel-2026-11-17", projet: "martinique", type: "séjour en famille, île" },
 ] as const;
-export const REGLAGES_BANC: Partial<ReglagesV2> = { ...REGLAGES_REVUE_DA, densite: "serree", lieux: "nouveaux", entorses: "normal", dpiDouble150: true, recadrage: "normal", niveauGraphique: 2 };
+/** 04/12 : la définition vit dans `src/` (`REGLAGES_BANC_MOTEUR`, compositeur/types.ts) : l'éditeur et le banc lisent la même constante. */
+export const REGLAGES_BANC: Partial<ReglagesV2> = REGLAGES_BANC_MOTEUR;
 
 export const VARIANTES: Record<string, ReglagesV2["accords"] | undefined> = {
   temoin: undefined,
@@ -29,7 +32,7 @@ export const VARIANTES: Record<string, ReglagesV2["accords"] | undefined> = {
   B: { pleinEcran: true },
   C: { nuancier: "auto" },
   D: { retour: true },
-  tous: { table: true, pleinEcran: true, nuancier: "auto", retour: true },
+  tous: ACCORDS_TOUS,
 };
 
 /** `extra` (02/12 soir) : d'autres réglages posés par-dessus ceux du banc (le réglage `place` de CG-29 à CG-32, `banc-place.ts`). */

@@ -45,7 +45,7 @@ export const MENTIONS_LEGALES: LocalizedDoc = {
       {
         heading: `3. Activité et zone de commercialisation`,
         blocks: [
-          { kind: 'p', value: `Bellajour exerce une activité d'édition et de vente en ligne d'albums photo personnalisés (couverture illustrée générée par IA, mise en page algorithmique sous contrôle humain, version digitale HD incluse).` },
+          { kind: 'p', value: `Bellajour exerce une activité d'édition et de vente en ligne d'albums photo personnalisés (couverture composée à partir d'une photo du client, mise en page algorithmique sous contrôle humain, version digitale HD incluse).` },
           { kind: 'p', value: `Les produits sont commercialisés et livrés dans l'Union européenne, en Suisse, en Norvège, aux États-Unis et au Brésil (article 4 bis des CGV). Toute extension à d'autres territoires fera l'objet d'une mise à jour des présentes mentions et des conditions applicables.` },
         ],
       },
@@ -104,7 +104,7 @@ export const MENTIONS_LEGALES: LocalizedDoc = {
       {
         heading: `8. Propriété intellectuelle`,
         blocks: [
-          { kind: 'p', value: `La marque « Bellajour », le nom de domaine, la charte graphique, les textes, l'interface, ainsi que le style des couvertures illustrées générées par IA et la mise en page des albums, sont la propriété de MISTÉRIO HERMÉTICO, LDA ou font l'objet d'une autorisation d'usage.` },
+          { kind: 'p', value: `La marque « Bellajour », le nom de domaine, la charte graphique, les textes, l'interface, ainsi que la mise en page des albums, sont la propriété de MISTÉRIO HERMÉTICO, LDA ou font l'objet d'une autorisation d'usage.` },
           { kind: 'p', value: `Toute reproduction, représentation ou exploitation, totale ou partielle, sans autorisation écrite préalable, est interdite.` },
           { kind: 'p', value: `Les photographies fournies par le client demeurent la propriété de celui-ci ; il garantit en détenir tous les droits (CGV, article 3).` },
         ],
@@ -112,7 +112,7 @@ export const MENTIONS_LEGALES: LocalizedDoc = {
       {
         heading: `9. Données personnelles`,
         blocks: [
-          { kind: 'p', value: `Le traitement des données personnelles (y compris l'analyse automatisée des photos et la reconnaissance des visages) est décrit dans la Politique de confidentialité (RGPD, articles 13 et 14).` },
+          { kind: 'p', value: `Le traitement des données personnelles (y compris l'analyse automatisée des photos) est décrit dans la Politique de confidentialité (RGPD, articles 13 et 14).` },
           { kind: 'p', value: `L'autorité de contrôle compétente est la CNPD (Comissão Nacional de Proteção de Dados, www.cnpd.pt), auprès de laquelle toute réclamation peut être introduite.` },
         ],
       },
@@ -164,7 +164,7 @@ export const MENTIONS_LEGALES: LocalizedDoc = {
       {
         heading: `3. Atividade e zona de comercialização`,
         blocks: [
-          { kind: 'p', value: `A Bellajour exerce uma atividade de edição e venda em linha de álbuns de fotografias personalizados (capa ilustrada gerada por IA, paginação algorítmica sob controlo humano, versão digital HD incluída).` },
+          { kind: 'p', value: `A Bellajour exerce uma atividade de edição e venda em linha de álbuns de fotografias personalizados (capa composta a partir de uma fotografia do cliente, paginação algorítmica sob controlo humano, versão digital HD incluída).` },
           { kind: 'p', value: `Os produtos são comercializados e entregues na União Europeia, na Suíça, na Noruega, nos Estados Unidos e no Brasil (artigo 4.º-A das CGV). Qualquer extensão a outros territórios será objeto de atualização das presentes menções e das condições aplicáveis.` },
         ],
       },
@@ -223,7 +223,7 @@ export const MENTIONS_LEGALES: LocalizedDoc = {
       {
         heading: `8. Propriedade intelectual`,
         blocks: [
-          { kind: 'p', value: `A marca «Bellajour», o nome de domínio, a identidade gráfica, os textos, a interface, bem como o estilo das capas ilustradas geradas por IA e a paginação dos álbuns, são propriedade da MISTÉRIO HERMÉTICO, LDA ou objeto de autorização de utilização.` },
+          { kind: 'p', value: `A marca «Bellajour», o nome de domínio, a identidade gráfica, os textos, a interface, bem como a paginação dos álbuns, são propriedade da MISTÉRIO HERMÉTICO, LDA ou objeto de autorização de utilização.` },
           { kind: 'p', value: `É proibida qualquer reprodução, representação ou exploração, total ou parcial, sem autorização escrita prévia.` },
           { kind: 'p', value: `As fotografias fornecidas pelo cliente permanecem propriedade deste; o cliente garante deter todos os direitos sobre as mesmas (CGV, artigo 3.º).` },
         ],
@@ -231,7 +231,7 @@ export const MENTIONS_LEGALES: LocalizedDoc = {
       {
         heading: `9. Dados pessoais`,
         blocks: [
-          { kind: 'p', value: `O tratamento de dados pessoais (incluindo a análise automatizada das fotografias e o reconhecimento dos rostos) consta da Política de Privacidade (RGPD, artigos 13.º e 14.º).` },
+          { kind: 'p', value: `O tratamento de dados pessoais (incluindo a análise automatizada das fotografias) consta da Política de Privacidade (RGPD, artigos 13.º e 14.º).` },
           { kind: 'p', value: `A autoridade de controlo competente é a CNPD (Comissão Nacional de Proteção de Dados, www.cnpd.pt), junto da qual pode ser apresentada qualquer reclamação.` },
         ],
       },
@@ -283,7 +283,7 @@ export const MENTIONS_LEGALES: LocalizedDoc = {
       {
         heading: `3. Activity and area of sale`,
         blocks: [
-          { kind: 'p', value: `Bellajour carries out an activity of online publishing and sale of personalised photo albums (AI-generated illustrated cover, algorithmic layout under human control, HD digital version included).` },
+          { kind: 'p', value: `Bellajour carries out an activity of online publishing and sale of personalised photo albums (cover composed from one of the customer's photos, algorithmic layout under human control, HD digital version included).` },
           { kind: 'p', value: `The products are sold and delivered within the European Union, Switzerland, Norway, the United States and Brazil (Article 4a of the T&Cs). Any extension to other territories will be the subject of an update to this notice and the applicable terms.` },
         ],
       },
@@ -342,7 +342,7 @@ export const MENTIONS_LEGALES: LocalizedDoc = {
       {
         heading: `8. Intellectual property`,
         blocks: [
-          { kind: 'p', value: `The "Bellajour" brand, the domain name, the graphic identity, the texts, the interface, as well as the style of the AI-generated illustrated covers and the layout of the albums, are the property of MISTÉRIO HERMÉTICO, LDA or are subject to a licence of use.` },
+          { kind: 'p', value: `The "Bellajour" brand, the domain name, the graphic identity, the texts, the interface, as well as the layout of the albums, are the property of MISTÉRIO HERMÉTICO, LDA or are subject to a licence of use.` },
           { kind: 'p', value: `Any reproduction, representation or exploitation, in whole or in part, without prior written authorisation, is prohibited.` },
           { kind: 'p', value: `The photographs provided by the customer remain the customer's property; the customer warrants that they hold all rights to them (T&Cs, Article 3).` },
         ],
@@ -350,7 +350,7 @@ export const MENTIONS_LEGALES: LocalizedDoc = {
       {
         heading: `9. Personal data`,
         blocks: [
-          { kind: 'p', value: `The processing of personal data (including the automated analysis of photos and facial recognition) is described in the Privacy Policy (GDPR, Articles 13 and 14).` },
+          { kind: 'p', value: `The processing of personal data (including the automated analysis of photos) is described in the Privacy Policy (GDPR, Articles 13 and 14).` },
           { kind: 'p', value: `The competent supervisory authority is the CNPD (Comissão Nacional de Proteção de Dados, www.cnpd.pt), with which any complaint may be lodged.` },
         ],
       },

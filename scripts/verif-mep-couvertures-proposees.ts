@@ -20,7 +20,7 @@ import { appliquerPremierJet, lirePremierJet } from "@/lib/mise-en-page/editeur/
 import { nouveauMagazine, utilisations, type Magazine } from "@/lib/mise-en-page/magazine";
 import { photosUtilisees } from "@/lib/mise-en-page/idml";
 import { planPdf } from "@/lib/mise-en-page/pdf";
-import { composer, entreeDepuisEditeur, REGLAGES_EDITEUR, type PhotoCompo, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { composer, entreeDepuisEditeur, REGLAGES_EDITEUR_AVANT, type PhotoCompo, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
 import { EMPREINTE_IDML_INTERIEUR, empreinteIdml, magazineEtalon } from "./etalon-idml";
 import { entree, voyageLarge } from "./verif-mep-compositeur";
 
@@ -162,7 +162,8 @@ export async function verifierMepCouverturesProposees(ok: (nom: string, reussi: 
   /* ── le compositeur ── */
   const compo = (o: Parameters<typeof entree>[1] = {}) => composer(entree(paysages(), { fiche: FICHE_PAYSAGES, ...o }));
   const gabarits = (r: ResultatCompo) => [r.jet.magazine.couverture?.templateId, ...(r.jet.magazine.couverturesProposees ?? []).map((c) => c.templateId)];
-  for (const [nom, v2] of [["v1", {}], ["v2.1", { v2: REGLAGES_EDITEUR }]] as const) {
+  /* 04/12 : la v2.1 est l’éditeur d’AVANT l’allumage (`REGLAGES_EDITEUR_AVANT`) ; l’éditeur compose depuis avec le moteur refait (couvertures v3, CV-17 à CV-28), tenu par verif-mep-magazine-az.ts */
+  for (const [nom, v2] of [["v1", {}], ["v2.1", { v2: REGLAGES_EDITEUR_AVANT }]] as const) {
     const r = compo(v2);
     const gs = gabarits(r);
     ok(`compositeur ${nom} : trois couvertures, trois gabarits DIFFÉRENTS (${gs.join(", ")}), la première dans l'ordre du banc ; chaque proposition dit son type, son gabarit, sa raison et sa place`,

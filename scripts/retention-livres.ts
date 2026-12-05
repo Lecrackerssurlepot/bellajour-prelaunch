@@ -14,10 +14,11 @@
  * partirait de chacun (par famille), ce qui resterait, et ce qu'une reprise
  * retenterait. Il faut taper le mot pour qu'il efface.
  *
- * ⚠️ AUCUN AUTOMATISME, VOLONTAIREMENT : ni cron, ni route, ni passage après
- * la relève, ni interrupteur. Pour les particuliers, l'automatisme attend
- * Mathias (décision du 20/10). Le module qui agit (`retentionLivres.ts`) n'a
- * pas d'autre appelant que ce script, et le harnais le vérifie.
+ * ⚠️ L'AUTOMATISME ATTEND MATHIAS : depuis le 01/12, le module qui agit
+ * (`retentionLivres.ts`) a un second appelant, la passe quotidienne d'après
+ * la relève (`src/lib/atelier/retentionServeur.ts`), COUPÉE tant que
+ * `ATELIER_RETENTION_AUTO` n'est pas posée sur Vercel. Aucun autre, et le
+ * harnais le vérifie.
  * ══════════════════════════════════════════════════════════════════════════
  *
  * ══════════════════════════════════════════════════════════════════════════
@@ -41,10 +42,9 @@
  *    l'adresse, ni au token, ni à la facture (`invoice_jobs`), ni aux mails.
  * ══════════════════════════════════════════════════════════════════════════
  *
- * ⚠️ AVANT LE PREMIER `--vraiment` (T-203) : les écrans des particuliers ne
- * lisent pas encore `photos_supprimees_le` (la fiche de l'atelier montrerait
- * des vignettes cassées ; `/numero` et `/compte` perdraient le bouton
- * « Télécharger » sans un mot) ; le client perd sa version digitale HD au 90e
+ * ⚠️ AVANT LE PREMIER `--vraiment` (T-203) : la fiche de l'atelier lit
+ * `photos_supprimees_le` depuis le 01/12 (une ligne au lieu des vignettes),
+ * mais `/numero` et `/compte` ne le lisent pas encore ; le client perd sa version digitale HD au 90e
  * jour (ni les CGV ni M7b ne le disent) ; les copies hors du coffre (lots
  * téléchargés, Canva, l'imprimeur) ne sont pas touchées.
  */

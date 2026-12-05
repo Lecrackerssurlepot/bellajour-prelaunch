@@ -862,6 +862,7 @@ export function ficheDemo(token: string, maintenant = new Date()): Fiche | null 
         commandeImpression: false,
       }),
     },
+    photosSupprimeesLe: null,
     client: {
       autres:
         g.token === T("demo1")

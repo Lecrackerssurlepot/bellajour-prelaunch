@@ -67,6 +67,9 @@ import {
   phraseChoixCouverture,
   SEUIL_PLANCHE,
 } from "@/lib/atelier/formatVisuel";
+/* 02/12/2026 : la découpe de la planche à plat pour le magazine en volume
+   (pur : aucune image, aucun DOM n'est touché à l'import). */
+import { bandesDePlanche, partHorizontale } from "@/app/components/facesPlanche";
 /* Le brouillon LOCAL du panneau d'action (11/09/2026). Module sans React
    exprès : le composant tire `next/navigation` et une feuille de style, ce
    harnais ne peut charger ni l'un ni l'autre. */
@@ -375,6 +378,7 @@ import {
   meriteUnRegardDeRetention,
   patchAnonymisation,
   preavisRespecte,
+  personneAPrevenir,
   verdictRetention,
   type NumeroPourRetention,
 } from "@/lib/atelier/retention";
@@ -488,6 +492,9 @@ import { verifierMepDerniere } from "./verif-mep-derniere";
 import { verifierMepLectureIA } from "./verif-mep-lecture-ia";
 /* Le lot G (14/11) : les couleurs libres (fond d'une page, couleur d'un texte), les combos, et leurs exports. */
 import { verifierMepCouleurs } from "./verif-mep-couleurs";
+import { verifierMepAccordsCatalogue } from "./verif-mep-accords-catalogue";
+import { verifierMepStyles } from "./verif-mep-styles";
+import { verifierMepMotifs } from "./verif-mep-motifs";
 /* La vague 1 (16/11) : pré-tri retiré, couverture, grille de mise en page, gabarits à aplat, texte ajouté proprement. */
 import { verifierMepVague1 } from "./verif-mep-vague-1";
 /* Le lot Palette (16/11, T-209 second temps) : les propositions après un glisser de couleur. */
@@ -506,12 +513,15 @@ import { verifierMepCompositeur } from "./verif-mep-compositeur";
 import { verifierMepCouverturesProposees } from "./verif-mep-couvertures-proposees";
 /* 30/11 : la trace de l'analyse (pourquoi chaque photo est posée ou laissée), gardée en base. */
 import { verifierMepTrace } from "./verif-mep-trace";
+import { verifierMepWorker } from "./verif-mep-worker";
 import { verifierMepReleve } from "./verif-mep-releve";
 import { verifierMepAnalyseV2 } from "./verif-mep-analyse-v2";
 import { verifierMepRevueDa } from "./verif-mep-revue-da";
 import { verifierMepChoixGabarit } from "./verif-mep-choix-gabarit";
 /* 03/12 (C25) : les accords photos ↔ gabarits (table, pleine page, couleurs, retour), éteints par défaut */
 import { verifierMepAccords } from "./verif-mep-accords";
+import { verifierMepDossierClient } from "./verif-mep-dossier-client";
+import { verifierMepMagazineAZ } from "./verif-mep-magazine-az";
 import { verifierMepReglagesGabarit } from "./verif-mep-reglages-gabarit";
 import { verifierMepApercu } from "./verif-mep-apercu";
 /* 01/12 soir : l'habillage (bord, image tournée, flou, doublon voulu, pleine double, contour de texte), écran = PDF = IDML */
@@ -4119,6 +4129,8 @@ ok("preavis illisible : on ne referme pas",
    !preavisRespecte("pas-une-date", true, T76));
 ok("aucune adresse ou ecrire : rien a attendre, on peut refermer",
    preavisRespecte(null, false, T76));
+ok("01/12 : un dossier ARCHIVE n'a personne a prevenir (lien mort) : refermable sans M10 ; le meme, vivant, attend toujours",
+   preavisRespecte(null, personneAPrevenir("a@b.fr", true), T76) && !preavisRespecte(null, personneAPrevenir("a@b.fr", false), T76));
 
 titre("— T-076 : ce que l'anonymisation ecrit, et surtout ce qu'elle N'ECRIT PAS —");
 {
@@ -4812,6 +4824,26 @@ ok("420 x 297 (deux A4 cote a cote) -> planche",
    formatDepuisRatio(420, 297) === "planche");
 ok("426 x 297 (deux A4 + le dos) -> planche",
    formatDepuisRatio(426, 297) === "planche");
+/* 02/12/2026 : le magazine en volume de /numero tire ses faces de la planche.
+   Une coupe fausse montrerait au client une couverture qui n'est pas la sienne. */
+{
+  const b = bandesDePlanche(1700, 1138);
+  ok("volume : la page decoupee est au format fini (210 x 297) a la hauteur de la planche",
+     b.page === Math.round((1138 * 210) / 297));
+  ok("volume : la premiere est calee a DROITE de la planche, la quatrieme a GAUCHE",
+     b.premiere.x + b.premiere.l === 1700 && b.quatrieme.x === 0 && b.quatrieme.l === b.page);
+  ok("volume : le dos est lu au milieu de la planche, jamais vide",
+     b.dos.l >= 1 && b.dos.l === 1700 - 2 * b.page && Math.abs(b.dos.x + b.dos.l / 2 - 850) <= 1);
+  const etroite = bandesDePlanche(1400, 1000);
+  ok("volume : une planche sans marge de dos ne fait jamais deborder une page",
+     etroite.page === 700 && etroite.premiere.x === 700 && etroite.dos.l >= 1);
+  ok("volume : le cadrage de l'atelier deplace la premiere, comme la tuile a plat",
+     bandesDePlanche(1700, 1138, "50% 50%").premiere.x === Math.round((1700 - b.page) / 2)
+     && bandesDePlanche(1700, 1138, "0% 50%").premiere.x === 0);
+  ok("volume : un cadrage illisible garde la coupe par defaut (a droite)",
+     partHorizontale("n'importe quoi", 1) === 1 && partHorizontale(undefined, 1) === 1
+     && partHorizontale("right center", 0) === 1 && partHorizontale("250% 0%", 0) === 1);
+}
 ok("1000 x 700 (un export paysage quelconque) -> planche",
    formatDepuisRatio(1000, 700) === "planche");
 ok("700 x 1000 (un export portrait quelconque) -> portrait",
@@ -6202,8 +6234,8 @@ const verifierT203 = async () => {
   titre("— T-203 : la regle, 90 jours apres la LIVRAISON lue au journal (politique de confidentialite §7) —");
   {
     const legal = lire("src/app/legal/content/confidentialite.ts");
-    ok("90 jours : la constante dit ce que la politique EN LIGNE promet (« Photos téléversées + fichier HD », « Supprimées 90 jours après la livraison »)",
-       Rt.RETENTION_LIVRE_JOURS === 90 && legal.includes("[`Photos téléversées + fichier HD`, `Supprimées 90 jours après la livraison"));
+    ok("90 jours : la constante dit ce que la politique EN LIGNE promet (« Photos téléversées », « Supprimées 90 jours après la livraison »)",
+       Rt.RETENTION_LIVRE_JOURS === 90 && legal.includes("[`Photos téléversées`, `Supprimées 90 jours après la livraison`]"));
     const e = (vers: string, created_at: string, type = "etat_change") => ({ type, payload: { vers }, created_at });
     ok("la date de livraison : le DERNIER passage vers `livree` (une seconde livraison fait repartir le delai) ; ni un autre etat, ni un autre type",
        Rt.dateDeLivraison([e("expediee", ilYa(130)), e("livree", ilYa(120)), e("livree", ilYa(100)), e("livree", ilYa(5), "apercu_corrige")]) === ilYa(100)
@@ -6278,9 +6310,20 @@ const verifierT203 = async () => {
          && /export async function supprimerPrefixe\(prefixe: string\): Promise<\{[^}]*\}> \{\s*if \(racineEffacable\(prefixe\) !== "numeros"\) \{/.test(r2src));
     const src = (f: string) => sansCommentaires(lire(f));
     const tous = fichiersSrc(join(process.cwd(), "src")).map((f) => f.slice(process.cwd().length + 1));
-    ok("seul retentionLivres.ts appelle la porte ; AUCUN fichier de src n'importe retentionLivres (ni route, ni cron, ni releve : il attend Mathias)",
+    /* 01/12 : la passe quotidienne existe, mais un seul fichier de src importe retentionLivres (retentionServeur), et il ne lit
+       rien avant l'interrupteur ATELIER_RETENTION_AUTO ; la relève est son seul appelant ; aucun cron de plus. */
+    const serveur = src("src/lib/atelier/retentionServeur.ts");
+    const passe = serveur.slice(serveur.indexOf("export async function retentionQuotidienneAtelier("));
+    ok("seul retentionLivres.ts appelle la porte ; SEUL retentionServeur.ts importe retentionLivres (et retentionAbandons), et seulement derriere ATELIER_RETENTION_AUTO ; seule la releve l'appelle ; aucun cron de plus",
        tous.every((f) => f === "src/lib/atelier/r2.ts" || f === "src/lib/atelier/retentionLivres.ts" || !/supprimerPhotosEtHdLivre\(/.test(src(f)))
-         && tous.every((f) => !/retentionLivres/.test(src(f))) && !/retention-livres/.test(lire("vercel.json")));
+         && tous.filter((f) => /retentionLivres/.test(src(f))).join() === "src/lib/atelier/retentionServeur.ts"
+         && tous.filter((f) => /retentionAbandons/.test(src(f))).join() === "src/lib/atelier/retentionServeur.ts"
+         && tous.filter((f) => /@\/lib\/atelier\/retentionServeur/.test(src(f))).join() === "src/app/api/atelier/mails/relever/route.ts"
+         && /^export async function retentionQuotidienneAtelier\([\s\S]*?\{\s*try \{\s*if \(!atelierRetentionAutoOuverte\(o\.env\)\) return null;/.test(passe)
+         && passe.indexOf("atelierRetentionAutoOuverte(") < passe.indexOf("passeLivres(") && passe.indexOf("passeLivres(") < passe.indexOf("passeAbandons(")
+         && /VAR_ATELIER_RETENTION_AUTO = "ATELIER_RETENTION_AUTO"/.test(serveur)
+         && /after\(\(\) => import\("@\/lib\/atelier\/retentionServeur"\)\.then\(\(m\) => m\.retentionQuotidienneAtelier\(makeSupabase\(\), debut \+ ECHEANCE_RELEVE_MS\)\)\);/.test(src("src/app/api/atelier/mails/relever/route.ts"))
+         && !/retention-livres|anonymiser-dossiers|retention/.test(lire("vercel.json")));
   }
 
   /* Le FAUX coffre d'un dossier : ses objets, ce qu'on lui a demandé, un refus réglable. */
@@ -6458,6 +6501,125 @@ const verifierT203 = async () => {
        /const abrege = \(t: string\) => `\$\{t\.slice\(0, 6\)\}…`;/.test(code) && !/console\.(log|error)\([^)]*\$\{[^}]*\.token\}/.test(code));
     const doc = lire("scripts/CLAUDE.md");
     ok("scripts/CLAUDE.md le range parmi les scripts « À manier avec précaution »", doc.indexOf("`retention-livres.ts`", doc.indexOf("## À manier avec précaution")) > 0);
+  }
+
+  /* 01/12/2026 : la passe quotidienne des particuliers (retentionServeur.ts), et le trou des dossiers ARCHIVÉS. */
+  const Rs = await import("@/lib/atelier/retentionServeur");
+  const Ra = await import("@/lib/atelier/retentionAbandons");
+  type ClientS = Parameters<typeof Rs.retentionQuotidienneAtelier>[0];
+  const commeS = (c: unknown) => c as ClientS;
+  const ecritures = (trace: string[]) => trace.filter((t) => /^(insert|update|upsert|delete):/.test(t));
+
+  titre("— 01/12 : un dossier ARCHIVE n'a personne a prevenir (lien mort, jamais balaye par la releve) —");
+  {
+    ok("personneAPrevenir : une adresse et un dossier vivant, oui ; archive, non ; sans adresse, non",
+       Rt.personneAPrevenir("julie@exemple.fr", false) && !Rt.personneAPrevenir("julie@exemple.fr", true) && !Rt.personneAPrevenir(null, false) && !Rt.personneAPrevenir("", false));
+    ok("branchee sur preavisRespecte : archive sans M10 = refermable ; vivant sans M10 = on attend (la regle d'origine ne bouge pas)",
+       Rt.preavisRespecte(null, Rt.personneAPrevenir("julie@exemple.fr", true), MAINT) && !Rt.preavisRespecte(null, Rt.personneAPrevenir("julie@exemple.fr", false), MAINT)
+         && !Rt.preavisRespecte(ilYa(3), Rt.personneAPrevenir("julie@exemple.fr", false), MAINT) && Rt.preavisRespecte(ilYa(7), Rt.personneAPrevenir("julie@exemple.fr", false), MAINT));
+    const abandon = (id: string, extra: LigneMem = {}): LigneMem => ({
+      id, token: `${"A".repeat(28)}${id.slice(-4)}`, titre: null, prenom: "Julie", email: "julie@exemple.fr", etat: "photos_recues", nb_photos: 0,
+      consent_photos: false, stripe_payment_intent: null, created_at: ilYa(200), etat_maj_le: ilYa(96), anonymise_le: null, archive_le: null, ...extra,
+    });
+    const ARCH = num(40), VIF = num(41);
+    const base = baseEnMemoire({ numeros: [abandon(ARCH, { archive_le: ilYa(50) }), abandon(VIF)], photos: [], evenements: [], mails_envoyes: [], invoice_jobs: [] });
+    const plan = await silence(() => Ra.planAbandons(comme(base.client) as Parameters<typeof Ra.planAbandons>[0], MAINT));
+    ok("le plan (contre la fausse base) : l'archive de 96 jours sans M10 est A REFERMER (« archivé ») ; son jumeau non archive est RETENU (« préavis M10 jamais parti »)",
+       plan !== "leve" && plan.aRefermer.length === 1 && plan.aRefermer[0].d.id === ARCH && plan.aRefermer[0].archive && plan.aRefermer[0].preavis === "archivé"
+         && plan.retenus.length === 1 && plan.retenus[0].d.id === VIF && /jamais parti/.test(plan.retenus[0].pourquoi) && ecritures(base.trace).length === 0);
+  }
+
+  titre("— 01/12 : la passe quotidienne est COUPEE sans ATELIER_RETENTION_AUTO, et ne leve jamais —");
+  {
+    ok("l'interrupteur : absent, vide, « 0 », incompris = coupe ; « 1 » (meme lecture que COLLECTIF_RETENTION_AUTO) = ouvert",
+       !Rs.atelierRetentionAutoOuverte({}) && !Rs.atelierRetentionAutoOuverte({ ATELIER_RETENTION_AUTO: "" }) && !Rs.atelierRetentionAutoOuverte({ ATELIER_RETENTION_AUTO: "0" })
+         && (await silence(async () => Rs.atelierRetentionAutoOuverte({ ATELIER_RETENTION_AUTO: "peut-etre" }))) === false && Rs.atelierRetentionAutoOuverte({ ATELIER_RETENTION_AUTO: "1" }));
+    const N = num(50);
+    const base = baseEnMemoire({ numeros: [dossier(N)], photos: [photo(N, 70)], evenements: [livraison(N, 120)] });
+    const m = coffreMem(coffreDe(N, [photo(N, 70)]));
+    const coupee = await silence(() => Rs.retentionQuotidienneAtelier(commeS(base.client), jusqua(), { maintenant: MAINT, env: {}, coffreLivre: m.coffre, coffreAbandons: { effacer: async () => { throw new Error("jamais"); } } }));
+    ok("coupee : rend null SANS LIRE la base (trace vide), rien demande au coffre, meme avec un dossier livre depuis 120 jours",
+       coupee === null && base.trace.length === 0 && m.demandes.length === 0);
+  }
+
+  titre("— 01/12 : ouverte, sans la colonne `photos_supprimees_le` : les livres REFUSENT (et le disent), les abandonnes passent —");
+  {
+    const N = num(51), ARCH = num(52);
+    let vue = false;
+    const base = baseEnMemoire(
+      {
+        numeros: [
+          dossier(N),
+          { id: ARCH, token: `${"B".repeat(28)}0052`, titre: null, prenom: "Lea", email: "lea@exemple.fr", etat: "photos_recues", nb_photos: 1, consent_photos: false, stripe_payment_intent: null, created_at: ilYa(200), etat_maj_le: ilYa(96), anonymise_le: null, archive_le: ilYa(40) },
+        ],
+        photos: [photo(N, 71), { ...photo(ARCH, 72), created_at: ilYa(150) }],
+        evenements: [livraison(N, 120)],
+        mails_envoyes: [],
+        invoice_jobs: [],
+      },
+      (q) => {
+        if (q.table !== "numeros" || q.op !== "select" || vue) return null;
+        vue = true;
+        return { code: "42703", message: "column numeros.photos_supprimees_le does not exist" };
+      },
+    );
+    const mL = coffreMem(coffreDe(N, [photo(N, 71)]));
+    const effacees: string[] = [];
+    const avertis: string[] = [];
+    const [w, e, l] = [console.warn, console.error, console.log];
+    console.warn = (...a: unknown[]) => void avertis.push(a.map(String).join(" "));
+    console.error = () => {};
+    console.log = () => {};
+    let r: Awaited<ReturnType<typeof Rs.retentionQuotidienneAtelier>> | "leve";
+    try {
+      r = await Rs.retentionQuotidienneAtelier(commeS(base.client), jusqua(), {
+        maintenant: MAINT, env: { ATELIER_RETENTION_AUTO: "1" }, coffreLivre: mL.coffre, coffreAbandons: { effacer: async (k) => void effacees.push(k) },
+      });
+    } catch {
+      r = "leve";
+    } finally {
+      console.warn = w;
+      console.error = e;
+      console.log = l;
+    }
+    const livre = (base.tables.numeros as LigneMem[]).find((x) => x.id === N)!;
+    const ferme = (base.tables.numeros as LigneMem[]).find((x) => x.id === ARCH)!;
+    const evt = (base.tables.evenements as LigneMem[]).find((x) => x.type === "dossier_anonymise");
+    ok("livres : « colonne_absente », un avertissement qui nomme la migration 20261024, rien demande au coffre, le dossier livre intact",
+       r !== "leve" && r !== null && r.livres.statut === "colonne_absente" && avertis.some((a) => /photos_supprimees_le/.test(a) && /20261024/.test(a))
+         && mL.demandes.length === 0 && livre.photos_supprimees_le === null && livre.email === "julie@exemple.fr");
+    ok("abandonnes : l'archive de 96 jours, sans M10, est refermee (photos du coffre effacees, adresse partie, `anonymise_le` pose) et journalisee `par: auto`, `archive: true`",
+       r !== "leve" && r !== null && r.abandons.statut === "fait" && r.abandons.refermes === 1 && effacees.length === 2
+         && ferme.email === null && ferme.anonymise_le === MAINT.toISOString() && ferme.titre === Rt.TITRE_ANONYME
+         && (evt?.payload as LigneMem | undefined)?.par === "auto" && (evt?.payload as LigneMem | undefined)?.archive === true && evt?.numero_id === ARCH);
+  }
+
+  titre("— 01/12 : ouverte, avec la colonne : un livre de 120 jours efface par la passe (`par: auto`), l'echeance respectee —");
+  {
+    const N = num(53), N2 = num(54);
+    const base = baseEnMemoire({ numeros: [dossier(N), dossier(N2)], photos: [photo(N, 73), photo(N2, 74)], evenements: [livraison(N, 120), livraison(N2, 100)], mails_envoyes: [] });
+    const m = coffreMem([...coffreDe(N, [photo(N, 73)]), ...coffreDe(N2, [photo(N2, 74)])]);
+    const r = await silence(() => Rs.retentionQuotidienneAtelier(commeS(base.client), jusqua(), { maintenant: MAINT, env: { ATELIER_RETENTION_AUTO: "1" }, coffreLivre: m.coffre }));
+    const resume = (base.tables.evenements as LigneMem[]).filter((x) => x.type === "photos_hd_effaces").map((x) => x.payload as LigneMem);
+    ok("les deux livres echus effaces (le plus ancien d'abord), journal `par: auto` ; le fichier HD reste",
+       r !== "leve" && r !== null && r.livres.statut === "fait" && r.livres.effaces === 2 && resume.length === 2 && resume.every((p) => p.par === "auto")
+         && m.objets.has(`numeros/${N}/souvenir/0a1b2c3d.pdf`) && m.objets.has(`numeros/${N2}/impression/couverture-0a1b2c3d.pdf`));
+    const base2 = baseEnMemoire({ numeros: [dossier(num(55))], photos: [photo(num(55), 75)], evenements: [livraison(num(55), 120)] });
+    const m2 = coffreMem(coffreDe(num(55), [photo(num(55), 75)]));
+    const r2 = await silence(() => Rs.retentionQuotidienneAtelier(commeS(base2.client), Date.now() - 1, { maintenant: MAINT, env: { ATELIER_RETENTION_AUTO: "1" }, coffreLivre: m2.coffre }));
+    ok("echeance deja passee : aucun dossier touche, rien demande au coffre, aucune ecriture, et la passe rend quand meme son bilan",
+       r2 !== "leve" && r2 !== null && m2.demandes.length === 0 && ecritures(base2.trace).length === 0);
+    ok("les plafonds par passage : 2 livres (comme les editions), 5 abandonnes", Rt.RETENTION_AUTO_MAX_LIVRES === 2 && Rt.RETENTION_AUTO_MAX_ABANDONS === 5);
+  }
+
+  titre("— 01/12 : le script anonymiser-dossiers.ts n'est plus qu'un appelant (lecture seule par defaut, aucune ecriture a lui) —");
+  {
+    const code = sansCommentaires(lire("scripts/anonymiser-dossiers.ts"));
+    const main = code.slice(code.indexOf("async function main()"));
+    ok("`refermerDossier(` une seule fois, APRES `if (!vraiment) {` et APRES le refus sans `anonymise_le` ; aucune ecriture ni DELETE dans le script",
+       (code.match(/refermerDossier\(/g) ?? []).length === 1 && main.indexOf("if (!vraiment) {") < main.indexOf("if (!colonnePosee) {\n    console.log(\"\\n  REFUS.")
+         && main.lastIndexOf("if (!colonnePosee) {") < main.indexOf("refermerDossier(") && /const vraiment = process\.argv\.includes\("--vraiment"\);/.test(main)
+         && !/\.(update|insert|upsert|delete)\(|DeleteObject|makeR2/.test(code));
   }
 };
 
@@ -7559,12 +7721,52 @@ verifierMepLot0();
     lecteursBruts.length === 0);
 }
 
+/* 02/12 — les dossiers d'essai : un envoi COUPÉ en local (ATELIER_MAILS_COUPES) ne doit plus jamais
+   devenir un vrai mail envoyé par la production le lendemain (base commune). Incident du 01/12 : M3. */
+const verifierDossiersEssai = async () => {
+  titre("Dossiers d'essai : un test local ne fait plus partir de vrai mail");
+  const { sendBrevoEmailDetail } = await import("@/lib/brevo");
+  const Es = await import("@/lib/atelier/essai");
+  const { baseEnMemoire } = await import("./fausseBase");
+  const avant = process.env.ATELIER_MAILS_COUPES;
+  process.env.ATELIER_MAILS_COUPES = "1";
+  const r = await sendBrevoEmailDetail({ label: "TEST", templateId: 1, email: "personne@example.com", apiKey: "cle-fictive", params: {} });
+  if (avant === undefined) delete process.env.ATELIER_MAILS_COUPES; else process.env.ATELIER_MAILS_COUPES = avant;
+  {
+    const { originDeConfiance } = await import("@/lib/origine");
+    const avantV = process.env.VERCEL;
+    delete process.env.VERCEL;
+    const local = originDeConfiance("http://localhost:3960");
+    process.env.VERCEL = "1";
+    const surVercel = originDeConfiance("http://localhost:3960");
+    if (avantV === undefined) delete process.env.VERCEL; else process.env.VERCEL = avantV;
+    ok("essai : après un paiement en local, Stripe revient sur la machine locale ; sur Vercel, jamais vers localhost",
+      local === "http://localhost:3960" && surVercel !== "http://localhost:3960" && originDeConfiance("https://pirate.example") !== "https://pirate.example");
+  }
+  ok("essai : un envoi coupé le DIT (coupe: true), sans réseau, et ne se croit pas parti", r.ok === false && r.coupe === true && r.messageId === null);
+  const base = baseEnMemoire({ evenements: [
+    { id: "e1", numero_id: "11111111-1111-4111-8111-111111111111", type: Es.EVT_DOSSIER_ESSAI, payload: {} },
+    { id: "e2", numero_id: "22222222-2222-4222-8222-222222222222", type: "mail_echec", payload: {} },
+  ] });
+  const ids = await Es.lireIdsEssai(base.client as unknown as Parameters<typeof Es.lireIdsEssai>[0]);
+  ok("essai : lireIdsEssai rend les seuls dossiers marqués", ids.size === 1 && ids.has("11111111-1111-4111-8111-111111111111"));
+  const sans = (f: string) => readFileSync(resolve(process.cwd(), f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  const m = sans("src/lib/atelier/mails.ts");
+  const iCoupe = m.indexOf("if (envoi.coupe)"), iEssai = m.indexOf("EVT_DOSSIER_ESSAI", iCoupe), iEchec = m.indexOf('"mail_echec"', iCoupe);
+  ok("essai : mails.ts marque le dossier d'essai AVANT (et à la place de) mail_echec quand l'envoi est coupé",
+    iCoupe > 0 && iEssai > iCoupe && iEchec > iEssai && /if \(envoi\.coupe\) \{[\s\S]*?return \{ statut: "echec" \};\s*\}/.test(m));
+  ok("essai : la relève de production saute les dossiers d'essai",
+    /lireIdsEssai\(supabase\)/.test(sans("src/app/api/atelier/mails/relever/route.ts")) && /!essais\.has\(d\.id\)/.test(sans("src/app/api/atelier/mails/relever/route.ts")));
+  ok("essai : l'effacement des abandons les referme sans préavis, comme un archivé",
+    /lireIdsEssai\(supabase\)/.test(sans("src/lib/atelier/retentionAbandons.ts")) && /archives\.has\(d\.id\) \|\| essai/.test(sans("src/lib/atelier/retentionAbandons.ts")));
+};
+
 verifierMepEditeur(ok, titre);
 verifierMepGeneres(ok, titre);
 verifierNoelCartes(ok, titre);
 verifierNoelExemplaires(ok, titre);
 
-void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierMepRevueDa(ok, titre)).then(() => verifierMepChoixGabarit(ok, titre)).then(() => verifierMepAccords(ok, titre)).then(() => verifierMepReglagesGabarit(ok, titre)).then(() => verifierMepApercu(ok, titre)).then(() => verifierMepHabillage(ok, titre)).then(() => verifierMepDetourage(ok, titre)).then(() => verifierMepFormeTexte(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(() => {
+void verifierT005().then(verifierProtection).then(verifierT203).then(verifierT176).then(verifierLot1RudeEpreuve).then(verifierHeicComposer).then(verifierPdfCanva).then(() => verifierMepCouverture(ok, titre)).then(() => verifierMepStyle(ok, titre)).then(() => verifierMepRecette(ok, titre)).then(() => verifierMepDerniere(ok, titre)).then(() => verifierMepLectureIA(ok, titre)).then(() => verifierMepCouleurs(ok, titre)).then(() => verifierMepAccordsCatalogue(ok, titre)).then(() => verifierMepStyles(ok, titre)).then(() => verifierMepMotifs(ok, titre)).then(() => verifierMepVague1(ok, titre)).then(() => verifierMepPalette(ok, titre)).then(() => verifierMepTypes(ok, titre)).then(() => verifierMepSignatures(ok, titre)).then(() => verifierMepLireLesPhotos(ok, titre)).then(() => verifierMepLectureComplete(ok, titre)).then(() => verifierMepRegles(ok, titre)).then(() => verifierMepSocle(ok, titre)).then(() => verifierMepCompositeur(ok, titre)).then(() => verifierMepCouverturesProposees(ok, titre)).then(() => verifierMepTrace(ok, titre)).then(() => verifierMepWorker(ok, titre)).then(() => verifierMepReleve(ok, titre)).then(() => verifierMepAnalyseV2(ok, titre)).then(() => verifierMepRevueDa(ok, titre)).then(() => verifierMepChoixGabarit(ok, titre)).then(() => verifierMepAccords(ok, titre)).then(() => verifierMepDossierClient(ok, titre)).then(() => verifierMepMagazineAZ(ok, titre)).then(() => verifierMepReglagesGabarit(ok, titre)).then(() => verifierMepApercu(ok, titre)).then(() => verifierMepHabillage(ok, titre)).then(() => verifierMepDetourage(ok, titre)).then(() => verifierMepFormeTexte(ok, titre)).then(() => verifierNoelParcours(ok, titre)).then(() => verifierMailsCharte(ok, titre)).then(verifierDossiersEssai).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

@@ -670,12 +670,44 @@ export default function AccueilMotion({ photos }: Props) {
         const livre = $('.livre')
         if (!livre) return
         g.set($$('.feuille'), { transformPerspective: 2400 })
-        const s0 = () => (mobile() ? 1.28 : 1)
+        /* Téléphone (02/12, Mathias : « la barre du bas coupe un peu le livre ») : la couverture se
+           loge ENTRE les boutons et le bas de l'ouverture, au lieu d'être posée à 15 % sous le centre
+           à l'échelle fixe 1,28. Mesuré en WebKit : barres de Safari ouvertes (393 × 659), le bas du
+           livre tombait à 680 px, hors de l'écran ; sur un petit iPhone (375 × 548), il remontait
+           sous les boutons. L'ouverture fait 100svh, la hauteur avec les barres ouvertes : ce qui
+           tient dedans n'est jamais caché par elles. Échelle plafonnée à 1,28 (la valeur validée). */
+        const MARGE_BAS = 20
+        const ESPACE_BOUTONS = 20
+        const placeMobile = () => {
+          const ouv = $('#ouv')
+          const texte = $('#ouv .texte')
+          const scene = $('.scene-livre')
+          const h = livre.offsetHeight
+          if (!ouv || !texte || !scene || !h) return { s: 1.28, y: innerHeight * 0.15 }
+          const haut = texte.offsetTop + texte.offsetHeight + ESPACE_BOUTONS
+          /* Le bandeau de Noël est DANS le flux, au-dessus de l'ouverture : il la pousse vers le bas
+             de sa hauteur (36 px mesurés en production le 02/12), et le bas de l'ouverture sort
+             d'autant de l'écran au chargement. */
+          const bandeau = parseFloat(getComputedStyle(ouv).getPropertyValue('--nl-bh')) || 0
+          const bas = ouv.offsetHeight - bandeau - MARGE_BAS
+          const s = Math.max(0.6, Math.min(1.28, (bas - haut) / h))
+          /* Le centre de la scène est son offsetTop (translate -50 %) : on centre la couverture
+             dans la place libre. */
+          return { s, y: (haut + bas) / 2 - scene.offsetTop }
+        }
+        const s0 = () => (mobile() ? placeMobile().s : 1)
         const x0 = () => (mobile() ? innerWidth / 2 : innerWidth * 0.71) - innerWidth / 2 - (s0() * livre.offsetWidth) / 4
-        const y0 = () => (mobile() ? innerHeight * 0.15 : 0)
-        if (!reduit) {
+        const y0 = () => (mobile() ? placeMobile().y : 0)
+        /* 01/12 (Louis, connexion lente : « les informations pas dans le bon ordre ») : le CSS tient
+           l'ouverture invisible jusqu'à `data-pret`, puis la montre seul au bout de 2,5 s. Si ce script
+           arrive après, l'ouverture est déjà là : la refaire apparaître serait un second clignotement. */
+        const aLHeure = performance.now() < 2300
+        if (!reduit && aLHeure) {
           g.from($$('#ouv .texte > *'), { y: 24, opacity: 0, duration: 1, stagger: 0.1, ease: 'power3.out' })
           g.from($('.scene-livre'), { y: 60, opacity: 0, duration: 1.3, ease: 'power3.out', delay: 0.15 })
+        }
+        R.dataset.pret = '1'
+        if (!reduit) {
           construireTitre(1.1)
           g.fromTo($$('#ouv .traits path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 3.2, stagger: 0.3, ease: 'power1.inOut', delay: 0.2 })
         }
@@ -719,6 +751,9 @@ export default function AccueilMotion({ photos }: Props) {
             t1.fromTo(livre, { x: x0, y: y0, scale: s0, rotation: 0 }, { x: xc, y: yc, scale: sp, rotation: 0, duration: 0.5, ease: 'power2.inOut' }, 0)
               .to(texte, { x: -70, opacity: 0, duration: 0.22, ease: 'power1.in' }, 0)
               .fromTo(e2, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.08, ease: 'power2.out' }, 0.32)
+              /* Sur l'essai, « Choisir mes photos » suffit : la pastille « + Vos photos » de la
+                 couverture ferait redite (Mathias, 01/12). Elle revient si l'on remonte. */
+              .to('.m-banc .couv-ajout', { autoAlpha: 0, duration: 0.15 }, 0.28)
               .to(e2, { autoAlpha: 0, y: -18, duration: 0.2, stagger: 0.04 }, P - 0.13)
               .fromTo(livre, { x: xc, y: yc, scale: sp }, { x: 0, y: 0, scale: 1, duration: 1, ease: 'power2.inOut', immediateRender: false }, P)
           } else {

@@ -140,6 +140,13 @@ export async function verifierMepLectureComplete(ok: (nom: string, reussi: boole
   ok("versLectureIA garde la v5 : une photo relue en planche garde son regard complémentaire, la version reste 5",
     (() => { const l = O.versLectureIA(c1, cat, { planche: new Map([["a", { numero: 1, role: "heros", sujet: "personnes", candidate: "aucune", interet: 0.6, texte: false }]]), regard: new Map(), dollars: 0, modeles: [], quand: "2026-11-18T11:00:00.000Z" }); return l.version === 5 && l.photos["A.JPG"].expression === "rire" && O.lireLectureIA(JSON.stringify(l)).ok; })());
 
+  ok("v7 (consigne « v3-garder », 03/12) : une lecture v7 complétée garde ses champs v7 (lumière, boîtes à garder) et reste en version 7 ; relue par `lireLectureIA`",
+    (() => {
+      const l7: LectureIA = { ...c1, version: 7, photos: { ...c1.photos, "A.JPG": { ...c1.photos["A.JPG"], lumiere: "doree", garder: [{ quoi: "personne", boite: [0.1, 0.1, 0.3, 0.8], rang: "principal" }] } } };
+      const l = O.appliquerComplement(l7, cat, { planche: new Map(), regard: new Map(), classement: null, dollars: 0, modeles: [], quand: "2026-12-03T10:00:00.000Z" });
+      return l.version === 7 && l.photos["A.JPG"].lumiere === "doree" && l.photos["A.JPG"].garder?.length === 1 && O.lireLectureIA(JSON.stringify(l)).ok;
+    })());
+
   /* jusqu'au compositeur : « sans_visage » devient null (lu, aucun visage), un champ absent reste absent */
   const lv = O.appliquerComplement(c1, cat, { planche: new Map(), regard: new Map([["b", { expression: "sans_visage", yeux_fermes: "sans_visage", point_accroche: true, accroche: "un arbre seul", regard_vers: "sans_visage" }]]), classement: new Map([["a", { rang: 1, type: "groupe", raison: "" }], ["b", { rang: 2, type: "lieu", raison: "" }]]), dollars: 0, modeles: [], quand: "q" });
   const e = entreeDepuisEditeur({ catalogue: cat, lecture: { floues: [], piles: [], mesurees: 0, zones: {} }, lectureIA: O.relierLectureIA(lv, cat), ecarteesAtelier: new Set(), fiche: {}, titre: "", quand: "q" });
