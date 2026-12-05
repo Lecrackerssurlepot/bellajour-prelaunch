@@ -206,6 +206,7 @@ import * as Mod from "@/lib/collectif/modifierLien";
 import { listerCoffreEdition, racineEffacable, supprimerClesEdition, supprimerCoffreEdition, supprimerPrefixe } from "@/lib/atelier/r2";
 import { prefixeCoffre } from "@/lib/atelier/archive";
 import type { StyleMur } from "@/app/edition/[token]/donnees";
+import { MEDIA } from "@/content/media";
 
 let ko = 0;
 const ok = (n: string, c: boolean) => {
@@ -216,6 +217,17 @@ const titre = (t: string) => console.log(`\n${t}`);
 
 const RACINE = process.cwd();
 const lire = (chemin: string) => readFileSync(resolve(RACINE, chemin), "utf8");
+/* Charte V2 (26/11) : une feuille n'écrit plus une mesure, elle lit un jeton (`height: var(--m-cible-mini)`, `border-radius: var(--m-rayon-pilule)`).
+   Une épreuve de MESURE (une cible de 44 px, une réserve de 96 px) relit donc la feuille avec chaque jeton `--m-*` remplacé par sa valeur de
+   `brand/build/tokens.css` (la racine, hors `@media`) : elle porte sur la valeur réelle, et casse si le jeton change de valeur comme si la
+   feuille changeait de chiffre. Un jeton inconnu reste tel quel (les `--m-haut`, `--m-droite` du menu d'un lien sont des variables locales). */
+const JETONS_CHARTE: Record<string, string> = (() => {
+  const brut = lire("brand/build/tokens.css");
+  const racine = brut.slice(0, brut.indexOf("@media"));
+  return Object.fromEntries([...racine.matchAll(/(--m-[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+})();
+const enMesures = (css: string) => css.replace(/var\((--m-[a-z0-9-]+)\)/g, (tout, nom: string) => JETONS_CHARTE[nom] ?? tout);
+const lireMesures = (chemin: string) => enMesures(lire(chemin));
 /* La page Photos du responsable : depuis le 20/10 (planches 1, 2, 3), plusieurs fichiers (Collecte, Listes, Grille,
    Agrandir, Liens). Les épreuves qui relisaient l'ancien Collecte.tsx relisent la page entière, même intention. */
 const lirePagePhotos = () => fichiersParSuffixe("src/app/edition/[token]/photos", /\.tsx$/).map(lire).join("\n");
@@ -2508,8 +2520,10 @@ titre("— T-152 : les photos rangees en dossiers, les liens a part —");
       && /Nouveau dossier/.test(fen) && /Choisir des photos/.test(fen) && />\s*Changer\s*</.test(fen) && !/Dans quel dossier/.test(fen) && !/webkitdirectory/.test(fen)
       && existsSync(resolve(RACINE, "archive/depot-destination-2026-10/FenetreEnvoi.tsx")) && existsSync(resolve(RACINE, "archive/depot-destination-2026-10/README.md")));
   const css = lire("src/app/edition/[token]/espace.css");
-  ok("le bleu de Bellajour en mode jour (#4a90d9), le nom de l'edition sans boite",
-    /--ec-accent: #4a90d9;/.test(css) && /--ec-ac-rgb: 74, 144, 217;/.test(css) && !/\.ec-espace \.ec-edition \{[^}]*border: 1px/.test(css));
+  /* Charte V2 (26/11, règle 2) : « l'accent est l'encre », plus de bleu. L'épreuve du 15/10 attendait `#4a90d9`. */
+  ok("charte V2 : l'accent est l'ENCRE (le jeton `--m-couleur-accent`, qui vaut le texte du papier), plus de bleu ; le nom de l'edition sans boite",
+    /--ec-accent: var\(--m-couleur-accent\);/.test(css) && /--ec-ac-rgb: 17, 17, 17;/.test(css) && JETONS_CHARTE["--m-couleur-accent"] === "var(--m-couleur-papier-texte)" && JETONS_CHARTE["--m-couleur-papier-texte"] === "#111111"
+      && !/#4a90d9|74, 144, 217/.test(css) && !/\.ec-espace \.ec-edition \{[^}]*border: 1px/.test(css));
 }
 
 titre("— T-152 : les documents s'ouvrent dans la page, on repond a un message —");
@@ -2542,21 +2556,34 @@ titre("— T-152 : les documents s'ouvrent dans la page, on repond a un message 
     /\?citer=\$\{d\.id\}/.test(lire("src/app/edition/[token]/dossier/ListeDocuments.tsx")) && /const ecrire = peut\(role, 'ecrire_message'\)/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /versAtelier=\{ecrire \? versAtelier : null\}/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /documents\.some\(\(d\) => d\.id === citer\) \? citer : null/.test(lire("src/app/edition/[token]/atelier/page.tsx")));
 }
 
-titre("— 15/10 : Porcelaine le jour, Charbon la nuit, du verre et des arrondis —");
+/* Le 15/10 posait deux habits (Porcelaine le jour, Charbon la nuit, du verre). La charte V2 (26/11, `brand/charte/README.md`) les remplace :
+   règle 1 « un seul mode, papier blanc, encre », règle 2 « l'accent est l'encre », règle 10 « cinq rayons, l'interface ne porte pas d'ombre ».
+   Les épreuves gardent leur place et leur sujet (le fond, le texte, la forme, l'atelier, le dépôt) ; elles tiennent maintenant la charte,
+   et refusent le retour de l'ancien habit, rangé dans archive/charte-v1-interfaces/. */
+titre("— 15/10 puis charte V2 (26/11) : un seul mode, papier et encre, les rayons de la charte —");
 {
   const css = lire("src/app/edition/[token]/espace.css");
-  const nuit = /\.bj-atelier\.ec-espace \{([^}]*)\}/.exec(css)?.[1] ?? "";
-  const jour = /\.bj-atelier\.ec-espace\[data-ec-mode="jour"\] \{([^}]*)\}/.exec(css)?.[1] ?? "";
-  ok("la nuit est un CHARBON (#17181c), plus de noir pur ni de blanc pur pour le texte", /--ec-bg: #17181c;/.test(nuit) && /--ec-text: #ecedf0;/.test(nuit) && !/#050505;/.test(nuit.replace(/--ec-encre[^;]*;/, "")));
-  ok("le jour est une PORCELAINE (#f3f4f7) au bleu de Bellajour, plus de beige", /--ec-bg: #f3f4f7;/.test(jour) && /--ec-accent: #4a90d9;/.test(jour) && !/#f3ece2|#ece3d6|#fbf8f3/.test(jour));
-  ok("la forme est commune : arrondis emboîtés (28/24/16/14), verre, ombres en jetons", ["--ec-r-panneau: 28px", "--ec-r-carte: 24px", "--ec-r-bloc: 16px", "--ec-r-champ: 14px", "--ec-flou:"].every((j) => nuit.includes(j)) && ["--ec-carte:", "--ec-ombre-carte:", "--ec-actif:"].every((j) => nuit.includes(j) && jour.includes(j)));
+  const cssVivant = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const racine = /\.bj-atelier\.ec-espace \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  const ANCIEN_HABIT = /#17181c|#ecedf0|#f3f4f7|#4a90d9|#f3ece2|#ece3d6|#fbf8f3/i;
+  ok("charte V2 : le fond est le PAPIER (`--m-couleur-papier-fond`, #ffffff) et le texte l'ENCRE (`--m-couleur-papier-texte`, #111111), plus de Charbon ; le noir pur ne reste que pour l'encre des pages de magazine",
+    /--ec-bg: var\(--m-couleur-papier-fond\);/.test(racine) && /--ec-text: var\(--m-couleur-papier-texte\);/.test(racine) && JETONS_CHARTE["--m-couleur-papier-fond"] === "#ffffff" && JETONS_CHARTE["--m-couleur-papier-texte"] === "#111111"
+      && !ANCIEN_HABIT.test(cssVivant) && !/#050505;/.test(racine.replace(/--ec-encre[^;]*;/, "")));
+  ok("charte V2 : UN SEUL MODE, plus de jour ni de nuit (aucun `data-ec-mode` dans la feuille, `color-scheme: light`), plus de Porcelaine ni de beige ; l'ancien habit est archivé, pas supprimé",
+    !/data-ec-mode/.test(cssVivant) && /color-scheme: light;/.test(racine) && (cssVivant.match(/\.bj-atelier\.ec-espace(?:\[[^\]]*\])? \{/g) ?? []).length === 1
+      && ["README.md", "espace.css-charbon-porcelaine.txt", "depot.css-charbon-porcelaine.txt", "admin.css-porcelaine-racine.txt", "RacineEspace.tsx.txt"].every((f) => existsSync(resolve(RACINE, "archive/charte-v1-interfaces", f))));
+  ok("charte V2 : la forme lit les rayons de la charte (bloc 24 px pour panneau, carte et bloc ; champ 14 px), plus de verre (`--ec-flou: none`) ni d'ombre d'interface (`--ec-ombre-carte: none`)",
+    ["--ec-r-panneau: var(--m-rayon-bloc);", "--ec-r-carte: var(--m-rayon-bloc);", "--ec-r-bloc: var(--m-rayon-bloc);", "--ec-r-champ: var(--m-rayon-champ);", "--ec-flou: none;", "--ec-ombre-carte: none;", "--ec-carte:", "--ec-actif:"].every((j) => racine.includes(j))
+      && JETONS_CHARTE["--m-rayon-bloc"] === "24px" && JETONS_CHARTE["--m-rayon-champ"] === "14px");
   ok("la coquille flotte : un fond vivant (deux taches floues) et un menu de verre arrondi, plus de trait à droite",
     /\.ec-espace \.ec-coquille::before/.test(css) && /\.ec-espace \.ec-menu \{[^}]*border-radius: var\(--ec-r-panneau\)/.test(css) && !/\.ec-espace \.ec-menu \{[^}]*border-right/.test(css));
   ok("l'en-tête d'un écran n'est plus souligné d'un trait", !/\.ec-espace \.ec-ecran-tete \{[^}]*border-bottom/.test(css));
   const admin = lire("src/app/admin/admin.css");
-  ok("l'atelier passe en Porcelaine DANS admin.css (les pages publiques crème ne bougent pas)",
-    /\.adm-root \{[^}]*--bj-cream: #f3f4f7;/.test(admin) && /--bj-cream:\s+#f7f1e9;/.test(lire("src/app/tokens.css")));
-  ok("la page de dépôt des participants est en charbon, plus de noir pur", /background: #17181c;/.test(lire("src/app/depot/[token]/depot.css")) && !/#050505/.test(lire("src/app/depot/[token]/depot.css")));
+  ok("charte V2 : l'atelier est sur le PAPIER de la charte DANS admin.css, sans repeindre `--bj-cream` (les pages publiques crème ne bougent pas), plus de Porcelaine",
+    /\.adm-root \{[^}]*background: var\(--m-couleur-papier-fond\);[^}]*color: var\(--m-couleur-papier-texte\);/.test(admin) && !/--bj-cream:/.test(admin) && !ANCIEN_HABIT.test(admin) && /--bj-cream:\s+#f7f1e9;/.test(lire("src/app/tokens.css")));
+  const depotCss = lire("src/app/depot/[token]/depot.css");
+  ok("charte V2 : la page de dépôt des participants est sur le papier de la charte, plus de charbon ni de noir pur",
+    /background: var\(--m-couleur-papier-fond\);/.test(depotCss) && !ANCIEN_HABIT.test(depotCss) && !/#050505/.test(depotCss));
 }
 
 titre("— 15/10 : la page Photos sans grande colonne (rayons, albums, fil d'Ariane) —");
@@ -2626,15 +2653,23 @@ titre("— T-152 : l'atelier, un seul logiciel (barre commune, boite de receptio
     const tdb = lire("src/app/edition/[token]/page.tsx");
     const carte = lire("src/app/edition/[token]/CartePhotos.tsx");
     const col = lirePagePhotos();
-    ok("maquettes : la nuit, la lueur cuivree en haut a DROITE ; le jour, le bleu en haut a gauche",
-      /\.ec-espace \.ec-coquille::before \{[^}]*right: -200px;[^}]*top: -260px;/.test(css) && /\[data-ec-mode="jour"\] \.ec-coquille::before \{[^}]*left: -160px;/.test(css));
-    ok("maquettes : jour | nuit en deux boutons (soleil et lune), le mode en cours eclaire",
-      /className="ec-mode-choix" role="group"/.test(lire("src/app/edition/[token]/Coquille.tsx")) && (lire("src/app/edition/[token]/Coquille.tsx").match(/className="ec-mode" aria-pressed=/g) ?? []).length === 2);
+    /* Charte V2 (26/11) : « plus de verre, plus de lueurs, plus de bleu ni de cuivre », un seul mode. Les deux épreuves des maquettes du 15/10
+       (la lueur cuivrée ou bleue, les boutons soleil et lune) tiennent maintenant leur DISPARITION. */
+    const cssCode = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    ok("charte V2 : plus de lueur derrière l'espace (les deux aurores sont transparentes, leur force à 0, aucune tache posée en `right: -200px` ou `left: -160px`, aucune règle par mode)",
+      /--ec-aurore-1: transparent;/.test(css) && /--ec-aurore-2: transparent;/.test(css) && /--ec-aurore-force: 0;/.test(css) && !/right: -200px|left: -160px/.test(cssCode) && !/data-ec-mode/.test(cssCode));
+    ok("charte V2 : plus de bascule jour | nuit (ni `ec-mode-choix` ni bouton `ec-mode` dans la coquille, ni règle `.ec-mode` dans la feuille, ni cookie `bj_ec_mode` lu par la racine ou la mise en page)",
+      !/ec-mode/.test(codeSeul("src/app/edition/[token]/Coquille.tsx")) && !/\.ec-mode\b/.test(cssCode)
+        && ["src/app/edition/_composants/RacineEspace.tsx", "src/app/edition/layout.tsx", "src/app/depot/layout.tsx"].every((f) => !/bj_ec_mode|data-ec-mode|dataEcMode/.test(codeSeul(f))));
     ok("tableau de bord (30/11, retour de Mathias) : les photos en grand a gauche, le style a droite (1,7 et 1), « À envoyer » et le message DANS la grille",
       /grid-template-columns: minmax\(0, 1\.7fr\) minmax\(0, 1fr\);/.test(tab) && tdb.indexOf("<CartePhotos") < tdb.indexOf("<CarteStyle ") && tdb.indexOf("<CartePhotos") > tdb.indexOf('className="ec-tdb-grille"')
       && tdb.indexOf("<LigneContenus") > tdb.indexOf('className="ec-tdb-grille"') && tdb.indexOf('className="ec-tdb-message"') < tdb.indexOf("</div>\n      </div>\n    </section>"));
-    ok("tableau de bord : l'encart Style dit « Fait » quand tout est valide, l'eventail Lisbonne / Aussie / Côte d'Azur (couvertures de Bellajour, jamais celles d'essai), une tuile par magazine et « Modifier »",
-      /className="ec-tdb-fait"/.test(tdb) && /\{ nom: 'lisbonne', place: 'gauche' \},\s*\{ nom: 'aussie', place: 'droite' \},\s*\{ nom: 'cote-azur', place: 'centre' \},/.test(tdb) && /\/images\/v2\/accueil\/couverture-\$\{c\.nom\}-360\.webp/.test(tdb) && !/styleCouverture|tableau\.eventail/.test(tdb) && /className=\{reste \? 'ec-tdb-tuile ec-tdb-tuile--a-faire' : 'ec-tdb-tuile'\}/.test(tdb) && /\{ecrire \? 'Modifier' : 'Voir'\}/.test(tdb));
+    /* Depuis la librairie de visuels (`src/content/media.ts`), l'éventail ne nomme plus trois fichiers : il lit trois EMPLACEMENTS
+       (`edition.eventail-1…3`). L'épreuve suit : les emplacements dans l'ordre, et leur image par défaut reste Lisbonne, Aussie, la Côte d'Azur, présente sur le disque. */
+    ok("tableau de bord : l'encart Style dit « Fait » quand tout est valide, l'eventail Lisbonne / Aussie / Côte d'Azur (emplacements `edition.eventail-*` de la librairie, couvertures de Bellajour par défaut, jamais celles d'essai), une tuile par magazine et « Modifier »",
+      /className="ec-tdb-fait"/.test(tdb) && /\{ slot: 'edition\.eventail-1', place: 'gauche' \},\s*\{ slot: 'edition\.eventail-2', place: 'droite' \},\s*\{ slot: 'edition\.eventail-3', place: 'centre' \},/.test(tdb) && /fichiersVisuels\(EVENTAIL\.map\(\(c\) => c\.slot\)\)/.test(tdb)
+      && (["lisbonne", "aussie", "cote-azur"] as const).every((nom, i) => { const f = MEDIA[`edition.eventail-${(i + 1) as 1 | 2 | 3}`].defaut.fichier; return new RegExp(`^/images/v2/accueil/couverture-${nom}-\\d+\\.webp$`).test(f) && existsSync(resolve(RACINE, "public" + f)); })
+      && !/styleCouverture|tableau\.eventail/.test(tdb) && /className=\{reste \? 'ec-tdb-tuile ec-tdb-tuile--a-faire' : 'ec-tdb-tuile'\}/.test(tdb) && /\{ecrire \? 'Modifier' : 'Voir'\}/.test(tdb));
     ok("tableau de bord (01/12) : une pastille par dossier et son nombre, plus de point ni de fleche",
       /className="ec-ph-pastille"/.test(carte) && /className="ec-ph-pastille-n"/.test(carte) && !/ec-tdb-chevron|ec-tdb-point/.test(carte) && /couvertureDe\(groupes, d\.cle, edition\.responsable_nom\)/.test(lire("src/app/edition/[token]/donnees.ts"))
         && /dansLeDossier\(g, cle, responsable\)/.test(lire("src/lib/collectif/resumePhotos.ts")));
@@ -3292,8 +3327,13 @@ titre("— T-192 : le choix du style ferme, une vitrine a la place —");
   const tdb = lire("src/app/edition/[token]/page.tsx");
   ok("le tableau de bord dit « Bientot » et mene a la vitrine, jamais au mur ni au brief", /if \(!ouverts\) return <CarteStyleBientot/.test(tdb) && /ouverts=\{stylesOuverts\(\)\}/.test(tdb));
   const vitrine = lire("src/app/edition/[token]/style/Vitrine.tsx");
-  const chemins = [...vitrine.matchAll(/\$\{([AM])\}\/([a-z0-9-]+\.webp)/g)].map((m) => ({ A: "public/images/v2/accueil", M: "public/images/v2/magazine", C: "public/images/v2/composer" })[m[1] as "A" | "M" | "C"] + "/" + m[2]);
-  ok(`la vitrine ne montre que des images STATIQUES deja publiees, toutes presentes (${chemins.length})`, chemins.length >= 13 && chemins.every((c) => existsSync(c)) && !/signerGet|chargerMur|image_key/.test(vitrine));
+  /* La vitrine tient en six couvertures et une double (82e70774), lues dans la librairie de visuels (`edition.vitrine-*`, `src/content/media.ts`)
+     et plus par leur nom de fichier : l'épreuve relit les emplacements nommés par la vitrine, leur image par défaut sur le disque, et toujours aucune lecture du mur. */
+  const emplacements = [...vitrine.matchAll(/slot: '(edition\.vitrine-[a-z0-9-]+)'/g)].map((m) => m[1]);
+  const defauts = emplacements.map((e) => (MEDIA as Record<string, { defaut: { fichier: string } } | undefined>)[e]?.defaut.fichier ?? "");
+  ok(`la vitrine ne montre que des images de la librairie, deja publiees, toutes presentes (${emplacements.length} emplacements : six couvertures et une double), jamais le mur`,
+    emplacements.length === 7 && new Set(emplacements).size === 7 && defauts.every((f) => /^\/images\/v2\/[a-z0-9/-]+\.webp$/.test(f) && existsSync(resolve(RACINE, "public" + f)))
+      && /fichiersVisuels\(\[\.\.\.COUVERTURES_VITRINE\.map\(\(c\) => c\.slot\), DOUBLE_VITRINE\.slot\]\)/.test(vitrine) && !/signerGet|chargerMur|image_key/.test(vitrine));
   ok("la vitrine n'a aucune couleur en dur", !/#[0-9a-f]{3,8}\b/i.test(lire("src/app/edition/[token]/style/vitrine.css")) && !/#[0-9a-f]{3,8}\b/i.test(vitrine));
 }
 
@@ -6048,8 +6088,9 @@ titre("— 20/10 : la page Photos du responsable, des listes qui filtrent, coche
   const tel = css.slice(css.indexOf("@media (max-width: 860px) {\n  /* La page défile"));
   /* 21/10 (planche 2) : la barre collée EN HAUT (`.ec-ph-moutils`, `top: 78px`) a quitté l'écran ; la barre FLOTTANTE du bas (`.ec-fl`) la remplace, la feuille est COMPACTE (`bottom`, plus `top: 52px`). */
   const simpleCss = lire("src/app/edition/[token]/photos/simple.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  ok("téléphone : rien ne défile de côté (le seul `overflow-x` est le rang des puces de personnes, qu'on fait glisser), 4 colonnes, la barre du bas FIXE (« Toutes · Par lien », ou les deux gestes), la barre d'actions de la corbeille fixe, les feuilles du bas ; pas de dvh",
-    tel.length > 1000 && (tel.match(/overflow-x/g) ?? []).length === 0 && /\.ec-s-puces \{[^}]*overflow-x: auto;/.test(simpleCss) && (simpleCss.match(/overflow-x/g) ?? []).length === 1 && /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);\s*gap: 2px;/.test(tel)
+  /* Charte V2 (règle 9) : la gouttière de la grille lit le premier pas de l'échelle (`--m-espace-1`, 4 px) ; les 2 px du 21/10 n'y existent pas. */
+  ok("téléphone : rien ne défile de côté (le seul `overflow-x` est le rang des puces de personnes, qu'on fait glisser), 4 colonnes séparées du premier pas de l'échelle (4 px), la barre du bas FIXE (« Toutes · Par lien », ou les deux gestes), la barre d'actions de la corbeille fixe, les feuilles du bas ; pas de dvh",
+    tel.length > 1000 && (tel.match(/overflow-x/g) ?? []).length === 0 && /\.ec-s-puces \{[^}]*overflow-x: auto;/.test(simpleCss) && (simpleCss.match(/overflow-x/g) ?? []).length === 1 && /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);\s*gap: var\(--m-espace-1\);/.test(tel) && JETONS_CHARTE["--m-espace-1"] === "4px"
       && /\.ec-fl \{\s*position: fixed;/.test(tel) && !/\.ec-ph-moutils|\.ec-ph-barre-cocher|top: 78px/.test(css + simpleCss) && /\.ec-ph-bas \{\s*position: fixed;/.test(tel) && /\.ec-s-feuille \{\s*position: absolute;/.test(simpleCss) && /\.ec-s-voile \{\s*position: fixed;/.test(simpleCss) && !/dvh/.test(css + simpleCss));
   ok("les chiffres en Cormorant passent en chiffres modernes (« Bateau 1 », jamais « Bateau I »)",
     /\.ec-espace \.ec-collecte,\s*\.ec-espace \.ec-ag,[^{]*\{\s*font-variant-numeric: lining-nums;\s*font-feature-settings: "lnum" 1;/.test(css));
@@ -8225,12 +8266,12 @@ async function verifTempsReel() {
    3. une règle « téléphone » placée AVANT la règle de base de même spécificité perd, sans erreur ni avertissement. */
 function verifChevauchements() {
   const sansCommentaires = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const espaceBrut = lire("src/app/edition/[token]/espace.css");
+  const espaceBrut = lireMesures("src/app/edition/[token]/espace.css");
   const espace = sansCommentaires(espaceBrut);
-  const photos = sansCommentaires(lire("src/app/edition/[token]/photos/photos.css"));
-  const simple = sansCommentaires(lire("src/app/edition/[token]/photos/simple.css"));
-  const tableau = sansCommentaires(lire("src/app/edition/[token]/tableau.css"));
-  const bat = sansCommentaires(lire("src/app/edition/[token]/bat/bat.css"));
+  const photos = sansCommentaires(lireMesures("src/app/edition/[token]/photos/photos.css"));
+  const simple = sansCommentaires(lireMesures("src/app/edition/[token]/photos/simple.css"));
+  const tableau = sansCommentaires(lireMesures("src/app/edition/[token]/tableau.css"));
+  const bat = sansCommentaires(lireMesures("src/app/edition/[token]/bat/bat.css"));
   /* La première règle dont le sélecteur est exactement `sel` (source de regex, sans les accolades) : son corps. */
   const regle = (css: string, sel: string) => new RegExp(`(?:^|\\n)\\s*${sel} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
   const toutes = (css: string, sel: string) => [...css.matchAll(new RegExp(`(?:^|\\n)\\s*${sel} \\{([^}]*)\\}`, "g"))].map((m) => m[1]);
@@ -8278,9 +8319,9 @@ function verifChevauchements() {
     const menu = regle(espace, "\\.ec-espace \\.ec-li-menu");
     ok("ordinateur : posé en `fixed` depuis la position du bouton (variables `--m-*`), fond OPAQUE du thème, aucun verre qui laisse lire le texte dessous",
       /position: fixed;/.test(menu) && /right: var\(--m-droite/.test(menu) && /top: var\(--m-haut/.test(menu) && /bottom: var\(--m-bas/.test(menu) && /background: var\(--ec-carte-pleine\);/.test(menu) && !/backdrop-filter|--ec-glass|position: absolute/.test(menu));
-    ok("téléphone COMME ordinateur : le même petit menu ancré sous le « … » (planche 3B : 292 px, lignes de 48 px, une icône, arrondi de 22 px), plus de feuille du bas ni de nom en tête ; le voile est transparent partout (il ne sert qu'au clic dehors, les autres tuiles s'éteignent d'elles-mêmes)",
-      /width: min\(292px, calc\(100vw - 24px\)\);/.test(menu) && /border-radius: 22px;/.test(menu) && /min-height: 48px;/.test(regle(espace, "\\.ec-espace \\.ec-li-menu > button")) && /background: transparent;/.test(regle(espace, "\\.ec-espace \\.ec-li-voile"))
-        && !/ec-li-voile|ec-li-menu/.test(tel) && !/ec-li-menu-titre/.test(espace) && /\.ec-espace \.ec-mo--menu \.ec-tu:not\(\.ec-tu--menu\)::before \{[^}]*background: var\(--ec-voile\);/.test(sansCommentaires(lire("src/app/edition/[token]/photos/mosaique.css"))));
+    ok("téléphone COMME ordinateur : le même petit menu ancré sous le « … » (planche 3B : 292 px, lignes de 48 px, une icône ; charte V2 : l'arrondi est le rayon de bloc, 24 px, les 22 px n'étant pas un des cinq rayons), plus de feuille du bas ni de nom en tête ; le voile est transparent partout (il ne sert qu'au clic dehors, les autres tuiles s'éteignent d'elles-mêmes)",
+      /width: min\(292px, calc\(100vw - 24px\)\);/.test(menu) && /border-radius: 24px;/.test(menu) && /border-radius: var\(--m-rayon-bloc\);/.test(regle(sansCommentaires(lire("src/app/edition/[token]/espace.css")), "\\.ec-espace \\.ec-li-menu")) && /min-height: 48px;/.test(regle(espace, "\\.ec-espace \\.ec-li-menu > button")) && /background: transparent;/.test(regle(espace, "\\.ec-espace \\.ec-li-voile"))
+        && !/ec-li-voile|ec-li-menu/.test(tel) && !/ec-li-menu-titre/.test(espace) && /\.ec-espace \.ec-mo--menu \.ec-tu:not\(\.ec-tu--menu\)::before \{[^}]*background: var\(--ec-voile\);/.test(sansCommentaires(lireMesures("src/app/edition/[token]/photos/mosaique.css"))));
     const menuTsx = lire("src/app/edition/[token]/photos/MenuLien.tsx");
     const mosaiqueTsx = lire("src/app/edition/[token]/photos/Mosaique.tsx");
     ok("`MenuLien` : un portail dans `.ec-contenu`, `role=\"menu\"`, ferme au clic sur le voile, à Échap (le focus revient au bouton), à Tab, au défilement (ordinateur) ; le bouton « … » annonce `aria-haspopup=\"menu\"`",
@@ -8324,10 +8365,10 @@ function verifChevauchements() {
     ok("la corbeille : le nom sur deux lignes, la précision (fichier, qui, QUAND) sur trois, plus d'ellipse d'une ligne",
       /-webkit-line-clamp: 2;/.test(regle(photos, "\\.ec-espace \\.ec-cb-txt b")) && /-webkit-line-clamp: 3;/.test(regle(photos, "\\.ec-espace \\.ec-cb-txt span")) && !/white-space: nowrap/.test(regle(photos, "\\.ec-espace \\.ec-cb-txt b") + regle(photos, "\\.ec-espace \\.ec-cb-txt span")));
     /* 21/10, planche 2 : « Tout · Par lien · Personnes » vit dans la barre flottante du bas (52 px = 3 + 44 + 3 + 2 de filet), le choix de l'ordre dans la feuille est devenu un lien du titre « Jour ». */
-    ok("cibles au pouce : les ronds du haut (« + », « … »), la capsule retour et « N nouvelles » à 44 px ; la barre du bas de 64 px dont les deux choix et le rond « Personnes » remplissent la hauteur ; la zone du rond d'un jour déborde à 46 px ; soleil et lune à 40 × 40 ; les lignes du menu « … » à 48 px",
+    ok("cibles au pouce : les ronds du haut (« + », « … »), la capsule retour et « N nouvelles » à 44 px ; la barre du bas de 64 px dont les deux choix et le rond « Personnes » remplissent la hauteur ; la zone du rond d'un jour déborde à 46 px ; plus de soleil ni de lune (charte V2, un seul mode : aucune règle `.ec-mode`) ; les lignes du menu « … » à 48 px",
       dans(simple, "\\.ec-espace \\.ec-s-rond,\\s*\\.ec-espace \\.ec-s-pilule", /height: 44px;/) && dans(simple, "\\.ec-espace \\.ec-s-rond", /width: 44px;/) && dans(simple, "\\.ec-espace \\.ec-s-retour", /height: 44px;/) && dans(simple, "\\.ec-espace \\.ec-s-nouvelles", /min-height: 44px;/)
         && dans(simple, "  \\.ec-espace \\.ec-s-onglets,\\s*\\.ec-espace \\.ec-s-bas", /height: var\(--ec-fl-h\);/) && dans(simple, "  \\.ec-espace \\.ec-s-bas-rond", /width: var\(--ec-fl-h\);\s*height: var\(--ec-fl-h\);/) && /--ec-fl-h:\s*64px;/.test(espace)
-        && dans(simple, "\\.ec-espace \\.ec-s-jour-case::after", /inset: -9px;/) && dans(tel, "\\.ec-espace \\.ec-mode", /width: 40px;\s*height: 40px;/) && dans(espace, "\\.ec-espace \\.ec-li-menu > button", /min-height: 48px;/));
+        && dans(simple, "\\.ec-espace \\.ec-s-jour-case::after", /inset: -9px;/) && !/\.ec-mode\b/.test(espace) && dans(espace, "\\.ec-espace \\.ec-li-menu > button", /min-height: 48px;/));
   }
 }
 
@@ -8611,7 +8652,7 @@ function verifPartageLiensMail() {
           && /WhatsApp/.test(rangee) && /wa\.me/.test(rangee) && /mailto:/.test(rangee) && /Copier le lien/.test(rangee));
       const etatsB = lire("src/app/depot/[token]/Etats.tsx");
       const depotB = lire("src/app/depot/[token]/Depot.tsx");
-      const cssB = lire("src/app/depot/[token]/depot.css");
+      const cssB = lireMesures("src/app/depot/[token]/depot.css");
       ok("28/10 : « ‹ Retour » est TOUT EN HAUT de la carte du participant (à la place de la marque, `TeteCarte haut=`), une seule fois, même `retour`, cible 44 px",
         /haut\?: React\.ReactNode/.test(etatsB) && /\{haut \?\? \(\s*<p className="ec-dp-marque">/.test(etatsB)
           && /haut=\{\s*avant && !repli && !reconnu \? \(\s*<button type="button" className="ec-dp-lien ec-dp-lien--retour" onClick=\{retour\}/.test(depotB)
@@ -8622,7 +8663,7 @@ function verifPartageLiensMail() {
           && !/<img className="ec-logo[^>]*alt="Bellajour"/.test(coq));
       {
         /* 28/10 (retour 2) : le logo est CENTRÉ dans la barre (le lien est un flex centré, hauteur fixe, plus un bloc dont l'image collait en haut). */
-        const cssLogo = lire("src/app/edition/[token]/espace.css");
+        const cssLogo = lireMesures("src/app/edition/[token]/espace.css");
         const rl = cssLogo.slice(cssLogo.indexOf(".ec-espace .ec-logo-lien--mobile {"));
         const rl1 = rl.slice(0, rl.indexOf("}"));
         ok("28/10 : le lien du logo de la barre est un flex centré (`align-items: center`, hauteur 44 px), au milieu de la barre (`top: 50%`, `translateY(-50%)`) ; plus de `min-height` qui laissait l'image en haut du lien",
@@ -8758,12 +8799,12 @@ function verifPartageLiensMail() {
 /* ════════════ 21/10 : la barre du haut (52 px), le titre unique, la barre flottante du bas, la feuille compacte (planches 1 et 2 du téléphone) ════════════ */
 function verifBarreFiltres() {
   const sansCommentaires = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const espaceBrut = lire("src/app/edition/[token]/espace.css");
+  const espaceBrut = lireMesures("src/app/edition/[token]/espace.css");
   const espace = sansCommentaires(espaceBrut);
-  const photos = sansCommentaires(lire("src/app/edition/[token]/photos/photos.css"));
-  const simple = sansCommentaires(lire("src/app/edition/[token]/photos/simple.css"));
-  const tableau = sansCommentaires(lire("src/app/edition/[token]/tableau.css"));
-  const bat = sansCommentaires(lire("src/app/edition/[token]/bat/bat.css"));
+  const photos = sansCommentaires(lireMesures("src/app/edition/[token]/photos/photos.css"));
+  const simple = sansCommentaires(lireMesures("src/app/edition/[token]/photos/simple.css"));
+  const tableau = sansCommentaires(lireMesures("src/app/edition/[token]/tableau.css"));
+  const bat = sansCommentaires(lireMesures("src/app/edition/[token]/bat/bat.css"));
   const toutesFeuilles = fichiersParSuffixe("src/app/edition", /\.css$/).map((f) => ({ f: f.split("/").pop() ?? f, css: sansCommentaires(lire(f)) }));
   const regle = (css: string, sel: string) => new RegExp(`(?:^|\\n)\\s*${sel} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
   const toutes = (css: string, sel: string) => [...css.matchAll(new RegExp(`(?:^|\\n)\\s*${sel} \\{([^}]*)\\}`, "g"))].map((m) => m[1]);
@@ -8804,8 +8845,9 @@ function verifBarreFiltres() {
     const tousTitres = toutesFeuilles.flatMap(({ f, css }) => [...css.matchAll(/([^{}]*\.ec-ecran-titre\b[^{}]*)\{([^}]*font-size:\s*([^;]+);[^}]*)\}/g)].map((m) => ({ f, sel: m[1].trim().split("\n").pop() ?? "", taille: m[3].trim() })));
     ok("espace.css : le titre du téléphone est `34px`, `lining-nums` (« Recette 1 » ne se lit plus « Recette I »), interligne serré",
       /font-size: 34px;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-titre")) && /font-variant-numeric: lining-nums;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-titre")) && /line-height: 1\.04;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-titre")));
-    ok("la ligne de titre ne fait plus 68 px au téléphone (`min-height: 0`), padding 8 / 16 / 6 : la ligne prend la hauteur de son bouton",
-      /min-height: 0;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-tete")) && /padding: 8px 16px 6px;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-tete")) && /padding: 8px 16px 6px;/.test(regle(photos, "  \\.ec-espace \\.ec-collecte \\.ec-ecran-tete")) || /padding: 8px 16px 6px;/.test(photos));
+    /* Charte V2 (règle 9, grille de 8 px) : le pied de 6 px n'est pas sur l'échelle, il vaut 8 px (`--m-espace-2`). L'ancienne épreuve finissait par un « ou » qui la laissait passer sur n'importe quelle règle : les deux règles sont maintenant exigées. */
+    ok("la ligne de titre ne fait plus 68 px au téléphone (`min-height: 0`), padding 8 / 16 / 8 (l'échelle de la charte), dans l'espace comme sur Photos : la ligne prend la hauteur de son bouton",
+      /min-height: 0;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-tete")) && /padding: 8px 16px 8px;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-tete")) && /padding: 8px 16px 8px;/.test(regle(photos, "  \\.ec-espace \\.ec-collecte \\.ec-ecran-tete")));
     ok("les 40 px du tableau de bord ne valent que pour l'ordinateur (`@media (min-width: 861px)`) : ce (0,3,0), chargé après espace.css, aurait remplacé les 34 px",
       /@media \(min-width: 861px\) \{\s*\.ec-espace \.ec-tdb \.ec-ecran-titre \{\s*font-size: 40px;/.test(tableau) && !/(?:^|\n)\.ec-espace \.ec-tdb \.ec-ecran-titre \{/.test(tableau));
     ok("plus aucune taille propre à un écran pour son grand titre : 36 px (ordinateur, base), 34 px (téléphone), 40 px (tableau de bord, ordinateur) ; Photos n'a plus ses 30 px",
@@ -8866,9 +8908,9 @@ function verifBarreFiltres() {
   titre("— 21/10, planche 2 : le filtre s'ouvre en feuille COMPACTE au-dessus de la barre —");
   {
     const f = regle(simple, "  \\.ec-espace \\.ec-s-feuille");
-    ok("la feuille du bas : collée au bas de l'écran, pleine largeur, JAMAIS en plein écran (une `max-height` de l'écran moins la barre du haut), fond plein `--ec-carte-pleine`, arrondie de 28 px en haut seulement, la zone sûre de l'iPhone dans son pied",
+    ok("la feuille du bas : collée au bas de l'écran, pleine largeur, JAMAIS en plein écran (une `max-height` de l'écran moins la barre du haut), fond plein `--ec-carte-pleine`, arrondie en haut seulement (le rayon de bloc de la charte, 24 px), la zone sûre de l'iPhone dans son pied",
       /bottom: 0;/.test(f) && /left: 0;/.test(f) && /right: 0;/.test(f) && !/(?:^|\s)top:/.test(f) && /max-height: calc\(var\(--app-height\) - env\(safe-area-inset-top, 0px\) - 56px\);/.test(f)
-        && /background: var\(--ec-carte-pleine\);/.test(f) && /border-radius: 28px 28px 0 0;/.test(f) && /env\(safe-area-inset-bottom, 0px\)/.test(f));
+        && /background: var\(--ec-carte-pleine\);/.test(f) && /border-radius: 24px 24px 0 0;/.test(f) && /env\(safe-area-inset-bottom, 0px\)/.test(f));
     ok("le voile d'une feuille du bas ne floute PAS la grille (aucun `backdrop-filter`) : la grille se filtre sous les yeux ; la feuille et son voile lisent la couche `--ec-z-feuille` ; seul le menu d'une photo, qui efface tout le reste, floute",
       !/backdrop-filter/.test(regle(simple, "  \\.ec-espace \\.ec-s-voile")) && /z-index: var\(--ec-z-feuille\)/.test(regle(simple, "  \\.ec-espace \\.ec-s-voile")) && /backdrop-filter: blur\(/.test(regle(simple, "  \\.ec-espace \\.ec-s-flou")));
     ok("la feuille ne porte que le JOUR et « Afficher » (Ma sélection, Ne pas publier, Doublons, Corbeille) : plus de listes Lien, Personne ni d'Ordre, plus de bouton « Voir N photos » ; l'ordre se change dans le titre « Jour »",
@@ -9047,10 +9089,10 @@ function verifMosaique() {
     const collecte = code("src/app/edition/[token]/photos/Collecte.tsx");
     const mosaiqueTsx = code("src/app/edition/[token]/photos/Mosaique.tsx");
     const liens = code("src/app/edition/[token]/photos/Liens.tsx");
-    const css = sansCommentaires(lire("src/app/edition/[token]/photos/mosaique.css"));
-    const photos = sansCommentaires(lire("src/app/edition/[token]/photos/photos.css"));
-    const simple = sansCommentaires(lire("src/app/edition/[token]/photos/simple.css"));
-    const espace = sansCommentaires(lire("src/app/edition/[token]/espace.css"));
+    const css = sansCommentaires(lireMesures("src/app/edition/[token]/photos/mosaique.css"));
+    const photos = sansCommentaires(lireMesures("src/app/edition/[token]/photos/photos.css"));
+    const simple = sansCommentaires(lireMesures("src/app/edition/[token]/photos/simple.css"));
+    const espace = sansCommentaires(lireMesures("src/app/edition/[token]/espace.css"));
     const tel = css.slice(css.indexOf("@media (max-width: 860px)"), css.indexOf("@media (min-width: 861px)"));
     ok("FUSION : « Par lien » EST la mosaïque, au téléphone comme à l'ordinateur ; « Nouveau lien » est une pastille EN TÊTE de la mosaïque, visible sans défiler (28/10 ; plus de « Créer un lien » en tête, plus de pilule « Les liens · N », plus d'onglets ni de bouton « Les photos »)",
       /nouveau=\{p\.ecrire && p\.ouverte \? \(\) => setCreerLien\(""\) : undefined\}/.test(collecte) && !/Créer un lien<|Les liens · |ec-ph-onglets|changerOnglet|Les photos<\/button>/.test(collecte)
@@ -9097,8 +9139,8 @@ function verifMosaique() {
       !/sansQui|ec-ph-qui/.test(collecte + code("src/app/edition/[token]/photos/Grille.tsx")) && /<img src=\{ph\.vignette\} alt="" loading="lazy" decoding="async" draggable=\{false\} \/>/.test(code("src/app/edition/[token]/photos/Grille.tsx")));
     ok("PLUS DE TEXTE SOULIGNÉ dans Photos (retour de Mathias du 21/10) : `.ec-ph-lien` est une petite pilule douce, la page du participant (« Ce n'est pas vous ? ») aussi, le lien discret de la fenêtre de dépôt aussi ; la zone qui répond au toucher dépasse de 6 px en haut et en bas",
       /text-decoration: none;/.test(regle(espace, "\\.ec-espace \\.ec-ph-lien")) && /border-radius: 999px;/.test(regle(espace, "\\.ec-espace \\.ec-ph-lien")) && /inset: -6px -2px;/.test(regle(espace, "\\.ec-espace \\.ec-ph-lien::after"))
-        && /text-decoration: none;/.test(regle(sansCommentaires(lire("src/app/depot/[token]/depot.css")), "\\.bj-atelier \\.ec-dp-lien")) && !/underline/.test(lire("src/app/edition/_composants/depot/ZoneDepot.tsx"))
-        && !/underline/.test(regle(espace, "\\.ec-espace \\.ec-ph-lien") + regle(sansCommentaires(lire("src/app/depot/[token]/depot.css")), "\\.bj-atelier \\.ec-dp-lien") + css + photos));
+        && /text-decoration: none;/.test(regle(sansCommentaires(lireMesures("src/app/depot/[token]/depot.css")), "\\.bj-atelier \\.ec-dp-lien")) && !/underline/.test(lire("src/app/edition/_composants/depot/ZoneDepot.tsx"))
+        && !/underline/.test(regle(espace, "\\.ec-espace \\.ec-ph-lien") + regle(sansCommentaires(lireMesures("src/app/depot/[token]/depot.css")), "\\.bj-atelier \\.ec-dp-lien") + css + photos));
     ok("« Voir ses photos » : au téléphone, la ligne d'information de la photo agrandie et « Voir qui l'a envoyée » (l'appui long) mènent à la GRILLE de cette personne, jamais à une page : dans un lien ouvert sa pastille se coche, ailleurs elle est choisie comme filtre ; l'ordinateur garde « Voir ses photos » ; « Inviter quelqu'un » du tableau de bord mène à « Par lien » (`?dossier=liens`)",
       /if \(tuileActive && lienDePastilles && personnesDuLien\.some\(\(x\) => x\.cle === clePersonne\(ph\.qui\)\)\) \{/.test(collecte) && /setChoixPastilles\(\{ lien: f\.lien, cles: new Set\(\[clePersonne\(ph\.qui\)\]\) \}\);/.test(collecte) && /appliquer\(\{ \.\.\.FILTRES_VIDES, personnes: \[cle\] \}\);/.test(collecte) && /else if \(cle === "voirQui"\) voirQui\(ph\);/.test(collecte)
         && /<button type="button" className="ec-ag-info" onClick=\{a\.voirSes\?\.faire\} disabled=\{!a\.voirSes\}/.test(code("src/app/edition/[token]/photos/Agrandir.tsx")) && /<button type="button" className="ec-ph-lien" onClick=\{a\.voirSes\.faire\}>/.test(code("src/app/edition/[token]/photos/Agrandir.tsx"))
