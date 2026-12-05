@@ -1,0 +1,384 @@
+/* La proposition de style, côté atelier (lot 2, tranche 3, 01/12) : les cartes de l'onglet
+   « Magazines et briefs » (CarteProposition, ChoixCatalogue, SelecteurPhotos).
+   Tout sous `.eca-root` ; jetons `--m-*` de l'admin seulement, aucune couleur écrite ici : les
+   quatre couleurs d'une palette viennent des DONNÉES et se posent en style en ligne sur les pastilles
+   (comme la fiche des briefs). Cette feuille est chargée AVANT `collectif.css` : une règle qui doit
+   gagner contre une classe de `collectif.css` (même élément) monte d'un cran de spécificité. */
+
+/* La carte prend toute la largeur de la grille des magazines, comme « Les goûts du client ». */
+.eca-root .eca-prop {
+  grid-column: 1 / -1;
+}
+.eca-root .eca-prop--eteinte {
+  opacity: 0.8;
+}
+.eca-root .eca-prop-mag {
+  font-size: var(--m-taille-petit);
+  color: var(--m-couleur-papier-texte-doux);
+  font-family: var(--m-police-texte-famille);
+}
+
+.eca-root .eca-prop-groupe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.eca-root .eca-prop-groupe > legend {
+  padding: 0;
+  margin-bottom: var(--m-espace-2);
+}
+.eca-root .eca-prop-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--m-espace-3);
+}
+.eca-root .eca-prop-ambiance,
+.eca-root .eca-prop-temps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+  min-width: 0;
+  padding: var(--m-espace-4);
+  border: 1px solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-champ);
+  background: color-mix(in srgb, var(--m-couleur-papier-fond) 60%, transparent);
+}
+.eca-root .eca-prop-ambiance--lue {
+  gap: var(--m-espace-2);
+}
+.eca-root .eca-prop-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-3);
+}
+.eca-root .eca-prop-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-1) var(--m-espace-3);
+}
+.eca-root .eca-prop-boutons .eca-lien-texte:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.eca-root .eca-prop-premiere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-espace-2) var(--m-espace-4);
+}
+.eca-root .eca-prop-champs {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: var(--m-espace-3) var(--m-espace-4);
+}
+.eca-root .eca-prop-phrase {
+  min-height: 0;
+}
+.eca-root .eca-prop-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-espace-3);
+  min-width: 0;
+}
+
+/* Les photos choisies : de petites vignettes carrées. */
+.eca-root .eca-prop-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2);
+}
+.eca-root .eca-prop-photos img,
+.eca-root .eca-prop-photo-vide {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--m-rayon-champ);
+  object-fit: cover;
+  background: var(--m-couleur-papier-survol);
+}
+.eca-root .eca-prop-photo-vide {
+  display: grid;
+  place-items: center;
+  font-size: var(--m-taille-etiquette);
+  color: var(--m-couleur-papier-texte-doux);
+  border: 1px solid var(--m-couleur-papier-ligne);
+}
+
+.eca-root .eca-prop-notes,
+.eca-root .eca-prop-manques {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--m-espace-1);
+}
+.eca-root .eca-prop-manques {
+  list-style: disc;
+  padding-left: var(--m-espace-5);
+}
+.eca-root .eca-prop-gestes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-espace-3);
+}
+
+/* La lecture (publiée, validée). */
+.eca-root .eca-prop-lecture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+  min-width: 0;
+}
+.eca-root .eca-prop-titre-lu {
+  font-family: var(--m-police-titre-famille);
+  font-variation-settings: var(--m-police-titre-axes);
+  font-weight: var(--m-police-titre-graisse);
+  font-size: 22px;
+  line-height: 1.1;
+}
+.eca-root .eca-prop-deroule {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--m-espace-3);
+}
+.eca-root .eca-prop-deroule li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-1);
+  min-width: 0;
+  padding-left: var(--m-espace-3);
+  border-left: 2px solid var(--m-couleur-papier-ligne);
+}
+
+/* Un choix dans le catalogue : palette (quatre pastilles) ou typographies (échantillon en image). */
+.eca-root .eca-cc {
+  position: relative;
+  min-width: 0;
+}
+.eca-root .eca-cc-bouton,
+.eca-root .eca-cc-option {
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-3);
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--m-espace-2) var(--m-espace-3);
+  border: 1px solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-champ);
+  background: var(--eca-champ-bg);
+  color: var(--m-couleur-papier-texte);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  text-align: left;
+  cursor: pointer;
+}
+.eca-root .eca-cc-bouton--invalide {
+  border-color: var(--m-couleur-etat-erreur);
+}
+.eca-root .eca-cc-bouton:focus-visible,
+.eca-root .eca-cc-option:focus-visible,
+.eca-root .eca-ps-photo:focus-visible {
+  outline: 2px solid var(--m-couleur-accent);
+  outline-offset: 2px;
+}
+.eca-root .eca-cc-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--m-couleur-papier-texte-doux);
+}
+.eca-root .eca-cc-texte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.eca-root .eca-cc-texte--vide {
+  color: var(--m-couleur-papier-texte-doux);
+}
+.eca-root .eca-cc-liste {
+  list-style: none;
+  margin: var(--m-espace-2) 0 0;
+  padding: var(--m-espace-2);
+  display: grid;
+  gap: var(--m-espace-2);
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-champ);
+  background: var(--m-couleur-papier-fond);
+}
+.eca-root .eca-cc-option[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--m-couleur-papier-texte);
+}
+@media (hover: hover) {
+  .eca-root .eca-cc-option:hover {
+    background: var(--m-couleur-papier-survol);
+  }
+}
+.eca-root .eca-cc-pastilles {
+  flex: none;
+  display: inline-flex;
+}
+.eca-root .eca-cc-pastilles > span {
+  width: 18px;
+  height: 18px;
+  margin-left: -4px;
+  border-radius: var(--m-rayon-rond, 50%);
+  box-shadow: 0 0 0 2px var(--m-couleur-papier-fond);
+}
+.eca-root .eca-cc-pastilles > span:first-child {
+  margin-left: 0;
+}
+.eca-root .eca-cc-echantillon {
+  flex: none;
+  width: 132px;
+  max-width: 40%;
+  height: 40px;
+  object-fit: contain;
+  object-position: left center;
+  border-radius: 4px;
+  background: var(--m-couleur-papier-survol);
+}
+.eca-root .eca-cc-aa {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--m-espace-2);
+  font-family: var(--m-police-titre-famille);
+  font-size: 24px;
+  line-height: 1;
+}
+.eca-root .eca-cc-aa > span {
+  font-family: var(--m-police-texte-famille);
+  font-size: var(--m-taille-etiquette);
+  color: var(--m-couleur-papier-texte-doux);
+}
+
+/* Le sélecteur de photos : une fenêtre plus large que celle du QR, une grille de vignettes. */
+.eca-root .eca-fen.eca-fen--large {
+  width: min(860px, 100%);
+}
+.eca-root .eca-ps-grille {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: var(--m-espace-2);
+}
+.eca-root .eca-ps-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--m-rayon-champ);
+  overflow: hidden;
+  background: var(--m-couleur-papier-survol);
+  cursor: pointer;
+}
+.eca-root .eca-ps-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.eca-root .eca-ps-photo:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.eca-root .eca-ps-photo--prise {
+  box-shadow: 0 0 0 3px var(--m-couleur-papier-texte);
+}
+.eca-root .eca-ps-sans {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: var(--m-taille-etiquette);
+  color: var(--m-couleur-papier-texte-doux);
+}
+.eca-root .eca-ps-rang {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--m-couleur-papier-texte);
+  color: var(--m-couleur-papier-fond);
+  font-size: var(--m-taille-etiquette);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .eca-root .eca-prop-champs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .eca-root .eca-prop-champs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eca-root .eca-prop-ambiance,
+  .eca-root .eca-prop-temps {
+    padding: var(--m-espace-3);
+  }
+  .eca-root .eca-cc-echantillon {
+    width: 96px;
+  }
+}
+
+/* Ce que le client a retenu (tranche 4) : trois lignes, la couverture en petite vignette. */
+.eca-root .eca-prop-retenu {
+  display: grid;
+  gap: var(--m-espace-2);
+  padding: var(--m-espace-3) var(--m-espace-4);
+  border: 1px solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-champ);
+  background: var(--m-couleur-papier-survol);
+}
+.eca-root .eca-prop-retenu-liste {
+  display: grid;
+  gap: var(--m-espace-2);
+  margin: 0;
+}
+.eca-root .eca-prop-retenu-liste > div {
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-3);
+  min-width: 0;
+}
+.eca-root .eca-prop-retenu-liste dt {
+  flex: none;
+  width: 96px;
+  font-size: var(--m-taille-etiquette);
+  color: var(--m-couleur-papier-texte-doux);
+}
+.eca-root .eca-prop-retenu-liste dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.eca-root .eca-prop-retenu-couv {
+  display: block;
+  width: 56px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--m-rayon-champ);
+  background: var(--m-couleur-papier-survol);
+}

@@ -21,16 +21,18 @@ import { PAGE_L, PLANCHE_L } from "./geometrie";
 import { RECADRAGE_NEUTRE, ZOOM_MAX, ZOOM_MIN, avecHabillage, recadrageParContenu, type Recadrage } from "./recadrage";
 import { TEMPLATES_ANNEXE } from "./templates";
 import { EPINGLES_RETIREES, TEMPLATES_EPINGLES } from "./epingles";
-import { TEMPLATES_SIGNATURES } from "./signatures";
+import { TEMPLATES_SIGNATURES, signatureHorsProposition } from "./signatures";
+import { TEMPLATES_STYLES } from "./styles";
 import { MAX_PHOTOS_DOUBLE, MAX_PHOTOS_PAGE, grillesDouble, grillesPage, toutesLesGrilles } from "./grilles";
 import { genereParId, genereesPour } from "./genere";
 import { genereDoubleParId } from "./genereDouble";
 import { fondReleve, gabaritBibliotheque } from "./bibliotheque";
 import { SEPARATEUR_REGLAGES, decoderReglages, reglerGabarit } from "./reglagesGabarit";
-import { decorPourCote, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
+import { decorPourCote, miroirAplat, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
 import type { StyleMagazine } from "./style";
 import type { CouleurLibre, FondPlanche } from "./couleursLibres";
 import type { Couverture } from "./couverture";
+import type { MotifsPlanche } from "./motifsFond";
 import type { Detourage } from "./detourage";
 import type { FormeDuTexte, PoliceTexte } from "./formeTexte";
 
@@ -80,6 +82,9 @@ export type Planche = {
   /** Lot G (14/11) : le FOND de couleur de la planche, un côté ou les deux (couleursLibres.ts), indépendant du gabarit et du mode :
    *  il reste quand on change de gabarit, sépare, fusionne ou déplace la planche. Facultatif, écrit seulement quand il existe. */
   fond?: FondPlanche;
+  /** 04/12 : le MOTIF de fond, un côté ou les deux (motifsFond.ts), posé au-dessus du fond de couleur et sous le gabarit ; il suit
+   *  la planche comme le fond. Facultatif, écrit seulement quand il existe. */
+  motif?: MotifsPlanche;
 };
 
 /**
@@ -146,7 +151,8 @@ export type RefCadre = { plancheId: string; cible: Cible; index: number };
 /** Les gabarits dessinés (annexe du brief, puis épingles du 29/10), toujours avant les grilles de secours. Lot Signatures (16/11) : les
  *  SIGNATURES de la vitrine du 14/11 (`SG-…`, signatures.ts) À LA SUITE : l'ordre de cette liste ne change rien d'avant (`candidats`, le
  *  premier candidat de `poser`) ; dans l'éditeur, c'est la NOTE qui les met devant quand elles conviennent aux photos (`BONUS_ORIGINE`). */
-export const TEMPLATES_DESSINES: Template[] = [...TEMPLATES_ANNEXE, ...TEMPLATES_EPINGLES, ...TEMPLATES_SIGNATURES];
+/* 02/12 : les doubles STYLE (`ST-…`, styles.ts) à la suite encore : rien d'avant ne bouge, et `MALUS_STYLE` les garde hors de la tête du classement. */
+export const TEMPLATES_DESSINES: Template[] = [...TEMPLATES_ANNEXE, ...TEMPLATES_EPINGLES, ...TEMPLATES_SIGNATURES, ...TEMPLATES_STYLES];
 
 /** Lot 4 : le gabarit d'une disposition composée à la main (photos posées en libre sur une page vide). Aucun cadre à lui :
  *  ceux de la disposition (`cadres`) font foi. */
@@ -177,7 +183,7 @@ export const tousLesTemplates = (): Template[] => [...index().values()];
 /** Les gabarits GÉNÉRÉS ne sont dans aucune table : l'id est leur recette. `GG1-…` (une page, lot D) ; `GD1-…` (une double : les recettes de ses deux pages, lot R). */
 /** 01/12 (C23) : la BIBLIOTHÈQUE (`PB1-…`, `OS1-…`, et leur version `+f` avec fond) se relit ici, hors du catalogue : elle n'entre ni dans
  *  `tousLesTemplates` ni dans `candidats` (seule la pose la propose, sous `niveauGraphique`). */
-export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id) ?? gabaritBibliotheque(id) ?? gabaritRegle(id);
+export const templateParId = (id: string): Template | null => index().get(id) ?? genereParId(id) ?? genereDoubleParId(id) ?? gabaritBibliotheque(id) ?? gabaritRegle(id) ?? signatureHorsProposition(id);
 
 /** 01/12 après-midi (C23) : un gabarit RÉGLÉ (`<id de base>@R1.<réglages>`, `reglagesGabarit.ts`) : le gabarit de base relu par `templateParId`, puis
  *  `reglerGabarit` (le fond « couleur » d'une entrée de la bibliothèque prend son fond relevé). Code illisible ou base inconnue : null.
@@ -236,7 +242,7 @@ export function decorDe(disposition: Disposition, cible: Cible): Aplat[] {
   if (cible === "double") {
     if (t.portee !== "double") return [];
     const a = decorPourCote(t, "droite");
-    return disposition.miroir ? a.map((x) => ({ ...x, x: PLANCHE_L - x.x - x.l })) : a;
+    return disposition.miroir ? a.map((x) => miroirAplat(x, PLANCHE_L)) : a;
   }
   if (t.portee !== "page") return [];
   return decorPourCote(t, cible).map((a) => (cible === "droite" ? { ...a, x: a.x + PAGE_L } : a));
@@ -460,7 +466,7 @@ export function poser(m: Magazine, plancheId: string, cible: Cible, photos: Phot
   const { nonPosees } = retenir(portee, photos);
   const d = choisir(portee, photos);
   const magazine = avecPlanche(m, plancheId, (p) => {
-    const base = vraie !== "double" && p.mode === "double" ? { ...plancheVide(p.id, "pages"), ...(p.fond ? { fond: p.fond } : {}) } : p;
+    const base = vraie !== "double" && p.mode === "double" ? { ...plancheVide(p.id, "pages"), ...(p.fond ? { fond: p.fond } : {}), ...(p.motif ? { motif: p.motif } : {}) } : p;
     return avecDisposition(base, vraie, d);
   });
   return { magazine, nonPosees };
@@ -506,11 +512,11 @@ export function basculer(m: Magazine, plancheId: string, photos: PhotoRef[]): Ma
     if (coteSeul(m, i)) return p;
     if (p.mode === "pages") {
       const refs = resoudre([...idsDe(p.gauche), ...idsDe(p.droite)], photos);
-      return { ...plancheVide(p.id, "double"), ...(p.fond ? { fond: p.fond } : {}), double: choisir("double", refs) };
+      return { ...plancheVide(p.id, "double"), ...(p.fond ? { fond: p.fond } : {}), ...(p.motif ? { motif: p.motif } : {}), double: choisir("double", refs) };
     }
     const refs = resoudre(idsDe(p.double), photos).sort(comparerChrono);
     const g = Math.ceil(refs.length / 2);
-    return { ...plancheVide(p.id, "pages"), ...(p.fond ? { fond: p.fond } : {}), gauche: choisir("page", refs.slice(0, g)), droite: choisir("page", refs.slice(g)) };
+    return { ...plancheVide(p.id, "pages"), ...(p.fond ? { fond: p.fond } : {}), ...(p.motif ? { motif: p.motif } : {}), gauche: choisir("page", refs.slice(0, g)), droite: choisir("page", refs.slice(g)) };
   });
 }
 

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import LegalPage from '../legal/LegalPage'
 import { CONFIDENTIALITE } from '../legal/content/confidentialite'
-import { legalAlternates, legalOpenGraph } from '../legal/resolve'
+import { legalAlternates, legalOpenGraph, legalPartage } from '../legal/resolve'
 
 export const metadata: Metadata = {
   title: 'Politique de confidentialité · Bellajour',
@@ -11,6 +11,7 @@ export const metadata: Metadata = {
      l'ACCUEIL : Next hérite l'openGraph entier du layout racine
      (piège D6). Le titre et l'adresse suffisent à dire la vérité. */
   openGraph: legalOpenGraph('confidentialite', 'fr', 'Politique de confidentialité'),
+  twitter: legalPartage('fr', 'Politique de confidentialité').twitter,
 }
 
 /* ⚠️ AUCUN `searchParams` — c'est ce qui garde cette page FIGÉE (09/09/2026).

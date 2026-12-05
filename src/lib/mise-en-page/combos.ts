@@ -32,15 +32,18 @@ import {
   type CouleursNuancier, type FamilleTeinte, type RoleCouleur,
 } from "./nuancier";
 import { majuscule, nomDeTeinte } from "./couleursLibres";
+import { proposerAccords, type NiveauAccord } from "./accords";
 
 export type IdCombo = "dominante" | "complementaire" | "douce" | "contraste";
 export const IDS_COMBOS: readonly IdCombo[] = ["dominante", "complementaire", "douce", "contraste"];
 
 export type Combo = {
-  /** `dominante`, `complementaire`, `douce`, `contraste` pour ceux des photos (`IDS_COMBOS`) ; `ia-1`, `ia-2`… pour ceux de la lecture IA. */
-  id: IdCombo | `ia-${number}`;
-  /** D'où il vient : les palettes des photos (`proposerCombos`), ou la lecture IA chargée (`combosDeLaLecture`, lot F). */
-  origine: "photos" | "lecture";
+  /** `dominante`, `complementaire`, `douce`, `contraste` pour ceux des photos (`IDS_COMBOS`) ; `ia-1`, `ia-2`… pour ceux de la lecture IA ; `cat-V023`… pour un accord du catalogue (accords.ts). */
+  id: IdCombo | `ia-${number}` | `cat-${string}`;
+  /** D'où il vient : le CATALOGUE d'accords choisi d'après les photos (`combosDuCatalogue`, 02/12), les palettes des photos (`proposerCombos`), ou la lecture IA chargée (`combosDeLaLecture`, lot F). */
+  origine: "catalogue" | "photos" | "lecture";
+  /** Pour un accord du catalogue : son niveau (sobre, éditorial, affirmé), calculé sur sa saturation. */
+  niveau?: NiveauAccord;
   /** Un nom court : « Ocre », « Ocre et bleu ». */
   nom: string;
   /** Pourquoi, en deux à six mots. */
@@ -228,11 +231,30 @@ export function combosDeLaLecture(liste: readonly { nom: string; couleurs: Reado
   }));
 }
 
-/** Les combos que l'écran propose : ceux des photos, puis ceux de la lecture IA qui ne les répètent pas (mêmes six couleurs). */
-export function combosProposes(photos: readonly Combo[], lecture: readonly Combo[]): Combo[] {
+/**
+ * Les ACCORDS DU CATALOGUE mis au format des combos de l'éditeur (02/12, accords.ts) : trois propositions au plus (une sobre, une
+ * éditoriale, une affirmée ; ou trois du niveau `gout` quand le client l'a dit), ids `cat-V023`… Un accord pose les SIX rôles : l'aplat
+ * clair (le clair), l'aplat sourd (le profond, le fond de la version inversée) et l'accent en tête, puis le papier, l'encre et la nuit.
+ * `clartes` = la clarté L de chaque photo, dans l'ordre des palettes (facultative). Pur.
+ */
+export function combosDuCatalogue(palettes: readonly (readonly string[])[], clartes?: readonly (number | null | undefined)[], gout?: NiveauAccord | null): Combo[] {
+  return proposerAccords(palettes, clartes, gout).map((a): Combo => ({
+    id: `cat-${a.id}`, origine: "catalogue", niveau: a.niveau, nom: a.nom, raison: a.raison, couleurs: { ...a.couleurs },
+    roles: ["aplatClair", "aplatSourd", "accent", "papier", "encre", "nuit"], source: a.rappel?.hex ?? a.clair.hex, dansLesPhotos: a.rappel !== null,
+  }));
+}
+
+/**
+ * Les combos que l'écran propose : les accords du catalogue d'abord (quand on les donne), puis ceux des photos, puis ceux de la lecture
+ * IA ; un combo qui répète les six couleurs d'un précédent ne revient pas.
+ */
+export function combosProposes(photos: readonly Combo[], lecture: readonly Combo[], catalogue: readonly Combo[] = []): Combo[] {
   const cle = (c: Combo) => JSON.stringify(c.couleurs);
-  const vus = new Set(photos.map(cle));
-  return [...photos, ...lecture.filter((c) => !vus.has(cle(c)))];
+  const vus = new Set<string>();
+  const sans = (liste: readonly Combo[]): Combo[] => liste.filter((c) => { const k = cle(c); if (vus.has(k)) return false; vus.add(k); return true; });
+  const tete = sans(catalogue);
+  photos.forEach((c) => vus.add(cle(c)));
+  return [...tete, ...photos, ...lecture.filter((c) => !vus.has(cle(c)))];
 }
 
 /** Le combo que le nuancier porte déjà (ses rôles à l'identique : trois pour un combo des photos, six pour un combo de la lecture), ou null. */

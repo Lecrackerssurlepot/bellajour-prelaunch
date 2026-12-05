@@ -433,3 +433,27 @@
 }
 /* Avant que le mouvement ne charge, le verso reste caché (Safari le montrait par-dessus la couverture). */
 .m-banc .verso{visibility:hidden}
+/* 01/12 (Louis : au chargement, « les informations pas dans le bon ordre »). Tant que le script du
+   mouvement n'est pas là, le livre était à sa place de FIN : sur téléphone, par-dessus les boutons,
+   puis il sautait. Il part maintenant d'où le script le prend (x0, y0, s0 de AccueilMotion) et
+   l'ouverture reste invisible jusqu'à `data-pret`, ou 2,5 s au plus si le script tarde. */
+.m-banc .livre{transform:translateX(calc(21vw - var(--W) / 4))}
+@media (max-width:699.98px){
+.m-banc .livre{transform:translate(calc(var(--W) * -.32),15svh) scale(1.28)}
+}
+.m-banc .livre .repere{opacity:0}
+@media (prefers-reduced-motion:no-preference){
+.m-banc:not([data-pret]) #ouv .texte>*,.m-banc:not([data-pret]) .scene-livre{animation:ouv-secours .6s ease-out 2.5s both}
+}
+@keyframes ouv-secours{from{opacity:0}to{opacity:1}}
+/* Le « + » est dessiné, plus tracé avec la police : un glyphe n'est jamais au centre optique de sa
+   pastille (Mathias, 01/12 : « le plus n'est pas centré »). */
+.m-banc .couv-ajout b,.m-banc .suiveur b{position:relative;font-size:0}
+.m-banc .couv-ajout b::before,.m-banc .suiveur b::before{content:"";position:absolute;inset:0;margin:auto;width:10px;height:10px;background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat}
+.m-banc .suiveur b::before{width:12px;height:12px}
+/* Une fois la photo posée, plus de pastille « Changer » : toucher la couverture suffit (Mathias, 01/12).
+   La marque reprend sa place en bas à gauche. */
+@media (hover:none),(pointer:coarse){
+.m-banc[data-perso] .couv-ajout{display:none}
+.m-banc[data-perso] .couv-marque{display:inline}
+}

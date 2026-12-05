@@ -1,5 +1,5 @@
 /**
- * Les polices de l'éditeur à l'écran (lot C, 12/11) : le catalogue FERMÉ de `style.ts`, trente familles Google Fonts servies par
+ * Les polices de l'éditeur à l'écran (lot C, 12/11) : le catalogue FERMÉ de `style.ts`, trente et une familles Google Fonts (Gravitas One depuis le 03/12) servies par
  * `next/font/google` (téléchargées au build, auto-hébergées : la CSP `font-src 'self'` n'a rien à ouvrir, aucun `<link>` Google).
  *
  * Les appels doivent être LITTÉRAUX et assignés à une `const` de portée module (next/font les lit à la compilation, il refuse tout
@@ -16,6 +16,7 @@ import {
   Alegreya, Alegreya_Sans, Anton, Archivo, Barlow, Barlow_Condensed, Bodoni_Moda, Caveat, EB_Garamond, Fraunces, Hanken_Grotesk,
   IBM_Plex_Mono, IBM_Plex_Sans_Condensed, Instrument_Sans, Instrument_Serif, Inter_Tight, Italiana, Jost, Libre_Caslon_Display,
   Libre_Franklin, Lora, Marcellus, Newsreader, Nunito, Permanent_Marker, Source_Serif_4, Space_Grotesk, Work_Sans, Yellowtail, Ysabeau,
+  Gravitas_One,
 } from "next/font/google";
 
 const p_alegreya = Alegreya({ subsets: ["latin"], variable: "--pf-alegreya", display: "swap", preload: false });
@@ -48,8 +49,9 @@ const p_space_grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--pf-spac
 const p_work_sans = Work_Sans({ subsets: ["latin"], variable: "--pf-work-sans", display: "swap", preload: false });
 const p_yellowtail = Yellowtail({ subsets: ["latin"], weight: "400", variable: "--pf-yellowtail", display: "swap", preload: false });
 const p_ysabeau = Ysabeau({ subsets: ["latin"], variable: "--pf-ysabeau", display: "swap", preload: false });
+const p_gravitas_one = Gravitas_One({ subsets: ["latin"], weight: "400", variable: "--pf-gravitas-one", display: "swap", preload: false });
 
-/** Les classes qui posent les trente variables CSS (`--pf-<famille>`) sur l'éditeur. */
+/** Les classes qui posent les trente et une variables CSS (`--pf-<famille>`) sur l'éditeur. */
 export const classesPolices: string = [
   p_alegreya,
   p_alegreya_sans,
@@ -81,4 +83,5 @@ export const classesPolices: string = [
   p_work_sans,
   p_yellowtail,
   p_ysabeau,
+  p_gravitas_one,
 ].map((p) => p.variable).join(" ");

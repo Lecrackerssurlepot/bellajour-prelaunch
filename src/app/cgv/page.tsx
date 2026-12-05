@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import LegalPage from '../legal/LegalPage'
 import { CGV } from '../legal/content/cgv'
-import { legalAlternates, legalOpenGraph } from '../legal/resolve'
+import { legalAlternates, legalOpenGraph, legalPartage } from '../legal/resolve'
 
 export const metadata: Metadata = {
   title: 'Conditions générales de vente · Bellajour',
@@ -12,6 +12,7 @@ export const metadata: Metadata = {
      l'ACCUEIL : Next hérite l'openGraph entier du layout racine
      (piège D6). Le titre et l'adresse suffisent à dire la vérité. */
   openGraph: legalOpenGraph('cgv', 'fr', 'Conditions générales de vente'),
+  twitter: legalPartage('fr', 'Conditions générales de vente').twitter,
 }
 
 /* ⚠️ AUCUN `searchParams` — c'est ce qui garde cette page FIGÉE (09/09/2026).

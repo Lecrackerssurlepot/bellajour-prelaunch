@@ -24,7 +24,8 @@ export type Proposition = {
   resultat: Pick<ResultatCompo, "selection" | "chapitres" | "controle" | "couverture" | "profil" | "sobre" | "taille"> & Partial<Pick<ResultatCompo, "origineTaille" | "ajustement">>;
   /** Une empreinte de l'intérieur chargé : s'il n'a pas bougé, M-10 recompose sans demander. */
   empreinte: string;
-  /** M-15 : les autres tailles, composées pour de vrai (leurs chiffres ne sont jamais estimés). */
+  /** M-15 : les autres tailles. Depuis le 04/12, PROPOSÉES sans être composées (chacune se compose au clic) : leurs chiffres n'existent
+   *  qu'une fois composées pour de vrai (jamais estimés) ; une proposition gardée d'avant le 04/12 les porte tous. */
   autres?: AutreTaille[];
   /** M-13 : ce que la MACHINE a marqué « gardée » en chargeant la proposition (le premier jet écrit ses posées dans le tri), et ce que
    *  l'atelier gardait avant : une recomposition ne prend jamais un choix de la machine pour une marque de l'atelier. */
@@ -45,7 +46,7 @@ export type Proposition = {
 /** Une empreinte qu'aucun magazine ne rend (`empreinte()` donne « longueur-hexa ») : la proposition venue de la base n'est jamais
  *  prise pour l'intérieur chargé. */
 export const EMPREINTE_BASE = "base";
-export type AutreTaille = { mot: string; taille: "tout" | number; pages: number; posees: number };
+export type AutreTaille = { mot: string; taille: "tout" | number; pages?: number; posees?: number };
 /** `corrections` (D12, M-27) : ce que l'atelier corrige dans l'Analyse, gardé À PART, qui prime ; `lieux` : la réponse à « Les lieux :
  *  aux chapitres seulement, ou partout ? » (réglage `lieux` de la v2). */
 export type Garde = { fiche: Fiche; proposition: Proposition | null; corrections?: CorrectionsAtelier; lieux?: ReglagesV2["lieux"] };

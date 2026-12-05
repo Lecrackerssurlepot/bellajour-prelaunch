@@ -104,6 +104,48 @@ export function phraseEvenement(type: string, payload: Record<string, unknown>):
       return "Un signalement de photo retiré.";
     case "provenance_creee":
       return `Lien de dépôt créé${payload.via === "atelier" ? ` par l'atelier${payload.par ? ` (${String(payload.par)})` : ""}` : ""} : ${String(payload.libelle ?? "")}${payload.sansPlafond ? " (sans plafond)" : ""}.`;
+    /* Lot 2 (01/12) : le Style d'une édition, et « Vos goûts » (journal sobre, gouts.ts). */
+    case "style_ouvert":
+      return `Style ouvert par ${par}.`;
+    case "style_ferme":
+      return `Style fermé par ${par}.`;
+    case "gouts_commences":
+      return "Goûts commencés par le client.";
+    case "gouts_donnes":
+      return "Goûts donnés par le client.";
+    case "gouts_modifies":
+      return "Goûts modifiés par le client.";
+    case "gouts_recommences":
+      return "Goûts recommencés par le client.";
+    /* Lot 2, tranche 3 (01/12) : la proposition de style d'un magazine (propositionStyle.ts). */
+    case "proposition_style_commencee": {
+      const mag = typeof payload.nom === "string" && payload.nom ? ` (« ${payload.nom} »)` : "";
+      return `Proposition de style commencée${mag}, par ${par}.`;
+    }
+    case "proposition_style_publiee": {
+      /* La maquette : « Proposition de style publiée. » ; le magazine et qui, en plus. */
+      const mag = typeof payload.nom === "string" && payload.nom ? ` (« ${payload.nom} »)` : "";
+      return `Proposition de style publiée${mag}, par ${par}.`;
+    }
+    case "proposition_style_depubliee": {
+      const mag = typeof payload.nom === "string" && payload.nom ? ` (« ${payload.nom} »)` : "";
+      return `Proposition de style remise en brouillon${mag}, par ${par}.`;
+    }
+    /* Tranche 4 : le client. Le journal est SOBRE : la validation, et chaque message envoyé ; jamais un clic. */
+    case "proposition_style_validee": {
+      const mag = typeof payload.nom === "string" && payload.nom ? ` (« ${payload.nom} »)` : "";
+      const amb = typeof payload.ambiance === "string" && payload.ambiance ? ` : ${payload.ambiance}` : "";
+      return `Proposition de style validée${mag} par ${typeof payload.par === "string" && payload.par ? payload.par : "le client"}${amb}.`;
+    }
+    case "proposition_style_note": {
+      const mag = typeof payload.nom === "string" && payload.nom ? ` (« ${payload.nom} »)` : "";
+      const temps = typeof payload.temps === "string" && payload.temps ? ` sur « ${payload.temps} »` : "";
+      return `Note du client${temps}${mag}, dans les messages.`;
+    }
+    case "proposition_style_autre_style": {
+      const mag = typeof payload.nom === "string" && payload.nom ? ` (« ${payload.nom} »)` : "";
+      return `Le client a vu toutes les ambiances${mag} et dit ce qui le gêne, dans les messages.`;
+    }
     case "brief_style_choisi":
       return `Magazine ${String(payload.magazine)} : style ${String(payload.style ?? "")} choisi par le client.`;
     case "brief_valide":

@@ -18,6 +18,7 @@
  */
 
 import type { Aplat, Cadre, Template } from "../types";
+import { COLLAGE_DOS, PAGE_L } from "../geometrie";
 import { orientationDe, signatureDe } from "../types";
 import type { RoleCouleur } from "../nuancier";
 import { baseDeId, zonesTexte, type ZoneTexte } from "../reglagesGabarit";
@@ -78,8 +79,19 @@ function fondDe(e: EntreeBib): { fond: NonNullable<Template["fond"]>; decor: Apl
   return { fond, decor };
 }
 
+/** 03/12 (audit des gabarits) : un TEXTE ne traverse jamais le pli d'une double. Cinq épingles relevées posaient un titre ou une légende
+ *  à cheval (PB1-PL-718a22~V579.0, ~V595.2, PB1-PL-a5815c, PB1-PL-68f6c6, PB1-PL-ed970d~V645.0) : au dos collé, ces lettres partent
+ *  dans la colle. Le cadre glisse, entier, du côté où il a le plus de surface, à `ECART_TEXTE_PLI` du pli (la colle `COLLAGE_DOS` et
+ *  autant de sûreté). Les photos ne bougent pas (une photo à cheval est un geste, `X:` dans typesGabarits.ts). */
+export const ECART_TEXTE_PLI = 2 * COLLAGE_DOS;
+export function texteHorsDuPli(c: Cadre, portee: "page" | "double"): Cadre {
+  if (portee !== "double" || c.role === "photo" || !(c.x < PAGE_L && c.x + c.l > PAGE_L)) return c;
+  const aGauche = c.x + c.l / 2 < PAGE_L;
+  return { ...c, x: aGauche ? PAGE_L - ECART_TEXTE_PLI - c.l : PAGE_L + ECART_TEXTE_PLI };
+}
+
 function templateDe(e: EntreeBib, avecFond: boolean): Template {
-  const cadres = e.cadres.map(cadreDe);
+  const cadres = e.cadres.map(cadreDe).map((c) => texteHorsDuPli(c, e.portee));
   const t: Template = {
     id: avecFond ? e.id + SUFFIXE_FOND : e.id, nom: avecFond ? `${e.nom} (avec fond)` : e.nom, portee: e.portee,
     nbPhotos: cadres.filter((c) => c.role === "photo").length, signature: signatureDe(cadres), attribut: "original", origine: "epingle", cadres,

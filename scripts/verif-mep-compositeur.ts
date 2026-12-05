@@ -167,10 +167,10 @@ export async function verifierMepCompositeur(ok: (nom: string, reussi: boolean) 
     lieux: { chapitres: [{ numero: 1, lieu: "Lisbonne", preuve: "panneau", detail: "C1-1 panneau" }], noms: [{ nom: "CAFE X", sorte: "enseigne" }], sansDate: [], reperes: [] },
   };
   const relu = O.lireLectureIA(JSON.parse(JSON.stringify(v3)) as unknown);
-  ok("lecture IA v3 : tags de planche, voyage et lieux relus ; une identité refusée ; un compte de personnes hors énumération refusé ; la v7 refusée (la v6 existe depuis le 01/12)",
+  ok("lecture IA v3 : tags de planche, voyage et lieux relus ; une identité refusée ; un compte de personnes hors énumération refusé ; la v8 refusée (la v6 existe depuis le 01/12, la v7 depuis le 03/12)",
     relu.ok && relu.lecture.voyage?.chapitres[0].photos[0] === "A.JPG" && relu.lecture.lieux?.noms[0].sorte === "enseigne"
       && !O.lireLectureIA({ ...v3, photos: { "A.JPG": { personnes: "Marie" } } }).ok && !O.lireLectureIA({ ...v3, photos: { "A.JPG": { qui: "x" } } }).ok
-      && !O.lireLectureIA({ ...v3, version: 7 }).ok && !O.lireLectureIA({ ...v3, version: 2 }).ok);
+      && !O.lireLectureIA({ ...v3, version: 8 }).ok && !O.lireLectureIA({ ...v3, version: 2 }).ok);
   const b5 = O.lireReponsePlanche5({ photos: [{ numero: 1, role: "heros", sujet: "personnes", candidate: "aucune", interet: 0.7, texte_lisible: false, plan: "moyen", moment_journee: "jour", ambiance: "vivant", personnes: "2" }] }, 1, 1);
   ok("planche B5 : les quatre tags relus ; un tag hors énumération refusé ; le schéma ne porte qu'un COMPTE de personnes (D29)",
     b5.ok && b5.valeur.photos[0].personnes === "2" && !O.lireReponsePlanche5({ photos: [{ numero: 1, role: "heros", sujet: "personnes", candidate: "aucune", interet: 0.7, texte_lisible: false, plan: "moyen", moment_journee: "jour", ambiance: "vivant", personnes: "Paul" }] }, 1, 1).ok
@@ -220,9 +220,14 @@ export async function verifierMepCompositeur(ok: (nom: string, reussi: boolean) 
       && !deux.ok && deux.phrase.startsWith("Seulement 2 photos utilisables"));
   const codeCompo = readdirSync(resolve(process.cwd(), "src/lib/mise-en-page/compositeur")).map((n) => readFileSync(join(resolve(process.cwd(), "src/lib/mise-en-page/compositeur"), n), "utf8")).join("\n");
   const ecranC = readFileSync(resolve(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]/Composer.tsx"), "utf8");
-  ok("M-14 : aucun `throw` nu ne remonte à l'écran : chaque `throw` du compositeur est une `ImpasseComposition` (phrase, cause, geste) et l'écran ne passe que par `composerSur`, qui n'en laisse sortir aucune",
+  /* 04/12 (le gel de l'éditeur) : l'écran compose par `composerEnFond` (compositeurClient.ts), qui appelle `composerSur` dans le worker
+     (worker.ts) ou, en repli, sur le fil principal : jamais `composer` nu */
+  const clientC = readFileSync(resolve(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]/compositeurClient.ts"), "utf8");
+  const workerC = readFileSync(resolve(process.cwd(), "src/lib/mise-en-page/compositeur/worker.ts"), "utf8");
+  ok("M-14 : aucun `throw` nu ne remonte à l'écran : chaque `throw` du compositeur est une `ImpasseComposition` (phrase, cause, geste) et l'écran ne passe que par `composerSur` (dans le worker, ou en repli sur la page), qui n'en laisse sortir aucune",
     (codeCompo.match(/\bthrow\b/g) ?? []).length === (codeCompo.match(/throw new ImpasseComposition\(/g) ?? []).length && (codeCompo.match(/throw new ImpasseComposition\(/g) ?? []).length >= 4
-      && !/\bcomposer\(entreeDepuisEditeur|\bcomposer\(entreeLocale/.test(ecranC) && ecranC.includes("composerSur(entreeLocale(") && ecranC.includes("return (entreeDepuisEditeur({") && !ecranC.includes("(err as Error).message"));
+      && !/\bcomposer\(entreeDepuisEditeur|\bcomposer\(entreeLocale|\bcomposer\(/.test(ecranC + clientC + workerC) && ecranC.includes("composerEnFond(entreeCompo") && clientC.includes("const issue = composerSur(entree);")
+      && workerC.includes("const issue = composerSur(m.entree,") && ecranC.includes("return (entreeDepuisEditeur({") && !ecranC.includes("(err as Error).message"));
 
   /* M-15 : la machine propose la taille */
   const m0 = composer(entree(voyageLarge(), { fiche: {} }));

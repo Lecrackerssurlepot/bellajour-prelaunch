@@ -41,7 +41,7 @@ export const TEMPLATES_ANNEXE: readonly Template[] = [
       { role: "titre", x: 15, y: 15, l: 110, h: 30, taille: 26, gras: true },
       { role: "titre", x: 75, y: 148.5, l: 115, h: 25, taille: 80, gras: true },
       { role: "legende", x: 15, y: 148.5, l: 40, h: 4, taille: 6, gras: false, rotation: -90 },
-      { role: "legende", x: 186, y: 59.5, l: 40, h: 4, taille: 6, gras: false, rotation: 90 },
+      { role: "legende", x: 182, y: 59.5, l: 40, h: 4, taille: 6, gras: false, rotation: 90 }, /* 03/12 (audit) : était à x 186, 2 mm du pli, dans la colle */
       { role: "legende", x: 15, y: 282, l: 175, h: 4, taille: 6, gras: true },
       { role: "titre", x: 230, y: 59.5, l: 175, h: 7, taille: 16, gras: true },
       { role: "titre", x: 260, y: 237.5, l: 115, h: 20, taille: 60, gras: true },

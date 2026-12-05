@@ -5,7 +5,9 @@ import { makeSupabase } from "@/lib/supabase";
 import { estUuid } from "@/lib/collectif/cles";
 import { collectifOuvert } from "@/lib/collectif/interrupteur";
 import { journaliser } from "@/lib/collectif/journal";
-import { colonneAbsente, ERREUR_MIGRATION_ABSENTE, ERREUR_PERSONNES_ABSENTE, MESSAGE_PERSONNES_ABSENTE, personnesAbsentes, tableAbsente } from "@/lib/collectif/migration";
+import { colonneAbsente, ERREUR_MIGRATION_ABSENTE, ERREUR_PERSONNES_ABSENTE, ERREUR_STYLE_ABSENTE, MESSAGE_PERSONNES_ABSENTE, MESSAGE_STYLE_ABSENTE, personnesAbsentes, styleGoutsAbsent, tableAbsente } from "@/lib/collectif/migration";
+import { styleOuvertPour } from "@/lib/collectif/gouts";
+import { magazinesAvecProposition } from "@/lib/collectif/propositionStyleServeur";
 import type { BriefLigne } from "@/lib/collectif/brief";
 import { lireSaisieEdition, magazineVide, planMagazines, resserrerRangs, type MagazineActuel } from "@/lib/collectif/saisie";
 import type { ReglagesPlafond } from "@/lib/collectif/plafonds";
@@ -22,6 +24,9 @@ import type { ReglagesPlafond } from "@/lib/collectif/plafonds";
  * ⚠️ `unique (edition_id, rang)` : les retraits d'abord, puis les rangs resserrés
  * UN PAR UN du plus petit au plus grand (`resserrerRangs`), puis les nouveaux à la
  * suite. Aucune étape ne pose deux magazines au même rang. Tout est journalisé.
+ *
+ * Lot 2 (01/12) : `{ style: "ouvrir" | "fermer" }` ouvre ou ferme le Style de
+ * l'édition (`basculerStyle`, en bas), seul dans son corps.
  */
 
 export const runtime = "nodejs";
@@ -43,6 +48,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const supabase = makeSupabase();
+
+  /* « Ouvrir le Style » / « Fermer le Style » (lot 2, 01/12) : un geste à part, seul dans son corps. */
+  if (corps && typeof corps === "object" && !Array.isArray(corps) && Object.hasOwn(corps, "style")) {
+    return basculerStyle(supabase, id, (corps as Record<string, unknown>).style, qui);
+  }
+
   /* La clôture en base : une date passée n'est refusée que si on la CHANGE
      (T-186), une édition close reste réglable. */
   /* L'ouverture (migration 20261023) se lit aussi : inchangée, elle n'est pas réécrite. Sans la
@@ -86,6 +97,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       ? await supabase.from("collectif_tours").select("magazine_id").in("magazine_id", ids)
       : { data: [], error: null };
     if (tours.error) return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
+    /* Lot 2, tranche 3 : un magazine qui porte une proposition de style n'est pas vide (la cascade
+       la supprimerait). Table absente (migration 20261202) : aucune, la règle d'avant. */
+    const avecProposition = await magazinesAvecProposition(supabase, id);
+    if (avecProposition.statut === "erreur") return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
     const nbTours = new Map<string, number>();
     for (const t of (tours.data ?? []) as { magazine_id: string }[]) nbTours.set(t.magazine_id, (nbTours.get(t.magazine_id) ?? 0) + 1);
     actuels = (mags.data ?? []).map((m) => ({
@@ -93,6 +108,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       rang: m.rang as number,
       nom: m.nom as string,
       vide: magazineVide(m, nbTours.get(m.id as string) ?? 0),
+      /* `planMagazines` refuse de retirer un magazine qui porte une proposition (même règle que `magazineVide(…, true)`). */
+      proposition: avecProposition.valeur.has(m.id as string),
     }));
     plan = planMagazines(actuels, saisie.magazines);
     if (!plan.ok) {
@@ -120,36 +137,46 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   let restes: MagazineActuel[] = [];
+  /* Les magazines qui portent une proposition, relus juste avant le retrait (tranche 3). */
+  let proposesAuRetrait = new Set<string>();
   if (plan?.ok && (plan.renommer.length || plan.renumeroter.length || plan.ajouter.length || plan.retirer.length)) {
     for (const r of plan.renommer) {
       const { error } = await supabase.from("collectif_magazines").update({ nom: r.nom }).eq("id", r.id).eq("edition_id", id);
       if (error) return NextResponse.json({ error: "ecriture_impossible" }, { status: 500 });
     }
 
-    const retirer = plan.retirer;
+    const retirerDemandes = plan.retirer;
     let renumeroter = plan.renumeroter;
     let ajouter = plan.ajouter;
     const partis: MagazineActuel[] = [];
-    if (retirer.length) {
+    if (retirerDemandes.length) {
       /* Seulement des magazines VIDES (planMagazines). La requête le redit : si le
          client a commencé ou validé le brief depuis la lecture, la ligne reste.
          (Un tour, que seul l'atelier crée, ne se garde pas ici : la suppression
-         l'emporterait en cascade.) */
-      const { data, error } = await supabase
-        .from("collectif_magazines")
-        .delete()
-        .in("id", retirer)
-        .eq("edition_id", id)
-        .is("brief_valide_le", null)
-        .is("bat_valide_le", null)
-        .is("style_id", null)
-        .is("palette_cle", null)
-        .is("texte", null)
-        .select("id");
+         l'emporterait en cascade.) Lot 2, tranche 3 : une proposition de style créée
+         depuis la lecture se RELIT juste avant (une jointure ne se filtre pas dans un
+         DELETE) ; son magazine reste, et la réponse le dit (409 plus bas). */
+      const relue = await magazinesAvecProposition(supabase, id);
+      if (relue.statut === "erreur") return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
+      proposesAuRetrait = relue.valeur;
+      const retirer = retirerDemandes.filter((m) => !relue.valeur.has(m));
+      const { data, error } = retirer.length
+        ? await supabase
+            .from("collectif_magazines")
+            .delete()
+            .in("id", retirer)
+            .eq("edition_id", id)
+            .is("brief_valide_le", null)
+            .is("bat_valide_le", null)
+            .is("style_id", null)
+            .is("palette_cle", null)
+            .is("texte", null)
+            .select("id")
+        : { data: [], error: null };
       if (error) return NextResponse.json({ error: "ecriture_impossible" }, { status: 500 });
       const supprimes = new Set(((data ?? []) as { id: string }[]).map((d) => d.id));
       partis.push(...actuels.filter((m) => supprimes.has(m.id)));
-      restes = actuels.filter((m) => retirer.includes(m.id) && !supprimes.has(m.id));
+      restes = actuels.filter((m) => retirerDemandes.includes(m.id) && !supprimes.has(m.id));
       if (restes.length) {
         /* La course : on resserre ce qui est VRAIMENT resté, sans collision. */
         const restants = actuels.filter((m) => !supprimes.has(m.id));
@@ -200,7 +227,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       {
         error: "magazine_commence",
         partiel: true,
-        erreurs: [{ champ: "magazines", message: `« ${restes[0].nom} » : le client vient de commencer ce magazine, il n'a pas été retiré.` }],
+        erreurs: [
+          {
+            champ: "magazines",
+            message: proposesAuRetrait.has(restes[0].id)
+              ? `« ${restes[0].nom} » porte une proposition de style, il n'a pas été retiré.`
+              : `« ${restes[0].nom} » : le client vient de commencer ce magazine, il n'a pas été retiré.`,
+          },
+        ],
         magazines,
         journal: journalOk,
       },
@@ -208,4 +242,37 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     );
   }
   return NextResponse.json({ ok: true, suggestion: saisie.suggestion, magazines, journal: journalOk });
+}
+
+/**
+ * Le Style de CETTE édition (lot 2, tranche 1, 01/12) : `{ style: "ouvrir" | "fermer" }`.
+ * Ouvrir pose `style_ouvert_le` (l'instant du geste), fermer le vide ; les goûts déjà dits
+ * restent en base, figés tant que c'est fermé. Ni l'état de l'édition ni `COLLECTIF_STYLES`
+ * ne bougent. Déjà dans l'état demandé : 200 `deja`, rien d'écrit, rien au journal.
+ * Sans la migration 20261201 : 503 `migration_style_absente` qui nomme le fichier.
+ * Réponse : `{ ok: true, style_ouvert_le, journal, deja? }`.
+ */
+async function basculerStyle(supabase: ReturnType<typeof makeSupabase>, id: string, demande: unknown, qui: string): Promise<NextResponse> {
+  if (demande !== "ouvrir" && demande !== "fermer") return NextResponse.json({ error: "saisie" }, { status: 422 });
+  const lu = await supabase.from("collectif_editions").select("id, style_ouvert_le").eq("id", id).maybeSingle<{ id: string; style_ouvert_le: string | null }>();
+  if (lu.error) {
+    if (styleGoutsAbsent(lu.error)) return NextResponse.json({ error: ERREUR_STYLE_ABSENTE, message: MESSAGE_STYLE_ABSENTE }, { status: 503 });
+    if (tableAbsente(lu.error.code)) return NextResponse.json({ error: ERREUR_MIGRATION_ABSENTE }, { status: 503 });
+    return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
+  }
+  if (!lu.data) return NextResponse.json({ error: "introuvable" }, { status: 404 });
+
+  const ouvert = styleOuvertPour(lu.data);
+  if ((demande === "ouvrir") === ouvert) {
+    return NextResponse.json({ ok: true, deja: true, style_ouvert_le: lu.data.style_ouvert_le, journal: true });
+  }
+  const valeur = demande === "ouvrir" ? new Date().toISOString() : null;
+  const { error } = await supabase.from("collectif_editions").update({ style_ouvert_le: valeur }).eq("id", id);
+  if (error) {
+    if (styleGoutsAbsent(error)) return NextResponse.json({ error: ERREUR_STYLE_ABSENTE, message: MESSAGE_STYLE_ABSENTE }, { status: 503 });
+    console.error("[collectif] style non basculé", error.code, error.message);
+    return NextResponse.json({ error: "ecriture_impossible" }, { status: 500 });
+  }
+  const journal = await journaliser(supabase, { editionId: id }, demande === "ouvrir" ? "style_ouvert" : "style_ferme", { par: prenomDe(qui) }, qui);
+  return NextResponse.json({ ok: true, style_ouvert_le: valeur, journal });
 }

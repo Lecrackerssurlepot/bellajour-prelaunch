@@ -18,9 +18,11 @@ import { peut } from '@/lib/collectif/droits'
 import { vuesDemandes } from '@/lib/collectif/demandes'
 import { parler } from '@/lib/collectif/espace'
 import { formaterJour } from '@/lib/collectif/livraison'
+import { TEXTES_PROPOSITION } from '@/lib/collectif/propositionStyle'
 import { cheminSection } from '@/lib/collectif/verrous'
 import { EnTeteEcran } from '../../_composants/Ecran'
 import { chargerDocuments, chargerEspace, chargerTableau, propositionEnAttente } from '../donnees'
+import { chargerPropositionsStyle, type PropositionsEdition } from '../donneesProposition'
 import ListeDocuments from './ListeDocuments'
 import './documents.css'
 
@@ -37,6 +39,17 @@ export default async function PageDocuments({ params }: { params: Promise<{ toke
   const p = parler(e.registre)
   const [documents, tableau] = await Promise.all([chargerDocuments(e), chargerTableau(e)])
   const enAttente = documents.find(propositionEnAttente) ?? null
+  /* La proposition de style (lot 2, tranche 4) : une ligne DÉRIVÉE de son état (aucun fichier, aucune ligne en base). Une lecture
+     ratée ne fait jamais tomber la page : sans la ligne, les documents restent ce qu'ils étaient. */
+  let propositions: PropositionsEdition | null = null
+  try {
+    propositions = await chargerPropositionsStyle(e)
+  } catch {
+    propositions = null
+  }
+  const magazines = propositions?.magazines ?? []
+  const lignesStyle = magazines.flatMap((m) => (m.proposition?.document ? [{ cle: m.magazine_id, nom: magazines.length > 1 ? m.nom : null, doc: m.proposition.document, etat: m.etat }] : []))
+  const versStyle = cheminSection(token, 'style')
   const versAtelier = cheminSection(token, 'atelier')
   const ecrire = peut(role, 'ecrire_message')
   /* Les contenus que l'atelier a demandés et qui ne sont pas reçus : seul qui peut les envoyer les voit
@@ -44,6 +57,8 @@ export default async function PageDocuments({ params }: { params: Promise<{ toke
   const attendus = peut(role, 'envoyer_contenu')
     ? vuesDemandes(e.contenus_demandes, e.registre).filter((d) => !tableau.envois.some((x) => x.type === d.cle))
     : []
+  /* À valider : seulement qui peut le faire (le lien d'équipe et l'appareil inconnu la voient dans la liste, sans rien à répondre). */
+  const aValider = peut(role, 'valider_proposition_style') && !acces.appareilInconnu ? lignesStyle.filter((l) => l.etat === 'publiee') : []
   const versEnvoi = (cle: string) => `${cheminSection(token, 'tableau')}?envoyer=${encodeURIComponent(cle)}#ec-tdb-contenus`
 
   const prevu: [string, string][] = [
@@ -61,12 +76,23 @@ export default async function PageDocuments({ params }: { params: Promise<{ toke
     <section className="ec-ecran">
       <EnTeteEcran titre="Documents" sous="Tout ce qui est signé, facturé ou envoyé" />
       <div className="ec-ecran-corps ec-docs">
-        {attendus.length > 0 || enAttente ? (
+        {attendus.length > 0 || enAttente || aValider.length > 0 ? (
           <section className="ec-docs-afaire" aria-labelledby="ec-docs-afaire">
             <span className="ec-docs-etiquette" id="ec-docs-afaire">
               À faire
             </span>
             <ul>
+              {aValider.map((l) => (
+                <li key={l.cle}>
+                  <Link className="ec-docs-nouvelle" href={versStyle} prefetch={false}>
+                    <span className="ec-docs-nouvelle-texte">
+                      <span className="ec-docs-etiquette ec-docs-accent">{l.doc.sous}</span>
+                      <span>{l.nom ? `${l.doc.titre} · ${l.nom}` : l.doc.titre}</span>
+                    </span>
+                    <span className="ec-bouton ec-bouton--petit">{TEXTES_PROPOSITION.laVoir}</span>
+                  </Link>
+                </li>
+              ))}
               {enAttente ? (
                 <li>
                   <Link className="ec-docs-nouvelle" href={versAtelier} prefetch={false}>
@@ -97,11 +123,29 @@ export default async function PageDocuments({ params }: { params: Promise<{ toke
             <span className="ec-docs-etiquette" id="ec-docs-titre">
               {p('Vos documents', 'Tes documents')}
             </span>
-            <span className="ec-note">{documents.length}</span>
+            <span className="ec-note">{documents.length + lignesStyle.length}</span>
           </div>
-          {documents.length === 0 ? (
+          {lignesStyle.length > 0 ? (
+            <ul className="ec-docs-lignes ec-docs-lignes--module">
+              {lignesStyle.map((l) => (
+                <li key={l.cle}>
+                  <Link className="ec-docs-ouvrir" href={versStyle} prefetch={false}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M6 3h8l4 4v14H6z" />
+                      <path d="M14 3v4h4" />
+                    </svg>
+                    <span className="ec-docs-nom">
+                      <span>{l.nom ? `${l.doc.titre} · ${l.nom}` : l.doc.titre}</span>
+                      <span className="ec-note">{l.doc.sous}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {documents.length === 0 && lignesStyle.length === 0 ? (
             <p className="ec-note ec-docs-vide">L&apos;atelier déposera ici le devis signé, les factures et les conditions.</p>
-          ) : (
+          ) : documents.length === 0 ? null : (
             <ListeDocuments documents={documents} aLire={documents.filter(propositionEnAttente).map((d) => d.id)} versAtelier={ecrire ? versAtelier : null} />
           )}
         </section>

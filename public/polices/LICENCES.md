@@ -33,3 +33,4 @@ elles se redistribuent avec leur licence (le texte complet est dans chaque paque
 - Inter Tight : SIL Open Font License 1.1. Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)
 - Newsreader : SIL Open Font License 1.1. Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
 - EB Garamond : SIL Open Font License 1.1. Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)
+- Gravitas One : SIL Open Font License 1.1. Copyright (c) 2011, Sorkin Type Co (www.sorkintype.com eben@eyebytes.com) with Reserved Font Name "Gravitas". This Font Software is licensed under the SIL Open Font License, Versio

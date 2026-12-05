@@ -19,7 +19,7 @@ import { styleValide } from "../style";
 import { ajusterCadre, calque, deplacerCadres, miroir, placerCadre, poserLibre, retirerCadres, type SensCalque } from "./libre";
 import { planDepotCouverture, planGesteCouverture } from "./gestesCouverture";
 import { appliquerPremierJet } from "./premierJet";
-import { colorerFond, colorerTexte, colorerTextes, libelleFond, libelleTexte } from "./couleurs";
+import { colorerFond, colorerTexte, colorerTextes, libelleFond, libelleMotif, libelleTexte, poserMotif } from "./couleurs";
 import { propositionRafale, rafaleDe } from "./lectureIA";
 import { ajouterTexte, type LecturePourTexte } from "./texteAjoute";
 import { bordDuDetourage, cadreLie, cibleDetourage, contourTexte, detourer, formerTexte, doublerPhoto, estFenetre, habillerPhotos, reglerImage, reglerRegle, avecReglesApres, texteDerriereSujet, texteEtSujet } from "./habillage";
@@ -371,6 +371,11 @@ function planifierBrut(e: EtatEditeur, g: GesteModifiant): Plan | null {
       if (g.plancheId === ID_COUVERTURE) return planRien(e);
       const id = courante(e, g.plancheId);
       return simple("colorerFond", libelleFond(g.couleur), id, colorerFond(m, id, g.cible, g.couleur), { plancheId: id, cible: g.cible });
+    }
+    case "motifFond": {
+      if (g.plancheId === ID_COUVERTURE) return planRien(e);
+      const id = courante(e, g.plancheId);
+      return simple("motifFond", libelleMotif(g.motif), id, poserMotif(m, id, g.cible, g.motif, m.style), { plancheId: id, cible: g.cible });
     }
     case "colorerTexte":
       return g.ref ? simple("colorerTexte", libelleTexte(g.couleur), g.ref.plancheId, colorerTexte(m, g.ref, g.couleur), { ref: g.ref }) : planRien(e);

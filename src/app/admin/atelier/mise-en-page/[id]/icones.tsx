@@ -11,5 +11,8 @@ export const Ico = {
   panneau: <svg width="16" height="16" viewBox="0 0 16 16" {...base}><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M6 2.5v11" /></svg>,
   fermer: <svg width="14" height="14" viewBox="0 0 16 16" {...base} strokeWidth={1.7}><path d="m4 4 8 8M12 4l-8 8" /></svg>,
   retour: <svg width="16" height="16" viewBox="0 0 16 16" {...base} strokeWidth={1.7}><path d="M10 3 5 8l5 5" /></svg>,
+  /* 04/12 soir : replier / déplier les photos, lisible d'un coup d'œil */
+  replier: <svg width="16" height="16" viewBox="0 0 16 16" {...base}><path d="M3 2.5v11M13 4.5 9.5 8l3.5 3.5M9.5 8H5.5" /></svg>,
+  deplier: <svg width="16" height="16" viewBox="0 0 16 16" {...base}><path d="M13 2.5v11M3 4.5 6.5 8 3 11.5M6.5 8h4" /></svg>,
   bas: <svg width="10" height="10" viewBox="0 0 10 10" {...base}><path d="m2 4 3 3 3-3" /></svg>,
 };

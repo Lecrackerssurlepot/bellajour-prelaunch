@@ -215,7 +215,7 @@ export const STRUCTURES = ["atelier", "lettre", "magazine", "simple"];
 
 const IMG = `${SITE}/images/mails/charte/structures`;
 export const VISUELS = {
-  pile: { src: `${IMG}/pile.jpg`, alt: "Trois magazines Bellajour posés en éventail" },
+  pile: { src: `${IMG}/pile.png`, alt: "Trois magazines Bellajour posés en éventail" },
   tirages: { src: `${IMG}/tirages-nuit.jpg`, alt: "Des doubles pages de magazines Bellajour" },
   arrivee: { src: `${IMG}/arrivee.jpg`, alt: "Des magazines Bellajour" },
   demi1: { src: `${IMG}/demi-1.jpg`, alt: "Une couverture Bellajour, le lagon" },

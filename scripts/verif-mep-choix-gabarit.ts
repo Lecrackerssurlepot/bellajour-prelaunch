@@ -30,7 +30,7 @@ import type { Template } from "@/lib/mise-en-page/types";
 import { empreinteCadre } from "@/lib/mise-en-page/reglagesGabarit";
 import { CADRE_CROISSANCE_MAX, CADRE_GOUTTIERE_MM, LUE_ENTAMEE_TOLERANCE, PART_DU_HAUT, RETRAIT_MAX_SANS_SUJET, RETRAIT_MAX_TRES_LARGE, VISAGE_CRANE, VOISIN_CEDE_MAX, cadreSouple, estAveugle, estSerre, partRetiree, recadrageGardeLeHaut, recadrageAveugle, recadrageSujetLu, retraitMaxSansSujet, seuilFauteSansSujet, sujetConnu, visageAvecCrane, zoneLueEntamee } from "@/lib/mise-en-page/compositeur/recadrageV2";
 import { cadrer } from "@/lib/mise-en-page/recadrage";
-import { REGLAGES_EDITEUR } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_EDITEUR, REGLAGES_EDITEUR_AVANT } from "@/lib/mise-en-page/compositeur/types";
 import { REGLAGES_PLACE, REGLES_PLACE } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
 import { agrandirSansDeformer, aireMinCadre, bandesVides, cadreCouche, cadreDansLaBande, cadreDetail, cadreTropPetit, enPied, enPiedCoupe, pageDuCadre, pageSansCadreVertical, paysageEnDetail, zoneUtile } from "@/lib/mise-en-page/compositeur/place";
 import { MARGES } from "@/lib/mise-en-page/geometrie";
@@ -115,8 +115,15 @@ export async function verifierMepChoixGabarit(ok: Ok, titre: (t: string) => void
   const repart = (ts: readonly Template[]) => { const n = [0, 0, 0, 0]; let rec = 0; for (const t of ts) { const e = etiquettesDe(t); n[e.niveau]++; if (e.reconnaissable) rec++; } return `${n[1]}/${n[2]}/${n[3]}/${rec}`; };
   const rDess = repart(TEMPLATES_DESSINES), rBib = repart(gabaritsBibliotheque());
   /* 01/12 après-midi : avec les textes remis sur photo, 37 gabarits de plus passent au niveau 3 (« un texte posé sur une photo ») */
-  ok(`étiquettes : répartition figée des niveaux 1/2/3/reconnaissables : dessinés ${rDess} (attendu 23/25/24/32), bibliothèque ${rBib} (attendu 208/144/144/230)`,
-    rDess === "23/25/24/32" && rBib === "208/144/144/230");
+  /* 03/12 (fusion de la PR 419) : les 21 doubles style (C27) entrent dans les dessinés : 15 de niveau 2, 6 de niveau 3, toutes reconnaissables */
+  /* 03/12 (seconde fusion) : les sept motifs des épingles (ST-22 à ST-28) : 2 de niveau 2, 5 de niveau 3, toutes reconnaissables */
+  ok("audit 03/12 : aucun texte d'une double de la bibliothèque ne traverse le pli, chacun à 6 mm au moins (colle du dos collé + sûreté) ; les photos à cheval sont gardées",
+    gabaritsBibliotheque().filter((t) => t.portee === "double").every((t) => t.cadres.every((c) => c.role === "photo" || c.x + c.l <= PAGE_L - 6 || c.x >= PAGE_L + 6 || !(c.x < PAGE_L && c.x + c.l > PAGE_L)))
+      && gabaritsBibliotheque().some((t) => t.portee === "double" && t.cadres.some((c) => c.role === "photo" && c.x < PAGE_L && c.x + c.l > PAGE_L)));
+  /* 03/12 (audit des gabarits) : un texte ne traverse plus le pli (`texteHorsDuPli`) ; une épingle dont le titre glisse hors de sa photo passe du niveau 3 au 2 */
+  /* 03/12 (fusion de main) : les cinq motifs à formes (ST-29 à ST-33) : 2 de niveau 2, 3 de niveau 3, toutes reconnaissables */
+  ok(`étiquettes : répartition figée des niveaux 1/2/3/reconnaissables : dessinés ${rDess} (attendu 23/44/38/65), bibliothèque ${rBib} (attendu 208/145/143/230)`,
+    rDess === "23/44/38/65" && rBib === "208/145/143/230");
   ok("étiquettes : mémoïsées (le même objet rend la même réponse) et déterministes", etiquettesDe(templateParId("E-S1")!) === es1);
 
   /* ── 2. la bibliothèque ── */
@@ -378,7 +385,7 @@ function verifierCG28(ok: Ok, photos: PhotoCompo[]): void {
   {
     const px = { l: 2000, h: 924 }, F = { x: 0, y: 0, l: 213, h: 84 };
     const ph = { ...photos[0], id: "t", nom: "tete.jpg", l: px.l, h: px.h, visages: [{ x: 0.59, y: 0.2, l: 0.06, h: 0.13 }, { x: 0.3, y: 0.36, l: 0.19, h: 0.4 }], zone: { x: 0.3, y: 0.3, l: 0.4, h: 0.5 } };
-    const r0 = composer(entree([ph, ...photos.slice(1)], REGLAGES_EDITEUR));
+    const r0 = composer(entree([ph, ...photos.slice(1)], REGLAGES_EDITEUR_AVANT));
     let w: { y: number } | null = null;
     for (const pl of r0.jet.magazine.planches) for (const [cible, d] of [["double", pl.double], ["gauche", pl.gauche], ["droite", pl.droite]] as const) {
       if (!d) continue;
@@ -420,7 +427,7 @@ function verifierCG28(ok: Ok, photos: PhotoCompo[]): void {
   /* des panoramas et des verticales SANS visage ni zone (rien ne dit où est le sujet), lus comme un sujet serré (un animal, pas un paysage) */
   const serre = (p: PhotoCompo): PhotoCompo => ({ ...p, visages: [], zone: null, ...(p.ia ? { ia: { ...p.ia, sujet: "autre", plan: "serre" } } : {}) });
   const large = photos.map((p, i) => (i % 3 === 0 ? serre({ ...p, l: 4000, h: 1848 }) : i % 3 === 1 ? serre({ ...p, l: 1848, h: 4000 }) : p));
-  const r = composer(entree(large, REGLAGES_EDITEUR));
+  const r = composer(entree(large, REGLAGES_EDITEUR_AVANT));
   const parId = new Map(large.map((p) => [p.id, p]));
   let aveugles = 0, sansFaute = 0, deformes = 0;
   r.jet.magazine.planches.forEach((pl, i) => {
@@ -459,8 +466,8 @@ function verifierPlace(ok: Ok, photos: PhotoCompo[]): void {
   ok("place : sept seuils nommés (CG-29 à CG-32), datés du 02/12, chacun avec sa règle et sa raison ; `REGLAGES_PLACE` les relit",
     Object.keys(REGLES_PLACE).length === 7 && Object.values(REGLES_PLACE).every((x) => /^CG-(29|3[012])$/.test(x.regle) && x.depuis === "2026-12-02" && x.raison.length > 20)
       && REGLAGES_PLACE.PART_MIN_CADRE === REGLES_PLACE.PART_MIN_CADRE.valeur);
-  ok("place : le réglage est allumé dans l'éditeur (`REGLAGES_EDITEUR`) et absent des réglages par défaut",
-    REGLAGES_EDITEUR.place === true && REGLAGES_V2_DEFAUT.place === undefined);
+  ok("place : le réglage est allumé dans l'éditeur (`REGLAGES_EDITEUR`, et déjà dans celui d'avant le 04/12) et absent des réglages par défaut",
+    REGLAGES_EDITEUR.place === true && REGLAGES_EDITEUR_AVANT.place === true && REGLAGES_V2_DEFAUT.place === undefined);
 
   /* CG-29 */
   ok("CG-29 : une verticale (rapport ≤ `EN_PIED_RAPPORT_MAX`) avec une personne ou un visage est « en pied » ; une carrée, ou une verticale sans personne, non",
@@ -510,7 +517,7 @@ function verifierPlace(ok: Ok, photos: PhotoCompo[]): void {
     g32.y === 40 && g32.h === 120 && g32.x === 15 && g32.l === 175 && b32.y === 60 && b32.h === 120);
 
   /* le réglage éteint : le magazine d'avant à l'octet (l'éditeur sans `place` = les réglages d'avant) */
-  const { place: _place, ...sansPlace } = REGLAGES_EDITEUR;
+  const { place: _place, ...sansPlace } = REGLAGES_EDITEUR_AVANT;
   void _place;
   const avant = composer(entree(photos, { ...REGLAGES_V2_DEFAUT, recadrage: "normal" }));
   ok("place : réglage absent, à false ou undefined = le magazine, les états et les raisons d'avant à l'octet",
@@ -523,7 +530,7 @@ function verifierPlace(ok: Ok, photos: PhotoCompo[]): void {
   const mele = photos.map((p, i): PhotoCompo => i % 4 === 1
     ? { ...p, l: 1848, h: 4000, visages: [{ x: 0.42, y: 0.12, l: 0.12, h: 0.06 }], zone: { x: 0.3, y: 0.08, l: 0.4, h: 0.85 }, ...(p.ia ? { ia: { ...p.ia, sujet: "personne", plan: "moyen", personnes: "1", personnesNombre: 1 } } : {}) }
     : i % 4 === 2 ? { ...p, l: 4000, h: 1848 } : p);
-  const sans = composer(entree(mele, sansPlace)), avec = composer(entree(mele, REGLAGES_EDITEUR));
+  const sans = composer(entree(mele, sansPlace)), avec = composer(entree(mele, REGLAGES_EDITEUR_AVANT));
   const durs = (r: ResultatCompo) => r.controle.fautes.length;
   ok(`place : sur un lot de panoramas, de verticales à personnes et de paysages larges, aucune faute dure de plus avec le réglage (${durs(sans)} sans, ${durs(avec)} avec)`,
     durs(avec) <= durs(sans));
@@ -550,7 +557,7 @@ function verifierGeometrie(ok: Ok, photos: PhotoCompo[]): void {
   ok("géométrie : seize seuils nommés (CG-33 à CG-36), datés du 02/12, chacun « réglage de départ, à faire valider par Mathias » ; `REGLAGES_GEOMETRIE` les relit",
     Object.keys(REGLES_GEOMETRIE).length === 16 && Object.values(REGLES_GEOMETRIE).every((x) => /^CG-3[3-6]$/.test(x.regle) && x.depuis === "2026-12-02" && (/^réglage de départ, à faire valider par Mathias/.test(x.raison)))
       && REGLAGES_GEOMETRIE.PERTE_SOUPLE === REGLES_GEOMETRIE.PERTE_SOUPLE.valeur);
-  ok("géométrie : le réglage n'est allumé NULLE PART (ni dans l'éditeur, ni par défaut)", REGLAGES_EDITEUR.geometrie === undefined && REGLAGES_V2_DEFAUT.geometrie === undefined);
+  ok("géométrie : le réglage est allumé dans l'éditeur le 04/12, oui de Mathias (absent de l'éditeur d'avant et des réglages par défaut)", REGLAGES_EDITEUR.geometrie === true && REGLAGES_EDITEUR_AVANT.geometrie === undefined && REGLAGES_V2_DEFAUT.geometrie === undefined);
   ok("géométrie : CG-33 à CG-36 au registre, codées, chacune avec son contrôle dans `compositeur/geometrie.ts`",
     ["CG-33", "CG-34", "CG-35", "CG-36"].every((id) => { const r = regleParId(id); return !!r && r.statut === "codee" && /^compositeur\/geometrie\.ts#/.test(r.controle ?? ""); }));
 
@@ -609,11 +616,11 @@ function verifierGeometrie(ok: Ok, photos: PhotoCompo[]): void {
       && bandesResiduelles([{ x: 230, y: 15, l: 115, h: 200 }, { x: 230, y: 220, l: 175, h: 57 }]).length === 0);
 
   /* le réglage éteint : le magazine d'avant à l'octet */
-  const base = { ...REGLAGES_EDITEUR };
+  const base = { ...REGLAGES_EDITEUR_AVANT };
   const avant = composer(entree(photos, base));
   ok("géométrie : réglage absent, à false ou undefined = le magazine, les états et les raisons d'avant à l'octet (éditeur d'aujourd'hui, avec `place`)",
     empreinteMag(avant) === empreinteMag(composer(entree(photos, { ...base, geometrie: false }))) && empreinteMag(avant) === empreinteMag(composer(entree(photos, { ...base, geometrie: undefined }))));
-  const { place: _p, ...sansPlace } = REGLAGES_EDITEUR;
+  const { place: _p, ...sansPlace } = REGLAGES_EDITEUR_AVANT;
   void _p;
   ok("géométrie : sans `place`, le réglage ne joue pas (le magazine sans la place, à l'octet)",
     empreinteMag(composer(entree(photos, sansPlace))) === empreinteMag(composer(entree(photos, { ...sansPlace, geometrie: true }))));
@@ -622,7 +629,7 @@ function verifierGeometrie(ok: Ok, photos: PhotoCompo[]): void {
   const mele = photos.map((p, i): PhotoCompo => i % 4 === 1
     ? { ...p, l: 1848, h: 4000, visages: [{ x: 0.42, y: 0.12, l: 0.12, h: 0.06 }], zone: { x: 0.3, y: 0.08, l: 0.4, h: 0.85 }, ...(p.ia ? { ia: { ...p.ia, sujet: "personne", plan: "moyen", personnes: "1", personnesNombre: 1 } } : {}) }
     : i % 4 === 2 ? { ...p, l: 4000, h: 1848, ...(p.ia ? { ia: { ...p.ia, sujet: "lieu", plan: "large", personnes: "0", personnesNombre: 0 } } : {}) } : p);
-  const sans = composer(entree(mele, REGLAGES_EDITEUR)), avec = composer(entree(mele, { ...REGLAGES_EDITEUR, geometrie: true }));
+  const sans = composer(entree(mele, REGLAGES_EDITEUR_AVANT)), avec = composer(entree(mele, { ...REGLAGES_EDITEUR_AVANT, geometrie: true }));
   ok(`géométrie : sur un lot de verticales, de panoramas et de vues, aucune faute dure de plus avec le réglage (${sans.controle.fautes.length} sans, ${avec.controle.fautes.length} avec)`,
     avec.controle.fautes.length <= sans.controle.fautes.length);
   const d33 = avec.decisions.filter((d) => /\(CG-33\)/.test(d.detail)), d35 = avec.decisions.filter((d) => /\(CG-35\)/.test(d.detail));

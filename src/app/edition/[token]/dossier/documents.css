@@ -257,3 +257,18 @@
     margin-left: auto;
   }
 }
+
+/* La ligne « Proposition de style » (tranche 4) : dérivée de l'état, elle mène à la page Style. Une ligne, pas de gestes. */
+.ec-espace .ec-docs-lignes--module {
+  flex: none;
+}
+.ec-espace .ec-docs-lignes--module + .ec-docs-lignes {
+  padding-top: 0;
+}
+.ec-espace a.ec-docs-ouvrir {
+  text-decoration: none;
+}
+.ec-espace a.ec-docs-ouvrir:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: -2px;
+}

@@ -217,6 +217,39 @@ export function fondPropose(t: Template, cible: "double" | "gauche" | "droite", 
   return Object.keys(out).length ? out : null;
 }
 
+/* ─────────────────────────── 03/12 : les signatures hors proposition ─────────────────────────── */
+
+/**
+ * 03/12 (CG-52, OUV-N01, lot 2 de « magazine de A à Z ») : des doubles signature que l'éditeur ne PROPOSE jamais (ni tiroir, ni R, ni
+ * Poser, ni la pose du compositeur : elles ne sont pas dans `TEMPLATES_DESSINES`) ; seule une règle les pose, et `templateParId` les relit.
+ * SG-12 « Le nom au pli » (l'aperçu de Mathias) : une photo sur toute la double, le nom du lieu en deux mots géants blancs de part et
+ * d'autre du pli (chacun dans sa page, à 10 mm du pli), un surtitre minuscule au-dessus du premier mot. Mesures relevées sur l'aperçu, à
+ * faire valider par Mathias.
+ */
+export const SIGNATURES_HORS_PROPOSITION: readonly Template[] = [
+  sg("SG-12", "Le nom au pli", [
+    photo(PLEINE_PLANCHE),
+    legende(rect(20, 30, 180, 8), null, BLANC),
+    geant(rect(20, 40, 180, 70), BLANC),
+    geant(rect(220, 40, 180, 70), BLANC),
+  ]),
+  /* SG-13 « Deux pleines et un tirage » (03/12 soir, CG-69, OUV-N02, la double « Monte Palace » de Mathias) : deux pleines pages, le nom
+     du lieu en géant à mi-hauteur de la gauche (sinon de la droite, là où il se lit), et un petit tirage bordé de blanc posé sur le ciel calme du haut de la droite. Mesures
+     relevées sur sa double (2000 × 1414 px), à faire valider par Mathias. */
+  sg("SG-13", "Deux pleines et un tirage", [
+    photo(PLEINE_G),
+    photo(PLEINE_D),
+    photo(rect(282, 13, 65, 86), { bord: BORD_TIRAGE }),
+    geant(rect(14, 140, 182, 30), { taille: 60 }),
+    /* le nom se lit mal sur la gauche (fond chargé, une silhouette) : la même place sur la droite ; le cadre resté vide n'est pas exporté (D2) */
+    geant(rect(224, 140, 182, 30), { taille: 60 }),
+    /* les dates, sous le tirage comme la légende d'un tirage, sur le ciel calme qui le porte */
+    texte(rect(282, 103, 110, 7), 9),
+  ]),
+];
+const HORS = new Map(SIGNATURES_HORS_PROPOSITION.map((t) => [t.id, t]));
+export const signatureHorsProposition = (id: string): Template | null => HORS.get(id) ?? null;
+
 /* ─────────────────────────── l'ombre douce d'un tirage (R184) ─────────────────────────── */
 
 /**

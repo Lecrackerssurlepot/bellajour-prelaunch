@@ -37,9 +37,11 @@ neuf états, et à chaque passage un mail part vers une vraie cliente.
   Les dates hors `numeros` transitent par le type `Jalons`, chargées par `lireJalons` (mails.ts)
   **uniquement** pour les dossiers retenus par `meriteUnRegardDeRetention` — un pré-tri qui calcule
   sur un majorant, donc ne peut rien laisser passer. Le module qui AGIT est
-  `scripts/anonymiser-dossiers.ts`, et lui seul : aucune route web, aucun cron.
+  `retentionAbandons.ts` (appelé par `scripts/anonymiser-dossiers.ts` et par la passe quotidienne).
+  Un dossier ARCHIVÉ n'a personne à prévenir (`personneAPrevenir` : lien mort, jamais balayé par
+  la relève) : il se referme à l'échéance sans M10 (01/12).
   **Seconde règle, les dossiers LIVRÉS (T-203, 20/10/2026)** : la politique de confidentialité en
-  ligne (§7) promet « Photos téléversées + fichier HD : supprimées 90 jours après la livraison »
+  ligne (§7) promet « Photos téléversées : supprimées 90 jours après la livraison »
   (`RETENTION_LIVRE_JOURS`). Ce n'est PAS une anonymisation : la ligne, l'état, le prix, l'adresse,
   le token, la facture et les aperçus restent ; partent les PHOTOS seulement (`FAMILLES_LIVRE`) : le fichier HD (PDF
   d'impression et version digitale HD des CGV art. 1.2) RESTE 10 ans, décision de Mathias du 21/10
@@ -49,10 +51,12 @@ neuf états, et à chaque passage un mail part vers une vraie cliente.
   (`livre_sans_date`). Le marqueur est `numeros.photos_supprimees_le` (migration
   `20261024_atelier_retention_livres.sql`, ÉCRITE, pas appliquée) : lecture repliée, écriture
   REFUSÉE sans lui. L'ordre est celui de l'audit S7 (`retentionLivres.ts`, `effacerDossierLivre` :
-  intention, base, marqueur en dernier, coffre, reprise `reprendreLivres`). Seul appelant :
-  `scripts/retention-livres.ts`. **Aucun automatisme** : ni route, ni cron, ni relève, ni
-  interrupteur ; il attend Mathias. ⚠️ Les écrans des particuliers (fiche, `/numero`, `/compte`)
-  ne lisent pas encore le marqueur : prérequis du premier `--vraiment`.
+  intention, base, marqueur en dernier, coffre, reprise `reprendreLivres`). Appelants :
+  `scripts/retention-livres.ts` et `retentionServeur.ts`.
+  **La passe quotidienne (01/12)** : `retentionServeur.ts` (`retentionQuotidienneAtelier`), en
+  `after()` de la relève, livrés puis abandonnés, bornée par `ECHEANCE_RELEVE_MS`, ⚠️ **COUPÉE tant
+  que `ATELIER_RETENTION_AUTO` n'est pas posée** (elle ne lit même pas la base). La fiche admin lit
+  le marqueur ; `/numero` et `/compte` pas encore.
 
 - **`relance.ts`** — la relance MANUELLE (T-109, 11/09/2026), celle que l'atelier déclenche.
   Pur. Le motif se DÉDUIT de l'état (dépôt vide → RD*, photos sans accord → RP*, aperçu non payé

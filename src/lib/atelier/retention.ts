@@ -82,8 +82,10 @@
  * ══════════════════════════════════════════════════════════════════════════
  *
  * PUR : aucune base, aucun réseau, aucun R2. Éprouvé par
- * `scripts/verif-atelier.ts`. Le module qui AGIT est
- * `scripts/anonymiser-dossiers.ts`, et lui seul.
+ * `scripts/verif-atelier.ts`. Les modules qui AGISSENT sont
+ * `retentionAbandons.ts` (abandonnés) et `retentionLivres.ts` (livrés),
+ * appelés par leurs scripts et par la passe quotidienne `retentionServeur.ts`
+ * (coupée sans `ATELIER_RETENTION_AUTO`).
  */
 
 /** 90 jours de rétention. Décision de Mathias, 01/09/2026 (T-076). */
@@ -415,6 +417,22 @@ export function preavisRespecte(
 }
 
 /**
+ * Y a-t-il quelqu'un à qui le préavis M10 peut ENCORE parvenir ? C'est le
+ * second argument de `preavisRespecte`, et rien d'autre (ajout du 01/12/2026,
+ * les règles ci-dessus ne changent pas).
+ *
+ * Non quand il n'y a aucune adresse (le cas d'origine), et non quand le
+ * dossier est ARCHIVÉ (T-113) : sa page `/numero` répond 404, la relève ne le
+ * balaie plus (`.is("archive_le", null)`), donc M10 ne lui partira jamais, et
+ * lui écrire serait envoyer un lien mort. Sans cette règle, un dossier archivé
+ * attendait son préavis pour toujours et gardait ses données au-delà des
+ * 90 jours promis (cas réel du 01/12 : un dossier archivé, 96 jours).
+ */
+export function personneAPrevenir(email: string | null | undefined, archive: boolean): boolean {
+  return Boolean(email) && !archive;
+}
+
+/**
  * Ce qu'on écrit sur la ligne pour la vider de la cliente.
  *
  * ⚠️ CE QUI N'EST PAS LÀ EST AUSSI IMPORTANT QUE CE QUI Y EST.
@@ -456,7 +474,7 @@ export function patchAnonymisation(): Record<string, string | null> {
  * T-203 — LES DOSSIERS LIVRÉS : PHOTOS ET FICHIER HD, 90 JOURS APRÈS LA LIVRAISON
  *
  * La politique de confidentialité EN LIGNE (§7, `src/app/legal/content/
- * confidentialite.ts`) promet : « Photos téléversées + fichier HD : supprimées
+ * confidentialite.ts`) promet : « Photos téléversées : supprimées
  * 90 jours après la livraison ». Aucun code ne le faisait (T-203) : la règle
  * du haut ne referme que les dossiers ABANDONNÉS, et jamais un dossier livré.
  * Cette seconde règle tient la promesse, pour les dossiers livrés seulement.
@@ -758,3 +776,16 @@ export function clesLibresLivre(cles: readonly string[], numeroId: string, marqu
   if (!marqueLe) return [];
   return cles.filter((k) => cleEffaceeLivre(k, numeroId));
 }
+
+/* ─────────────────────── la passe quotidienne (01/12/2026) ─────────────────────── */
+
+/**
+ * Combien de dossiers la passe quotidienne d'après la relève (`retentionServeur.ts`)
+ * traite AU PLUS, par population. Le reste attend le lendemain : la relève a
+ * 60 s en tout (`maxDuration`), partagés avec les passages des éditions, et
+ * chaque dossier coûte un DELETE par objet du coffre. Le même plafond que les
+ * éditions (`RETENTION_AUTO_MAX_EDITIONS`, 2) pour les livrés ; un peu plus
+ * pour les abandonnés, qui ont presque toujours peu de photos.
+ */
+export const RETENTION_AUTO_MAX_LIVRES = 2;
+export const RETENTION_AUTO_MAX_ABANDONS = 5;

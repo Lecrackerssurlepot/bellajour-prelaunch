@@ -83,6 +83,9 @@ export const POLICES: readonly Police[] = [
   police("inter-tight", "Inter Tight", 2048, 1984, 494, { 800: f("InterTight-ExtraBold", "ExtraBold") }),
   police("newsreader", "Newsreader", 2000, 1470, 530, { 400: f("Newsreader-Regular", "Regular") }),
   police("eb-garamond", "EB Garamond", 1000, 1007, 298, { 400: f("EBGaramond-Regular", "Regular") }),
+  /* 03/12 (C29 v3, CG-60) : la capitale display très large et très grasse des couvertures de Mathias (la plus proche des candidates de
+     `design-explorations/magazine-a-z-2026-12-03/v3/TYPOS-TITRE.jpg`) ; hors des 18 paires : seul le mot-titre de couverture la prend */
+  police("gravitas-one", "Gravitas One", 2048, 1937, 668, { 400: f("GravitasOne", "Regular") }),
 ];
 
 const POLICE_PAR_ID: ReadonlyMap<string, Police> = new Map(POLICES.map((p) => [p.id, p]));

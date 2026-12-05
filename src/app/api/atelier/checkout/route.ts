@@ -125,7 +125,10 @@ function originDeConfiance(brut: string | null): string {
       h === "www.bellajour.fr" ||
       /* les déploiements de preview du projet, pour tester le paiement */
       (h.endsWith(".vercel.app") && h.startsWith("bellajour-prelaunch")) ||
-      (h === "localhost" && process.env.NODE_ENV !== "production"));
+      /* 02/12 — la machine locale, hors de Vercel. Pas `NODE_ENV` : une recette
+         locale tourne en `next start` (NODE_ENV=production) et le retour de
+         Stripe repartait vers bellajour.fr au lieu de l'écran d'essai. */
+      (h === "localhost" && !process.env.VERCEL));
   return connu ? u.origin : SITE_URL;
 }
 

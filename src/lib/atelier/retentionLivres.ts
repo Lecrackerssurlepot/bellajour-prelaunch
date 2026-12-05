@@ -1,14 +1,15 @@
 /**
  * T-203 : les photos téléversées et le fichier HD d'un dossier LIVRÉ, effacés
  * 90 jours après la livraison (la promesse de la politique de confidentialité
- * en ligne, §7). Module À EFFETS (Supabase, R2, service key) : scripts
- * uniquement. Les règles sont dans `retention.ts` (pur, au harnais) ; ici,
+ * en ligne, §7). Module À EFFETS (Supabase, R2, service key) : serveur et
+ * scripts. Les règles sont dans `retention.ts` (pur, au harnais) ; ici,
  * l'ORDRE des gestes.
  *
- * ⚠️ SEUL APPELANT : `scripts/retention-livres.ts`. Aucune route, aucun cron,
- * aucun interrupteur, aucun passage après la relève : pour les particuliers,
- * l'automatisme attend Mathias (décision du 20/10). Le harnais vérifie que
- * rien d'autre ne l'importe.
+ * ⚠️ DEUX APPELANTS, pas un de plus : `scripts/retention-livres.ts` (le geste
+ * manuel, lecture seule sans `--vraiment`) et `retentionServeur.ts`, la passe
+ * quotidienne APRÈS la relève, COUPÉE tant que `ATELIER_RETENTION_AUTO` n'est
+ * pas ouvert (geste de Mathias). Le harnais vérifie que rien d'autre dans
+ * `src/` ne l'importe.
  *
  * L'ORDRE D'UN EFFACEMENT (`effacerDossierLivre`, celui de l'audit S7, le même
  * que les éditions) :
@@ -27,7 +28,7 @@
  * 6. ce qui est réglé (`retention_livre_effacee`), puis le résumé
  *    (`photos_hd_effaces`), dans `evenements` (toute écriture est journalisée).
  * Ce qui résiste reste dans l'intention : `reprendreLivres` (au début de
- * chaque `--vraiment`) le retente, et n'efface jamais la clé d'un dossier non
+ * chaque `--vraiment` et de chaque passe quotidienne) le retente, et n'efface jamais la clé d'un dossier non
  * marqué. Ne lève jamais.
  *
  * Ce qui ne bouge JAMAIS : la ligne `numeros` (son état, son prix, son
@@ -212,10 +213,11 @@ async function reglerGardees(supabase: SupabaseClient, numeroId: string, intenti
 export async function effacerDossierLivre(
   supabase: SupabaseClient,
   numeroId: string,
-  o: { maintenant: Date; coffre?: CoffreLivre; jusqua?: number }
+  o: { maintenant: Date; coffre?: CoffreLivre; jusqua?: number; par?: "script" | "auto" }
 ): Promise<IssueLivre> {
   const coffre = o.coffre ?? COFFRE_LIVRE_REEL;
   const jusqua = o.jusqua ?? Infinity;
+  const par = o.par ?? "script";
   try {
     if (!estIdNumero(numeroId)) return { statut: "illisible", etape: "dossier" };
     /* 1. relire, avec la colonne fraîche, SANS repli : sans elle, on n'agit pas */
@@ -235,7 +237,7 @@ export async function effacerDossierLivre(
     /* 3. l'intention, AVANT la base */
     const intentions: Intention[] = [];
     for (const paquet of paquets(plan.aEffacer, LIVRE_CLES_PAR_INTENTION)) {
-      const id = await journalId(supabase, numeroId, EVT_LIVRE_A_EFFACER, { cles: paquet, n: paquet.length, livre_le: v.livreLe, retention_jours: RETENTION_LIVRE_JOURS, par: "script" });
+      const id = await journalId(supabase, numeroId, EVT_LIVRE_A_EFFACER, { cles: paquet, n: paquet.length, livre_le: v.livreLe, retention_jours: RETENTION_LIVRE_JOURS, par });
       if (!id) {
         await reglerGardees(supabase, numeroId, intentions);
         return { statut: "refuse", etape: "intention" };
@@ -297,7 +299,7 @@ export async function effacerDossierLivre(
         objets_gardes: plan.gardes,
         par_famille: parFamille,
         photos_lignes: photos.count ?? null,
-        par: "script",
+        par,
       })) && ecrit;
 
     return { statut: "efface", objets: partis, restes, gardes: plan.gardes, parFamille: plan.parFamille, photos: photos.count ?? null, interrompu, journal: ecrit };

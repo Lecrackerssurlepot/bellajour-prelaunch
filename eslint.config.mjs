@@ -18,6 +18,8 @@ const eslintConfig = defineConfig([
        empaqueter un worker de node_modules). Du code compilé, pas le nôtre. */
     "public/pdfjs/**",
     "public/mediapipe/**",
+    /* 04/12 : le worker du compositeur, empaqueté et minifié par scripts/bundle-worker-compositeur.ts (predev, prebuild). */
+    "public/workers/**",
     // libheif-js, copie non modifiée (T-150) : le code tiers ne se lint pas.
     "public/heic/libheif-bundle.js",
     "**/.next/**",

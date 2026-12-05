@@ -18,6 +18,7 @@ import { dimsOrientees, flouDe, matriceOrientation, type Recadrage } from "./rec
 import { cadrageDuCadre, unionsDesGroupes } from "./doublons";
 import { cleDetourage, type Detourage } from "./detourage";
 import { cadresDe, coteSeul, decorDe, dispositionDe, type CoteSeul, type Disposition, type Magazine, type Planche } from "./magazine";
+import type { Chemin } from "./formes";
 import type { Aplat, Cadre, RoleCadre, Teinte } from "./types";
 import {
   NIVEAUX, NUANCE_ROLE, ROLES_COULEUR, facettesDe, paireParId, roleDeTeinte, teinteAncienne, texteStyle, texteTypo,
@@ -26,6 +27,7 @@ import {
 import { hexVersRgb } from "./nuancier";
 import { cadresCouverture, contenuImprime, decorCouverture, idsCouverture, type Couverture } from "./couverture";
 import { nuanceIdml, piecesDuFond, type CouleurLibre, type PieceFond } from "./couleursLibres";
+import { aplatsMotifsPlanche } from "./motifsFond";
 import { OMBRE_DOUCE } from "./signatures";
 import { ECHELLE_TEXTE_IDML, INTERLIGNE_TEXTE_IDML, attributsIdml, contenuIdml, facetteDe, rotationTexte, texteStyleDuTexte } from "./formeTexte";
 
@@ -231,6 +233,14 @@ const rectPts = (x: number, y: number, w: number, h: number): string =>
   ([[x, y], [x, y + h], [x + w, y + h], [x + w, y]] as const)
     .map(([a, b]) => `<PathPointType Anchor="${f(a, 4)} ${f(b, 4)}" LeftDirection="${f(a, 4)} ${f(b, 4)}" RightDirection="${f(a, 4)} ${f(b, 4)}"/>`)
     .join("");
+
+/** Lot formes (03/12) : le contour d'un aplat à `chemin`, ses nœuds de Bézier posés dans la boîte (en points), poignées d'entrée
+ *  (`LeftDirection`) et de sortie (`RightDirection`) ; un nœud sans poignée est un coin. */
+const geomChemin = (c: Chemin, x: number, y: number, w: number, h: number): string => {
+  const P = (p: readonly [number, number]) => `${f(x + p[0] * w, 4)} ${f(y + p[1] * h, 4)}`;
+  const pts = c.map((n) => `<PathPointType Anchor="${P(n.a)}" LeftDirection="${P(n.g ?? n.a)}" RightDirection="${P(n.d ?? n.a)}"/>`).join("");
+  return `<Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${pts}</PathPointArray></GeometryPathType></PathGeometry></Properties>`;
+};
 
 const geom = (x: number, y: number, w: number, h: number): string =>
   `<Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>${rectPts(x, y, w, h)}</PathPointArray></GeometryPathType></PathGeometry></Properties>`;
@@ -565,6 +575,8 @@ function fabrique(photos: Map<string, PhotoExport>, options: { liens: OptionsLie
   /** Un aplat (D28 : un fond de couleur est relu fidèlement). */
   const aplatXml = (a: Aplat, n: number): string => {
     const r = convertir(a);
+    /* lot formes (03/12) : une forme est un Polygon à contour de Bézier ; sans chemin, le Rectangle d'avant, à l'octet près */
+    if (a.chemin) return `<Polygon Self="${nid()}" Name="Forme ${n}" ItemLayer="${CALQUE}" ContentType="Unassigned" StoryTitle="$ID/" FillColor="${sty ? nuanceSousStyle(a.teinte) : nuanceSansStyle(a.teinte)}" StrokeWeight="0" ItemTransform="1 0 0 1 0 0">${geomChemin(a.chemin, r.x, r.y, r.w, r.h)}</Polygon>`;
     return `<Rectangle Self="${nid()}" Name="Aplat ${n}" ItemLayer="${CALQUE}" ContentType="Unassigned" StoryTitle="$ID/" FillColor="${sty ? nuanceSousStyle(a.teinte) : nuanceSansStyle(a.teinte)}" StrokeWeight="0" ItemTransform="1 0 0 1 0 0">${geom(r.x, r.y, r.w, r.h)}</Rectangle>`;
   };
 
@@ -687,6 +699,11 @@ export function construireIdml(magazine: Magazine, photos: Map<string, PhotoExpo
     /* lot G : le fond de couleur de la planche, au-dessus du papier, sous les aplats du gabarit ; une page seule s'arrête au pli, comme le papier */
     for (const f of piecesDuFond(p.fond, seul, { perdu: true })) corps += fondXml(f);
     let nA = 0;
+    /* 04/12 : le motif de fond, au-dessus du fond de couleur, sous les aplats du gabarit (rectangles et formes déjà relus, D28) */
+    for (const a of aplatsMotifsPlanche(p.motif, seul)) {
+      nA += 1;
+      corps += aplatXml(a, nA);
+    }
     for (const { d, cible } of partsDe(p, seul)) {
       for (const a of decorDe(d, cible)) {
         nA += 1;
