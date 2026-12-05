@@ -13,13 +13,14 @@
  * dossier n'est pas lu en base. Son TITRE (« Voyage Madère 2026 ») est celui du projet du banc, confirmé par l'aperçu de Mathias (v2, 03/12).
  * v2 (03/12) : + `couvertures`, `titresVrais`, `budgetCouleur`, `typoProfil` (C29, CG-42 à CG-59), sortie dans `…/v2/`, et
  * `COUVERTURES.jpg` : les couvertures de la machine au-dessus des trois de Mathias.
+ * 04/12 : `--couvertures-variees` ajoute les clés du lot « couvertures » (CG-125 à CG-129) aux réglages joués.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { composerAvecTrame, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
-import { REGLAGES_EDITEUR, REGLAGES_MOTEUR_A_Z, REGLAGES_MOTEUR_REFAIT } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_COUVERTURES_VARIEES, REGLAGES_EDITEUR, REGLAGES_MOTEUR_A_Z, REGLAGES_MOTEUR_REFAIT } from "@/lib/mise-en-page/compositeur/types";
 import { ficheAvecDossier, lireDossierClient } from "@/lib/mise-en-page/compositeur/dossierClient";
 import type { PlancheTrame, PhotoPlanche, TexteTrame } from "@/lib/mise-en-page/compositeur/pose";
 import { avecLieuxParDefaut, pagesDe } from "@/lib/mise-en-page/editeur";
@@ -69,7 +70,12 @@ const EDITEUR = process.argv.includes("--editeur");
 const AVEC_V7 = process.argv.includes("--avec-v7");
 /** Les champs de la lecture v7 (`IAPhoto`, compositeur/types.ts), absents d'une lecture faite par la route de production. */
 const CHAMPS_V7 = ["typeEndroit", "memeEndroitQue", "garder", "defauts", "recadragePropose", "roleNarratif", "personnesVoyage", "deDos", "taillePersonne", "lumiere", "flore", "activite"] as const;
-const REGLAGES = EDITEUR ? REGLAGES_EDITEUR : V3 ? REGLAGES_A_Z_V3 : REGLAGES_A_Z;
+/** `--couvertures-variees` (04/12, lot « couvertures », CG-125 à CG-129) : ajoute aux réglages joués (l'éditeur avec `--editeur`, sinon la
+ *  v3) les quatre clés du lot (`REGLAGES_COUVERTURES_VARIEES`), JAMAIS allumées dans l'éditeur tant que Mathias n'a pas vu les planches. */
+const VARIEES = process.argv.includes("--couvertures-variees");
+const CLES_VARIEES: Partial<ReglagesV2> = { couverturesVariees: true, policeTitreTient: true, uneFamilleEnsemble: true, unePoliceDeChapitre: true };
+const REGLAGES_BASE = EDITEUR ? REGLAGES_EDITEUR : V3 ? REGLAGES_A_Z_V3 : REGLAGES_A_Z;
+const REGLAGES: ReglagesV2 = VARIEES ? (REGLAGES_BASE === REGLAGES_MOTEUR_REFAIT ? REGLAGES_COUVERTURES_VARIEES : { ...REGLAGES_BASE, ...CLES_VARIEES }) : REGLAGES_BASE;
 /** `--candidats` (03/12, document « le processus de Madère ») : pour chaque double, les AUTRES formes que la pose aurait pu prendre avec
  *  les mêmes photos (`Poseur.variantesDePlanche`, les candidats mêmes de la pose, sur un Poseur neuf : sans le contexte des doubles
  *  voisines), rendues dans `candidats/` avec `candidats.json` (niveau, règle qui écarte, fautes dures, note du premier tour). Sans l'option,

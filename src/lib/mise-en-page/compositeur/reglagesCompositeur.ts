@@ -358,6 +358,9 @@ export const REGLES_MAGAZINE_AZ = {
   LISIBLE_ENCRE_MARGE_MM: r(2, "CG-117", "réglage de départ, à faire valider par Mathias (04/12, une date posée sur des palmes) : la zone calme et le contraste se mesurent sous les LETTRES, élargies de 2 mm de chaque côté (le blanc de lecture autour d'un mot), jamais sous tout le cadre dont la partie vide dilue ce qui est sous les lettres", "2026-12-04"),
   /* refonte lot D : une information une fois (réglage `uneInfoUneFois`), une forme avant un fond (`formeAvantFond`) */
   FORME_ESSAIS_MAX: r(12, "CG-115", "borne de calcul : douze poses entières au plus pour chercher une autre forme qu'un fond derrière une petite photo", "2026-12-03"),
+  /* lot « couvertures » (04/12) : des dispositions variées (réglage `couverturesVariees`) */
+  COUV_DERRIERE_CACHE_MAX: r(0.4, "CG-125", "réglage de départ, à faire valider par Mathias : un mot-titre « derrière la photo » (CV-08) n'est caché par elle que sur 40 % de la hauteur de ses lettres au plus, et sur une seule ligne ; au-delà, le mot ne se lit plus", "2026-12-04"),
+  COUV_DOS_PHOTO_MIN: r(0.25, "CG-130", "réglage de départ, à faire valider par Mathias : la 4e d'une couverture proposée porte au moins 25 % de sa surface imprimée en photo (ses couvertures : grille de quatre, pleine page ou grand tirage ; jamais un aplat vide ni un timbre de 52 × 70 mm, 6 %)", "2026-12-04"),
   /* lot 4 : la typo */
   CORPS_INFO_MIN: r(9, "CG-59", "réglage de départ du typographe (TY-N01), à faire valider par Mathias : aucun texte imprimé sous 9 pt", "2026-12-03"),
 } as const satisfies Table;
