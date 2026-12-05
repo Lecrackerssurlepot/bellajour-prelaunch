@@ -814,7 +814,7 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     id: "CG-128", domaine: "structure", famille: "preference", poids: 1,
     enonce: "La dernière page d'une famille montre les gens du voyage ensemble.",
     quand: "le réglage `uneFamilleEnsemble` est présent et le groupe du voyage dépasse deux",
-    alors: "la dernière page prend une photo d'au moins deux personnes des deux derniers jours, tout le groupe d'abord, puis une verticale qui tient la page, puis le dernier jour, puis la note ; la photo du dernier moment reste au corps (CG-82) ; sans une telle photo, la règle du dernier moment (DA-17, CG-116) garde la page et le journal le dit ; la raison affichée de la dernière page nomme la règle qui l'a vraiment prise",
+    alors: "la dernière page prend une photo d'au moins deux personnes des deux derniers jours, qui tient la pleine page sous `formeAvantFond` (jamais un bandeau à deux bandes vides, CG-116 ; 05/12), tout le groupe d'abord, puis une verticale qui tient la page, puis le dernier jour, puis la note ; la photo du dernier moment reste au corps (CG-82) ; sans une telle photo, la règle du dernier moment (DA-17, CG-116) garde la page et le journal le dit ; la raison affichée de la dernière page nomme la règle qui l'a vraiment prise",
     profils: "tous", donnees: ["personnes lues", "dates", "format des photos"],
     statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
     controle: "compositeur/trame.ts#construireTrame",

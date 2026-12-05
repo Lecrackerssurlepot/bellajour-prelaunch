@@ -645,7 +645,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   titre("— mise en page, le moteur refait allumé dans l'éditeur (04/12, oui de Mathias ; CG-116 à CG-120) —");
   ok("Éditeur : CG-116 à CG-120 au registre, codées, chacune avec son contrôle", ["CG-116", "CG-117", "CG-118", "CG-119", "CG-120"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
   ok("Éditeur (empreinte) : REGLAGES_EDITEUR est LA constante partagée du moteur refait, la même que le banc v3 (`REGLAGES_A_Z_V3`) et le banc A à Z (`REGLAGES_A_Z`)",
-    REGLAGES_EDITEUR === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z_V3 === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z === REGLAGES_MOTEUR_A_Z
+    REGLAGES_EDITEUR === REGLAGES_COUVERTURES_VARIEES && maz.REGLAGES_A_Z_V3 === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z === REGLAGES_MOTEUR_A_Z
       && Object.entries(REGLAGES_MOTEUR_A_Z).every(([k, v]) => JSON.stringify(REGLAGES_EDITEUR[k as keyof ReglagesV2]) === JSON.stringify(v)));
   ok("Éditeur (empreinte) : le banc des accords lit la même constante (`REGLAGES_BANC` = `REGLAGES_BANC_MOTEUR`, `VARIANTES.tous` = `ACCORDS_TOUS`), et l'éditeur porte l'une et l'autre",
     bam.REGLAGES_BANC === REGLAGES_BANC_MOTEUR && bam.VARIANTES.tous === ACCORDS_TOUS && REGLAGES_EDITEUR.accords === ACCORDS_TOUS
@@ -707,7 +707,9 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     const vides = pagesSansRien(r.jet.magazine);
     const derniere = r.decisions.find((d) => d.ou === "dernière page");
     ok(`CG-116, CG-120 à CG-123 sur le second banc en mode éditeur (sans lecture v7) : ${r.controle.fautes.length} faute(s) dure(s) (il en faut 0), aucune page sans rien (${vides.join(", ") || "aucune"}) ; dernière page : ${(derniere?.detail ?? "?").slice(0, 120)} ; ${r.decisions.filter((d) => d.regles.includes("CG-120")).length} recomposition(s) CG-120`,
-      vides.length === 0 && r.controle.fautes.length === 0 && !!derniere?.regles.includes("CG-116"));
+      vides.length === 0 && r.controle.fautes.length === 0
+      /* depuis le 05/12 (lot couvertures allumé) : CG-128 prend les gens ensemble, mais seulement une photo qui tient la pleine page (la contrainte de CG-116) */
+      && (!!derniere?.regles.includes("CG-116") || /^[^;]*les gens du voyage ensemble \(/.test(derniere?.detail ?? "")));
   } else ok("CG-116, CG-120 : le second banc (hors git) n'est pas sur cette machine : test SAUTÉ", true);
 
   if (maz.bancMadereLa()) {
@@ -727,8 +729,8 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   titre("— mise en page, lot « couvertures » (04/12, CG-125 à CG-129, réglages `couverturesVariees`, `policeTitreTient`, `uneFamilleEnsemble`, `unePoliceDeChapitre`) —");
   const CLES_LC = ["couverturesVariees", "policeTitreTient", "uneFamilleEnsemble", "unePoliceDeChapitre"] as const;
   ok("Lot couvertures : CG-125 à CG-131 au registre, codées, chacune avec son contrôle", ["CG-125", "CG-126", "CG-127", "CG-128", "CG-129", "CG-130", "CG-131"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
-  ok("Lot couvertures : les quatre réglages sont allumés au banc (`REGLAGES_COUVERTURES_VARIEES` = le moteur refait + eux) et ÉTEINTS dans l'éditeur, le moteur refait, l'éditeur d'avant et les réglages par défaut",
-    CLES_LC.every((k) => REGLAGES_COUVERTURES_VARIEES[k] === true && REGLAGES_EDITEUR[k] === undefined && REGLAGES_MOTEUR_REFAIT[k] === undefined && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined)
+  ok("Lot couvertures : les quatre réglages sont allumés dans l'éditeur le 05/12, oui de Mathias (`REGLAGES_EDITEUR` = `REGLAGES_COUVERTURES_VARIEES` = le moteur refait + eux), absents du moteur refait, de l'éditeur d'avant et des réglages par défaut",
+    REGLAGES_EDITEUR === REGLAGES_COUVERTURES_VARIEES && CLES_LC.every((k) => REGLAGES_COUVERTURES_VARIEES[k] === true && REGLAGES_EDITEUR[k] === true && REGLAGES_MOTEUR_REFAIT[k] === undefined && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined)
       && Object.entries(REGLAGES_MOTEUR_REFAIT).every(([k, v]) => JSON.stringify(REGLAGES_COUVERTURES_VARIEES[k as keyof ReglagesV2]) === JSON.stringify(v)));
   ok("Lot couvertures : le seuil nouveau est nommé, réglage de départ (CV-08 : 40 % de la hauteur des lettres cachée au plus)", A.COUV_DERRIERE_CACHE_MAX === 0.4);
   const eLC = empreinte(composer(entree(photosC, REGLAGES_MOTEUR_REFAIT)));
@@ -814,7 +816,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     const derniere = r.decisions.find((d) => d.ou === "dernière page" && d.quoi === "dernière page" && /CG-128/.test(d.detail));
     const titresOuv = r.decisions.find((d) => d.ou === "police des chapitres");
     ok(`CG-125 à CG-131 sur le banc Martinique (mode éditeur) : ${fs.length} couvertures en ${new Set(fs).size} dispositions (${fs.join(", ")}), dos imprimé en photo à ${Math.round(dosMin(r) * 100)} % au moins (CG-130, 25 % au moins), ${r.controle.fautes.length} faute(s) dure(s), aucune page sans rien ; dernière page : ${(derniere?.detail ?? "?").slice(0, 90)} ; ${(titresOuv?.detail ?? "?").slice(0, 90)}`,
-      fs.length === 3 && new Set(fs).size === 3 && dosMin(r) >= A.COUV_DOS_PHOTO_MIN && r.controle.fautes.length === 0 && pagesSansRien(r.jet.magazine).length === 0 && !!derniere && /les gens du voyage ensemble/.test(derniere.detail)
+      fs.length === 3 && new Set(fs).size === 3 && dosMin(r) >= A.COUV_DOS_PHOTO_MIN && r.controle.fautes.length === 0 && pagesSansRien(r.jet.magazine).length === 0 && !!derniere && (/^[^;]*les gens du voyage ensemble \(/.test(derniere.detail) || /en tenant la pleine page \(CG-116\)/.test(derniere.detail))
         && !!titresOuv && /même capitale/.test(titresOuv.detail) && !!P.size);
   } else ok("CG-125 à CG-129 : le banc Martinique (hors git) n'est pas sur cette machine : test SAUTÉ", true);
   if (maz.bancMadereLa()) {

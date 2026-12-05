@@ -1036,7 +1036,10 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     if (Gf > 2) {
       const jours = [...new Set(tous.map((x) => x.date!.slice(0, 10)))].sort();
       const deux = new Set(jours.slice(-2)), dernierJour = jours[jours.length - 1];
-      const ensemble = tous.filter((x) => x.nbPers >= 2 && deux.has(x.date!.slice(0, 10)) && x !== page1 && !x.msg && !x.ecart && !horsAvant.has(x.id));
+      /* sous `formeAvantFond` (CG-116), la photo des gens ensemble doit TENIR la pleine page : une horizontale y retomberait en bandeau
+         avec deux bandes vides, le défaut que Mathias a refusé le 04/12 ; elle reste alors au corps (05/12) */
+      const tientPage = (x: Ph) => !ctx.v2!.reglages.formeAvantFond || (!x.couchee && pleinDef(x) && tientLaPleine({ l: x.l, h: x.h, zone: x.zone }, ctx.v2!.reglages.coupesSures ? garderDe(x, "principal") : []));
+      const ensemble = tous.filter((x) => x.nbPers >= 2 && deux.has(x.date!.slice(0, 10)) && x !== page1 && !x.msg && !x.ecart && !horsAvant.has(x.id) && tientPage(x));
       const membres = (x: Ph) => Math.min(x.nbPers, Gf);
       const tient = (x: Ph) => Number(!x.couchee && pleinDef(x));
       const duDernier = (x: Ph) => Number(x.date!.slice(0, 10) === dernierJour);
@@ -1046,7 +1049,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         if (best.reserve) best.reserve = null;
         derniere = best;
         derniereRegle = `les gens du voyage ensemble (${best.nbPers} personne(s), le groupe en compte ${Gf}${best.nbPers >= Gf ? " : tout le groupe" : ""}), ${duDernier(best) ? "du dernier jour" : "de l'avant-dernier jour"}${avant && avant !== best ? ` ; ${avant.nom}, que la règle du dernier moment aurait pris, n'y est pas` : ""} (CG-128)`;
-      } else derniereRegle += ` ; aucune photo des deux derniers jours ne montre les gens du voyage ensemble (deux au moins, groupe de ${Gf}) : la règle du dernier moment garde la page (CG-128)`;
+      } else derniereRegle += ` ; aucune photo des deux derniers jours ne montre les gens du voyage ensemble (deux au moins, groupe de ${Gf}) en tenant la pleine page (CG-116) : la règle du dernier moment garde la page (CG-128)`;
     }
   }
   /* CG-40 (réglage `dossierClient`) : un couple ferme sur les deux ensemble (un selfie à deux compte), la plus forte du dernier tiers ;

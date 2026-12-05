@@ -455,13 +455,14 @@ export const REGLAGES_MOTEUR_REFAIT: ReglagesV2 = { ...REGLAGES_MOTEUR_A_Z, couv
   notesJustes: true, coupesSures: true, couvertureRetenueSeule: true, agrandirAvantFond: true,
   /* refonte lot D : CG-109 à CG-115 */
   textesLisibles: true, couverturesLisibles: true, uneInfoUneFois: true, formeAvantFond: true };
-/** Ce que l'ÉDITEUR compose par défaut : depuis le 04/12/2026, LE MOTEUR REFAIT (allumé dans l'éditeur le 04/12/2026, oui de Mathias sur
+/** Ce que l'ÉDITEUR compose par défaut : depuis le 05/12/2026, LE MOTEUR REFAIT PLUS LE LOT COUVERTURES ; depuis le 04/12/2026, le moteur refait (allumé dans l'éditeur le 04/12/2026, oui de Mathias sur
  *  les planches `madere-lotD` et `martinique-lotD` : « Oui, allume-les »). Ce que l'éditeur n'a pas (la lecture v7, le décalage horaire,
  *  la netteté du sujet hors visage et zone) prend le repli de chaque clé, dit au journal. Avant : `REGLAGES_EDITEUR_AVANT`. */
-export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_MOTEUR_REFAIT;
 /** 04/12 (lot « couvertures », CG-125 à CG-129) : LE BANC du lot, le moteur refait plus ses quatre clés. Joué par
- *  `scripts/magazine-a-z.ts --couvertures-variees` ; JAMAIS l'éditeur tant que Mathias n'a pas vu les planches. */
+ *  `scripts/magazine-a-z.ts --couvertures-variees`. Allumé dans l'éditeur le 05/12/2026, oui de Mathias sur la planche
+ *  `couvertures-variees-2026-12-04/COUVERTURES-AVANT-APRES.pdf` (« Oui, allume-les »). */
 export const REGLAGES_COUVERTURES_VARIEES: ReglagesV2 = { ...REGLAGES_MOTEUR_REFAIT, couverturesVariees: true, policeTitreTient: true, uneFamilleEnsemble: true, unePoliceDeChapitre: true };
+export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_COUVERTURES_VARIEES;
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */
