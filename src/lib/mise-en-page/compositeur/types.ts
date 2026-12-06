@@ -86,7 +86,21 @@ export type IAPhoto = {
   flore?: boolean | null;
   /** L'activité lue (baignade, repas, randonnée…). */
   activite?: string | null;
+  /* ── 06/12 (CG-140 à CG-143, réglage `lieuGpsEtVue`) : lus SEULEMENT sous ce réglage. Absent = pas lu. ── */
+  /** Les textes lisibles qui nomment un lieu et leur portée (lecture v7, `textes_lieu`) : CG-142, un texte « represente » ou « ailleurs »
+   *  ne dit jamais où la photo est prise. */
+  textesLieu?: TexteLieuCompo[] | null;
+  /** Le lieu que l'IA VOIT, confronté aux lieux connus proches du GPS qu'on lui a donnés (`lieu_vu`) ; null = lu, aucun lieu vu. */
+  lieuVu?: LieuVuCompo | null;
 };
+
+/** 06/12 (CG-142) : un texte lu qui nomme un lieu, et sa portée : ici (l'endroit où l'on est), represente (une image : azulejo, affiche,
+ *  carte), ailleurs (un autre endroit). */
+export type TexteLieuCompo = { texte: string; portee: "ici" | "represente" | "ailleurs" };
+/** 06/12 (CG-140, CG-141) : ce que l'IA voit comme lieu. `parmiCandidats` : le nom est l'un des lieux connus proches du GPS donnés à la
+ *  consigne (relu : vrai seulement si le nom y est vraiment) ; `preuve` : vue (l'endroit se reconnaît), panneau (seul un texte le nomme),
+ *  les_deux ; `confiance` de 0 à 1. */
+export type LieuVuCompo = { nom: string; parmiCandidats: boolean; preuve: "vue" | "panneau" | "les_deux"; confiance: number };
 
 /** 03/12 nuit (lecture v7) : une boîte « à garder ». */
 export type BoiteAGarder = { quoi: string; boite: [number, number, number, number]; rang: "principal" | "secondaire" };
@@ -134,6 +148,9 @@ export type PhotoCompo = {
   ville?: string | null;
   /** 03/12 nuit (GEO-01, GEO-02) : les coordonnées GPS de la photo ; absentes = inconnues. Lues seulement sous le réglage `recit`. */
   gps?: { lat: number; lon: number } | null;
+  /** 06/12 (CG-140, réglage `lieuGpsEtVue`) : les lieux CONNUS à moins de `RAYON_PRECIS_M` du GPS de la photo (Geoapify, `lieux.ts`,
+   *  `LIEUX_PROCHES_MAX` au plus, du plus proche au plus loin) ; [] = demandés, aucun ; absent = pas demandés (aucune seconde preuve). */
+  lieuxProches?: string[] | null;
   /** 03/12 nuit (GEO-01) : le décalage horaire de l'appareil (« -04:00 ») ; absent = inconnu. Lu seulement sous `recit`. */
   decalage?: string | null;
   /** 03/12 nuit (N1, réglage `notesJustes`) : la netteté BRUTE du sujet (variance du laplacien dans le visage ou la zone de l'éditeur, sinon
@@ -403,6 +420,12 @@ export type ReglagesV2 = {
   uneFamilleEnsemble?: boolean;
   /** CG-129 : UNE POLICE DE CHAPITRE : tous les titres d'ouverture d'un magazine ont la même police et la même graisse. */
   unePoliceDeChapitre?: boolean;
+  /* ── 06/12 (CG-140 à CG-143) : le lieu par le GPS ET la vue. ALLUMÉ SEULEMENT AU BANC (`REGLAGES_LIEU_GPS_VUE`,
+     `scripts/magazine-a-z.ts --lieu-gps-vue`), PAS dans l'éditeur : Mathias voit d'abord l'exemple. ABSENT = à l'octet. ── */
+  /** CG-140 à CG-142 : un nom de lieu (lu sur la photo ou vu par l'IA) ne sert de titre, de légende ou de nom au pli que si deux preuves
+   *  s'accordent : avec GPS, un lieu connu proche ET la vue (lieu vu parmi les candidats, type d'endroit compatible, ou texte « ici » qui
+   *  le nomme) ; sans GPS, une vue sans ambiguïté (confiance haute, vue ou panneau ET vue). Un mot lu seul ne suffit jamais. */
+  lieuGpsEtVue?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -463,6 +486,9 @@ export const REGLAGES_MOTEUR_REFAIT: ReglagesV2 = { ...REGLAGES_MOTEUR_A_Z, couv
  *  `couvertures-variees-2026-12-04/COUVERTURES-AVANT-APRES.pdf` (« Oui, allume-les »). */
 export const REGLAGES_COUVERTURES_VARIEES: ReglagesV2 = { ...REGLAGES_MOTEUR_REFAIT, couverturesVariees: true, policeTitreTient: true, uneFamilleEnsemble: true, unePoliceDeChapitre: true };
 export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_COUVERTURES_VARIEES;
+/** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
+ *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
+export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIEES, lieuGpsEtVue: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

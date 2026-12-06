@@ -42,6 +42,11 @@ import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION,
 import { unePoliceDeChapitre } from "@/lib/mise-en-page/compositeur/gestes";
 import { largeurEmPolice } from "@/lib/mise-en-page/style";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
+import { REGLAGES_LIEU_GPS_VUE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { lieuRetenu, memeLieu, nomLuDe, texteQuiNommeIci, typeCompatible, type PhotoLieuVu } from "@/lib/mise-en-page/compositeur/titres";
+import { charger } from "@/lib/mise-en-page/compositeur/selection";
+import { CANDIDATS_LIEU_MAX, SCHEMA_C3, SCHEMA_C3L, candidatsPropres, consigneRegardLieu, consigneRegardV3, corpsRegardLieu, lireReponseRegardLieu } from "@/lib/mise-en-page/editeur/lireLesPhotos";
+import { lieuxProchesDepuisLieux } from "@/lib/mise-en-page/lieux";
 
 type Ok = (nom: string, cond: boolean) => void;
 
@@ -825,6 +830,111 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     ok(`CG-125, CG-130 sur le banc de Madère (mode éditeur) : ${fs.length} couvertures en ${new Set(fs).size} dispositions (${fs.join(", ")}), dos imprimé en photo à ${Math.round(dosMin(r) * 100)} % au moins, ${r.controle.fautes.length} faute(s) dure(s) ; CG-126 garde Gravitas pour un mot court`,
       fs.length === 3 && new Set(fs).size === 3 && dosMin(r) >= A.COUV_DOS_PHOTO_MIN && r.controle.fautes.length === 0 && r.decisions.some((d) => d.ou === "police du mot-titre" && /gravitas-one/.test(d.detail) && /reste/.test(d.detail)));
   } else ok("CG-125 : le banc de Madère (hors git) n'est pas sur cette machine : test SAUTÉ", true);
+
+  /* ───────── le lieu par le GPS et la vue (06/12, CG-140 à CG-143) : allumé au banc seulement ───────── */
+  await verifierLieuGpsEtVue(ok, titre, photosC, maz);
+}
+
+/** 06/12 (CG-140 à CG-143, réglage `lieuGpsEtVue`) : un nom lu seul ne fait jamais un titre ; le GPS et la vue doivent s'accorder. */
+async function verifierLieuGpsEtVue(ok: Ok, titre: (t: string) => void, photosC: PhotoCompo[], maz: typeof import("./magazine-a-z")): Promise<void> {
+  titre("— mise en page, le lieu par le GPS et la vue (06/12, CG-140 à CG-143, réglage `lieuGpsEtVue`) —");
+  const A = REGLAGES_MAGAZINE_AZ;
+  ok("Lieu GPS et vue : CG-140 à CG-143 au registre, codées, chacune avec son contrôle", ["CG-140", "CG-141", "CG-142", "CG-143"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Lieu GPS et vue : le réglage n'est allumé que dans la constante du banc (`REGLAGES_LIEU_GPS_VUE` = l'éditeur + lui) ; absent de l'éditeur, du moteur refait, de l'éditeur d'avant et des réglages par défaut",
+    REGLAGES_LIEU_GPS_VUE.lieuGpsEtVue === true && REGLAGES_EDITEUR.lieuGpsEtVue === undefined && REGLAGES_MOTEUR_REFAIT.lieuGpsEtVue === undefined && REGLAGES_EDITEUR_AVANT.lieuGpsEtVue === undefined && REGLAGES_V2_DEFAUT.lieuGpsEtVue === undefined
+      && Object.entries(REGLAGES_EDITEUR).every(([k, v]) => JSON.stringify(REGLAGES_LIEU_GPS_VUE[k as keyof ReglagesV2]) === JSON.stringify(v)));
+  ok(`Lieu GPS et vue : seuils nommés (${A.LIEUX_PROCHES_MAX} candidats au plus = ceux de la consigne, ${A.LIEU_VU_CONFIANCE_MIN} avec GPS, ${A.LIEU_VU_CONFIANCE_SANS_GPS} sans, réglages de départ)`,
+    A.LIEUX_PROCHES_MAX === 5 && CANDIDATS_LIEU_MAX === A.LIEUX_PROCHES_MAX && A.LIEU_VU_CONFIANCE_MIN === 0.6 && A.LIEU_VU_CONFIANCE_SANS_GPS === 0.85);
+
+  /* la sortie à l'octet : réglage absent ou faux, et même avec les champs nouveaux posés sur les photos */
+  const avecChamps = (): PhotoCompo[] => photosC.map((p, i) => ({ ...p, ...(i % 4 === 0 ? { gps: { lat: 48.1 + i / 1000, lon: 11.55 }, lieuxProches: ["Olympiapark", "BMW Welt"] } : {}),
+    ia: p.ia ? { ...p.ia, ...(i % 5 === 0 ? { lieuVu: { nom: "BMW Welt", parmiCandidats: true, preuve: "vue" as const, confiance: 0.9 }, textesLieu: [{ texte: "Cascata", portee: "represente" as const }] } : {}) } : null }));
+  const eL = empreinte(composer(entree(photosC, REGLAGES_EDITEUR)));
+  ok("Lieu GPS et vue : `lieuGpsEtVue` à false ou undefined = l'éditeur, à l'octet ; les champs nouveaux (lieux proches, lieu vu, textes de lieu) ne sont lus que sous le réglage",
+    eL === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, lieuGpsEtVue: false }))) && eL === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, lieuGpsEtVue: undefined })))
+      && empreinte(composer(entree(photosC.map((p) => ({ ...p, gps: null })), REGLAGES_EDITEUR))) === empreinte(composer(entree(avecChamps().map((p) => ({ ...p, gps: null })), REGLAGES_EDITEUR))));
+
+  /* les cas de la demande */
+  const ph = (o: { lu?: string; gps?: boolean; proches?: string[]; vu?: LieuVuCompo; type?: string; motif?: string; sujet?: string; textes?: TexteLieuCompo[] }): PhotoLieuVu => ({
+    ...(o.gps ? { gps: { lat: 32.79, lon: -17.04 } } : {}), ...(o.proches ? { lieuxProches: o.proches } : {}),
+    ia: { lieuLu: o.lu ?? null, sujet: o.sujet ?? null, ...(o.type ? { typeEndroit: o.type } : {}), ...(o.motif ? { motif: o.motif } : {}), ...(o.vu ? { lieuVu: o.vu } : {}), ...(o.textes ? { textesLieu: o.textes } : {}) },
+  });
+  const carreau = lieuRetenu(ph({ lu: "Cascata Em S. Vicente", gps: true, proches: ["Igreja Matriz de São Vicente", "Cascata dos Anjos"], motif: "azulejos", sujet: "objet", type: "village" }));
+  const carreauPortee = lieuRetenu(ph({ lu: "Vereda da Laura", gps: true, proches: ["Vereda da Laura"], sujet: "objet", textes: [{ texte: "Vereda da Laura", portee: "represente" }] }));
+  const sansProches = lieuRetenu(ph({ lu: "Vereda da Laura", gps: true, sujet: "personnes" }));
+  ok(`CG-140, CG-142 : un carreau « cascade » sans lieu GPS compatible : refusé (${carreau.raison.slice(0, 120)}…) ; un nom recopié d'une image (portée « represente ») refusé même s'il est un lieu connu proche ; un nom lu avec GPS mais sans lieux connus demandés : refusé`,
+    carreau.nom === null && /Cascata dos Anjos/.test(carreau.raison) && carreau.regles.includes("CG-142") && carreauPortee.nom === null && /CG-142/.test(carreauPortee.raison) && sansProches.nom === null && /pas été demandés/.test(sansProches.raison));
+  const welt = lieuRetenu(ph({ gps: true, proches: ["Olympiapark", "BMW Welt"], vu: { nom: "BMW Welt", parmiCandidats: true, preuve: "vue", confiance: 0.9 }, sujet: "lieu", type: "monument" }));
+  const weltHors = lieuRetenu(ph({ gps: true, proches: ["Olympiapark"], vu: { nom: "BMW Welt", parmiCandidats: false, preuve: "vue", confiance: 0.95 }, sujet: "lieu" }));
+  const weltDoute = lieuRetenu(ph({ gps: true, proches: ["BMW Welt"], vu: { nom: "BMW Welt", parmiCandidats: true, preuve: "vue", confiance: 0.4 }, sujet: "lieu" }));
+  const weltLu = lieuRetenu(ph({ lu: "BMW WELT", gps: true, proches: ["Olympiapark", "BMW Welt"], sujet: "lieu" }));
+  const cascadeVue = lieuRetenu(ph({ gps: true, proches: ["Cascata dos Anjos"], type: "cascade", sujet: "paysage" }));
+  ok(`CG-140 : « BMW Welt » vu et dans les candidats : retenu (${welt.raison.slice(0, 90)}…) ; vu hors des candidats, ou à confiance 0,4 : refusé ; lu ET lieu connu proche : retenu sous le nom connu ; une cascade connue à 300 m et une photo de cascade : retenue`,
+    welt.nom === "BMW Welt" && welt.gps && weltHors.nom === null && weltDoute.nom === null && weltLu.nom === "BMW Welt" && cascadeVue.nom === "Cascata dos Anjos");
+  const monument = lieuRetenu(ph({ vu: { nom: "Torre de Belém", parmiCandidats: false, preuve: "vue", confiance: 0.95 }, sujet: "lieu", type: "monument" }));
+  const motSeul = lieuRetenu(ph({ lu: "Cascata Em S. Vicente", motif: "azulejos", sujet: "objet" }));
+  const panneauSeul = lieuRetenu(ph({ lu: "Praia Formosa", vu: { nom: "Praia Formosa", parmiCandidats: false, preuve: "panneau", confiance: 0.95 }, sujet: "objet" }));
+  const lesDeux = lieuRetenu(ph({ lu: "Praia Formosa", vu: { nom: "Praia Formosa", parmiCandidats: false, preuve: "les_deux", confiance: 0.9 }, type: "plage" }));
+  const douteSansGps = lieuRetenu(ph({ vu: { nom: "Torre de Belém", parmiCandidats: false, preuve: "vue", confiance: 0.7 }, sujet: "lieu" }));
+  const dementi = lieuRetenu(ph({ vu: { nom: "Cascata do Risco", parmiCandidats: false, preuve: "vue", confiance: 0.95 }, type: "ville" }));
+  ok(`CG-141 : sans GPS, un monument certain : retenu ; un mot lu seul : refusé (${motSeul.raison.slice(0, 80)}…) ; un panneau seul : refusé ; panneau ET vue : retenu ; vue à 0,7 : refusé ; un nom que le type d'endroit dément : refusé`,
+    monument.nom === "Torre de Belém" && !monument.gps && motSeul.nom === null && /TI-07/.test(motSeul.raison) && panneauSeul.nom === null && lesDeux.nom === "Praia Formosa" && douteSansGps.nom === null && dementi.nom === null);
+  ok("CG-140 : deux noms du même lieu (casse, accents, deux mots contenus) ; un mot seul contenu ne suffit pas (« Monte » n'est pas « Monte Palace »)",
+    memeLieu("BMW WELT", "BMW Welt") && memeLieu("BMW Welt", "BMW Welt München") && memeLieu("Sé do Funchal", "se do funchal") && !memeLieu("Monte", "Monte Palace") && !memeLieu("", "x")
+      && typeCompatible("BMW Welt", null) === null && typeCompatible("Cascata X", { typeEndroit: "cascade" }) === true && typeCompatible("Cascata X", { motif: "azulejos" }) === false
+      && texteQuiNommeIci("Rua X", { textesLieu: [{ texte: "Rua X", portee: "ici" }] }).ok && !texteQuiNommeIci("Rua X", { textesLieu: [{ texte: "Rua X", portee: "ailleurs" }] }).ok);
+  ok("CG-140 : `nomLuDe` rend le nom lu à l'identique sans le réglage, le lieu retenu avec",
+    nomLuDe({ ia: { lieuLu: "Vereda" } }, undefined) === "Vereda" && nomLuDe({ ia: { lieuLu: "Vereda" } }, true) === null && nomLuDe(null, true) === null);
+
+  /* la sélection : le lieu sûr (titres, légendes, nom au pli) est le lieu retenu */
+  const lotS = avecChamps();
+  lotS[7] = { ...lotS[7], gps: { lat: 48.17, lon: 11.55 }, lieuxProches: ["BMW Welt"], ia: { ...lotS[7].ia!, lieuLu: "Vereda do Pico", lieuVu: { nom: "BMW Welt", parmiCandidats: true, preuve: "vue", confiance: 0.9 } } };
+  const sansR = charger(entree(lotS, REGLAGES_EDITEUR), null, new Map());
+  const avecR = charger(entree(lotS, REGLAGES_LIEU_GPS_VUE), null, new Map());
+  ok(`CG-140, CG-142 : à la sélection, sans le réglage le nom lu est le lieu sûr (${sansR.get("z13")?.lieuSur}, ${sansR.get("z7")?.lieuSur}) ; avec, le carreau sans GPS n'en a plus (${avecR.get("z13")?.lieuSur ?? "aucun"}), la photo vue au GPS prend le nom connu (${avecR.get("z7")?.lieuSur}) ; le nom lu reste lu (pancarte)`,
+    sansR.get("z13")?.lieuSur === "Cascata Em S. Vicente" && avecR.get("z13")?.lieuSur === null && avecR.get("z7")?.lieuSur === "BMW Welt" && avecR.get("z13")?.lieuLu === "Cascata Em S. Vicente");
+  const rL = composer(entree(photosC, REGLAGES_LIEU_GPS_VUE));
+  const textes = rL.jet.magazine.planches.flatMap((pl) => [pl.double, pl.gauche, pl.droite]).flatMap((d) => d?.textes ?? []).map((t) => cleDeTitre(t.contenu));
+  const journalLieu = rL.decisions.filter((d) => d.ou === "lieu par le GPS et la vue");
+  ok(`CG-141, CG-142 : le lot fabriqué (sans GPS, trois noms lus) composé avec le réglage : aucun nom lu imprimé, ${journalLieu.length} refus au journal, ${rL.controle.fautes.length} faute(s) dure(s) (${composer(entree(photosC, REGLAGES_EDITEUR)).controle.fautes.length} sans), aucune page sans rien`,
+    !["Vereda do Pico", "Cascata em S. Vicente", "Igreja da Ponta"].some((n) => textes.includes(cleDeTitre(n))) && journalLieu.length === 3 && journalLieu.every((d) => /^refusé/.test(d.detail))
+      && rL.controle.fautes.length <= composer(entree(photosC, REGLAGES_EDITEUR)).controle.fautes.length && pagesSansRien(rL.jet.magazine).length === 0);
+
+  /* CG-143 : la consigne, le schéma, la relecture */
+  const cands = ["BMW Welt", "Olympiapark", "bmw welt", "BMW Museum", "Olympiaturm", "Petuelpark", "Hochschule"];
+  const cg = consigneRegardLieu("couverture", "", cands), cs = consigneRegardLieu("couverture", "", []);
+  const v3 = consigneRegardV3("couverture", "");
+  ok("CG-143 : la consigne avec lieux = la v3 plus UNE ligne `lieu_vu` avant l'interdit ; cinq candidats au plus, sans doublon ; sans GPS la liste est vide et la consigne le dit",
+    cg.includes("lieu_vu") && ["BMW Welt", "Olympiapark", "BMW Museum", "Olympiaturm", "Petuelpark"].every((c) => cg.includes(`« ${c} »`)) && !cg.includes("Hochschule") && !cg.includes("« bmw welt »")
+      && cs.includes("Aucun lieu connu") && cs.includes("monument célèbre") && cg.replace(/- lieu_vu : [^\n]*\n/, "") === v3 && cs.replace(/- lieu_vu : [^\n]*\n/, "") === v3
+      && /Interdit : identifier/.test(cg.split("- lieu_vu")[1]) && candidatsPropres(cands).length === 5);
+  const corpsL = corpsRegardLieu("data:image/jpeg;base64,AA", "couverture", "", cands);
+  ok("CG-143 : le corps : gpt-5.1, schéma strict qui EXIGE `lieu_vu` (objet ou null), le reste du schéma C3 intact",
+    corpsL.model === "gpt-5.1" && corpsL.text.format.strict && (corpsL.text.format.schema.required as readonly string[]).join() === [...SCHEMA_C3.required, "lieu_vu"].join() && SCHEMA_C3L.properties.textes_lieu === SCHEMA_C3.properties.textes_lieu);
+  const repC3 = { couverture: false, type_couverture: "aucune", lieu_lu: "", plat: "", moment: "le musée", idee: "pleine page", garder: [], defauts: [], recadrage_propose: null, taille_personne: null, textes_lieu: [] };
+  const rv = lireReponseRegardLieu({ ...repC3, lieu_vu: { nom: "BMW Welt", parmi_candidats: true, preuve: "vue", confiance: 0.9 } }, cands);
+  const rFaux = lireReponseRegardLieu({ ...repC3, lieu_vu: { nom: "Allianz Arena", parmi_candidats: true, preuve: "vue", confiance: 0.9 } }, cands);
+  const rNull = lireReponseRegardLieu({ ...repC3, lieu_vu: null }, cands);
+  ok("CG-143 : la relecture ne croit pas l'IA : « parmi les candidats » n'est vrai que si le nom y est ; null accepté ; `lieu_vu` absent, preuve inconnue ou confiance hors 0 à 1 : refus",
+    rv.ok && rv.valeur.lieu_vu?.parmi_candidats === true && rFaux.ok && rFaux.valeur.lieu_vu?.parmi_candidats === false && rNull.ok && rNull.valeur.lieu_vu === null
+      && !lireReponseRegardLieu(repC3, cands).ok && !lireReponseRegardLieu({ ...repC3, lieu_vu: { nom: "X", parmi_candidats: false, preuve: "devine", confiance: 0.5 } }, cands).ok
+      && !lireReponseRegardLieu({ ...repC3, lieu_vu: { nom: "X", parmi_candidats: false, preuve: "vue", confiance: 2 } }, cands).ok
+      && lireReponseRegardLieu({ ...repC3, lieu_vu: null }, []).ok);
+  const iaV = champsV7({ lieu_vu: { nom: "BMW Welt", parmi_candidats: true, preuve: "les_deux", confiance: 0.8 }, textes_lieu: [{ texte: "BMW Welt", portee: "ici" }] }, () => undefined);
+  ok("CG-140 : la lecture de l'éditeur porte le lieu vu et les textes de lieu au compositeur (`champsV7`) ; absents restent absents",
+    iaV.lieuVu?.nom === "BMW Welt" && iaV.lieuVu.parmiCandidats && iaV.lieuVu.preuve === "les_deux" && iaV.textesLieu?.[0].portee === "ici" && !("lieuVu" in champsV7({}, () => undefined)));
+  ok("CG-140 : les lieux connus proches lus dans une réponse Geoapify : à moins de 300 m, sans doublon, dans l'ordre, cinq au plus",
+    lieuxProchesDepuisLieux({ features: [{ properties: { name: "BMW Welt", distance: 40 } }, { properties: { name: "bmw welt", distance: 50 } }, { properties: { name: "Olympiapark", distance: 280 } }, { properties: { name: "Loin", distance: 900 } }, { properties: { distance: 10 } }] }).join() === "BMW Welt,Olympiapark"
+      && lieuxProchesDepuisLieux(null).length === 0);
+
+  /* le banc de Madère (hors git), en mode éditeur avec le réglage et sans relecture : aucune photo n'a de lieux connus proches */
+  if (maz.bancMadereLa()) {
+    const { r } = await maz.composerBanc("madere", REGLAGES_LIEU_GPS_VUE, true);
+    const choix = (r.titres ?? []).flatMap((t) => [t.titre, ...t.choix.map((c) => c.texte)]).map(cleDeTitre);
+    const j = r.decisions.filter((d) => d.ou === "lieu par le GPS et la vue");
+    ok(`CG-140 sur le banc de Madère (mode éditeur, sans relecture) : ${j.length} nom(s) lu(s) jugé(s), ${j.filter((d) => /^refusé/.test(d.detail)).length} refusé(s) ; aucun nom lu seul dans les titres ni leurs choix ; ${r.controle.fautes.length} faute(s) dure(s), aucune page sans rien`,
+      j.length >= 3 && j.every((d) => /^refusé/.test(d.detail)) && !choix.some((c) => /vereda|cascata|igreja/.test(c)) && r.controle.fautes.length === 0 && pagesSansRien(r.jet.magazine).length === 0);
+  } else ok("CG-140 : le banc de Madère (hors git) n'est pas sur cette machine : test SAUTÉ", true);
 }
 
 if (process.argv[1]?.endsWith("verif-mep-magazine-az.ts")) {
