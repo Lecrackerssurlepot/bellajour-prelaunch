@@ -1,15 +1,15 @@
 /**
- * LES RÈGLES DU FOND (04/12, CG-125 à CG-132) : quand un MOTIF de fond se propose, comment une COULEUR se COUPE sur le bord d'une
+ * LES RÈGLES DU FOND (04/12, CG-160 à CG-167) : quand un MOTIF de fond se propose, comment une COULEUR se COUPE sur le bord d'une
  * photo, et la RÉSERVE unie sous un texte posé sur un motif. Tout se lit dans la GÉOMÉTRIE des cadres (`cadresDe`) : la règle suit
  * chaque gabarit, chaque retouche, chaque miroir, sans table par gabarit.
  *
- * - `avisMotif` : la page de la planche où un motif irait, le motif conseillé et pourquoi, ou le refus et pourquoi (CG-125 à CG-129).
+ * - `avisMotif` : la page de la planche où un motif irait, le motif conseillé et pourquoi, ou le refus et pourquoi (CG-160 à CG-164).
  *   Un AVIS : l'éditeur le propose, il n'impose rien (un motif glissé à la main se pose toujours).
  * - `Planche.coupe` : `{ gauche?, droite? }`, chaque côté `{ couleur, photo, ligne, vers }` : la couleur remplit la page d'un bord
  *   jusqu'à une LIGNE tirée sur un bord (ou le milieu) d'une photo de la page. Seule l'INTENTION est écrite : le rectangle se
  *   recalcule à chaque lecture (`rectCoupe`) ; une coupe que le gabarit ne permet plus (photo absente, ligne dans un texte) ne se
- *   dessine pas (CG-130, CG-131).
- * - `reservesDuTexte` : sous chaque texte écrit d'une page à motif, un rectangle uni de la couleur de dessous (CG-132).
+ *   dessine pas (CG-165, CG-166).
+ * - `reservesDuTexte` : sous chaque texte écrit d'une page à motif, un rectangle uni de la couleur de dessous (CG-167).
  *
  * Coupe et réserve sont des PIÈCES DE FOND (`PieceFond`, rectangles unis) : l'objet déjà relu fidèlement par Affinity (D28, 16/11).
  * Ordre de dessin : papier, fond, coupe, motif, réserves, aplats du gabarit, photos, textes.
@@ -26,21 +26,21 @@ import type { StyleMagazine } from "./style";
 /* ─────────────────────────── les réglages ─────────────────────────── */
 
 export const REGLAGES_FOND = {
-  /** CG-125 : au-delà de cette part de la page couverte de photos, pas de motif (il ne se verrait que par éclats). */
+  /** CG-160 : au-delà de cette part de la page couverte de photos, pas de motif (il ne se verrait que par éclats). */
   PART_PHOTO_MAX_MOTIF: 0.6,
   /** Une photo qui couvre au moins cette part de la page est une pleine page : ni motif ni coupe. */
   PART_PLEINE_PAGE: 0.9,
-  /** CG-128 : au plus une planche sur N porte un motif. */
+  /** CG-163 : au plus une planche sur N porte un motif. */
   MOTIF_UNE_PLANCHE_SUR: 4,
-  /** CG-129 : sous cette chroma (LCh) de l'accent, l'accord est sobre : motif fin. */
+  /** CG-164 : sous cette chroma (LCh) de l'accent, l'accord est sobre : motif fin. */
   CHROMA_SOBRE: 30,
-  /** CG-130 : la bande de couleur d'une coupe mesure au moins ceci (mm), et laisse au moins autant de papier. */
+  /** CG-165 : la bande de couleur d'une coupe mesure au moins ceci (mm), et laisse au moins autant de papier. */
   BANDE_MIN_MM: 25,
-  /** CG-130 : la ligne d'une coupe passe à au moins cet écart (mm) de tout texte de la page. */
+  /** CG-165 : la ligne d'une coupe passe à au moins cet écart (mm) de tout texte de la page. */
   ECART_TEXTE_MM: 4,
-  /** CG-130 : une autre photo que la ligne frôle à moins de ceci (mm) de son bord est alignée, pas traversée. */
+  /** CG-165 : une autre photo que la ligne frôle à moins de ceci (mm) de son bord est alignée, pas traversée. */
   ALIGNE_MM: 1,
-  /** CG-132 : la réserve déborde du cadre du texte de ceci (mm) de chaque côté. */
+  /** CG-167 : la réserve déborde du cadre du texte de ceci (mm) de chaque côté. */
   RESERVE_MM: 3,
   /** Au plus ce nombre de coupes proposées par planche. */
   COUPES_PROPOSEES: 4,
@@ -114,7 +114,7 @@ export type AvisMotif =
 
 const aUnMotif = (p: Planche | undefined): boolean => !!(p?.motif && (p.motif.gauche || p.motif.droite));
 
-/** Le motif déjà le plus posé du magazine (hors la planche `sauf`), ou null : CG-127, une seule famille par magazine. */
+/** Le motif déjà le plus posé du magazine (hors la planche `sauf`), ou null : CG-162, une seule famille par magazine. */
 export function motifDuMagazine(m: Magazine, sauf?: string): string | null {
   const n = new Map<string, number>();
   for (const p of m.planches) {
@@ -127,33 +127,33 @@ export function motifDuMagazine(m: Magazine, sauf?: string): string | null {
 }
 
 /**
- * L'avis sur un motif pour la planche `plancheId` (CG-125 à CG-129), dans cet ordre :
+ * L'avis sur un motif pour la planche `plancheId` (CG-160 à CG-164), dans cet ordre :
  * voisines (jamais deux planches à motif de suite), plafond (une planche sur `MOTIF_UNE_PLANCHE_SUR`), place (la page la moins
  * couverte de photos, jamais une pleine page), puis le motif : celui du magazine s'il y en a un, sinon fin (texte sur la page,
  * accord sobre) ou fort (page aérée d'un accord franc).
  */
 export function avisMotif(m: Magazine, plancheId: string, style: StyleMagazine | null | undefined): AvisMotif {
   const i = m.planches.findIndex((p) => p.id === plancheId);
-  if (i < 0) return { ok: false, regle: "CG-125", raison: "Planche inconnue" };
+  if (i < 0) return { ok: false, regle: "CG-160", raison: "Planche inconnue" };
   const p = m.planches[i];
-  if (aUnMotif(m.planches[i - 1]) || aUnMotif(m.planches[i + 1])) return { ok: false, regle: "CG-126", raison: "Voisine déjà à motif" };
+  if (aUnMotif(m.planches[i - 1]) || aUnMotif(m.planches[i + 1])) return { ok: false, regle: "CG-161", raison: "Voisine déjà à motif" };
   const avec = m.planches.filter((q) => q.id !== plancheId && aUnMotif(q)).length;
   const plafond = Math.max(1, Math.floor(m.planches.length / R.MOTIF_UNE_PLANCHE_SUR));
-  if (!aUnMotif(p) && avec >= plafond) return { ok: false, regle: "CG-128", raison: "Assez de motifs" };
+  if (!aUnMotif(p) && avec >= plafond) return { ok: false, regle: "CG-163", raison: "Assez de motifs" };
   const seul = coteSeul(m, i);
   const pages = cotesDe(seul).map((c) => lirePage(p, c, seul)).filter((l) => !l.pleine && l.partPhoto <= R.PART_PHOTO_MAX_MOTIF);
-  /* un motif déjà posé d'un côté : l'autre côté ne reçoit que le même (CG-126, jamais deux motifs différents côte à côte) */
+  /* un motif déjà posé d'un côté : l'autre côté ne reçoit que le même (CG-161, jamais deux motifs différents côte à côte) */
   const deja = p.motif?.gauche?.id ?? p.motif?.droite?.id ?? null;
-  if (!pages.length) return { ok: false, regle: "CG-125", raison: "Trop de photo" };
+  if (!pages.length) return { ok: false, regle: "CG-160", raison: "Trop de photo" };
   const page = [...pages].sort((a, b) => a.partPhoto - b.partPhoto || (a.cote === "droite" ? -1 : 1))[0];
-  if (deja) return { ok: true, cote: page.cote, motif: deja, regle: "CG-126", raison: "Même motif, double entière" };
+  if (deja) return { ok: true, cote: page.cote, motif: deja, regle: "CG-161", raison: "Même motif, double entière" };
   const famille = motifDuMagazine(m, plancheId);
-  if (famille) return { ok: true, cote: page.cote, motif: famille, regle: "CG-127", raison: "Le motif du magazine" };
+  if (famille) return { ok: true, cote: page.cote, motif: famille, regle: "CG-162", raison: "Le motif du magazine" };
   const couleurs = style?.couleurs ?? COULEURS_ORIGINE;
   const sobre = lchDeHex(couleurs.accent).C < R.CHROMA_SOBRE;
   const fin = sobre || page.ecrits.length > 0;
   const motif = (fin ? MOTIFS_FINS : MOTIFS_FORTS).find((id) => !!motifParId(id)) ?? "MF-05";
-  return { ok: true, cote: page.cote, motif, regle: "CG-129", raison: page.ecrits.length ? "Texte : motif fin" : sobre ? "Accord sobre : motif fin" : "Page aérée : motif franc" };
+  return { ok: true, cote: page.cote, motif, regle: "CG-164", raison: page.ecrits.length ? "Texte : motif fin" : sobre ? "Accord sobre : motif fin" : "Page aérée : motif franc" };
 }
 
 /* ─────────────────────────── la couleur coupée ─────────────────────────── */
@@ -187,7 +187,7 @@ export function coupesValides(v: unknown, seul: CoteSeul | null = null): v is Co
 
 /**
  * Le rectangle de couleur d'une coupe sur la page `l` (repère planche, sans fond perdu), ou null quand le gabarit ne la permet pas
- * (CG-130) : pleine page, photo absente, bande trop mince ou trop large, ligne dans un texte, ligne à travers une autre photo.
+ * (CG-165) : pleine page, photo absente, bande trop mince ou trop large, ligne dans un texte, ligne à travers une autre photo.
  */
 export function rectCoupe(l: LecturePage, c: Pick<CoupeFond, "photo" | "ligne" | "vers">): Rect | null {
   if (l.pleine) return null;
@@ -245,7 +245,7 @@ export type PropositionCoupe = { cote: CoteFond; photo: number; ligne: LigneCoup
 const LIBELLE_LIGNE: Record<LigneCoupe, string> = { haut: "au-dessus", bas: "en dessous", milieu: "à mi-photo", gauche: "à gauche", droite: "à droite", centre: "à mi-photo" };
 
 /**
- * Les coupes possibles d'une planche (CG-131), les plus « magazine » d'abord : la ligne à mi-photo (la photo à cheval sur deux
+ * Les coupes possibles d'une planche (CG-166), les plus « magazine » d'abord : la ligne à mi-photo (la photo à cheval sur deux
  * couleurs), puis un bord ; l'horizontale avant la verticale ; au plus `COUPES_PROPOSEES`, deux rectangles égaux comptent pour un.
  */
 export function coupesPossibles(m: Magazine, plancheId: string): PropositionCoupe[] {
@@ -285,7 +285,7 @@ export function coupesPossibles(m: Magazine, plancheId: string): PropositionCoup
 /* ─────────────────────────── la réserve sous le texte ─────────────────────────── */
 
 /**
- * CG-132 : sous chaque texte ÉCRIT d'une page à motif, un rectangle uni (le cadre agrandi de `RESERVE_MM`, gardé dans la page) de
+ * CG-167 : sous chaque texte ÉCRIT d'une page à motif, un rectangle uni (le cadre agrandi de `RESERVE_MM`, gardé dans la page) de
  * la couleur de dessous : la coupe si elle passe sous le centre du texte, sinon le fond de la page, sinon le papier.
  */
 export function reservesDuTexte(p: Planche, seul: CoteSeul | null): PieceFond[] {

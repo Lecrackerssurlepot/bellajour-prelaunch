@@ -1,5 +1,5 @@
 /**
- * Le harnais des RÈGLES DU FOND (04/12 soir, fondsRegles.ts, CG-125 à CG-132), appelé par verif-atelier.ts.
+ * Le harnais des RÈGLES DU FOND (04/12 soir, fondsRegles.ts, CG-160 à CG-167), appelé par verif-atelier.ts.
  *   1. l'avis sur le motif : refusé sous une pleine page, à côté d'une planche à motif, au-delà du plafond ; sinon la page la plus
  *      libre, le motif du magazine, fin sous un texte ;
  *   2. la couleur coupée : sur TOUS les gabarits page du catalogue, chaque coupe proposée garde ses bandes, ne traverse ni texte ni
@@ -49,15 +49,15 @@ export async function verifierMepFonds(ok: Rapporter, titre: (t: string) => void
   const huit = Array.from({ length: 8 }, (_, i) => planche(`pl-${i + 1}`, i === 0 ? null : dPlein, dPlein));
   const m1 = mag(huit.map((p, i) => (i === 3 ? planche(p.id, dPlein, dAere) : p)));
   const a1 = avisMotif(m1, "pl-4", style);
-  ok("fonds : CG-125 une planche dont les deux pages sont pleines n'a pas de motif conseillé ; CG-129 la page aérée d'à côté reçoit un motif FIN (texte écrit)",
-    !avisMotif(m1, "pl-3", style).ok && a1.ok && a1.cote === "droite" && MOTIFS_FINS.includes(a1.motif) && a1.regle === "CG-129");
+  ok("fonds : CG-160 une planche dont les deux pages sont pleines n'a pas de motif conseillé ; CG-164 la page aérée d'à côté reçoit un motif FIN (texte écrit)",
+    !avisMotif(m1, "pl-3", style).ok && a1.ok && a1.cote === "droite" && MOTIFS_FINS.includes(a1.motif) && a1.regle === "CG-164");
   const m2 = mag(m1.planches.map((p) => (p.id === "pl-5" ? { ...p, motif: { droite: { id: "MF-01", couleur: "aplatSourd" as const } } } : p)));
-  ok("fonds : CG-126 jamais deux planches à motif de suite (la voisine en porte un : refus)", (() => { const a = avisMotif(m2, "pl-4", style); return !a.ok && a.regle === "CG-126"; })());
+  ok("fonds : CG-161 jamais deux planches à motif de suite (la voisine en porte un : refus)", (() => { const a = avisMotif(m2, "pl-4", style); return !a.ok && a.regle === "CG-161"; })());
   const m3 = mag(m1.planches.map((p) => (p.id === "pl-1" ? { ...p, motif: { droite: { id: "MF-09", couleur: "aplatSourd" as const } } } : p)));
   const a3 = avisMotif(m3, "pl-4", style);
-  ok("fonds : CG-127 le motif déjà posé ailleurs dans le magazine est celui conseillé (une famille par magazine)", a3.ok && a3.motif === "MF-09" && a3.regle === "CG-127");
+  ok("fonds : CG-162 le motif déjà posé ailleurs dans le magazine est celui conseillé (une famille par magazine)", a3.ok && a3.motif === "MF-09" && a3.regle === "CG-162");
   const m4 = mag(m1.planches.map((p) => (p.id === "pl-1" || p.id === "pl-7" ? { ...p, motif: { droite: { id: "MF-09", couleur: "aplatSourd" as const } } } : p)));
-  ok(`fonds : CG-128 au plus une planche sur ${REGLAGES_FOND.MOTIF_UNE_PLANCHE_SUR} porte un motif (8 planches, 2 déjà : refus)`, (() => { const a = avisMotif(m4, "pl-4", style); return !a.ok && a.regle === "CG-128"; })());
+  ok(`fonds : CG-163 au plus une planche sur ${REGLAGES_FOND.MOTIF_UNE_PLANCHE_SUR} porte un motif (8 planches, 2 déjà : refus)`, (() => { const a = avisMotif(m4, "pl-4", style); return !a.ok && a.regle === "CG-163"; })());
 
   /* ─── 2. la couleur coupée, sur tous les gabarits page ─── */
   let essais = 0, fautes = 0;
@@ -75,8 +75,8 @@ export async function verifierMepFonds(ok: Rapporter, titre: (t: string) => void
       if (bande < REGLAGES_FOND.BANDE_MIN_MM - 1e-6 || tout - bande < REGLAGES_FOND.BANDE_MIN_MM - 1e-6 || coupeTexte || apres === m || !contenuValide(apres)) fautes++;
     }
   }
-  ok(`fonds : CG-130 sur les ${pages.length} gabarits page, ${essais} coupes proposées : bandes d'au moins ${REGLAGES_FOND.BANDE_MIN_MM} mm, aucune ligne dans un texte, toutes posées et relues (${fautes} faute(s))`, essais > 20 && fautes === 0);
-  ok("fonds : CG-130 aucune coupe sur une pleine page ; au plus quatre propositions par planche",
+  ok(`fonds : CG-165 sur les ${pages.length} gabarits page, ${essais} coupes proposées : bandes d'au moins ${REGLAGES_FOND.BANDE_MIN_MM} mm, aucune ligne dans un texte, toutes posées et relues (${fautes} faute(s))`, essais > 20 && fautes === 0);
+  ok("fonds : CG-165 aucune coupe sur une pleine page ; au plus quatre propositions par planche",
     coupesPossibles(mag([planche("pl-1", null, dPlein), planche("pl-2", dPlein, dPlein)]), "pl-2").length === 0
       && pages.every((t) => { const d = dispo(t.id, nPh(t.id), []); return coupesPossibles(mag([planche("pl-1", null, d), planche("pl-2", d, d)]), "pl-2").length <= REGLAGES_FOND.COUPES_PROPOSEES; }));
 
@@ -105,7 +105,7 @@ export async function verifierMepFonds(ok: Rapporter, titre: (t: string) => void
   const mM = poserMotif(mC, "pl-2", "double", "MF-05", style);
   const res = reservesDuTexte(mM.planches[1], null);
   const ecrits = (["gauche", "droite"] as const).reduce((s, c) => s + lirePage(mM.planches[1], c, null).ecrits.length, 0);
-  ok(`fonds : CG-132 une réserve unie sous chaque texte écrit d'une page à motif (${res.length} pour ${ecrits} textes), aucune sans motif`,
+  ok(`fonds : CG-167 une réserve unie sous chaque texte écrit d'une page à motif (${res.length} pour ${ecrits} textes), aucune sans motif`,
     res.length === ecrits && res.length > 0 && reservesDuTexte(mC.planches[1], null).length === 0 && res.every((r) => r.nature === "reserve"));
   const vides = { ...mM.planches[1], gauche: dispo(aere.id, nPh(aere.id), Array(nTx(aere.id)).fill("")), droite: dispo(aere.id, nPh(aere.id), Array(nTx(aere.id)).fill("")) };
   ok("fonds : un cadre texte vide n'a pas de réserve (il ne part pas à l'export)", reservesDuTexte(vides, null).length === 0);

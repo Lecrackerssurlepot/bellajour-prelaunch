@@ -77,7 +77,7 @@ de passe), et 16 tickets ouverts (T-162 à T-177), plus ceux de la liste « avan
    (confidentialité et durée de conservation : Mathias tranche), T-160 (pannes invisibles).
 3. **Avant d'ouvrir `COLLECTIF_MAILS`** : T-164 (origine des liens) et T-166 (frein de
    « Retrouver ») **fermés le 20/10** ; restent T-146 et T-154.
-4. **Avant les grosses éditions** : T-168, T-169, T-170, T-155 (essai réel).
+4. **Avant les grosses éditions** : T-168, T-169, T-170, T-155 (essai réel), T-220 (freins pour 500 personnes : codé le 04/12, durées à mesurer).
 5. **Confort** : T-165, T-171, T-173 à T-177.
 
 Les retours d'expérience de Mathias après son premier test (19/10) s'intercalent en 2 :
@@ -432,4 +432,5 @@ templates Brevo appellent leurs images par URL absolue, et deux fichiers « non 
 | T-217 | L'éditeur ne pose pas de questions et ne compose rien : « Lire les photos » ne fait que poser des tags | atelier | serieux | libre | en cours (18/11) : « Composer le magazine » (questions, analyse, proposition, Posées et laissées, M-10), compositeur porté du banc et rejoué à l'identique ; branche `feat/editeur-qui-compose` ; attend l'essai de Mathias et un vrai appel des étapes voyage et lieux ; 18/11 : compositeur v2 sur `feat/compositeur-v2` (non fusionné), planche de tests à juger |
 | T-218 | L'éditeur compose encore en v1, coupe des personnes au bord, n'a pas de page Analyse et ne garde pas trace de ce que l'atelier change | atelier | serieux | libre | en cours (18/11 soir) : branche `feat/analyse-et-v2` (v2.1 par défaut, M-31 jamais une personne coupée, M-32, page Analyse C21, « Ce que j'ai changé » M-30) ; attend l'essai de Mathias et la migration 20261119 |
 | T-219 | Le socle du moteur (sept moteurs, P0 à P7, 1 234 règles) n'existe que hors du dépôt et dans une conversation | atelier | serieux | libre | en cours (19/11) : branche `feat/socle-enregistre` ; règles, paramètres, informations, questions, profils, contrats et contrôles en données (D34), rien de câblé ; reste la question n° 8, les « à préciser », le câblage, l'écran |
+| T-220 | Les freins du dépôt des participants refusaient un événement de 300 à 500 personnes derrière une même adresse | collectif | serieux | libre | en cours (04/12) : seuils calculés pour 500 personnes, seuil par heure sur `presenter`, banc local à zéro 429 ; restent les durées sur la vraie base (accord de Mathias) et la charge réelle sur Vercel |
 

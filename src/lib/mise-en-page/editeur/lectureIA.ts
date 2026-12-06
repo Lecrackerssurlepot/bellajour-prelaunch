@@ -125,6 +125,9 @@ export type PhotoIA = {
   recadrage_propose?: RecadrageProposeIA | null;
   /** Les textes lisibles qui nomment un lieu et leur PORTÉE : TI-04 (seul « ici » fait un titre), TI-02 (lieu lu sur place d'abord). */
   textes_lieu?: TexteLieuIA[];
+  /** 06/12 : le lieu que l'IA VOIT, confronté aux lieux connus proches du GPS donnés à la consigne (`consigneRegardLieu`) ; null = aucun
+   *  lieu vu. Lu par CG-140 (avec GPS : le lieu connu que la vue confirme) et CG-141 (sans GPS : seule une vue sans ambiguïté). */
+  lieu_vu?: LieuVuIA | null;
 };
 /* ── v7 (03/12, consigne « v3-garder ») : les listes FERMÉES ── */
 export const ROLES_NARRATIFS_IA = ["depart", "arrivee", "trajet", "hebergement", "repas", "activite", "visite", "retour", "aucun"] as const;
@@ -157,6 +160,10 @@ export type GarderIA = { quoi: QuoiGarderIA; boite: BoiteIA; rang: RangGarderIA 
 export type DefautIA = { type: TypeDefautIA; boite: BoiteIA; enlevable: boolean };
 export type RecadrageProposeIA = { boite: BoiteIA; raison: TypeDefautIA };
 export type TexteLieuIA = { texte: string; portee: PorteeTexteIA };
+/** 06/12 (CG-140, CG-141) : vue (l'endroit se reconnaît), panneau (seul un texte le nomme), les_deux. */
+export const PREUVES_LIEU_VU_IA = ["vue", "panneau", "les_deux"] as const;
+export type PreuveLieuVuIA = (typeof PREUVES_LIEU_VU_IA)[number];
+export type LieuVuIA = { nom: string; parmi_candidats: boolean; preuve: PreuveLieuVuIA; confiance: number };
 export const GARDER_MAX = 6;
 export const DEFAUTS_MAX = 6;
 export const TEXTES_LIEU_MAX = 4;
@@ -225,12 +232,21 @@ export function lireChampsV7(x: Record<string, unknown>, ou: string): string | P
     }
     p.textes_lieu = l;
   }
+  if (x.lieu_vu !== undefined) {
+    const v = x.lieu_vu;
+    if (v === null) p.lieu_vu = null;
+    else {
+      if (!estObjet(v) || clesEn(v, ["nom", "parmi_candidats", "preuve", "confiance"]) || !texte(v.nom, 120) || typeof v.parmi_candidats !== "boolean" || !dans(PREUVES_LIEU_VU_IA, v.preuve) || !entre(v.confiance, 0, 1))
+        return `${ou} : « lieu_vu » = { nom (120 signes au plus), parmi_candidats, preuve (${PREUVES_LIEU_VU_IA.join(", ")}), confiance de 0 à 1 } ou null.`;
+      p.lieu_vu = { nom: v.nom.trim(), parmi_candidats: v.parmi_candidats, preuve: v.preuve, confiance: v.confiance as number };
+    }
+  }
   return p;
 }
 /** Les clés v7 d'une photo (ordre du type). */
 export const CLES_V7 = [
   "role_narratif", "lumiere", "flore", "personnes_voyage", "de_dos", "taille_personne", "type_endroit", "activite", "meme_endroit_que", "garder", "defauts",
-  "recadrage_propose", "textes_lieu",
+  "recadrage_propose", "textes_lieu", "lieu_vu",
 ] as const;
 /** Le motif tient en `MOTIF_MOTS_MAX` mots et `MOTIF_SIGNES_MAX` signes (consigne de la planche). */
 export const MOTIF_MOTS_MAX = 4;

@@ -36,7 +36,17 @@ import { sousLePlafond } from "@/lib/mise-en-page/compositeur";
 import { styleDePaire, texteStyle } from "@/lib/mise-en-page/style";
 import { encreDuTexte, estUneDate, memeInformation, contrasteSous, seuilContraste, jugerSurPhoto, lumaDeBoite, sansRedite, type PhotoLisible } from "@/lib/mise-en-page/compositeur/lisibilite";
 import { couvertureTitreLong, couvertureAutreBande, couvertureTitrePapier, GABARITS_COUVERTURE_LISIBLES } from "@/lib/mise-en-page/couverture";
+import { REGLAGES_COUVERTURES_VARIEES } from "@/lib/mise-en-page/compositeur/types";
+import { GABARITS_COUVERTURE_DOS_PLEIN } from "@/lib/mise-en-page/couverture";
+import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION, couvertureLisible, partPhotoDuDos, couvertureEnGabarit, couvertureVariee, familleDeCouverture, groupeDuVoyage, policeDuMotTitre, troisCouvertures } from "@/lib/mise-en-page/compositeur/couvertures";
+import { unePoliceDeChapitre } from "@/lib/mise-en-page/compositeur/gestes";
+import { largeurEmPolice } from "@/lib/mise-en-page/style";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
+import { REGLAGES_LIEU_GPS_VUE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { lieuRetenu, memeLieu, nomLuDe, texteQuiNommeIci, typeCompatible, type PhotoLieuVu } from "@/lib/mise-en-page/compositeur/titres";
+import { charger } from "@/lib/mise-en-page/compositeur/selection";
+import { CANDIDATS_LIEU_MAX, SCHEMA_C3, SCHEMA_C3L, candidatsPropres, consigneRegardLieu, consigneRegardV3, corpsRegardLieu, lireReponseRegardLieu } from "@/lib/mise-en-page/editeur/lireLesPhotos";
+import { lieuxProchesDepuisLieux } from "@/lib/mise-en-page/lieux";
 
 type Ok = (nom: string, cond: boolean) => void;
 
@@ -640,7 +650,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   titre("— mise en page, le moteur refait allumé dans l'éditeur (04/12, oui de Mathias ; CG-116 à CG-120) —");
   ok("Éditeur : CG-116 à CG-120 au registre, codées, chacune avec son contrôle", ["CG-116", "CG-117", "CG-118", "CG-119", "CG-120"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
   ok("Éditeur (empreinte) : REGLAGES_EDITEUR est LA constante partagée du moteur refait, la même que le banc v3 (`REGLAGES_A_Z_V3`) et le banc A à Z (`REGLAGES_A_Z`)",
-    REGLAGES_EDITEUR === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z_V3 === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z === REGLAGES_MOTEUR_A_Z
+    REGLAGES_EDITEUR === REGLAGES_COUVERTURES_VARIEES && maz.REGLAGES_A_Z_V3 === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z === REGLAGES_MOTEUR_A_Z
       && Object.entries(REGLAGES_MOTEUR_A_Z).every(([k, v]) => JSON.stringify(REGLAGES_EDITEUR[k as keyof ReglagesV2]) === JSON.stringify(v)));
   ok("Éditeur (empreinte) : le banc des accords lit la même constante (`REGLAGES_BANC` = `REGLAGES_BANC_MOTEUR`, `VARIANTES.tous` = `ACCORDS_TOUS`), et l'éditeur porte l'une et l'autre",
     bam.REGLAGES_BANC === REGLAGES_BANC_MOTEUR && bam.VARIANTES.tous === ACCORDS_TOUS && REGLAGES_EDITEUR.accords === ACCORDS_TOUS
@@ -702,7 +712,9 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     const vides = pagesSansRien(r.jet.magazine);
     const derniere = r.decisions.find((d) => d.ou === "dernière page");
     ok(`CG-116, CG-120 à CG-123 sur le second banc en mode éditeur (sans lecture v7) : ${r.controle.fautes.length} faute(s) dure(s) (il en faut 0), aucune page sans rien (${vides.join(", ") || "aucune"}) ; dernière page : ${(derniere?.detail ?? "?").slice(0, 120)} ; ${r.decisions.filter((d) => d.regles.includes("CG-120")).length} recomposition(s) CG-120`,
-      vides.length === 0 && r.controle.fautes.length === 0 && !!derniere?.regles.includes("CG-116"));
+      vides.length === 0 && r.controle.fautes.length === 0
+      /* depuis le 05/12 (lot couvertures allumé) : CG-128 prend les gens ensemble, mais seulement une photo qui tient la pleine page (la contrainte de CG-116) */
+      && (!!derniere?.regles.includes("CG-116") || /^[^;]*les gens du voyage ensemble \(/.test(derniere?.detail ?? "")));
   } else ok("CG-116, CG-120 : le second banc (hors git) n'est pas sur cette machine : test SAUTÉ", true);
 
   if (maz.bancMadereLa()) {
@@ -717,6 +729,212 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     const vides = pagesSansRien(r.jet.magazine);
     ok(`Lot C sur le second banc (sans dossier client, lecture v7) : aucune page sans photo et sans texte (${vides.join(", ") || "aucune"}), ${r.controle.fautes.length} faute(s) dure(s), ${r.pages} pages`, vides.length === 0 && r.controle.fautes.length === 0);
   } else ok("Lot C : le second banc (hors git) n'est pas sur cette machine : test SAUTÉ", true);
+
+  /* ───────── lot « couvertures » (04/12, CG-125 à CG-129) : allumé au banc seulement ───────── */
+  titre("— mise en page, lot « couvertures » (04/12, CG-125 à CG-129, réglages `couverturesVariees`, `policeTitreTient`, `uneFamilleEnsemble`, `unePoliceDeChapitre`) —");
+  const CLES_LC = ["couverturesVariees", "policeTitreTient", "uneFamilleEnsemble", "unePoliceDeChapitre"] as const;
+  ok("Lot couvertures : CG-125 à CG-131 au registre, codées, chacune avec son contrôle", ["CG-125", "CG-126", "CG-127", "CG-128", "CG-129", "CG-130", "CG-131"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Lot couvertures : les quatre réglages sont allumés dans l'éditeur le 05/12, oui de Mathias (`REGLAGES_EDITEUR` = `REGLAGES_COUVERTURES_VARIEES` = le moteur refait + eux), absents du moteur refait, de l'éditeur d'avant et des réglages par défaut",
+    REGLAGES_EDITEUR === REGLAGES_COUVERTURES_VARIEES && CLES_LC.every((k) => REGLAGES_COUVERTURES_VARIEES[k] === true && REGLAGES_EDITEUR[k] === true && REGLAGES_MOTEUR_REFAIT[k] === undefined && REGLAGES_EDITEUR_AVANT[k] === undefined && REGLAGES_V2_DEFAUT[k] === undefined)
+      && Object.entries(REGLAGES_MOTEUR_REFAIT).every(([k, v]) => JSON.stringify(REGLAGES_COUVERTURES_VARIEES[k as keyof ReglagesV2]) === JSON.stringify(v)));
+  ok("Lot couvertures : le seuil nouveau est nommé, réglage de départ (CV-08 : 40 % de la hauteur des lettres cachée au plus)", A.COUV_DERRIERE_CACHE_MAX === 0.4);
+  const eLC = empreinte(composer(entree(photosC, REGLAGES_MOTEUR_REFAIT)));
+  for (const k of CLES_LC) {
+    ok(`Lot couvertures : \`${k}\` à false ou undefined = le moteur refait (l'éditeur), à l'octet`,
+      eLC === empreinte(composer(entree(photosC, { ...REGLAGES_MOTEUR_REFAIT, [k]: false }))) && eLC === empreinte(composer(entree(photosC, { ...REGLAGES_MOTEUR_REFAIT, [k]: undefined }))));
+  }
+  const avecLC = composer(entree(photosC, REGLAGES_COUVERTURES_VARIEES));
+  ok(`Lot couvertures composé sur le lot fabriqué : pas de faute dure de plus (${avecLC.controle.fautes.length} contre ${composer(entree(photosC, REGLAGES_MOTEUR_REFAIT)).controle.fautes.length}), aucune page sans rien`,
+    avecLC.controle.fautes.length <= composer(entree(photosC, REGLAGES_MOTEUR_REFAIT)).controle.fautes.length && pagesSansRien(avecLC.jet.magazine).length === 0);
+  /* CG-125 : les familles et les gabarits d'avant */
+  ok("CG-125 : chaque gabarit de couverture a sa famille (CV-17 photo, CV-19 et CV-28 papier, CV-06 passe-partout, CV-07 bande, CV-03 et CV-09 tenaille, CV-08 derrière, CV-10 « Nous tous ») ; la teinte du filet ne change pas la famille ; les essais ne reprennent ni la photo, ni le papier, ni le motif",
+    familleDeCouverture("CV-17~aabbcc") === "photo" && familleDeCouverture("CV-19") === "papier_tirage" && familleDeCouverture("CV-28~112233") === "papier_tirage" && familleDeCouverture("CV-06") === "passe_partout"
+      && familleDeCouverture("CV-07") === "bande" && familleDeCouverture("CV-09") === "tenaille" && familleDeCouverture("CV-08") === "derriere" && familleDeCouverture("CV-10") === "nous_tous" && familleDeCouverture("X") === null
+      && [...GABARITS_COUVERTURE, ...GABARITS_COUVERTURE_APERCU, ...GABARITS_COUVERTURE_V3, ...GABARITS_COUVERTURE_LISIBLES].every((g) => familleDeCouverture(g.id) !== null)
+      && ESSAIS_DISPOSITION.every((x) => x.famille !== "photo" && x.famille !== "papier_tirage" && x.famille !== "motif" && x.gabarits.every((id) => familleDeCouverture(id) === x.famille && !!gabaritCouverture(id))));
+  /* une couverture v3 fabriquée (CV-17 : tirage au dos, pleine devant) et deux photos sans luminance : la lisibilité se juge au papier */
+  const phLC = new Map([["a", { l: 3000, h: 4000, palette: ["#8a4b2f"], nom: "a.jpg", chaleur: null, zone: { x: 0.3, y: 0.3, l: 0.4, h: 0.4 }, visages: [] }], ["b", { l: 3000, h: 4000, palette: [], nom: "b.jpg", chaleur: null, zone: null, visages: [] }]]);
+  const cv17 = { templateId: "CV-17", photos: [{ photoId: "b", recadrage: { zoom: 1, dx: 0, dy: 0 } }, { photoId: "a", recadrage: { zoom: 1, dx: 0, dy: 0 } }], textes: [{ contenu: "MADÈRE", taille: 60, gras: true, couleur: "#3a2a20" as const, police: { id: "gravitas-one", graisse: 400 } }, { contenu: "2026", taille: 20, gras: false, police: { id: "lora", graisse: 400 } }] };
+  const styT13 = styleDePaire("T-13");
+  const r06 = couvertureEnGabarit(cv17, "CV-29", phLC, undefined, styT13, "#fbf8f1");
+  const r06v1 = couvertureEnGabarit(cv17, "CV-06", phLC, undefined, styT13, "#fbf8f1");
+  const r10 = couvertureEnGabarit(cv17, "CV-10", phLC, undefined, styT13, "#fbf8f1");
+  const r11 = couvertureEnGabarit(cv17, "CV-11", phLC, undefined, styT13, "#fbf8f1");
+  const r09 = couvertureEnGabarit(cv17, "CV-09", phLC, undefined, styT13, "#fbf8f1");
+  ok(`CG-125, CG-130 : CV-29 (le passe-partout à dos plein) reçoit la photo PLEINE en grand sur la 1re, l'autre en pleine page au dos ; CV-06 (timbre au dos) refusé (${"raison" in r06v1 ? r06v1.raison : "accepté"}) ; le mot-titre au corps minimal au moins ; CV-10 refusé (${"raison" in r10 ? r10.raison : "?"}), CV-11 refusé (${"raison" in r11 ? r11.raison : "?"}), CV-09 refusé pour deux photos (${"raison" in r09 ? r09.raison : "?"})`,
+    !("raison" in r06) && r06.couverture.templateId === "CV-29" && r06.couverture.photos.map((x) => x.photoId).join() === "b,a" && "raison" in r06v1 && /CG-130/.test(r06v1.raison)
+      && r06.couverture.textes.some((t) => t.contenu === "MADÈRE" && t.taille >= A.COUV_TITRE_CORPS_MIN) && "raison" in r10 && "raison" in r11 && "raison" in r09);
+  const r08 = couvertureEnGabarit({ ...cv17, textes: [{ ...cv17.textes[0], contenu: "LA GEFFROY FAMILY EN MARTINIQUE" }, cv17.textes[1]] }, "CV-35", phLC, undefined, styT13, "#fbf8f1");
+  ok(`CG-125 : un titre long derrière la photo (CV-35) est refusé : la photo en cacherait une ligne (${"raison" in r08 ? r08.raison : "accepté"})`, "raison" in r08);
+  const prisesLC = new Set(["papier_tirage", "passe_partout"] as const);
+  const vLC = couvertureVariee(cv17, { couverture: cv17, phrases: [] }, new Set(["photo", ...prisesLC]), phLC, undefined, styT13, "#fbf8f1");
+  ok(`CG-125 : quand la photo, le papier et le passe-partout sont pris, une AUTRE famille libre qui se lit (${vLC.famille}, ${vLC.couverture.templateId}) ; la phrase le dit`,
+    vLC.famille !== null && !["photo", "papier_tirage", "passe_partout"].includes(vLC.famille) && vLC.phrases.some((x) => /CG-125/.test(x)));
+  const vLibre = couvertureVariee(cv17, { couverture: cv17, phrases: [] }, new Set(), phLC, undefined, styT13, "#fbf8f1");
+  ok("CG-125 : une disposition libre et lisible est gardée telle quelle", vLibre.couverture === cv17 && vLibre.famille === "photo");
+  /* CG-130 : jamais un dos vide ni un timbre */
+  ok(`CG-130 : le seuil est nommé (25 %, réglage de départ) ; CV-29 à CV-36 existent, gardent la 1re de CV-05 à CV-08 cadre pour cadre, tiennent les règles du catalogue hors largeur du titre, et leur dos est imprimé en photo à 25 % au moins (${GABARITS_COUVERTURE_DOS_PLEIN.map((g) => `${g.id} ${Math.round(partPhotoDuDos(g.id) * 100)} %`).join(", ")}) ; CV-06 ${Math.round(partPhotoDuDos("CV-06") * 100)} %, CV-07 ${Math.round(partPhotoDuDos("CV-07") * 100)} % ; chaque gabarit essayé par CG-125 passe le seuil`,
+    A.COUV_DOS_PHOTO_MIN === 0.25 && GABARITS_COUVERTURE_DOS_PLEIN.map((g) => g.id).join() === "CV-29,CV-30,CV-31,CV-32,CV-33,CV-34,CV-35,CV-36"
+      && GABARITS_COUVERTURE_DOS_PLEIN.every((g, k) => { const base = gabaritCouverture(["CV-06", "CV-06", "CV-07", "CV-07", "CV-05", "CV-05", "CV-08", "CV-08"][k])!; return JSON.stringify(g.cadres.filter((c) => c.face === "premiere")) === JSON.stringify(base.cadres.filter((c) => c.face === "premiere")) && defautsGabarit(g).filter((x) => !/60 %/.test(x)).length === 0 && partPhotoDuDos(g.id) >= 0.25; })
+      && partPhotoDuDos("CV-06") < 0.25 && partPhotoDuDos("CV-07") === 0 && ESSAIS_DISPOSITION.every((x) => x.gabarits.every((id) => partPhotoDuDos(id) >= A.COUV_DOS_PHOTO_MIN))
+      && !GABARITS_COUVERTURE.some((g) => /^CV-(29|3\d)$/.test(g.id)));
+  /* CG-131 : le titre d'une couverture ne couvre jamais une boîte « à garder » */
+  const lumUnie: Luminance = (() => { const w = 8, h = 8, a = new Float64Array(81), b = new Float64Array(81); for (let y = 1; y <= h; y++) for (let x = 1; x <= w; x++) { a[y * 9 + x] = 0.85 + a[(y - 1) * 9 + x] + a[y * 9 + x - 1] - a[(y - 1) * 9 + x - 1]; b[y * 9 + x] = 0.7225 + b[(y - 1) * 9 + x] + b[y * 9 + x - 1] - b[(y - 1) * 9 + x - 1]; } return { w, h, s: a, s2: b }; })();
+  const cvLis = { ...cv17, templateId: "CV-17", textes: [{ ...cv17.textes[0], couleur: "#2a2a2a" as const }, { ...cv17.textes[1], couleur: "#2a2a2a" as const }] };
+  const phStatue = new Map<string, PhotoCouvertureVariee>([["a", { ...phLC.get("a")!, garder: [{ boite: [0.35, 0, 0.3, 0.3] as [number, number, number, number], rang: "principal" as const }] }], ["b", phLC.get("b")!]]);
+  const lumL = new Map([["a", lumUnie], ["b", lumUnie]]);
+  const l131 = couvertureLisible(cvLis, phStatue, lumL, styT13, "#fbf8f1", true), l131sans = couvertureLisible(cvLis, phStatue, lumL, styT13, "#fbf8f1");
+  ok(`CG-131 : une boîte « principal » (une statue) dans le ciel : le titre quitte la bande (${l131.couverture.templateId}, ${l131.phrases.find((x) => /CG-131/.test(x))?.slice(0, 90) ?? "?"}) ; sans \`sujet\`, CG-112 le laisse dans sa bande (${l131sans.couverture.templateId})`,
+    l131.couverture.templateId !== "CV-17" && l131.phrases.some((x) => /CG-131/.test(x)) && l131sans.couverture.templateId === "CV-17" && !l131sans.phrases.some((x) => /CG-131/.test(x)));
+  /* CG-126 : la police du mot-titre */
+  const p126 = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styT13), p126c = policeDuMotTitre("MADÈRE", styT13), p126p = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styleDePaire("T-07"));
+  ok(`CG-126 : un titre long passe dans une capitale plus étroite du catalogue (${p126.police.id} ${p126.police.graisse}), un titre court garde ${p126c.police.id} ; la paire T-07 (Anton) donne Anton (${p126p.police.id}) ; chaque candidate a ses chasses (aucune police ajoutée)`,
+    p126.police.id === "archivo" && p126.police.graisse === 900 && p126c.police.id === POLICE_MOT_TITRE_V3.id && p126p.police.id === "anton" && /CG-126/.test(p126.phrase)
+      && CAPITALES_QUI_TIENNENT.every((x) => largeurEmPolice(x.id, x.graisse, "A") !== null));
+  /* CG-127 : une famille ensemble en couverture */
+  const ph127 = (id: string, nbPers: number, s: number, extra: Partial<Ph> = {}): Ph => ({ id, nom: `${id}.jpg`, s, nbPers, date: `2025-05-1${id.length % 7}T10:00:00`, v2: null, ecart: null, msg: false, couchee: false, sujet: nbPers ? "personnes" : "paysage", moment: id, visages: [], zone: null, ...extra } as unknown as Ph);
+  const lot127 = [ph127("seul", 1, 0.99), ph127("duo", 2, 0.6), ph127("trio", 3, 0.5), ph127("t2", 3, 0.4), ...Array.from({ length: 8 }, (_, k) => ph127(`p${k}`, 0, 0.5 - k * 0.01, { moment: `m${k}` }))];
+  const c127 = { cand: lot127, tous: lot127, pleinDef: () => true, exclues: new Set<string>(), groupe: 0, titre: "ESSAI", annee: "2025" };
+  const sans127 = troisCouvertures(c127), avec127 = troisCouvertures({ ...c127, familleEnsemble: true });
+  const uneSeule = (r: ReturnType<typeof troisCouvertures>) => r.props.some((p) => [...p.premiere, ...(p.quatrieme ?? [])].some((id) => lot127.find((x) => x.id === id)?.nbPers === 1));
+  ok(`CG-127 : groupe lu sur les photos (${groupeDuVoyage(0, lot127)}, le plus fréquent) ; sans le réglage une personne seule est en couverture, avec, jamais ; la proposition 3 prend la photo qui montre le plus du groupe (${avec127.props.find((p) => p.humeur === "groupe_coucher")?.quatrieme?.join() ?? "aucune"})`,
+    groupeDuVoyage(0, lot127) === 3 && groupeDuVoyage(4, lot127) === 4 && uneSeule(sans127) && !uneSeule(avec127)
+      && avec127.props.some((p) => p.humeur === "groupe_coucher" && lot127.find((x) => x.id === p.quatrieme?.[0])!.nbPers >= 2));
+  /* CG-129 : une police de chapitre, sur un magazine fabriqué (un geste SG-13 en archivo, une ouverture en police de paire) */
+  const tSG13 = templateParId(GABARIT_DEUX_PLEINES_TIRAGE)!;
+  const dSG = { templateId: tSG13.id, photos: [], textes: [{ contenu: "", taille: 60, gras: true }, { contenu: "Le Diamant", taille: 60, gras: true, police: { id: "archivo", graisse: 900 } }, { contenu: "", taille: 9, gras: false }] };
+  const tE = templateParId("E-D1");
+  const dOuv = { templateId: "E-D1", photos: [], textes: [{ contenu: "14 mai", taille: 40, gras: true }], cadres: [...(tE?.cadres ?? []).filter((c) => c.role === "photo"), { x: 230, y: 15, l: 175, h: 18.43, role: "titre" as const, taille: 30, gras: true }] };
+  const m129 = { planches: [{ mode: "double", double: dSG }, { mode: "double", double: dOuv }, { mode: "double", double: { ...dOuv, textes: [{ contenu: "Une très longue ouverture qui ne tient pas", taille: 40, gras: true }] } }] } as unknown as Magazine;
+  const r129 = unePoliceDeChapitre(m129, new Set([0, 1]), { id: "archivo", graisse: 900 }, styT13);
+  const r129b = unePoliceDeChapitre(m129, new Set([0, 1, 2]), { id: "gravitas-one", graisse: 400 }, styT13);
+  ok(`CG-129 : un geste en capitale : l'ouverture prend la même (${(r129.planches[1] as Magazine["planches"][number]).double?.textes[0].police?.id ?? "aucune"}) ; un titre qui n'y tiendrait pas : la paire partout, geste compris (${r129b.phrase.slice(0, 90)}…) ; l'entrée n'est pas modifiée`,
+    r129.planches[1].double?.textes[0].police?.id === "archivo" && r129.planches[0] === m129.planches[0]
+      && r129b.planches.every((pl) => (pl.double?.textes ?? []).every((t) => !t.police)) && /CG-129/.test(r129b.phrase) && !dOuv.textes[0].hasOwnProperty("police"));
+  /* les bancs (hors git), en mode éditeur avec les clés du lot */
+  const dosMin = (r: ResultatCompo) => Math.min(...[r.jet.magazine.couverture, ...(r.jet.magazine.couverturesProposees ?? [])].filter((c): c is NonNullable<typeof c> => !!c).map((c) => partPhotoDuDos(c.templateId)));
+  const familles = (r: ResultatCompo) => [r.jet.magazine.couverture, ...(r.jet.magazine.couverturesProposees ?? [])].filter((c): c is NonNullable<typeof c> => !!c).map((c) => familleDeCouverture(c.templateId));
+  if (maz.bancLa("martinique")) {
+    const { r, e0 } = await maz.composerBanc("martinique", REGLAGES_COUVERTURES_VARIEES, true);
+    const fs = familles(r);
+    const P = new Map(e0.photos.map((p) => [p.id, p]));
+    const derniere = r.decisions.find((d) => d.ou === "dernière page" && d.quoi === "dernière page" && /CG-128/.test(d.detail));
+    const titresOuv = r.decisions.find((d) => d.ou === "police des chapitres");
+    ok(`CG-125 à CG-131 sur le banc Martinique (mode éditeur) : ${fs.length} couvertures en ${new Set(fs).size} dispositions (${fs.join(", ")}), dos imprimé en photo à ${Math.round(dosMin(r) * 100)} % au moins (CG-130, 25 % au moins), ${r.controle.fautes.length} faute(s) dure(s), aucune page sans rien ; dernière page : ${(derniere?.detail ?? "?").slice(0, 90)} ; ${(titresOuv?.detail ?? "?").slice(0, 90)}`,
+      fs.length === 3 && new Set(fs).size === 3 && dosMin(r) >= A.COUV_DOS_PHOTO_MIN && r.controle.fautes.length === 0 && pagesSansRien(r.jet.magazine).length === 0 && !!derniere && (/^[^;]*les gens du voyage ensemble \(/.test(derniere.detail) || /en tenant la pleine page \(CG-116\)/.test(derniere.detail))
+        && !!titresOuv && /même capitale/.test(titresOuv.detail) && !!P.size);
+  } else ok("CG-125 à CG-129 : le banc Martinique (hors git) n'est pas sur cette machine : test SAUTÉ", true);
+  if (maz.bancMadereLa()) {
+    const { r } = await maz.composerBanc("madere", REGLAGES_COUVERTURES_VARIEES, true);
+    const fs = familles(r);
+    ok(`CG-125, CG-130 sur le banc de Madère (mode éditeur) : ${fs.length} couvertures en ${new Set(fs).size} dispositions (${fs.join(", ")}), dos imprimé en photo à ${Math.round(dosMin(r) * 100)} % au moins, ${r.controle.fautes.length} faute(s) dure(s) ; CG-126 garde Gravitas pour un mot court`,
+      fs.length === 3 && new Set(fs).size === 3 && dosMin(r) >= A.COUV_DOS_PHOTO_MIN && r.controle.fautes.length === 0 && r.decisions.some((d) => d.ou === "police du mot-titre" && /gravitas-one/.test(d.detail) && /reste/.test(d.detail)));
+  } else ok("CG-125 : le banc de Madère (hors git) n'est pas sur cette machine : test SAUTÉ", true);
+
+  /* ───────── le lieu par le GPS et la vue (06/12, CG-140 à CG-143) : allumé au banc seulement ───────── */
+  await verifierLieuGpsEtVue(ok, titre, photosC, maz);
+}
+
+/** 06/12 (CG-140 à CG-143, réglage `lieuGpsEtVue`) : un nom lu seul ne fait jamais un titre ; le GPS et la vue doivent s'accorder. */
+async function verifierLieuGpsEtVue(ok: Ok, titre: (t: string) => void, photosC: PhotoCompo[], maz: typeof import("./magazine-a-z")): Promise<void> {
+  titre("— mise en page, le lieu par le GPS et la vue (06/12, CG-140 à CG-143, réglage `lieuGpsEtVue`) —");
+  const A = REGLAGES_MAGAZINE_AZ;
+  ok("Lieu GPS et vue : CG-140 à CG-143 au registre, codées, chacune avec son contrôle", ["CG-140", "CG-141", "CG-142", "CG-143"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Lieu GPS et vue : le réglage n'est allumé que dans la constante du banc (`REGLAGES_LIEU_GPS_VUE` = l'éditeur + lui) ; absent de l'éditeur, du moteur refait, de l'éditeur d'avant et des réglages par défaut",
+    REGLAGES_LIEU_GPS_VUE.lieuGpsEtVue === true && REGLAGES_EDITEUR.lieuGpsEtVue === undefined && REGLAGES_MOTEUR_REFAIT.lieuGpsEtVue === undefined && REGLAGES_EDITEUR_AVANT.lieuGpsEtVue === undefined && REGLAGES_V2_DEFAUT.lieuGpsEtVue === undefined
+      && Object.entries(REGLAGES_EDITEUR).every(([k, v]) => JSON.stringify(REGLAGES_LIEU_GPS_VUE[k as keyof ReglagesV2]) === JSON.stringify(v)));
+  ok(`Lieu GPS et vue : seuils nommés (${A.LIEUX_PROCHES_MAX} candidats au plus = ceux de la consigne, ${A.LIEU_VU_CONFIANCE_MIN} avec GPS, ${A.LIEU_VU_CONFIANCE_SANS_GPS} sans, réglages de départ)`,
+    A.LIEUX_PROCHES_MAX === 5 && CANDIDATS_LIEU_MAX === A.LIEUX_PROCHES_MAX && A.LIEU_VU_CONFIANCE_MIN === 0.6 && A.LIEU_VU_CONFIANCE_SANS_GPS === 0.85);
+
+  /* la sortie à l'octet : réglage absent ou faux, et même avec les champs nouveaux posés sur les photos */
+  const avecChamps = (): PhotoCompo[] => photosC.map((p, i) => ({ ...p, ...(i % 4 === 0 ? { gps: { lat: 48.1 + i / 1000, lon: 11.55 }, lieuxProches: ["Olympiapark", "BMW Welt"] } : {}),
+    ia: p.ia ? { ...p.ia, ...(i % 5 === 0 ? { lieuVu: { nom: "BMW Welt", parmiCandidats: true, preuve: "vue" as const, confiance: 0.9 }, textesLieu: [{ texte: "Cascata", portee: "represente" as const }] } : {}) } : null }));
+  const eL = empreinte(composer(entree(photosC, REGLAGES_EDITEUR)));
+  ok("Lieu GPS et vue : `lieuGpsEtVue` à false ou undefined = l'éditeur, à l'octet ; les champs nouveaux (lieux proches, lieu vu, textes de lieu) ne sont lus que sous le réglage",
+    eL === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, lieuGpsEtVue: false }))) && eL === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, lieuGpsEtVue: undefined })))
+      && empreinte(composer(entree(photosC.map((p) => ({ ...p, gps: null })), REGLAGES_EDITEUR))) === empreinte(composer(entree(avecChamps().map((p) => ({ ...p, gps: null })), REGLAGES_EDITEUR))));
+
+  /* les cas de la demande */
+  const ph = (o: { lu?: string; gps?: boolean; proches?: string[]; vu?: LieuVuCompo; type?: string; motif?: string; sujet?: string; textes?: TexteLieuCompo[] }): PhotoLieuVu => ({
+    ...(o.gps ? { gps: { lat: 32.79, lon: -17.04 } } : {}), ...(o.proches ? { lieuxProches: o.proches } : {}),
+    ia: { lieuLu: o.lu ?? null, sujet: o.sujet ?? null, ...(o.type ? { typeEndroit: o.type } : {}), ...(o.motif ? { motif: o.motif } : {}), ...(o.vu ? { lieuVu: o.vu } : {}), ...(o.textes ? { textesLieu: o.textes } : {}) },
+  });
+  const carreau = lieuRetenu(ph({ lu: "Cascata Em S. Vicente", gps: true, proches: ["Igreja Matriz de São Vicente", "Cascata dos Anjos"], motif: "azulejos", sujet: "objet", type: "village" }));
+  const carreauPortee = lieuRetenu(ph({ lu: "Vereda da Laura", gps: true, proches: ["Vereda da Laura"], sujet: "objet", textes: [{ texte: "Vereda da Laura", portee: "represente" }] }));
+  const sansProches = lieuRetenu(ph({ lu: "Vereda da Laura", gps: true, sujet: "personnes" }));
+  ok(`CG-140, CG-142 : un carreau « cascade » sans lieu GPS compatible : refusé (${carreau.raison.slice(0, 120)}…) ; un nom recopié d'une image (portée « represente ») refusé même s'il est un lieu connu proche ; un nom lu avec GPS mais sans lieux connus demandés : refusé`,
+    carreau.nom === null && /Cascata dos Anjos/.test(carreau.raison) && carreau.regles.includes("CG-142") && carreauPortee.nom === null && /CG-142/.test(carreauPortee.raison) && sansProches.nom === null && /pas été demandés/.test(sansProches.raison));
+  const welt = lieuRetenu(ph({ gps: true, proches: ["Olympiapark", "BMW Welt"], vu: { nom: "BMW Welt", parmiCandidats: true, preuve: "vue", confiance: 0.9 }, sujet: "lieu", type: "monument" }));
+  const weltHors = lieuRetenu(ph({ gps: true, proches: ["Olympiapark"], vu: { nom: "BMW Welt", parmiCandidats: false, preuve: "vue", confiance: 0.95 }, sujet: "lieu" }));
+  const weltDoute = lieuRetenu(ph({ gps: true, proches: ["BMW Welt"], vu: { nom: "BMW Welt", parmiCandidats: true, preuve: "vue", confiance: 0.4 }, sujet: "lieu" }));
+  const weltLu = lieuRetenu(ph({ lu: "BMW WELT", gps: true, proches: ["Olympiapark", "BMW Welt"], sujet: "lieu" }));
+  const cascadeVue = lieuRetenu(ph({ gps: true, proches: ["Cascata dos Anjos"], type: "cascade", sujet: "paysage" }));
+  ok(`CG-140 : « BMW Welt » vu et dans les candidats : retenu (${welt.raison.slice(0, 90)}…) ; vu hors des candidats, ou à confiance 0,4 : refusé ; lu ET lieu connu proche : retenu sous le nom connu ; une cascade connue à 300 m et une photo de cascade : retenue`,
+    welt.nom === "BMW Welt" && welt.gps && weltHors.nom === null && weltDoute.nom === null && weltLu.nom === "BMW Welt" && cascadeVue.nom === "Cascata dos Anjos");
+  const monument = lieuRetenu(ph({ vu: { nom: "Torre de Belém", parmiCandidats: false, preuve: "vue", confiance: 0.95 }, sujet: "lieu", type: "monument" }));
+  const motSeul = lieuRetenu(ph({ lu: "Cascata Em S. Vicente", motif: "azulejos", sujet: "objet" }));
+  const panneauSeul = lieuRetenu(ph({ lu: "Praia Formosa", vu: { nom: "Praia Formosa", parmiCandidats: false, preuve: "panneau", confiance: 0.95 }, sujet: "objet" }));
+  const lesDeux = lieuRetenu(ph({ lu: "Praia Formosa", vu: { nom: "Praia Formosa", parmiCandidats: false, preuve: "les_deux", confiance: 0.9 }, type: "plage" }));
+  const douteSansGps = lieuRetenu(ph({ vu: { nom: "Torre de Belém", parmiCandidats: false, preuve: "vue", confiance: 0.7 }, sujet: "lieu" }));
+  const dementi = lieuRetenu(ph({ vu: { nom: "Cascata do Risco", parmiCandidats: false, preuve: "vue", confiance: 0.95 }, type: "ville" }));
+  ok(`CG-141 : sans GPS, un monument certain : retenu ; un mot lu seul : refusé (${motSeul.raison.slice(0, 80)}…) ; un panneau seul : refusé ; panneau ET vue : retenu ; vue à 0,7 : refusé ; un nom que le type d'endroit dément : refusé`,
+    monument.nom === "Torre de Belém" && !monument.gps && motSeul.nom === null && /TI-07/.test(motSeul.raison) && panneauSeul.nom === null && lesDeux.nom === "Praia Formosa" && douteSansGps.nom === null && dementi.nom === null);
+  ok("CG-140 : deux noms du même lieu (casse, accents, deux mots contenus) ; un mot seul contenu ne suffit pas (« Monte » n'est pas « Monte Palace »)",
+    memeLieu("BMW WELT", "BMW Welt") && memeLieu("BMW Welt", "BMW Welt München") && memeLieu("Sé do Funchal", "se do funchal") && !memeLieu("Monte", "Monte Palace") && !memeLieu("", "x")
+      && typeCompatible("BMW Welt", null) === null && typeCompatible("Cascata X", { typeEndroit: "cascade" }) === true && typeCompatible("Cascata X", { motif: "azulejos" }) === false
+      && texteQuiNommeIci("Rua X", { textesLieu: [{ texte: "Rua X", portee: "ici" }] }).ok && !texteQuiNommeIci("Rua X", { textesLieu: [{ texte: "Rua X", portee: "ailleurs" }] }).ok);
+  ok("CG-140 : `nomLuDe` rend le nom lu à l'identique sans le réglage, le lieu retenu avec",
+    nomLuDe({ ia: { lieuLu: "Vereda" } }, undefined) === "Vereda" && nomLuDe({ ia: { lieuLu: "Vereda" } }, true) === null && nomLuDe(null, true) === null);
+
+  /* la sélection : le lieu sûr (titres, légendes, nom au pli) est le lieu retenu */
+  const lotS = avecChamps();
+  lotS[7] = { ...lotS[7], gps: { lat: 48.17, lon: 11.55 }, lieuxProches: ["BMW Welt"], ia: { ...lotS[7].ia!, lieuLu: "Vereda do Pico", lieuVu: { nom: "BMW Welt", parmiCandidats: true, preuve: "vue", confiance: 0.9 } } };
+  const sansR = charger(entree(lotS, REGLAGES_EDITEUR), null, new Map());
+  const avecR = charger(entree(lotS, REGLAGES_LIEU_GPS_VUE), null, new Map());
+  ok(`CG-140, CG-142 : à la sélection, sans le réglage le nom lu est le lieu sûr (${sansR.get("z13")?.lieuSur}, ${sansR.get("z7")?.lieuSur}) ; avec, le carreau sans GPS n'en a plus (${avecR.get("z13")?.lieuSur ?? "aucun"}), la photo vue au GPS prend le nom connu (${avecR.get("z7")?.lieuSur}) ; le nom lu reste lu (pancarte)`,
+    sansR.get("z13")?.lieuSur === "Cascata Em S. Vicente" && avecR.get("z13")?.lieuSur === null && avecR.get("z7")?.lieuSur === "BMW Welt" && avecR.get("z13")?.lieuLu === "Cascata Em S. Vicente");
+  const rL = composer(entree(photosC, REGLAGES_LIEU_GPS_VUE));
+  const textes = rL.jet.magazine.planches.flatMap((pl) => [pl.double, pl.gauche, pl.droite]).flatMap((d) => d?.textes ?? []).map((t) => cleDeTitre(t.contenu));
+  const journalLieu = rL.decisions.filter((d) => d.ou === "lieu par le GPS et la vue");
+  ok(`CG-141, CG-142 : le lot fabriqué (sans GPS, trois noms lus) composé avec le réglage : aucun nom lu imprimé, ${journalLieu.length} refus au journal, ${rL.controle.fautes.length} faute(s) dure(s) (${composer(entree(photosC, REGLAGES_EDITEUR)).controle.fautes.length} sans), aucune page sans rien`,
+    !["Vereda do Pico", "Cascata em S. Vicente", "Igreja da Ponta"].some((n) => textes.includes(cleDeTitre(n))) && journalLieu.length === 3 && journalLieu.every((d) => /^refusé/.test(d.detail))
+      && rL.controle.fautes.length <= composer(entree(photosC, REGLAGES_EDITEUR)).controle.fautes.length && pagesSansRien(rL.jet.magazine).length === 0);
+
+  /* CG-143 : la consigne, le schéma, la relecture */
+  const cands = ["BMW Welt", "Olympiapark", "bmw welt", "BMW Museum", "Olympiaturm", "Petuelpark", "Hochschule"];
+  const cg = consigneRegardLieu("couverture", "", cands), cs = consigneRegardLieu("couverture", "", []);
+  const v3 = consigneRegardV3("couverture", "");
+  ok("CG-143 : la consigne avec lieux = la v3 plus UNE ligne `lieu_vu` avant l'interdit ; cinq candidats au plus, sans doublon ; sans GPS la liste est vide et la consigne le dit",
+    cg.includes("lieu_vu") && ["BMW Welt", "Olympiapark", "BMW Museum", "Olympiaturm", "Petuelpark"].every((c) => cg.includes(`« ${c} »`)) && !cg.includes("Hochschule") && !cg.includes("« bmw welt »")
+      && cs.includes("Aucun lieu connu") && cs.includes("monument célèbre") && cg.replace(/- lieu_vu : [^\n]*\n/, "") === v3 && cs.replace(/- lieu_vu : [^\n]*\n/, "") === v3
+      && /Interdit : identifier/.test(cg.split("- lieu_vu")[1]) && candidatsPropres(cands).length === 5);
+  const corpsL = corpsRegardLieu("data:image/jpeg;base64,AA", "couverture", "", cands);
+  ok("CG-143 : le corps : gpt-5.1, schéma strict qui EXIGE `lieu_vu` (objet ou null), le reste du schéma C3 intact",
+    corpsL.model === "gpt-5.1" && corpsL.text.format.strict && (corpsL.text.format.schema.required as readonly string[]).join() === [...SCHEMA_C3.required, "lieu_vu"].join() && SCHEMA_C3L.properties.textes_lieu === SCHEMA_C3.properties.textes_lieu);
+  const repC3 = { couverture: false, type_couverture: "aucune", lieu_lu: "", plat: "", moment: "le musée", idee: "pleine page", garder: [], defauts: [], recadrage_propose: null, taille_personne: null, textes_lieu: [] };
+  const rv = lireReponseRegardLieu({ ...repC3, lieu_vu: { nom: "BMW Welt", parmi_candidats: true, preuve: "vue", confiance: 0.9 } }, cands);
+  const rFaux = lireReponseRegardLieu({ ...repC3, lieu_vu: { nom: "Allianz Arena", parmi_candidats: true, preuve: "vue", confiance: 0.9 } }, cands);
+  const rNull = lireReponseRegardLieu({ ...repC3, lieu_vu: null }, cands);
+  ok("CG-143 : la relecture ne croit pas l'IA : « parmi les candidats » n'est vrai que si le nom y est ; null accepté ; `lieu_vu` absent, preuve inconnue ou confiance hors 0 à 1 : refus",
+    rv.ok && rv.valeur.lieu_vu?.parmi_candidats === true && rFaux.ok && rFaux.valeur.lieu_vu?.parmi_candidats === false && rNull.ok && rNull.valeur.lieu_vu === null
+      && !lireReponseRegardLieu(repC3, cands).ok && !lireReponseRegardLieu({ ...repC3, lieu_vu: { nom: "X", parmi_candidats: false, preuve: "devine", confiance: 0.5 } }, cands).ok
+      && !lireReponseRegardLieu({ ...repC3, lieu_vu: { nom: "X", parmi_candidats: false, preuve: "vue", confiance: 2 } }, cands).ok
+      && lireReponseRegardLieu({ ...repC3, lieu_vu: null }, []).ok);
+  const iaV = champsV7({ lieu_vu: { nom: "BMW Welt", parmi_candidats: true, preuve: "les_deux", confiance: 0.8 }, textes_lieu: [{ texte: "BMW Welt", portee: "ici" }] }, () => undefined);
+  ok("CG-140 : la lecture de l'éditeur porte le lieu vu et les textes de lieu au compositeur (`champsV7`) ; absents restent absents",
+    iaV.lieuVu?.nom === "BMW Welt" && iaV.lieuVu.parmiCandidats && iaV.lieuVu.preuve === "les_deux" && iaV.textesLieu?.[0].portee === "ici" && !("lieuVu" in champsV7({}, () => undefined)));
+  ok("CG-140 : les lieux connus proches lus dans une réponse Geoapify : à moins de 300 m, sans doublon, dans l'ordre, cinq au plus",
+    lieuxProchesDepuisLieux({ features: [{ properties: { name: "BMW Welt", distance: 40 } }, { properties: { name: "bmw welt", distance: 50 } }, { properties: { name: "Olympiapark", distance: 280 } }, { properties: { name: "Loin", distance: 900 } }, { properties: { distance: 10 } }] }).join() === "BMW Welt,Olympiapark"
+      && lieuxProchesDepuisLieux(null).length === 0);
+
+  /* le banc de Madère (hors git), en mode éditeur avec le réglage et sans relecture : aucune photo n'a de lieux connus proches */
+  if (maz.bancMadereLa()) {
+    const { r } = await maz.composerBanc("madere", REGLAGES_LIEU_GPS_VUE, true);
+    const choix = (r.titres ?? []).flatMap((t) => [t.titre, ...t.choix.map((c) => c.texte)]).map(cleDeTitre);
+    const j = r.decisions.filter((d) => d.ou === "lieu par le GPS et la vue");
+    ok(`CG-140 sur le banc de Madère (mode éditeur, sans relecture) : ${j.length} nom(s) lu(s) jugé(s), ${j.filter((d) => /^refusé/.test(d.detail)).length} refusé(s) ; aucun nom lu seul dans les titres ni leurs choix ; ${r.controle.fautes.length} faute(s) dure(s), aucune page sans rien`,
+      j.length >= 3 && j.every((d) => /^refusé/.test(d.detail)) && !choix.some((c) => /vereda|cascata|igreja/.test(c)) && r.controle.fautes.length === 0 && pagesSansRien(r.jet.magazine).length === 0);
+  } else ok("CG-140 : le banc de Madère (hors git) n'est pas sur cette machine : test SAUTÉ", true);
 }
 
 if (process.argv[1]?.endsWith("verif-mep-magazine-az.ts")) {

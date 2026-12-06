@@ -341,6 +341,31 @@ export const GABARITS_COUVERTURE_LISIBLES: readonly GabaritCouvertureTeinte[] = 
     decor: [], dos: "blanc",
   },
 ];
+/**
+ * 04/12 (CG-130, réglage `couverturesVariees`) : les gabarits d'avant que CG-125 rouvre, avec un DOS PLEIN. Sur CV-05 à CV-08 le dos était
+ * vide (un aplat, un pied de page) ou un timbre perdu au milieu (`PETITE_4E`, 52 × 70 mm) ; les couvertures de Mathias ont toutes un dos
+ * plein : une photo pleine page à fond perdu, ou un grand tirage encadré (`TIRAGE_4E_V3`, celui des formes v3, centré). La 1re est celle du
+ * gabarit d'avant, cadre pour cadre ; le pied de la 4e (une ligne jamais écrite par le compositeur) n'y est plus. CV-05 à CV-08 ne changent
+ * pas (sortie sans la clé identique à l'octet). Hors du catalogue proposé, comme CV-12 à CV-28. Réglages de départ, à faire valider.
+ */
+const dosPlein = (base: string, n: number, nom: string, dos: "pleine" | "tirage"): GabaritCouvertureTeinte => {
+  const g = GABARITS_COUVERTURE.find((x) => x.id === base)!;
+  const premiere = g.cadres.filter((c) => c.face === "premiere");
+  const photo4e = dos === "pleine" ? photo("quatrieme", PLEINE_4E) : photo("quatrieme", TIRAGE_4E_V3, FILET_EPAIS);
+  /* l'aplat de la 4e reste sous un tirage (il l'encadre), disparaît sous une pleine page */
+  const decor = g.decor.filter((a) => a.face === "premiere" || dos === "tirage");
+  return { id: `CV-${n}`, nom, idees: [...g.idees, "COUV-N05"], cadres: [photo4e, ...premiere], decor, dos: g.dos, ...(dos === "tirage" ? { filetTeinte: true as const } : {}) };
+};
+export const GABARITS_COUVERTURE_DOS_PLEIN: readonly GabaritCouvertureTeinte[] = [
+  dosPlein("CV-06", 29, "Le passe-partout, photo pleine au dos", "pleine"),
+  dosPlein("CV-06", 30, "Le passe-partout, grand tirage au dos", "tirage"),
+  dosPlein("CV-07", 31, "L'encadrée sur aplat, photo pleine au dos", "pleine"),
+  dosPlein("CV-07", 32, "L'encadrée sur aplat, grand tirage au dos sur l'aplat", "tirage"),
+  dosPlein("CV-05", 33, "Le tirage et sa bande, photo pleine au dos", "pleine"),
+  dosPlein("CV-05", 34, "Le tirage et sa bande, grand tirage au dos", "tirage"),
+  dosPlein("CV-08", 35, "Le titre derrière la photo, photo pleine au dos", "pleine"),
+  dosPlein("CV-08", 36, "Le titre derrière la photo, grand tirage au dos sur l'aplat", "tirage"),
+];
 /** CG-112 : la forme au cadre de titre large d'une forme v3 (CV-17 → CV-22 … CV-21 → CV-26, CV-27 → CV-28), la teinte du filet gardée ;
  *  la même si elle l'est déjà ; null hors des formes v3. */
 export function couvertureTitreLong(id: string): string | null {
@@ -373,7 +398,7 @@ export function gabaritCouvertureV3(id: string): string | null {
   return m ? `CV-${Number(m[1]) + 15}${m[2] ?? ""}` : null;
 }
 
-const PAR_ID = new Map<string, GabaritCouvertureTeinte>([...GABARITS_COUVERTURE, ...GABARITS_COUVERTURE_APERCU, ...GABARITS_COUVERTURE_V3, ...GABARITS_COUVERTURE_LISIBLES].map((g) => [g.id, g]));
+const PAR_ID = new Map<string, GabaritCouvertureTeinte>([...GABARITS_COUVERTURE, ...GABARITS_COUVERTURE_APERCU, ...GABARITS_COUVERTURE_V3, ...GABARITS_COUVERTURE_LISIBLES, ...GABARITS_COUVERTURE_DOS_PLEIN].map((g) => [g.id, g]));
 /** CG-46 : l'id d'un gabarit à filet teinté porte la couleur du filet (`CV-12~8a4b2f`, six chiffres hexadécimaux minuscules). */
 const ID_TEINTE = /^(CV-\d+)~([0-9a-f]{6})$/;
 const TEINTES = new Map<string, GabaritCouverture>();

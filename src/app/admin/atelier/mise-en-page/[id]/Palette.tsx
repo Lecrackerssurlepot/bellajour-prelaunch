@@ -285,7 +285,7 @@ export function Palette() {
         <button type="button" className="ed-pal-motif ed-pal-motif--sans" disabled={ro} aria-label="Glisser pour retirer le motif" title="Glisser sur une page : sans motif"
           onPointerDown={(e) => demarrer(e, null, null)} onClick={(e) => e.preventDefault()} />
       </span>
-      {/* 04/12 soir : la couleur coupée sur le bord d'une photo (CG-130, CG-131), proposée selon le gabarit de la planche */}
+      {/* 04/12 soir : la couleur coupée sur le bord d'une photo (CG-165, CG-166), proposée selon le gabarit de la planche */}
       {planche && !surCouverture && (coupes.length || planche.coupe) ? (
         <>
           <b className="ed-pal-t">Couper</b>

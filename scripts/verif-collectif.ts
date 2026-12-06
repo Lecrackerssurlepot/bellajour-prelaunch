@@ -6507,6 +6507,70 @@ async function verifDurcissement() {
     ok("la cle ne garde pas le token entier (12 caracteres), et des seuils penses pour une classe ; le frein large au-dessus",
       !Fr.cleFreinDepot("1.2.3.4", TOKEN).includes(TOKEN) && Fr.cleFreinDepot("1.2.3.4", TOKEN) === `1.2.3.4|${TOKEN.slice(-12)}` && Fr.cleFreinDepot("1.2.3.4", 42) === "1.2.3.4|"
         && Fr.FREINS_DEPOT.presenter >= 160 && Fr.FREINS_DEPOT.album >= Fr.FREINS_DEPOT.presenter && Fr.FREIN_LARGE > Fr.FREINS_DEPOT.album);
+    /* ── 04/12 : 300 à 500 personnes derrière une même adresse (un événement d'entreprise) ── */
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    const P = Fr.PERSONNES_PAR_ADRESSE;
+    const fPres = Ga.creerFrein(Fr.FREINS_DEPOT.presenter);
+    const fPresHeure = Ga.creerFrein(Fr.FREIN_PRESENTER_HEURE, Fr.FENETRE_HEURE_MS);
+    const fAlbum = Ga.creerFrein(Fr.FREINS_DEPOT.album);
+    const fSup = Ga.creerFrein(Fr.FREINS_DEPOT.supprimer);
+    const fLarge = Ga.creerFrein(Fr.FREIN_LARGE);
+    const fLargeHeure = Ga.creerFrein(Fr.FREIN_LARGE_PRESENTER_HEURE, Fr.FENETRE_HEURE_MS);
+    const fAncienPres = Ga.creerFrein(300);
+    const fAncienAlbum = Ga.creerFrein(600);
+    remettre(avant);
+    const salle = Fr.cleFreinDepot("192.0.2.50", TOKEN);
+    const compter = (n: number, f: () => boolean) => { let r = 0; for (let i = 0; i < n; i++) if (f()) r++; return r; };
+    ok("les seuils se CALCULENT de l'effectif : 500 personnes, 4 presentations, 6 lectures d'album et 2 retraits par personne et par minute, 20 % de marge (2 400, 3 600, 1 200) ; le frein large vaut deux fois le plus haut",
+      P === 500 && Fr.chargeParMinute("presenter") === 2400 && Fr.chargeParMinute("album") === 3600 && Fr.chargeParMinute("supprimer") === 1200
+        && Fr.FREINS_DEPOT.presenter === Fr.chargeParMinute("presenter") && Fr.FREINS_DEPOT.album === Fr.chargeParMinute("album") && Fr.FREINS_DEPOT.supprimer === Fr.chargeParMinute("supprimer")
+        && Fr.chargeParMinute("presenter", 80) === 384 && Fr.FREIN_LARGE === 7200 && Fr.FREIN_LARGE >= 2 * Fr.FREINS_DEPOT.album);
+    ok("500 personnes derriere la meme adresse, la meme minute : 4 presentations chacune, AUCUNE refusee, ni a la minute ni a l'heure, ni par le frein large (les seuils du 20/10 en refusaient 1 700 sur 2 000)",
+      compter(P * 4, () => fPres(salle) || fLarge("198.51.100.77") || fPresHeure(salle) || fLargeHeure("198.51.100.77")) === 0 && compter(P * 4, () => fAncienPres(salle)) === P * 4 - 300);
+    ok("…et l'album : 500 telephones, 6 lectures chacun dans la minute, aucune refusee (l'ancien seuil de 600 refusait deja la relecture de 45 s en continu : 667 par minute) ; 2 retraits chacun, aucun refuse",
+      compter(P * 6, () => fAlbum(salle) || fLarge("198.51.100.78")) === 0 && Math.ceil(P * 60 / 45) === 667 && compter(667, () => fAncienAlbum(salle)) === 67 && compter(P * 2, () => fSup(salle)) === 0);
+    {
+      /* Un script qui insiste : la minute pleine, minute apres minute, pendant une heure (l'horloge est avancee a la main). */
+      const vraie = Date.now;
+      let t = vraie();
+      Date.now = () => t;
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      const m = Ga.creerFrein(Fr.FREINS_DEPOT.presenter);
+      const h = Ga.creerFrein(Fr.FREIN_PRESENTER_HEURE, Fr.FENETRE_HEURE_MS);
+      const mL = Ga.creerFrein(Fr.FREIN_LARGE);
+      const hL = Ga.creerFrein(Fr.FREIN_LARGE_PRESENTER_HEURE, Fr.FENETRE_HEURE_MS);
+      remettre(avant);
+      let passees = 0;
+      let passeesTournantes = 0;
+      for (let minute = 0; minute < 60; minute++) {
+        for (let i = 0; i < 3000; i++) if (!(m(salle) || h(salle))) passees++;
+        /* Le meme script qui forge une adresse de client differente a chaque demande : seul le frein large le voit. */
+        for (let i = 0; i < 8000; i++) if (!(mL("203.0.113.9") || hL("203.0.113.9"))) passeesTournantes++;
+        t += 60_001;
+      }
+      const apres = !(m(salle) || h(salle));
+      Date.now = vraie;
+      ok("un script qui insiste une heure sur un lien n'obtient que 6 000 reponses (18 000 avec les 300 par minute du 20/10), 12 000 en forgeant son adresse (72 000 avant) ; l'heure passee, la fenetre se rouvre",
+        Fr.FREIN_PRESENTER_HEURE === 6000 && passees === 6000 && passees < 300 * 60 && Fr.FREIN_LARGE_PRESENTER_HEURE === 12000 && passeesTournantes === 12000 && passeesTournantes < 1200 * 60 && apres);
+      ok("le seuil par heure laisse la salle se presenter trois fois (retardataires, second telephone)", Fr.FREIN_PRESENTER_HEURE === 3 * P * Fr.GESTES_PAR_PERSONNE.presenter && Fr.FREIN_PRESENTER_HEURE > Fr.FREINS_DEPOT.presenter);
+    }
+    {
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      const court = Ga.creerFrein(2, 1000);
+      remettre(avant);
+      const horsProd = Ga.creerFrein(2, 6000);
+      const vraie = Date.now;
+      let t = vraie();
+      Date.now = () => t;
+      const a = [court("k"), court("k"), court("k")];
+      const b = compter(12, () => horsProd("k"));
+      const c = horsProd("k");
+      t += 1001;
+      const d = [court("k"), horsProd("k")];
+      Date.now = vraie;
+      ok("`creerFrein(max, fenetreMs)` : la fenetre se regle (une minute par defaut) ; hors production, fenetre six fois plus courte et plafond six fois plus haut, quelle que soit la fenetre",
+        !a[0] && !a[1] && a[2] && b === 0 && c && !d[0] && !d[1] && process.env.NODE_ENV !== "production");
+    }
     (process.env as Record<string, string | undefined>).NODE_ENV = "production";
     const trois = Ga.creerPlafond(3);
     remettre(avant);
@@ -6516,8 +6580,11 @@ async function verifDurcissement() {
   }
   const rSup = sansCommentaires(lire("src/app/api/collectif/depot/supprimer/route.ts"));
   ok("depot/participant ne freine QUE `presenter` (ni `qui`, ni `oublier`), par adresse du client ET par lien, plus le frein large ; plus de `creerPlafond(20)`",
-    /if \(action === "presenter" && \(freinPresenter\(cleFreinDepot\(ipDuClient\(request\), corps\.token\)\) \|\| freinLarge\(ipDeConnexion\(request\)\)\)\)/.test(rP)
-      && (rP.match(/freinPresenter\(/g) ?? []).length === 1 && !/creerPlafond/.test(rP) && rP.indexOf("freinPresenter(cleFreinDepot") < rP.indexOf("chargerAcces("));
+    /if \(action === "presenter" && presentationFreinee\(request, corps\.token\)\)/.test(rP) && (rP.match(/presentationFreinee\(/g) ?? []).length === 2
+      && /const cle = cleFreinDepot\(ipDuClient\(request\), token\);\s*const connexion = ipDeConnexion\(request\);\s*return freinPresenter\(cle\) \|\| freinLarge\(connexion\) \|\| freinPresenterHeure\(cle\) \|\| freinLargeHeure\(connexion\);/.test(rP)
+      && (rP.match(/freinPresenter\(/g) ?? []).length === 1 && !/creerPlafond/.test(rP) && rP.indexOf("presentationFreinee(request, corps.token)") < rP.indexOf("chargerAcces("));
+  ok("04/12 : `presenter` porte aussi un seuil par HEURE (par adresse du client et par lien, et par adresse de connexion), cree avec la fenetre d'une heure",
+    /creerFrein\(FREIN_PRESENTER_HEURE, FENETRE_HEURE_MS\)/.test(rP) && /creerFrein\(FREIN_LARGE_PRESENTER_HEURE, FENETRE_HEURE_MS\)/.test(rP) && Fr.FENETRE_HEURE_MS === 3_600_000);
   ok("C1 : un frein sur `depot/album` et `depot/supprimer`, avant toute lecture de la base",
     /creerFrein\(FREINS_DEPOT\.album\)/.test(rA) && rA.indexOf("freinAlbum(cleFreinDepot(ipDuClient(request), corps.token))") > 0 && rA.indexOf("freinAlbum(") < rA.indexOf("chargerAcces(")
       && /creerFrein\(FREINS_DEPOT\.supprimer\)/.test(rSup) && rSup.indexOf("freinSupprimer(cleFreinDepot(ipDuClient(request), corps.token))") > 0 && rSup.indexOf("freinSupprimer(") < rSup.indexOf("chargerAcces("));
