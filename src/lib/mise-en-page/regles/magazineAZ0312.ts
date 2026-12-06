@@ -885,4 +885,13 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
     controle: "editeur/lireLesPhotos.ts#consigneRegardLieu",
   },
+  {
+    id: "CG-144", domaine: "couverture", famille: "interdit",
+    enonce: "Le mot-titre d'une couverture ne couvre jamais un détail qui se détache de la photo (une statue, un monument), même quand la lecture ne le situe pas.",
+    quand: "le mot-titre est posé sur une photo de couverture et le réglage `titreHorsDuDetail` est allumé (banc seulement)",
+    alors: "sur la carte de chaleur 16 × 16, aucune case que le titre couvre au moins à `COUV_DETAIL_PART` ne vaut `COUV_DETAIL_MIN` ou plus en dépassant de `COUV_DETAIL_ECART` la chaleur moyenne sous lui ; sinon le titre essaie l'autre bande, puis le papier avec la photo en tirage (CG-112), puis une autre disposition (CG-125) ; un ciel uniformément nuageux ne compte pas",
+    profils: "tous", donnees: ["carte de chaleur", "recadrage de la couverture"],
+    statut: "codee", source: "retour de Mathias sur les planches du 04/12 (la statue de Madère sous le titre) ; constat du 06/12 : la lecture de la photo ne porte aucune boîte « à garder » et la chaleur moyenne sous le titre vaut 1,8 sur 9, sous le seuil de CG-112, alors que la statue vaut 3 et 4", depuis: J6,
+    controle: "compositeur/couvertures.ts#detailSousLeTitre",
+  },
 ];

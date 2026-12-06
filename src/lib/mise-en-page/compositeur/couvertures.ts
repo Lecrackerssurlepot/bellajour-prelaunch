@@ -439,6 +439,27 @@ export function coupesDuTitre(contenu: string, mesure: (ligne: string) => number
 export type PhotoCouvertureLisible = PhotoCouleur & { chaleur?: string | null; visages?: readonly { x: number; y: number; l: number; h: number }[]; garder?: PhotoSousTexte["garder"] };
 
 /**
+ * CG-144 (réglage `titreHorsDuDetail`) : le DÉTAIL qui se détache sous un texte posé sur une photo, ou null. Lu sur la carte de chaleur
+ * 16 × 16 : une case que le texte couvre au moins à `COUV_DETAIL_PART`, qui vaut `COUV_DETAIL_MIN` au moins et dépasse de
+ * `COUV_DETAIL_ECART` la chaleur moyenne sous le texte. La règle de la moyenne (CG-112) laisse passer un petit sujet net dans un ciel
+ * calme (une statue) ; celle-ci non. Pur. `f` en fractions de la photo.
+ */
+export function detailSousLeTitre(chaleur: string | null | undefined, f: { x: number; y: number; l: number; h: number }): { valeur: number; moyenne: number } | null {
+  if (!chaleur || !/^[0-9]{256}$/.test(chaleur)) return null;
+  const moyenne = chaleurDeBoite(chaleur, f);
+  if (moyenne === null) return null;
+  let pire: { valeur: number; moyenne: number } | null = null;
+  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
+    const x0 = Math.max(f.x, c / 16), x1 = Math.min(f.x + f.l, (c + 1) / 16), y0 = Math.max(f.y, r / 16), y1 = Math.min(f.y + f.h, (r + 1) / 16);
+    if (x1 <= x0 || y1 <= y0 || (x1 - x0) * (y1 - y0) * 256 + 1e-9 < R.COUV_DETAIL_PART) continue;
+    const v = Number(chaleur[r * 16 + c]);
+    if (v >= R.COUV_DETAIL_MIN && v - moyenne + 1e-9 >= R.COUV_DETAIL_ECART && (!pire || v > pire.valeur)) pire = { valeur: v, moyenne };
+  }
+  return pire;
+}
+const raisonDuDetail = (nom: string, d: { valeur: number; moyenne: number }): string => `il couvrirait un détail qui se détache sur ${nom} (une case à ${d.valeur} sur 9 pour ${fmt(d.moyenne)} en moyenne sous lui, CG-144)`;
+
+/**
  * CG-112 (réglage `couverturesLisibles`, avec `couverturesV3`) : une couverture v3 dont le mot-titre ne se lit pas change de forme, jamais de
  * mot. (1) Le mot-titre s'imprime au moins à `COUV_TITRE_CORPS_MIN` : sinon il passe sur deux ou trois lignes dans le cadre large de la même
  * forme (`couvertureTitreLong`). (2) Posé sur une photo, il exige une zone calme (écart-type de la luminance sous son encre sous
@@ -446,7 +467,7 @@ export type PhotoCouvertureLisible = PhotoCouleur & { chaleur?: string | null; v
  * à son propre seuil) avec sa couleur, le blanc ou l'encre : sinon l'autre bande de la photo (`couvertureAutreBande`), sinon le papier
  * (`couvertureTitrePapier`, recadrages remis au neutre). Rend la couverture (copie) et une phrase par décision. Hors v3 : inchangée.
  */
-export function couvertureLisible(cv: Couverture, photos: ReadonlyMap<string, PhotoCouvertureLisible>, luminances: ReadonlyMap<string, Luminance> | undefined, style: StyleMagazine | null, papier: string, sujet = false): { couverture: Couverture; phrases: string[] } {
+export function couvertureLisible(cv: Couverture, photos: ReadonlyMap<string, PhotoCouvertureLisible>, luminances: ReadonlyMap<string, Luminance> | undefined, style: StyleMagazine | null, papier: string, sujet = false, detail = false): { couverture: Couverture; phrases: string[] } {
   if (!couvertureTitreLong(cv.templateId)) return { couverture: cv, phrases: [] };
   const g0 = gabaritCouverture(cv.templateId);
   if (!g0) return { couverture: cv, phrases: [] };
@@ -497,6 +518,8 @@ export function couvertureLisible(cv: Couverture, photos: ReadonlyMap<string, Ph
       /* CG-131 (`sujet`, sous `couverturesVariees`) : jamais sur un visage ni sur une boîte « à garder » de la lecture (une statue, un monument) */
       const gene = sujet ? texteGene(f, { nom: ph.nom, l: ph.l, h: ph.h, visages: ph.visages ?? [], chaleur: ph.chaleur ?? null, garder: ph.garder ?? null }) : null;
       if (gene) return { ok: [], raison: `il couvrirait le sujet de ${ph.nom} : ${gene} (CG-131)` };
+      const dt = detail ? detailSousLeTitre(ph.chaleur, f) : null;
+      if (dt) return { ok: [], raison: raisonDuDetail(ph.nom, dt) };
       const m = lumaDeBoite(L, f);
       const ch = chaleurDeBoite(ph.chaleur ?? null, f);
       if (m && m.ecart > REGLAGES_POSE.COUV_ECART_MAX + 1e-9) return { ok: [], raison: `pas de zone calme sous lui sur ${ph.nom} (écart de luminance ${m.ecart.toFixed(2)}, ${REGLAGES_POSE.COUV_ECART_MAX} au plus)` };
@@ -642,7 +665,7 @@ const croise = (a: Rect4, b: Rect4) => a.x < b.x + b.l && b.x < a.x + a.l && a.y
  * - la lisibilité de CG-112, sans rien assouplir : sur une photo, zone calme (écart et chaleur), aucun visage, contraste mesuré ; sur un aplat
  *   ou le papier, contraste à sa couleur ; une photo POSÉE DEVANT le titre (CV-08) n'en cache qu'une ligne, et au plus `COUV_DERRIERE_CACHE_MAX`.
  */
-export function couvertureEnGabarit(cv: Couverture, gid: string, photos: ReadonlyMap<string, PhotoCouvertureVariee>, luminances: ReadonlyMap<string, Luminance> | undefined, style: StyleMagazine | null, papier: string): { couverture: Couverture; phrases: string[] } | { raison: string } {
+export function couvertureEnGabarit(cv: Couverture, gid: string, photos: ReadonlyMap<string, PhotoCouvertureVariee>, luminances: ReadonlyMap<string, Luminance> | undefined, style: StyleMagazine | null, papier: string, detail = false): { couverture: Couverture; phrases: string[] } | { raison: string } {
   const g0 = gabaritCouverture(cv.templateId), g = gabaritCouverture(gid);
   if (!g0 || !g) return { raison: `gabarit inconnu (${gid})` };
   if (g.cadres.some((c) => (c.repeter ?? 0) > 1)) return { raison: "le titre en motif répète le mot-titre : un titre de plusieurs mots ne s'y lit plus" };
@@ -744,6 +767,8 @@ export function couvertureEnGabarit(cv: Couverture, gid: string, photos: Readonl
     const f = { x: (enc.x - cadreP.x - c.x) / c.l, y: (enc.y - cadreP.y - c.y) / c.h, l: enc.l / c.l, h: enc.h / c.h };
     const gene = texteGene(f, { nom: ph.nom, l: ph.l, h: ph.h, visages: ph.visages ?? [], chaleur: ph.chaleur ?? null, garder: ph.garder ?? null });
     if (gene) return { ok: [], raison: `il couvrirait le sujet de ${ph.nom} : ${gene} (CG-131)` };
+    const dt = detail ? detailSousLeTitre(ph.chaleur, f) : null;
+    if (dt) return { ok: [], raison: raisonDuDetail(ph.nom, dt) };
     if (!L) return { ok: couleurs, raison: null };
     const me = lumaDeBoite(L, f);
     const ch = chaleurDeBoite(ph.chaleur ?? null, f);
@@ -791,7 +816,7 @@ const lisibleEchoue = (r: { phrases: string[] }): boolean => r.phrases.some((p) 
  * les gabarits d'avant (`ESSAIS_DISPOSITION`), chacun jugé par `couvertureEnGabarit`. Aucune libre ne se lit : la couverture reste et le
  * journal le dit. Rien n'assouplit la lisibilité.
  */
-export function couvertureVariee(h1: Couverture, lis: { couverture: Couverture; phrases: string[] }, prises: ReadonlySet<FamilleCouverture>, photos: ReadonlyMap<string, PhotoCouvertureVariee>, luminances: ReadonlyMap<string, Luminance> | undefined, style: StyleMagazine | null, papier: string): { couverture: Couverture; phrases: string[]; famille: FamilleCouverture | null } {
+export function couvertureVariee(h1: Couverture, lis: { couverture: Couverture; phrases: string[] }, prises: ReadonlySet<FamilleCouverture>, photos: ReadonlyMap<string, PhotoCouvertureVariee>, luminances: ReadonlyMap<string, Luminance> | undefined, style: StyleMagazine | null, papier: string, detail = false): { couverture: Couverture; phrases: string[]; famille: FamilleCouverture | null } {
   const lu = !lisibleEchoue(lis);
   const f0 = familleDeCouverture(lis.couverture.templateId);
   if (lu && f0 && !prises.has(f0)) return { ...lis, phrases: [...lis.phrases, `CG-125 : ${MOT_FAMILLE[f0]}, une disposition qu'aucune autre proposition ne prend`], famille: f0 };
@@ -801,7 +826,7 @@ export function couvertureVariee(h1: Couverture, lis: { couverture: Couverture; 
     const pap = couvertureTitrePapier(h1.templateId) ?? couvertureTitrePapier(couvertureAutreBande(h1.templateId) ?? "");
     if (pap) {
       const forcee: Couverture = { ...h1, templateId: pap, photos: h1.photos.map((a) => ({ ...a, recadrage: { ...RECADRAGE_NEUTRE } })) };
-      const r = couvertureLisible(forcee, photos, luminances, style, papier, true);
+      const r = couvertureLisible(forcee, photos, luminances, style, papier, true, detail);
       if (!lisibleEchoue(r) && familleDeCouverture(r.couverture.templateId) === "papier_tirage") {
         return { couverture: r.couverture, famille: "papier_tirage", phrases: [...phrases, `CG-125 : ${pourquoi} : le titre va sur le papier, la photo de devant en tirage, une disposition libre`, ...r.phrases] };
       }
@@ -811,7 +836,7 @@ export function couvertureVariee(h1: Couverture, lis: { couverture: Couverture; 
   for (const { famille, gabarits } of ESSAIS_DISPOSITION) {
     if (prises.has(famille)) continue;
     for (const gid of gabarits) {
-      const r = couvertureEnGabarit(h1, gid, photos, luminances, style, papier);
+      const r = couvertureEnGabarit(h1, gid, photos, luminances, style, papier, detail);
       if ("raison" in r) { phrases.push(`CG-125 : ${MOT_FAMILLE[famille]} (${gid}) écarté : ${r.raison}`); continue; }
       return { couverture: r.couverture, famille, phrases: [...phrases, `CG-125 : ${pourquoi} : ${MOT_FAMILLE[famille]}, une disposition libre qui se lit`, ...r.phrases] };
     }

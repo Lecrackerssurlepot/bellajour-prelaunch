@@ -38,11 +38,11 @@ import { encreDuTexte, estUneDate, memeInformation, contrasteSous, seuilContrast
 import { couvertureTitreLong, couvertureAutreBande, couvertureTitrePapier, GABARITS_COUVERTURE_LISIBLES } from "@/lib/mise-en-page/couverture";
 import { REGLAGES_COUVERTURES_VARIEES } from "@/lib/mise-en-page/compositeur/types";
 import { GABARITS_COUVERTURE_DOS_PLEIN } from "@/lib/mise-en-page/couverture";
-import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION, couvertureLisible, partPhotoDuDos, couvertureEnGabarit, couvertureVariee, familleDeCouverture, groupeDuVoyage, policeDuMotTitre, troisCouvertures } from "@/lib/mise-en-page/compositeur/couvertures";
+import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION, couvertureLisible, partPhotoDuDos, couvertureEnGabarit, couvertureVariee, detailSousLeTitre, familleDeCouverture, groupeDuVoyage, policeDuMotTitre, troisCouvertures } from "@/lib/mise-en-page/compositeur/couvertures";
 import { unePoliceDeChapitre } from "@/lib/mise-en-page/compositeur/gestes";
 import { largeurEmPolice } from "@/lib/mise-en-page/style";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
-import { REGLAGES_LIEU_GPS_VUE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_LIEU_GPS_VUE, REGLAGES_TITRE_HORS_DU_DETAIL, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
 import { lieuRetenu, memeLieu, nomLuDe, texteQuiNommeIci, typeCompatible, type PhotoLieuVu } from "@/lib/mise-en-page/compositeur/titres";
 import { charger } from "@/lib/mise-en-page/compositeur/selection";
 import { CANDIDATS_LIEU_MAX, SCHEMA_C3, SCHEMA_C3L, candidatsPropres, consigneRegardLieu, consigneRegardV3, corpsRegardLieu, lireReponseRegardLieu } from "@/lib/mise-en-page/editeur/lireLesPhotos";
@@ -786,6 +786,21 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   const l131 = couvertureLisible(cvLis, phStatue, lumL, styT13, "#fbf8f1", true), l131sans = couvertureLisible(cvLis, phStatue, lumL, styT13, "#fbf8f1");
   ok(`CG-131 : une boîte « principal » (une statue) dans le ciel : le titre quitte la bande (${l131.couverture.templateId}, ${l131.phrases.find((x) => /CG-131/.test(x))?.slice(0, 90) ?? "?"}) ; sans \`sujet\`, CG-112 le laisse dans sa bande (${l131sans.couverture.templateId})`,
     l131.couverture.templateId !== "CV-17" && l131.phrases.some((x) => /CG-131/.test(x)) && l131sans.couverture.templateId === "CV-17" && !l131sans.phrases.some((x) => /CG-131/.test(x)));
+  /* CG-144 (réglage `titreHorsDuDetail`) : la statue que la lecture ne situe pas (aucune boîte « à garder »), vue par la carte de chaleur */
+  const carte = (f: (r: number, c: number) => number): string => Array.from({ length: 256 }, (_, i) => String(f(Math.floor(i / 16), i % 16))).join("");
+  const chStatue = carte((r, c) => (r >= 1 && r <= 3 && c >= 7 && c <= 8 ? 4 : 1)), chNuages = carte(() => 3);
+  const phDet = (ch: string) => new Map<string, PhotoCouvertureVariee>([["a", { ...phLC.get("a")!, chaleur: ch }], ["b", phLC.get("b")!]]);
+  const l144 = couvertureLisible(cvLis, phDet(chStatue), lumL, styT13, "#fbf8f1", true, true), l144sans = couvertureLisible(cvLis, phDet(chStatue), lumL, styT13, "#fbf8f1", true);
+  const l144n = couvertureLisible(cvLis, phDet(chNuages), lumL, styT13, "#fbf8f1", true, true);
+  const d144 = detailSousLeTitre(chStatue, { x: 0.25, y: 0.05, l: 0.5, h: 0.15 });
+  ok(`CG-144 : une statue à 4 dans un ciel à 1 (moyenne sous le titre ${d144 ? String(d144.moyenne.toFixed(1)) : "?"}, sous le seuil de CG-112) : sans le réglage le titre reste dessus (${l144sans.couverture.templateId}), avec lui il la quitte (${l144.couverture.templateId}, ${l144.phrases.find((x) => /CG-144/.test(x))?.slice(0, 80) ?? "?"}) ; un ciel uniformément nuageux à 3 ne compte pas (${l144n.couverture.templateId}) ; seuils de départ ${A.COUV_DETAIL_MIN}, ${A.COUV_DETAIL_ECART}, ${A.COUV_DETAIL_PART}`,
+    !!d144 && d144.valeur === 4 && l144sans.couverture.templateId === "CV-17" && l144.couverture.templateId !== "CV-17" && l144.phrases.some((x) => /CG-144/.test(x)) && l144n.couverture.templateId === "CV-17" && !l144n.phrases.some((x) => /CG-144/.test(x))
+      && detailSousLeTitre(null, { x: 0, y: 0, l: 1, h: 1 }) === null && detailSousLeTitre(chStatue, { x: 0, y: 0.6, l: 1, h: 0.3 }) === null
+      && A.COUV_DETAIL_MIN === 3 && A.COUV_DETAIL_ECART === 2 && A.COUV_DETAIL_PART === 0.25);
+  ok("CG-144 : au registre, codée, avec son contrôle ; le réglage n'est allumé que dans `REGLAGES_TITRE_HORS_DU_DETAIL` (l'éditeur + lui), absent de l'éditeur et des réglages par défaut ; à false = l'éditeur à l'octet",
+    (() => { const x = regleParId("CG-144"); return !!x && x.statut === "codee" && !!x.controle; })() && REGLAGES_TITRE_HORS_DU_DETAIL.titreHorsDuDetail === true && REGLAGES_EDITEUR.titreHorsDuDetail === undefined && REGLAGES_V2_DEFAUT.titreHorsDuDetail === undefined
+      && Object.entries(REGLAGES_EDITEUR).every(([k, v]) => JSON.stringify(REGLAGES_TITRE_HORS_DU_DETAIL[k as keyof ReglagesV2]) === JSON.stringify(v))
+      && empreinte(composer(entree(photosC, REGLAGES_EDITEUR))) === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, titreHorsDuDetail: false }))));
   /* CG-126 : la police du mot-titre */
   const p126 = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styT13), p126c = policeDuMotTitre("MADÈRE", styT13), p126p = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styleDePaire("T-07"));
   ok(`CG-126 : un titre long passe dans une capitale plus étroite du catalogue (${p126.police.id} ${p126.police.graisse}), un titre court garde ${p126c.police.id} ; la paire T-07 (Anton) donne Anton (${p126p.police.id}) ; chaque candidate a ses chasses (aucune police ajoutée)`,

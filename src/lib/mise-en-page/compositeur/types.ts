@@ -426,6 +426,12 @@ export type ReglagesV2 = {
    *  s'accordent : avec GPS, un lieu connu proche ET la vue (lieu vu parmi les candidats, type d'endroit compatible, ou texte « ici » qui
    *  le nomme) ; sans GPS, une vue sans ambiguïté (confiance haute, vue ou panneau ET vue). Un mot lu seul ne suffit jamais. */
   lieuGpsEtVue?: boolean;
+  /* ── 06/12 (CG-144) : le mot-titre de couverture hors du détail qui se détache (la statue de Madère). ALLUMÉ SEULEMENT AU BANC
+     (`REGLAGES_TITRE_HORS_DU_DETAIL`, `scripts/magazine-a-z.ts --titre-hors-du-detail`) avant le oui de Mathias. ABSENT = à l'octet. ── */
+  /** CG-144 : posé sur une photo de couverture, le mot-titre ne couvre aucune case de la carte de chaleur qui se détache
+   *  (`COUV_DETAIL_MIN` au moins, `COUV_DETAIL_ECART` au-dessus de la moyenne sous lui) : une statue, un monument, un objet net dans un
+   *  ciel calme, que la lecture ne situe pas (sans boîte « à garder »). Lu avec `couverturesVariees`. */
+  titreHorsDuDetail?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -489,6 +495,9 @@ export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_COUVERTURES_VARIEES;
 /** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
  *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
 export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIEES, lieuGpsEtVue: true };
+/** 06/12 (CG-144) : LE BANC du titre hors du détail, l'éditeur plus `titreHorsDuDetail`. Joué par
+ *  `scripts/magazine-a-z.ts --titre-hors-du-detail` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur la planche. */
+export const REGLAGES_TITRE_HORS_DU_DETAIL: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIEES, titreHorsDuDetail: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

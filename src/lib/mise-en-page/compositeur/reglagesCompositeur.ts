@@ -361,6 +361,10 @@ export const REGLES_MAGAZINE_AZ = {
   /* lot « couvertures » (04/12) : des dispositions variées (réglage `couverturesVariees`) */
   COUV_DERRIERE_CACHE_MAX: r(0.4, "CG-125", "réglage de départ, à faire valider par Mathias : un mot-titre « derrière la photo » (CV-08) n'est caché par elle que sur 40 % de la hauteur de ses lettres au plus, et sur une seule ligne ; au-delà, le mot ne se lit plus", "2026-12-04"),
   COUV_DOS_PHOTO_MIN: r(0.25, "CG-130", "réglage de départ, à faire valider par Mathias : la 4e d'une couverture proposée porte au moins 25 % de sa surface imprimée en photo (ses couvertures : grille de quatre, pleine page ou grand tirage ; jamais un aplat vide ni un timbre de 52 × 70 mm, 6 %)", "2026-12-04"),
+  /* 06/12 : le titre de couverture hors du détail qui se détache (réglage `titreHorsDuDetail`, CG-144) */
+  COUV_DETAIL_MIN: r(3, "CG-144", "réglage de départ, à faire valider par Mathias : une case de la carte de chaleur (16 × 16, 0 à 9) sous le mot-titre de couverture qui vaut 3 ou plus est un DÉTAIL (sur Madère, la statue du Cristo Rei vaut 3 et 4 dans un ciel à 0 et 1, et la moyenne sous le titre reste à 1 : la règle de la moyenne ne la voit pas)", "2026-12-06"),
+  COUV_DETAIL_ECART: r(2, "CG-144", "réglage de départ, à faire valider par Mathias : le détail SE DÉTACHE quand sa case dépasse de 2 au moins la chaleur moyenne sous le titre (un ciel uniformément nuageux ne compte pas)", "2026-12-06"),
+  COUV_DETAIL_PART: r(0.25, "CG-144", "réglage de départ, à faire valider par Mathias : une case ne compte que si le titre en couvre au moins le quart (un bord effleuré ne compte pas)", "2026-12-06"),
   /* 06/12 : le lieu par le GPS et la vue (réglage `lieuGpsEtVue`) */
   LIEUX_PROCHES_MAX: r(5, "CG-143", "demande de Mathias du 06/12 : une liste COURTE de lieux connus proches du GPS donnée à l'IA, cinq au plus (la route Geoapify en demande cinq à moins de 300 m)", "2026-12-06"),
   LIEU_VU_CONFIANCE_MIN: r(0.6, "CG-140", "réglage de départ, à faire valider par Mathias : avec GPS, le lieu VU par l'IA confirme un lieu connu proche s'il est donné à 0,6 de confiance au moins (le GPS est déjà une preuve)", "2026-12-06"),
