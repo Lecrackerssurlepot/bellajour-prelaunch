@@ -29,6 +29,7 @@ import { RACCOURCIS_LIEN } from "@/lib/collectif/plafonds";
 import { imprimerPage } from "@/lib/collectif/imprimer";
 import { nomFichierQr, pageQrImprimable, svgQr } from "@/lib/collectif/qr";
 import Fenetre from "./Fenetre";
+import { ModifierLeMessage } from "./Invitation";
 import QrCode from "./QrCode";
 import { useEchap } from "@/components/couche/useEchap";
 import { useRetourFerme } from "@/components/couche/useRetourFerme";
@@ -49,11 +50,11 @@ export type LienCree = LienPartage & { id: string | null; cle: string | null; pl
 /** L'exemple du champ « nom » : les trois noms pour commencer (« Tous les participants » n'y est plus, planche 5B). */
 export const EXEMPLE_NOM_LIEN = `${NOMS_POUR_COMMENCER.join(", ")}…`;
 
-/** Ce que le message dit de l'événement : l'organisation, l'événement, la clôture, le registre. */
-export type ContexteMessage = { organisation: string; evenement: string; cloture: string; tu: boolean };
+/** Ce que le message dit de l'événement : l'organisation, l'événement, la clôture, le registre, et le message d'invitation de l'édition (06/12, D37 : écrit, il remplace la seconde ligne). */
+export type ContexteMessage = { organisation: string; evenement: string; cloture: string; tu: boolean; invitation?: string | null };
 
 function texteDuLien(lien: LienPartage, c: ContexteMessage) {
-  return messagePartage({ groupe: lien.general ? null : lien.libelle, organisation: c.organisation, evenement: c.evenement, url: lien.url, plafond: lien.plafond, cloture: c.cloture, tu: c.tu });
+  return messagePartage({ groupe: lien.general ? null : lien.libelle, organisation: c.organisation, evenement: c.evenement, url: lien.url, plafond: lien.plafond, cloture: c.cloture, tu: c.tu, invitation: c.invitation });
 }
 
 /** Ce que la feuille de partage de l'iPhone reçoit (`navigator.share`) : l'objet, le message écrit pour ce groupe (planche 4) et l'adresse. */
@@ -393,6 +394,7 @@ function FenetrePartageDuLien({ lien, contexte, onFermer, onQr }: { lien: LienPa
           QR code
         </button>
       </div>
+      <ModifierLeMessage />
     </Fenetre>
   );
 }

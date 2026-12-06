@@ -6,8 +6,8 @@
    - Les questions : une ligne « Vos goûts · 4 sur 8 » + « Passer », la jauge, la question en grand, puis une carte
      par réponse (le dessin de la double page, son nom dessous). Sur téléphone le « Style » de l'en-tête n'est plus
      montré (gouts.css) ; sur ordinateur il reste.
-   - Le récapitulatif : « Vos goûts », une pastille d'état, huit lignes « Ton · Festif › ». Toucher une ligne ROUVRE
-     sa question (la réponse actuelle marquée) ; on choisit, on revient à la liste. Plus de changement silencieux.
+   - Le récapitulatif : « Vos goûts », une pastille d'état, huit TUILES (le dessin de la réponse, « Ton », « Festif »). Toucher une tuile ROUVRE
+     sa question (la réponse actuelle marquée) ; on choisit, on revient aux tuiles. Plus de changement silencieux.
      « Tout refaire » est rangé dans « ··· », avec sa confirmation.
    Une proposition PUBLIÉE change la page (02/12) : trois vues (VuesProposition.tsx), dont « Vos goûts » en
    LECTURE, un rappel (une ligne de résumé, puis la liste).
@@ -76,29 +76,32 @@ function Progression({ faits }: { faits: number }) {
   );
 }
 
-/** Les huit lignes « Ton · Festif › ». `dire` absent (lecture) : des lignes à lire, rien ne s'ouvre. `ouvrir` : rouvre la question. */
-function Liste({ gouts, ouvrir }: { gouts: Gouts; ouvrir?: (cle: CleQuestion) => void }) {
+/** Les huit tuiles : le dessin de la réponse choisie, la catégorie en petit, la réponse en plus marqué. Une question passée : un aplat neutre et « Sans avis ».
+ *  `ouvrir` absent (lecture, figé) : des tuiles à lire, rien ne s'ouvre. `ouvrir` : rouvre la question, jamais de changement au toucher. */
+function Tuiles({ gouts, photos, evenement, ouvrir }: { gouts: Gouts; photos: Photos; evenement?: string; ouvrir?: (cle: CleQuestion) => void }) {
   return (
-    <ul className="ec-gt-liste">
+    <ul className="ec-gt-tuiles">
       {QUESTIONS_GOUTS.map((q) => {
-        const choix = libelleReponse(q.cle, gouts.duels[q.cle]);
-        const val = (
-          <span className={choix === null ? "ec-gt-val ec-gt-val--sans" : "ec-gt-val"}>
-            {choix ?? TEXTES_GOUTS.sansAvis}
-            {ouvrir ? " ›" : null}
-          </span>
+        const v = gouts.duels[q.cle];
+        const choix = libelleReponse(q.cle, v);
+        const corps = (
+          <>
+            <span className="ec-gt-tvis" aria-hidden="true">
+              {choix === null ? <i className="ec-gt-tvide" /> : <DessinReponse cle={q.cle} option={v as number} photos={photos} titre={evenement} />}
+            </span>
+            <span className="ec-gt-tcat">{q.nom}</span>
+            <span className={choix === null ? "ec-gt-trep ec-gt-trep--sans" : "ec-gt-trep"}>{choix ?? TEXTES_GOUTS.sansAvis}</span>
+          </>
         );
         return (
           <li key={q.cle}>
             {ouvrir ? (
-              <button type="button" className="ec-gt-lig" aria-label={`${q.nom} : ${choix ?? TEXTES_GOUTS.sansAvis}`} onClick={() => ouvrir(q.cle)}>
-                <span>{q.nom}</span>
-                {val}
+              <button type="button" className="ec-gt-tuile" aria-label={`${q.nom} : ${choix ?? TEXTES_GOUTS.sansAvis}, changer`} onClick={() => ouvrir(q.cle)}>
+                {corps}
               </button>
             ) : (
-              <div className="ec-gt-lig">
-                <span>{q.nom}</span>
-                {val}
+              <div className="ec-gt-tuile" role="group" aria-label={`${q.nom} : ${choix ?? TEXTES_GOUTS.sansAvis}`}>
+                {corps}
               </div>
             )}
           </li>
@@ -285,7 +288,7 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
                     ) : (
                       <>
                         {resume ? <p className="ec-pr-resume">{resume}</p> : null}
-                        <Liste gouts={gouts} />
+                        <Tuiles gouts={gouts} photos={photos} evenement={evenement} />
                       </>
                     )}
                   </section>
@@ -347,7 +350,7 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
             </div>
             {pastille ? <p className={pastille.fige ? "ec-gt-etat ec-gt-etat--fige" : "ec-gt-etat"}>{pastille.texte}</p> : null}
 
-            {vide ? <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p> : <Liste gouts={gouts} ouvrir={modifiable ? setRouvre : undefined} />}
+            {vide ? <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p> : <Tuiles gouts={gouts} photos={photos} evenement={evenement} ouvrir={modifiable && !fige ? setRouvre : undefined} />}
 
             {erreur ? (
               <p className="ec-note ec-note--erreur ec-gt-erreur" role="alert">

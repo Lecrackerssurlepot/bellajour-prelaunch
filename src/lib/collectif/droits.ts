@@ -79,6 +79,12 @@ export const DROITS = {
    */
   publier_proposition_style: ["atelier"],
   valider_proposition_style: ["responsable"],
+  /**
+   * 06/12 (D37) : le MESSAGE D'INVITATION (`invitation_texte`), celui de la page de dépôt et du
+   * partage d'un lien (partage.ts). Le responsable par `POST /api/collectif/invitation`, l'atelier
+   * par ses réglages (`regler_edition`). Jamais le lien d'équipe, jamais le participant.
+   */
+  modifier_invitation: ["atelier", "responsable"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Action = keyof typeof DROITS;

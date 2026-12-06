@@ -1087,9 +1087,7 @@
 }
 .ec-espace .ec-tdb-tel,
 .ec-espace .ec-tdb-ligne-tel,
-.ec-espace .ec-tdb-sous-tel,
-.ec-espace .ec-tdb-parler-icone,
-.ec-espace .ec-tdb-parler-point {
+.ec-espace .ec-tdb-sous-tel {
   display: none;
 }
 /* Une carte entière qui est un lien (goûts, proposition) : ni souligné, ni bleu, et un anneau au clavier. */
@@ -1130,32 +1128,9 @@
   .ec-espace .ec-tdb-sous-tel {
     display: inline;
   }
+  /* Plus de bulle en haut : la carte de l'atelier, en bas (en tête si un message n'est pas lu), suffit. */
   .ec-espace .ec-tdb-parler {
-    position: relative;
-    width: var(--m-cible-mini);
-    height: var(--m-cible-mini);
-    min-height: var(--m-cible-mini);
-    padding: 0;
-    border-radius: var(--m-rayon-pilule);
-    border: 1px solid var(--ec-line);
-    background: var(--ec-creux);
-    color: var(--ec-text);
-  }
-  .ec-espace .ec-tdb-parler-icone {
-    display: block;
-  }
-  /* La pastille des non-lus : la coquille pose `data-nonlus` (la relève de 30 s la met à jour sans rechargement). */
-  .ec-espace .ec-coquille[data-nonlus] .ec-tdb-parler-point {
-    display: block;
-    position: absolute;
-    top: -2px;
-    right: -2px;
-    width: 14px;
-    height: 14px;
-    border-radius: var(--m-rayon-pilule);
-    background: var(--ec-danger);
-    border: 2px solid var(--ec-bg);
-    box-sizing: border-box;
+    display: none;
   }
 
   /* L'ordre : les photos (sans `order`), puis le style, puis « À envoyer », puis le message. */
@@ -1181,10 +1156,57 @@
     justify-content: space-between;
     gap: var(--m-espace-3);
   }
+  /* Le compte est un lien vers Photos : le chevron à droite du nombre, 44 px de haut au toucher. */
   .ec-espace .ec-tdb-tel-compte {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     min-width: 0;
+    min-height: var(--m-cible-mini);
+    color: inherit;
+    text-decoration: none;
+  }
+  .ec-espace .ec-tdb-tel-compte:focus-visible {
+    outline: 2px solid var(--ec-accent);
+    outline-offset: 2px;
+  }
+  .ec-espace .ec-tdb-tel-ligne {
+    display: flex;
+    align-items: center;
+    gap: var(--m-espace-2);
+  }
+  .ec-espace .ec-tdb-tel-chevron {
+    color: var(--ec-muted);
+    font-size: var(--m-taille-chapo);
+    line-height: 1;
+  }
+  /* « +N » sur la dernière vignette (même case que la dernière photo montrée). */
+  .ec-espace .ec-ph-mosaique--lien {
+    position: relative;
+  }
+  /* Absolu : il ne prend pas de case (le placement des vignettes ne bouge pas), la grille lui donne sa case comme repère. */
+  .ec-espace .ec-ph-mosaique-plus {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    grid-area: 2 / 4 / 3 / 5;
+    border-radius: var(--m-rayon-champ);
+    background: color-mix(in srgb, var(--ec-text) 55%, transparent);
+    color: var(--ec-bg);
+    font-weight: 600;
+    font-size: var(--m-taille-chapo);
+    font-variant-numeric: lining-nums;
+  }
+  .ec-espace .ec-ph-mosaique--lien[data-n="1"] .ec-ph-mosaique-plus {
+    grid-area: 1 / 1 / 3 / 5;
+  }
+  .ec-espace .ec-ph-mosaique--lien[data-n="2"] .ec-ph-mosaique-plus {
+    grid-area: 1 / 3 / 3 / 5;
+  }
+  .ec-espace .ec-ph-mosaique--lien[data-n="3"] .ec-ph-mosaique-plus,
+  .ec-espace .ec-ph-mosaique--lien[data-n="4"] .ec-ph-mosaique-plus {
+    grid-area: 2 / 3 / 3 / 5;
   }
   .ec-espace .ec-tdb-tel-titre {
     margin: 0;
@@ -1365,7 +1387,15 @@
   .ec-espace .ec-tdb-ligne-tel-texte {
     display: flex;
     flex-direction: column;
+    flex: 1 1 0;
     min-width: 0;
+  }
+  /* Les noms des demandes : une seule ligne, coupée par des points de suspension. */
+  .ec-espace .ec-tdb-ligne-tel-noms {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .ec-espace .ec-tdb-ligne-tel-fin {
     flex: none;

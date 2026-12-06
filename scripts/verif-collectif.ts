@@ -591,6 +591,8 @@ const attenduDroits: Record<Action, Role[]> = {
   /* 01/12 (lot 2, tranche 3) : la proposition de style ; publier = l'atelier (route admin), valider = le responsable (tranche 4). */
   publier_proposition_style: ["atelier"],
   valider_proposition_style: ["responsable"],
+  /* 06/12 (D37) : le message d'invitation, le responsable et l'atelier ; jamais l'equipe ni le participant. */
+  modifier_invitation: ["atelier", "responsable"],
 };
 ok("chaque action, chaque role : exactement le tableau du PRD",
    ACTIONS.length === Object.keys(attenduDroits).length
@@ -1037,12 +1039,15 @@ ok("a la creation, tout s'ajoute a partir du rang 1",
     /replace\(\/\\D\/g, ""\)/.test(pastille) && /disabled=\{n === null \|\| n <= plancher\}/.test(pastille)
       && /n === null \? null : <span className="eca-fm-pas-unite">\{p\.unite\}<\/span>/.test(pastille) && /inputMode="numeric"/.test(pastille)
       && (() => { const x = lireSaisieEdition({ ...creation, plafond_total: "" }, "creation"); return x.ok && x.edition.plafond_total === null; })());
-  ok("le message d'accueil : l'aide dit ou il s'affiche, et la phrase par defaut est MOT POUR MOT celle de la page des participants (vous et tu)",
-    /Il s'affiche sous le nom de l'événement, sur la page qu'ouvrent les participants avec le lien ou le QR code\. Vide : « \$\{accueilParDefaut\(v\.registre\)\} »/.test(formP)
+  /* 06/12 (D37) : le message d'invitation ; l'aide dit qu'il part avec le lien et s'affiche sur la page de dépôt ; vide, le lien part
+     avec la phrase d'office de `messagePartage`, et la page de dépôt n'affiche rien (la phrase par défaut reste MOT POUR MOT dans page.tsx). */
+  ok("le message d'invitation : l'aide dit qu'il part avec le lien et s'affiche sur la page de dépôt ; vide, la phrase d'office du partage (vous et tu) ; la phrase par defaut de la page des participants reste MOT POUR MOT (vous et tu)",
+    /\{"Message d'invitation"\}/.test(formP) && /Part avec chaque lien et s'affiche sur la page de dépôt\. Vide\u00a0: le lien part avec «\u00a0\$\{v\.registre === "ecole_tu" \? "Dépose tes photos ici\." : "Déposez vos photos ici\."\}\u00a0»/.test(formP)
       && depotPage.includes(`'${Saisie.accueilParDefaut("entreprise_vous")}'`) && depotPage.includes(`'${Saisie.accueilParDefaut("ecole_tu")}'`));
-  ok("l'apercu suit la frappe (les valeurs du formulaire, rien lu en base), avec le nom, l'invitation, le prenom et le bouton",
+  ok("l'apercu suit la frappe (les valeurs du formulaire, rien lu en base), avec le nom, l'invitation S'IL EST ECRIT, l'e-mail, le prenom, le nom, l'accord, le bouton (06/12 : plus de « prénom et nom (facultatif) »), et le message qui part avec un lien",
     /<ApercuDepot organisation=\{v\.organisation\} evenement=\{v\.evenement\} message=\{v\.invitation_texte\} registre=\{v\.registre\} \/>/.test(formP)
-      && (() => { const a = lire("src/app/admin/collectif/ApercuDepot.tsx"); return /vous invite/.test(a) && /t’invite/.test(a) && /Votre prénom et votre nom \(facultatif\)/.test(a) && /eca-fm-tel-bouton/.test(a) && !/supabase|fetch\(/.test(a) && !/#[0-9a-f]{3,8}\b/i.test(a); })());
+      && (() => { const a = lire("src/app/admin/collectif/ApercuDepot.tsx"); return /vous invite/.test(a) && /t’invite/.test(a) && /"Votre email"/.test(a) && /"Votre prénom"/.test(a) && /"Votre nom"/.test(a) && /eca-fm-tel-case/.test(a) && !/facultatif\)/.test(a.replace(/\/\*[\s\S]*?\*\//g, "")) && /\{texte \? <span className="eca-fm-tel-msg">/.test(a) && /messagePartage\(\{/.test(a) && /invitation: texte/.test(a) && /eca-fm-tel-bouton/.test(a) && !/supabase|fetch\(/.test(a) && !/#[0-9a-f]{3,8}\b/i.test(a); })()
+      && (() => { const d = lire("src/app/depot/[token]/Depot.tsx"); return /v\("Votre email", "Ton email"\)/.test(d) && /v\("Votre prénom", "Ton prénom"\)/.test(d) && /v\("Votre nom", "Ton nom"\)/.test(d) && /className="ec-dp-accord"/.test(d) && /props\.invitationEcrite \?/.test(d); })());
 }
 
 /* ═══════════════════════════ PHASE 1 : LES STYLES ═══════════════════════════ */
@@ -8741,8 +8746,10 @@ function verifBarreFiltres() {
       /min-height: 0;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-tete")) && /padding: 8px 16px 6px;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-tete")) && /padding: 8px 16px 6px;/.test(regle(photos, "  \\.ec-espace \\.ec-collecte \\.ec-ecran-tete")) || /padding: 8px 16px 6px;/.test(photos));
     ok("les 40 px du tableau de bord ne valent que pour l'ordinateur (`@media (min-width: 861px)`) : ce (0,3,0), chargé après espace.css, aurait remplacé les 34 px",
       /@media \(min-width: 861px\) \{\s*\.ec-espace \.ec-tdb \.ec-ecran-titre \{\s*font-size: 40px;/.test(tableau) && !/(?:^|\n)\.ec-espace \.ec-tdb \.ec-ecran-titre \{/.test(tableau));
-    ok("plus aucune taille propre à un écran pour son grand titre : 36 px (ordinateur, base), 34 px (téléphone), 40 px (tableau de bord, ordinateur) ; Photos n'a plus ses 30 px",
-      tousTitres.every((t) => ["36px", "34px", "40px"].includes(t.taille)) && tousTitres.length === 3);
+    /* 06/12 : UNE exception voulue par Mathias (« réduis le titre »), nommée : Photos au téléphone, quand la pilule « QR code » partage la ligne du titre (`ec-collecte--qr`). */
+    const titresSansQr = tousTitres.filter((t) => !/ec-collecte--qr/.test(t.sel));
+    ok("plus aucune taille propre à un écran pour son grand titre : 36 px (ordinateur, base), 34 px (téléphone), 40 px (tableau de bord, ordinateur) ; Photos n'a plus ses 30 px (seule exception, 06/12 : la ligne de Photos qui porte la pilule « QR code », `ec-collecte--qr`)",
+      titresSansQr.every((t) => ["36px", "34px", "40px"].includes(t.taille)) && titresSansQr.length === 3 && tousTitres.length - titresSansQr.length === 1);
   }
 
   titre("— 21/10, planche 1 : en défilant, le grand titre passe dans la barre (un observateur, aucun calcul au défilement) —");
@@ -8778,8 +8785,8 @@ function verifBarreFiltres() {
     ok("le choix « Toutes · Par lien » : un verre de 64 px, deux choix qui remplissent la hauteur, le choix actif sur une capsule pleine (`aria-current`) ; le rond « Personnes » de 64 px, avec un point quand des personnes sont choisies, et seulement dans « Toutes »",
       dans(simple, "  \\.ec-espace \\.ec-s-onglets,\\s*\\.ec-espace \\.ec-s-bas", /height: var\(--ec-fl-h\);\s*box-sizing: border-box;\s*border-radius: 999px;/) && dans(simple, "  \\.ec-espace \\.ec-s-onglets button\\[aria-current=\"true\"\\]", /background: var\(--ec-accent-soft\);/)
         && /width: var\(--ec-fl-h\);\s*height: var\(--ec-fl-h\);[\s\S]*border-radius: 50%;/.test(regle(simple, "  \\.ec-espace \\.ec-s-bas-rond")) && /aria-expanded=\{feuillePersonnes\}/.test(collecte) && /\{f\.personnes\.length \? <i aria-hidden="true" \/> : null\}/.test(collecte) && /\{f\.mode === "tout" \? \(\s*<button type="button" className="ec-s-bas-rond"/.test(collecte));
-    ok("quatre choix, dans cet ordre (04/12) : Toutes, Favoris (28/10), Participants (la feuille de recherche), Par lien (`aria-current` suit `f.mode`, seulement à partir de deux liens de groupe, sinon dans le « … ») ; « Participants » n'est pas une vue (ni segment, ni mosaïque, ni mode)",
-      /aria-current=\{f\.mode === "tout" && !f\.favoris \? "true" : undefined\}[\s\S]{0,320}Toutes[\s\S]{0,900}Favoris[\s\S]{0,900}aria-haspopup="dialog"[\s\S]{0,700}Participants[\s\S]{0,700}aria-current=\{f\.mode === "liens" \? "true" : undefined\}[\s\S]{0,320}Par lien/.test(collecte) && /const voirParLien = nbLiensDeGroupe >= 2 \|\| f\.mode === "liens";/.test(collecte) && /cle: "parlien", libelle: "Par lien"/.test(collecte) && /boutonTaille\("ec-s-bas-rond"\)/.test(collecte) && !/mode === "personnes"|genre="personne"/.test(collecte) && V.mode === "tout");
+    ok("trois choix, dans cet ordre (04/12, Favoris est devenu un cœur le 06/12) : Toutes, Participants (la feuille de recherche), Par lien (`aria-current` suit `f.mode`, TOUJOURS en bas depuis le 06/12 au soir : Mathias le veut à portée de pouce) ; « Participants » n'est pas une vue (ni segment, ni mosaïque, ni mode)",
+      /aria-current=\{f\.mode === "tout" && !f\.favoris \? "true" : undefined\}[\s\S]{0,320}Toutes[\s\S]{0,900}aria-haspopup="dialog"[\s\S]{0,700}Participants[\s\S]{0,700}aria-current=\{f\.mode === "liens" \? "true" : undefined\}[\s\S]{0,320}Par lien/.test(collecte) && /const voirParLien = true;/.test(collecte) && /cle: "parlien", libelle: "Par lien"/.test(collecte) && /cle: "taille", libelle: serre \? "Grandes vignettes" : "Petites vignettes"/.test(collecte) && !/boutonTaille\("ec-s-bas-rond"\)/.test(collecte) && !/mode === "personnes"|genre="personne"/.test(collecte) && V.mode === "tout");
     ok("en « Sélectionner », la MÊME place devient la barre des deux gestes (le cœur, Supprimer en rouge), par LE MÊME `agir()` (mêmes routes) ; le titre dit « N sélectionnées », « Terminé » est en haut",
       dans(simple, "  \\.ec-espace \\.ec-s-bas button", /flex: 1;/) && /color: var\(--ec-danger\);/.test(regle(simple, "  \\.ec-espace \\.ec-s-bas \\.ec-s-danger")) && /\) : cocherActif \? \(\s*<div className="ec-fl ec-ph-tel">/.test(collecte) && /<div className="ec-s-bas" role="toolbar" aria-label="Agir sur les photos sélectionnées">/.test(collecte)
         && /void agir\(toutesEnCoeur\(\) \? "retirer" : "poser"\)/.test(collecte) && /void agir\("supprimer"\)/.test(collecte) && !/void agir\("(?:ajouter|cacher)"\)/.test(collecte)
@@ -8792,8 +8799,8 @@ function verifBarreFiltres() {
     ok("rien ne passe sous la barre : la zone qui défile garde en bas `--ec-fl-reserve` (barre + zone sûre + 16 px), la barre d'actions plus haute sa propre réserve ; la page n'ajoute plus ses 120 px quand la barre est là",
       dans(photos, "  \\.ec-espace \\.ec-collecte--barre \\.ec-ph-defile", /padding-bottom: var\(--ec-fl-reserve\);/) && dans(photos, "  \\.ec-espace \\.ec-collecte--cocher \\.ec-ph-defile", /padding-bottom: calc\(var\(--ec-fl-actions-h\) \+ var\(--ec-fl-bas\) \+ 16px\);/)
         && dans(photos, "  \\.ec-espace \\.ec-collecte--barre", /padding-bottom: 0;/) && /\$\{barreBas \? " ec-collecte--barre" : ""\}/.test(collecte));
-    ok("la barre du bas n'est montrée que sur une édition qui a des photos, jamais dans « Supprimées récemment » (qui porte son titre) ; dans « Choisir d'abord mes préférées » elle ne porte que « Envoyer ma sélection »",
-      /const barreBas = !vide && !f\.corbeille;/.test(collecte) && /\{prefereesActif \? \(\s*<div className="ec-fl ec-ph-tel">[\s\S]{0,400}className="ec-s-envoyer"/.test(collecte));
+    ok("la barre du bas n'est montrée que sur une édition qui a des photos (et, depuis le 06/12, qu'avec un autre choix que « Toutes » : Participants, Par lien, ou un lien ou dossier à quitter), jamais dans « Supprimées récemment » (qui porte son titre) ; dans « Choisir d'abord mes préférées » elle ne porte que « Envoyer ma sélection »",
+      /const barreBas = !vide && !f\.corbeille && \(prefereesActif \|\| cocherActif \|\| nbOnglets > 1 \|\| Boolean\(f\.lien \|\| f\.dossier\)\);/.test(collecte) && /\{prefereesActif \? \(\s*<div className="ec-fl ec-ph-tel">[\s\S]{0,400}className="ec-s-envoyer"/.test(collecte));
   }
 
   titre("— 21/10, planche 2 : le filtre s'ouvre en feuille COMPACTE au-dessus de la barre —");
@@ -9450,8 +9457,8 @@ async function verifDecisions26() {
       lignes.filter((l) => D.dansLeDossier(l as never, "selection", "M")).length === 2 && lignes.filter((l) => D.dansLeDossier(l as never, "tout", "M")).length === 3);
     const col = lire("src/app/edition/[token]/photos/Collecte.tsx");
     const lis = lire("src/app/edition/[token]/photos/Listes.tsx");
-    ok("Favoris : un segment de la barre du bas (téléphone) et de la colonne (ordinateur), à côté de Toutes et Par lien, aucun bouton de plus ; le cœur d'un favori se pose sur la vignette sans recevoir le toucher",
-      /appliquer\(\{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(col) && /changer\(\{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(lis)
+    ok("Favoris : au téléphone un petit cœur rond (`aria-pressed`, « Favoris ») dans la ligne de chiffres, seulement s'il existe un favori (06/12 ; avant, un segment de la barre du bas), à l'ordinateur un segment de la colonne ; le cœur d'un favori se pose sur la vignette sans recevoir le toucher",
+      /: \{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(col) && /className="ec-s-fav"[\s\S]{0,80}aria-label="Favoris"[\s\S]{0,80}aria-pressed=/.test(col) && /const filtreFavoris = voirFavoris \?/.test(col) && /changer\(\{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(lis)
         && /\{\(g\.coeurs \? cochee : ph\.preselection\) \? \(/.test(lire("src/app/edition/[token]/photos/Grille.tsx")) && /\.ec-s-coeur \{[^}]*pointer-events: none;/.test(lire("src/app/edition/[token]/photos/simple.css")));
   }
   type LG = import("@/lib/collectif/grillePhotos").LigneGrille;
@@ -9663,7 +9670,7 @@ async function verifPremierAppareil28() {
   const R = "src/app/api/collectif/";
 
   /* Chaque route publique est CLASSÉE : une route nouvelle fait échouer ce contrôle tant qu'on n'a pas dit ce qu'elle est. */
-  const ECRIT = ["bat", "brief", "gouts", "collecte/terminer", "contenus", "depot/complete", "depot/presign", "dossiers", "messages/envoyer", "modification", "personnes", "photos/corbeille", "photos/marquer", "plafond", "proposition", "proposition-style", "provenances", "rendez-vous"].map((r) => `${R}${r}/route.ts`);
+  const ECRIT = ["bat", "brief", "gouts", "collecte/terminer", "contenus", "depot/complete", "depot/presign", "dossiers", "invitation", "messages/envoyer", "modification", "personnes", "photos/corbeille", "photos/marquer", "plafond", "proposition", "proposition-style", "provenances", "rendez-vous"].map((r) => `${R}${r}/route.ts`);
   const LIT = ["photos", "photos/etat", "messages", "messages/lus", "rendez-vous/creneaux", "depot/album"].map((r) => `${R}${r}/route.ts`);
   const PARTICIPANT = ["depot/participant", "depot/supprimer"].map((r) => `${R}${r}/route.ts`);
   const HORS = ["appareil", "retrouver"].map((r) => `${R}${r}/route.ts`);
@@ -10849,7 +10856,81 @@ async function verifGoutsEditeur0412() {
       .every((f) => !/\.mur\b|mur_fini|CHOIX_TEXTE|\bMUR\b|continuer_mur/.test(codeSeul(f))));
 }
 
-void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(() => {
+/* ── 06/12 (D37) : UN message d'invitation par édition, sans colonne nouvelle ──
+   `invitation_texte` s'affiche sur la page de dépôt ET remplace la seconde ligne du partage ; le responsable le modifie
+   (`modifier_invitation`, `POST /api/collectif/invitation`), l'atelier dans ses réglages. */
+async function verifInvitation0612() {
+  titre("— 06/12 (D37) : le message d'invitation, au dépôt ET dans le partage ; le responsable le règle —");
+  const P = await import("@/lib/collectif/partage");
+  const D = await import("@/lib/collectif/droits");
+  const S = await import("@/lib/collectif/saisie");
+  const E = await import("@/lib/collectif/etats");
+  const R = await import("@/lib/collectif/recit");
+  const url = "https://www.bellajour.fr/l/AbCdEfGhIjKlMnOpQrStUv";
+  const base = { organisation: "Maison Aubier", evenement: "Séminaire d'automne", url, plafond: "30 photos par personne", cloture: "28 octobre", tu: false, groupe: "Équipe Lyon" };
+  const ancienVous = `Séminaire d'automne\u00a0· Équipe Lyon\nDéposez vos photos ici, jusqu'au 28 octobre.\n\n${url}`;
+  const ancienTu = `Les Mousses\u00a0· Bateau 1\nDépose tes photos ici, jusqu'au 16 novembre.\n\n${url}`;
+  const tuBase = { ...base, evenement: "Les Mousses", groupe: "Bateau 1", tu: true, cloture: "16 novembre" };
+  ok("vide (absent, null, \"\", des blancs) : l'ANCIEN message au mot près, vous et tu ; l'objet ne bouge pas",
+    [undefined, null, "", "   \n "].every((inv) => P.messagePartage({ ...base, invitation: inv }).texte === ancienVous && P.messagePartage({ ...tuBase, invitation: inv }).texte === ancienTu)
+      && P.messagePartage({ ...base, invitation: "Salut" }).objet === "Vos photos : Séminaire d'automne" && P.messagePartage({ ...tuBase, invitation: "Salut" }).objet === "Tes photos : Les Mousses");
+  const ecrit = P.messagePartage({ ...base, invitation: "  Vos plus belles photos du séminaire, merci !  " });
+  ok("écrit : il REMPLACE la seconde ligne ; le titre (événement · groupe), la ligne vide et le lien seul restent",
+    ecrit.texte === `Séminaire d'automne\u00a0· Équipe Lyon\nVos plus belles photos du séminaire, merci !\n\n${url}`
+      && P.messagePartage({ ...tuBase, invitation: "Allez les mousses !" }).texte === `Les Mousses\u00a0· Bateau 1\nAllez les mousses !\n\n${url}`);
+  const lignes = P.messagePartage({ ...base, invitation: "Bonjour à tous,\n\n\nvos photos ici.\r\nMerci" }).texte.split("\n");
+  ok("écrit sur plusieurs lignes : UNE ligne dans le partage (le lien reste seul après une seule ligne vide)",
+    lignes.length === 4 && lignes[1] === "Bonjour à tous, vos photos ici. Merci" && lignes[2] === "" && lignes[3] === url);
+  const long = Array.from({ length: 200 }, (_, i) => `mot${i}`).join(" ");
+  const coupe = P.invitationPourPartage(long);
+  const sansFin = coupe.slice(0, -1);
+  ok(`la coupe : ${P.INVITATION_PARTAGE_MAX} caractères au plus, au mot entier, finie par « … » ; en dessous, rien ne bouge`,
+    P.INVITATION_PARTAGE_MAX === 280 && coupe.length <= 280 && coupe.endsWith("…") && long.startsWith(sansFin) && long[sansFin.length] === " "
+      && P.invitationPourPartage("x".repeat(280)) === "x".repeat(280) && P.invitationPourPartage("x".repeat(400)).length === 280
+      && P.messagePartage({ ...base, invitation: long }).texte.split("\n")[1] === coupe);
+  ok("le droit : le responsable et l'atelier ; JAMAIS l'équipe ni le participant ; c'est une écriture",
+    D.peut("responsable", "modifier_invitation") && D.peut("atelier", "modifier_invitation") && !D.peut("equipe", "modifier_invitation") && !D.peut("participant", "modifier_invitation")
+      && D.ACTIONS_ECRITURE.includes("modifier_invitation"));
+  const lu = (v: unknown) => { const r = S.lireInvitation(v); return r.ok ? r.valeur : "REFUS"; };
+  ok("la saisie : la règle de l'atelier (rogné, 1000 caractères, vide = null) ; un non-texte refusé, jamais un effacement par accident",
+    lu("") === null && lu("   ") === null && lu(null) === null && lu("  Bonjour  ") === "Bonjour" && (lu("a".repeat(1500)) as string).length === 1000
+      && S.INVITATION_MAX === 1000 && lu(42) === "REFUS" && lu(undefined) === "REFUS" && lu({}) === "REFUS"
+      && /if \(present\("invitation_texte"\)\) e\.invitation_texte = texte\(s\.invitation_texte, LONGUEURS\.invitation_texte\) \|\| null;/.test(lire("src/lib/collectif/saisie.ts")));
+  ok("les états : modifiable en préparation et en composition (la collecte peut rouvrir) ; figé dès le bon à tirer, livrée comprise",
+    E.invitationModifiable("preparation") && E.invitationModifiable("composition")
+      && (["bat", "bat_valide", "impression", "expediee", "livree"] as const).every((e) => !E.invitationModifiable(e)));
+  ok("le journal : une ligne sobre, sans le texte",
+    R.phraseEvenement("invitation_modifiee", { par: "Claire" }) === "Message d'invitation modifié par Claire." && R.phraseEvenement("invitation_modifiee", { par: "Claire", vide: true }) === "Message d'invitation retiré par Claire.");
+  const route = codeSeul("src/app/api/collectif/invitation/route.ts");
+  const iPorte = route.indexOf("const acces = await accesPourEcrire(porte, \"modifier_invitation\")");
+  const iPeut = route.indexOf("if (!peut(acces.role, \"modifier_invitation\")) return refusDroit();");
+  const iEtat = route.indexOf("invitationModifiable(etatEffectif(edition.etat, edition.cloture_le, new Date()))");
+  const iEcrit = route.indexOf(".update({ invitation_texte: saisie.valeur })");
+  ok("la route : POST, token dans le CORPS, frein, porte, saisie AVANT la place, accesPourEcrire puis peut AVANT toute écriture, état effectif, relue en base et RENDUE, journal sans le texte, aucun mail",
+    /export async function POST\(/.test(route) && /chargerAcces\(String\(corps\.token \?\? ""\), "espace"\)/.test(route) && !/searchParams/.test(route)
+      && route.indexOf("tropVite(request)") > 0 && route.indexOf("tropVite(request)") < route.indexOf("lireCorps(")
+      && route.indexOf("lireInvitation(corps.texte)") < iPorte && iPorte > 0 && iPorte < iPeut && iPeut < iEtat && iEtat < iEcrit
+      && /\.select\("invitation_texte"\)/.test(route) && /texte: data\.invitation_texte \?\? ""/.test(route)
+      && /"invitation_modifiee",\s*\{ par: edition\.responsable_nom \?\? "le responsable", vide: data\.invitation_texte === null \}/.test(route)
+      && !/brevo|envoyerMail|sendBrevo/i.test(route));
+  const coq = codeSeul("src/app/edition/[token]/Coquille.tsx");
+  const lay = codeSeul("src/app/edition/[token]/layout.tsx");
+  const inv = codeSeul("src/app/edition/_composants/Invitation.tsx");
+  ok("l'espace : la coquille pose le fournisseur ; le bloc du nom n'est un bouton (« Réglages ») que pour qui peut, jamais en lecture seule ; le layout dit qui peut",
+    /<InvitationFournisseur/.test(coq) && /if \(peutModifier && !props\.lectureSeule\)/.test(coq) && /<Moi props=\{props\}/.test(coq)
+      && /peutModifier: peut\(role, 'modifier_invitation'\) && invitationModifiable\(etat\)/.test(lay) && /texte: edition\.invitation_texte/.test(lay));
+  ok("la feuille « Réglages » : un champ, un compteur, l'APERÇU par messagePartage, « Enregistrer » ; le texte rendu par la route prend la place en mémoire, sans router.refresh",
+    /<Fenetre titre="Réglages"/.test(inv) && /"Message d'invitation"/.test(inv) && /messagePartage\(\{/.test(inv) && /invitation: brouillon/.test(inv) && /\$\{n\} \/ \$\{INVITATION_MAX\}/.test(inv)
+      && /fetch\("\/api\/collectif\/invitation"/.test(inv) && /JSON\.stringify\(\{ token, texte: brouillon \}\)/.test(inv) && /onEnregistre\(json\.texte\)/.test(inv) && !/router\.refresh|useRouter/.test(inv)
+      && /parler\(registre\)/.test(inv) && !/—/.test(inv) && !/#[0-9a-f]{3,8}\b/i.test(lire("src/app/edition/_composants/invitation.css")));
+  const lc = codeSeul("src/app/edition/_composants/LienContribution.tsx");
+  ok("le partage part avec le texte EN MÉMOIRE : CartePhotos et Collecte le mettent dans leur contexte, texteDuLien le passe à messagePartage ; « Modifier le message » dans les fenêtres d'invitation et de partage",
+    /tu: c\.tu, invitation: c\.invitation \}\)/.test(lc) && /<ModifierLeMessage \/>/.test(lc)
+      && ["src/app/edition/[token]/CartePhotos.tsx", "src/app/edition/[token]/photos/Collecte.tsx"].every((f) => { const c = codeSeul(f); return /const invitation = useInvitation\(\)\.texte;/.test(c) && /tu: p\.tu, invitation \};/.test(c) && /<ModifierLeMessage \/>/.test(c); })
+      && /if \(!peutModifier\) return null;/.test(inv) && /Modifier le message/.test(inv));
+}
+
+void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

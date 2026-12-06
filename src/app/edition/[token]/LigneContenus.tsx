@@ -45,6 +45,9 @@ export default function LigneContenus(p: Props) {
   /* TÉLÉPHONE (planche du 04/12, « À envoyer · 1 sur 4 ») : UNE ligne qui ouvre une fenêtre portant les mêmes puces. L'ordinateur garde sa ligne de puces. */
   const recus = contenus.filter((c) => envois.some((e) => e.type === c.cle)).length;
   const tout = recus === contenus.length;
+  /* Les noms des demandes (ceux de l'atelier, dans l'ordre), celles qui restent à envoyer d'abord : la ligne dit QUOI mettre. */
+  const aEnvoyer = contenus.filter((c) => !envois.some((e) => e.type === c.cle));
+  const nomsAEnvoyer = [...aEnvoyer, ...contenus.filter((c) => !aEnvoyer.includes(c))].map((c) => c.libelle).join(", ");
   /* Règle de Mathias (15/10) : à partir de TROIS choses à envoyer, la ligne
      prend toute la largeur pour qu'on les voie toutes, et le message de
      l'atelier passe dessous. */
@@ -84,8 +87,8 @@ export default function LigneContenus(p: Props) {
       <button type="button" className="ec-tdb-ligne-tel" aria-haspopup="dialog" onClick={() => setListe(true)}>
         <span className="ec-tdb-ligne-tel-texte">
           <strong>À envoyer</strong>
-          <span className="ec-note">
-            {recus} sur {contenus.length}
+          <span className="ec-note ec-tdb-ligne-tel-noms">
+            {recus} sur {contenus.length} · {nomsAEnvoyer}
           </span>
         </span>
         <span className="ec-tdb-ligne-tel-fin" aria-hidden="true">

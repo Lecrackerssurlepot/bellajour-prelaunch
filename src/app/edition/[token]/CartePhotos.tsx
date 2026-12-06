@@ -26,6 +26,7 @@ import ZoneDepot from "../_composants/depot/ZoneDepot";
 import Fenetre from "../_composants/Fenetre";
 import { FenetreTerminerCollecte } from "../_composants/FinCollecte";
 import { BoutonPartager, CadreQr, useQrDuLien } from "../_composants/QrInviter";
+import { ModifierLeMessage, useInvitation } from "../_composants/Invitation";
 import type { DossierPhotos, LienContribution } from "./donnees";
 import { ICONES } from "./photos/Grille";
 import { MenuLien, useMenuLien } from "./photos/MenuLien";
@@ -71,7 +72,9 @@ export default function CartePhotos(p: Props) {
   const [inviter, setInviter] = useState(false);
   const menuPlus = useMenuLien();
   const envoi = useFenetreEnvoi();
-  const contexte = { organisation: p.organisation, evenement: p.evenement, cloture: p.cloture, tu: p.tu };
+  /* Le message d'invitation EN MÉMOIRE (06/12, D37) : modifié dans « Réglages », le partage suivant part avec lui. */
+  const invitation = useInvitation().texte;
+  const contexte = { organisation: p.organisation, evenement: p.evenement, cloture: p.cloture, tu: p.tu, invitation };
   const dernier = p.liens[p.liens.length - 1] ?? null;
   const router = useRouter();
   /* Le QR du lien le plus récent, ou le seul geste qui en crée un (téléphone). La page se relit une fois le lien écrit. */
@@ -290,16 +293,22 @@ export default function CartePhotos(p: Props) {
       {telPhotos ? (
         <div className="ec-tdb-tel">
           <div className="ec-tdb-tel-tete">
-            <div className="ec-tdb-tel-compte">
-              <strong className="ec-tdb-tel-titre">
-                {photos.toLocaleString("fr-FR")} photo{photos > 1 ? "s" : ""}
-              </strong>
+            {/* Le même lien que la mosaïque : le chevron dit qu'on peut toucher. */}
+            <Link href={p.lienPhotos} prefetch={false} className="ec-tdb-tel-compte" aria-label={`Voir les ${photos.toLocaleString("fr-FR")} photos`}>
+              <span className="ec-tdb-tel-ligne">
+                <strong className="ec-tdb-tel-titre">
+                  {photos.toLocaleString("fr-FR")} photo{photos > 1 ? "s" : ""}
+                </strong>
+                <span className="ec-tdb-tel-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </span>
               {participants ? (
                 <span className="ec-note">
                   {participants} participant{participants > 1 ? "s" : ""}
                 </span>
               ) : null}
-            </div>
+            </Link>
             {actionsPlus.length ? (
               <>
                 <button
@@ -330,6 +339,12 @@ export default function CartePhotos(p: Props) {
                   {p.mosaique.slice(0, MOSAIQUE_MAX).map((u, i) => (
                     <img key={i} src={u} alt="" loading="lazy" decoding="async" />
                   ))}
+                  {/* « +N » sur la dernière vignette : ce que la mosaïque ne montre pas. */}
+                  {photos > Math.min(p.mosaique.length, MOSAIQUE_MAX) ? (
+                    <span className="ec-ph-mosaique-plus" aria-hidden="true">
+                      +{(photos - Math.min(p.mosaique.length, MOSAIQUE_MAX)).toLocaleString("fr-FR")}
+                    </span>
+                  ) : null}
                 </Link>
               ) : (
                 <Link href={p.lienPhotos} prefetch={false} className="ec-bouton ec-bouton--clair">
@@ -392,6 +407,7 @@ export default function CartePhotos(p: Props) {
             <Link href={`${p.lienPhotos}?dossier=liens`} prefetch={false} className="ec-tdb-liens-n">
               Tous les liens
             </Link>
+            <ModifierLeMessage />
           </div>
         </Fenetre>
       ) : null}

@@ -302,7 +302,6 @@
   }
 }
 .ec-espace .ec-gt-choix:focus-visible,
-.ec-espace .ec-gt-lig:focus-visible,
 .ec-espace .ec-gt-plus:focus-visible {
   outline: 2px solid var(--ec-accent);
   outline-offset: 2px;
@@ -369,7 +368,7 @@
   color: var(--ec-text);
 }
 
-/* ── le récapitulatif : un titre, une pastille d'état, huit lignes ── */
+/* ── le récapitulatif : un titre, une pastille d'état, huit tuiles ── */
 .ec-espace .ec-gt-recaphaut {
   position: relative;
   display: flex;
@@ -394,40 +393,90 @@
   color: var(--ec-muted);
   box-shadow: inset 0 0 0 1px var(--ec-line-fort);
 }
-.ec-espace .ec-gt-liste {
-  display: flex;
-  flex-direction: column;
+/* 06/12 : le récapitulatif en huit tuiles. Deux par rangée sur téléphone, quatre au-dessus de 860 px. Le dessin est
+   plafonné à 110 px de haut (la largeur suit le format de la page). */
+.ec-espace .ec-gt-tuiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--m-espace-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.ec-espace .ec-gt-liste > li + li {
-  border-top: 1px solid var(--ec-line);
-}
-.ec-espace .ec-gt-lig {
+.ec-espace .ec-gt-tuile {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--m-espace-3);
+  gap: 2px;
   width: 100%;
-  min-height: 48px;
+  min-height: var(--m-cible-mini);
   margin: 0;
-  padding: 0 var(--m-espace-1);
+  padding: var(--m-espace-2) var(--m-espace-1);
   border: 0;
-  background: none;
+  border-radius: 8px;
+  background: var(--ec-surface);
+  box-shadow: inset 0 0 0 1px var(--ec-line-fort);
   color: var(--ec-text);
   font: inherit;
-  text-align: left;
+  text-align: center;
 }
-.ec-espace button.ec-gt-lig {
+.ec-espace button.ec-gt-tuile {
   cursor: pointer;
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
-.ec-espace .ec-gt-val {
+.ec-espace button.ec-gt-tuile:active {
+  transform: scale(0.985);
+}
+@media (hover: hover) {
+  .ec-espace button.ec-gt-tuile:hover {
+    box-shadow: inset 0 0 0 2px var(--ec-text);
+  }
+}
+.ec-espace .ec-gt-tuile:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-espace .ec-gt-tvis {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 110px;
+  margin-bottom: var(--m-espace-1);
+}
+.ec-espace .ec-gt-tvis .ec-gt-sp {
+  height: 100%;
+  width: auto;
+}
+.ec-espace .ec-gt-tvide {
+  display: block;
+  height: 100%;
+  aspect-ratio: 420 / 297;
+  border-radius: var(--m-rayon-image);
+  background: var(--ec-line);
+}
+.ec-espace .ec-gt-tcat {
+  font-size: var(--m-taille-etiquette);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--ec-muted);
-  text-align: right;
 }
-.ec-espace .ec-gt-val--sans {
+.ec-espace .ec-gt-trep {
+  font-size: var(--m-taille-petit);
+  font-weight: 600;
+  color: var(--ec-text);
+}
+.ec-espace .ec-gt-trep--sans {
+  font-weight: 400;
   font-style: italic;
+  color: var(--ec-muted);
+}
+@media (min-width: 861px) {
+  .ec-espace .ec-gt-tuiles {
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--m-espace-3);
+  }
 }
 .ec-espace .ec-gt-plus {
   flex: none;

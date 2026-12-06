@@ -418,6 +418,22 @@ Le §14 du PRD prime sur les §4 à §7. Ce qui doit tenir :
   Mousses »). La planche 4 du 21/10 (trois paragraphes) est dans
   `archive/partage-message-court-2026-10/`. L'adresse de base (sans `?p=`) n'a plus de message :
   la fenêtre dit « Ces photos n'ont pas de groupe ».
+  **06/12 (D37), le message d'invitation :** `invitation_texte` (le même champ que la page de dépôt,
+  aucune colonne nouvelle), écrit, REMPLACE la seconde ligne (« Déposez vos photos ici… ») ; le
+  titre, la ligne vide et le lien seul restent ; vide, l'ancien message au mot près (le harnais le
+  compare, vous et tu). Dans le partage seulement : une ligne (les retours à la ligne deviennent des
+  espaces) et 280 caractères au plus, coupés au mot avec « … » (`invitationPourPartage`,
+  `INVITATION_PARTAGE_MAX`) ; la page de dépôt garde les 1000. Le texte vient de `ContexteMessage.
+  invitation` : `CartePhotos` et `Collecte` le lisent EN MÉMOIRE (`useInvitation()`, posé par la
+  coquille, `_composants/Invitation.tsx`), donc après « Enregistrer » le partage suivant part avec le
+  nouveau texte sans recharger. Le responsable le modifie par la feuille « Réglages » (le bloc de son
+  nom en bas du menu devient un bouton ; jamais pour l'équipe) ou « Modifier le message » dans les
+  fenêtres « Inviter » et de partage d'un lien : `POST /api/collectif/invitation` `{ token, texte }`
+  (frein, porte, `lireInvitation` avant la place du premier appareil, `accesPourEcrire` puis
+  `peut(role, "modifier_invitation")`, `invitationModifiable(etatEffectif)` : préparation et
+  composition seulement, 409 `fige` après ; rend le texte relu en base ; journal
+  `invitation_modifiee` sans le texte). L'atelier : ses réglages, libellé « Message d'invitation ».
+  L'aperçu de l'atelier (`ApercuDepot.tsx`) montre aussi le message tel qu'il part.
 - **L'adresse courte d'un lien de groupe** (28/10) : `https://www.bellajour.fr/l/<clé>` (≈ 49
   caractères au lieu de ≈ 95), la clé de provenance SEULE, aucun token. Elle suffit : `cle` est
   `unique` en base (migration 20261013 ; 14 lignes, 14 clés distinctes lues en production le 28/10).
@@ -941,9 +957,12 @@ l'édition » seulement à la sixième étape (le devis, qu'on n'a pas encore).
 - **Les chiffres** (`Pastille.tsx`) : texte numérique, vide = `null`, « − » jamais sous le
   minimum, « + » sur un vide part du minimum. `VALEURS_RAPIDES` (saisie.ts) : des raccourcis là
   où la planche en montre, jamais une valeur par défaut.
-- **Le message d'accueil** : l'aperçu (`ApercuDepot.tsx`) suit la frappe, sans rien lire en base ;
-  `accueilParDefaut` est MOT POUR MOT la phrase de `/depot/[token]` (le harnais compare les deux) :
-  changer l'une, c'est changer l'autre.
+- **Le message d'invitation** (« message d'accueil » jusqu'au 06/12, D37) : l'aperçu (`ApercuDepot.tsx`)
+  suit la frappe, sans rien lire en base, et montre ce que la page de dépôt demande VRAIMENT (le message
+  seulement s'il est écrit, l'e-mail, le prénom, le nom, la case de l'accord ; plus de « prénom et nom
+  (facultatif) », corrigé le 06/12), puis le message qui part avec un lien (`messagePartage`).
+  `accueilParDefaut` est MOT POUR MOT la phrase passée par `/depot/[token]/page.tsx` (le harnais compare
+  les deux) : changer l'une, c'est changer l'autre ; `Depot.tsx` ne l'affiche pas (`invitationEcrite`).
 
 ## L'accord du participant, enregistré avec chaque photo (T-184, 19/10)
 

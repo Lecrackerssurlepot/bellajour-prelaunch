@@ -111,6 +111,17 @@ export function collecteOuverte(
   return etatEffectif(stocke, clotureLe, maintenant) === "preparation";
 }
 
+/**
+ * Le message d'invitation se modifie-t-il encore (06/12, D37) ? Tant que le dépôt peut servir :
+ * en préparation (la collecte est ouverte) et en composition (l'atelier peut encore la rouvrir,
+ * `rouvrir_collecte`). Dès le bon à tirer, plus personne ne dépose : le message est figé, et
+ * une édition livrée ne bouge plus. Une édition archivée n'arrive jamais jusqu'ici (la porte
+ * la rend introuvable). On lit l'état EFFECTIF.
+ */
+export function invitationModifiable(etat: EtatEdition): boolean {
+  return !atteint(etat, "bat");
+}
+
 /* ─────────────────────────── l'état d'un magazine ─────────────────────────── */
 
 export type EtapeMagazine =

@@ -1,0 +1,74 @@
+/* Le message d'invitation (06/12, D37) : le bloc du nom devenu bouton, la feuille « Réglages »,
+   la ligne « Modifier le message ». Jetons `--ec-*` et `--m-*` seulement, tout sous `.ec-espace`. */
+
+/* Le bloc du nom en bas du menu, quand il ouvre les réglages : il garde son dessin (espace.css), devient touchable. */
+.ec-espace button.ec-moi {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+.ec-espace button.ec-moi:hover {
+  background: rgba(var(--ec-fg-rgb), 0.08);
+}
+.ec-espace button.ec-moi:focus-visible {
+  outline: 2px solid var(--ec-orange);
+  outline-offset: 1px;
+}
+
+.ec-espace .ec-reglage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-reglage-champ {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-reglage-titre {
+  font-size: var(--m-taille-petit);
+  font-weight: 600;
+  color: var(--ec-text);
+}
+.ec-espace .ec-reglage-zone {
+  min-height: 96px;
+}
+.ec-espace .ec-reglage-compte {
+  align-self: flex-end;
+  margin-top: calc(var(--m-espace-2) * -1);
+  font-size: var(--m-taille-etiquette);
+  color: var(--ec-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ec-espace .ec-reglage-apercu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-2);
+  padding: var(--m-espace-3) var(--m-espace-4);
+  border-radius: var(--ec-r-champ);
+  background: rgba(var(--ec-fg-rgb), 0.05);
+}
+.ec-espace .ec-reglage-apercu-titre {
+  font-size: var(--m-taille-etiquette);
+  color: var(--ec-muted);
+}
+.ec-espace .ec-reglage-apercu-texte {
+  margin: 0;
+  font-size: var(--m-taille-petit);
+  line-height: 1.5;
+  color: var(--ec-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* « Modifier le message » : discrète, mais une cible de 44 px. */
+.ec-espace .ec-modifier-message {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 var(--m-espace-3);
+}

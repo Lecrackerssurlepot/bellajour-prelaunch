@@ -879,3 +879,15 @@ FICHE qu'elles proposent (`theme`, `ambiance`) posés seulement par « Appliquer
 réglages du MOTEUR qu'elles évoquent (`densite`, `rythme`, `gestesForts`, `derniere`) sont affichés, pas appliqués, tant que l'éditeur
 compose avec `REGLAGES_EDITEUR` (D35) sans réglage par l'atelier : les rendre réglables est une décision à part, après un passage au banc.
 Le détail est dans `src/lib/collectif/CLAUDE.md`.
+
+D37 (06/12/2026, demande de Mathias le 06/12 : « le thème va dépendre de qui il s'agit : plutôt formel, entre potes ou autre ») —
+**UN message d'invitation par édition, réglable par le responsable ET par l'atelier, sans colonne nouvelle.** `collectif_editions.
+invitation_texte` (1000 caractères) devient LE message d'invitation : il s'affiche sur la page de dépôt (inchangé, seulement s'il est écrit)
+ET, écrit, il remplace la seconde ligne du message qui part avec un lien (`messagePartage`, partage.ts) ; le titre « événement · groupe »,
+la ligne vide et le lien seul restent. Vide : l'ancien message au mot près. Dans le partage seulement, il tient sur une ligne et se coupe
+à 280 caractères au mot entier, avec « … » (`INVITATION_PARTAGE_MAX`, ce qu'un aperçu WhatsApp ou SMS montre sans « Lire la suite ») ;
+la page de dépôt garde le texte entier. Le responsable le règle dans « Réglages » (le bloc de son nom en bas du menu) ou par « Modifier le
+message » dans une fenêtre d'invitation ; droit `modifier_invitation` (responsable et atelier, jamais l'équipe ni le participant), route
+`POST /api/collectif/invitation`, même saisie que l'atelier (`lireInvitation`), modifiable en préparation et en composition seulement
+(`invitationModifiable` : figé dès le bon à tirer). L'atelier le règle dans ses réglages, sous le libellé « Message d'invitation ».
+**Pas tranché :** le réglage « dans la conversation » (un geste du menu « + » de « Parler à l'atelier ») n'est pas codé.
