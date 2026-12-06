@@ -3,6 +3,7 @@
 import { Fragment, useState } from "react";
 import { PAS_TIROIR, PLAFOND_TIROIR, actionsPlanche, apercu, dansFamille, gabaritsPour, typesPour, type ActionsPlanche, type Cible, type FamilleGabarits, type GabaritPour, type Geste } from "@/lib/mise-en-page/editeur";
 import { cssDeCouleur, piecesDuFond } from "@/lib/mise-en-page/couleursLibres";
+import { piecesDeCoupe, reservesDuTexte } from "@/lib/mise-en-page/fondsRegles";
 import { aplatsMotifsPlanche } from "@/lib/mise-en-page/motifsFond";
 import type { Planche } from "@/lib/mise-en-page/magazine";
 import { cadresDe, decorDe, dispositionDe, templateParId, type CoteSeul } from "@/lib/mise-en-page/magazine";
@@ -68,12 +69,15 @@ export function Mini({ planche, seule }: { planche: Planche; seule?: CoteSeul | 
     <span className="ed-mini" aria-hidden="true">
       {seule ? <span className={seule === "gauche" ? "ed-mini-g ed-mini-g--d" : "ed-mini-g"} /> : null}
       {/* lot G : le fond de couleur de la planche, en petit */}
-      {piecesDuFond(planche.fond, seule ?? null, { perdu: false }).map((f) => (
-        <i key={`f${f.cote}`} className="ed-mini-a" style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
+      {[...piecesDuFond(planche.fond, seule ?? null, { perdu: false }), ...piecesDeCoupe(planche, seule ?? null, { perdu: false })].map((f) => (
+        <i key={`f${f.cote}${f.nature ?? ""}`} className="ed-mini-a" style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
       ))}
       {/* 04/12 : le motif de fond, en petit */}
       {aplatsMotifsPlanche(planche.motif, seule ?? null).map((a, i) => (
         <i key={`m${i}`} className={`ed-mini-a ed-aplat--${a.teinte}`} style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a) }} />
+      ))}
+      {reservesDuTexte(planche, seule ?? null).map((f, i) => (
+        <i key={`r${i}`} className="ed-mini-a" style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
       ))}
       {etat.magazine.style ? aplatsMini(planche).map((a, i) => (
         <i key={`a${i}`} className={`ed-mini-a ed-aplat--${a.teinte}`} style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a) }} />

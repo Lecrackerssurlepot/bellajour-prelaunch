@@ -23,6 +23,7 @@ import { styleValide } from "./style";
 import { PAGES_MAX_SAISIE, PROPOSITIONS_COUVERTURE_MAX, dosSaisiValide, nombresDuGabarit, type Couverture } from "./couverture";
 import { couleurLibreValide, fondValide } from "./couleursLibres";
 import { motifsValides } from "./motifsFond";
+import { coupesValides } from "./fondsRegles";
 import { formeValide, policeTexteValide } from "./formeTexte";
 import { SORTES_FAIT } from "./types";
 
@@ -217,7 +218,7 @@ function dispositionValide(v: unknown, portee: "page" | "double"): v is Disposit
 function plancheValide(v: unknown, indexPlanche: number, derniere: boolean): v is Planche {
   /* lot G : le fond de la planche, facultatif ; la première page n'a pas de fond gauche, la dernière pas de fond droit */
   const seul = indexPlanche === 0 ? "droite" : derniere ? "gauche" : null;
-  const facultatives: readonly CleFacultative[] = [{ cle: "fond", valide: (f) => fondValide(f, seul) }, { cle: "motif", valide: (f) => motifsValides(f, seul) }];
+  const facultatives: readonly CleFacultative[] = [{ cle: "fond", valide: (f) => fondValide(f, seul) }, { cle: "motif", valide: (f) => motifsValides(f, seul) }, { cle: "coupe", valide: (f) => coupesValides(f, seul) }];
   if (!estObjet(v) || !clesAdmises(v, ["id", "mode", "double", "gauche", "droite"], facultatives)) return false;
   if (!estId(v.id)) return false;
   const ouNul = (d: unknown, portee: "page" | "double") => d === null || dispositionValide(d, portee);

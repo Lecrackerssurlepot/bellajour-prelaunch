@@ -19,3 +19,4 @@ export { PLACE_02_12 } from "./place0212";
 export { GEOMETRIE_02_12 } from "./geometrie0212";
 export { DOSSIER_CLIENT_03_12 } from "./dossierClient0312";
 export { MAGAZINE_AZ_03_12 } from "./magazineAZ0312";
+export { FONDS_04_12 } from "./fonds0412";

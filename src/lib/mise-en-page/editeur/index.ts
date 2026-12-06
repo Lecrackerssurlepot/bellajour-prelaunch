@@ -130,10 +130,10 @@ export { libelleGroupeIA } from "./bibliotheque";
 export { lieuDeTexte } from "./lieuxTextes";
 export { estPng } from "./tags";
 /* lot G (14/11) : les couleurs libres (fond d'une page, couleur d'un texte) */
-export { poserMotif, libelleMotif } from "./couleurs";
+export { poserMotif, libelleMotif, couperFond, libelleCoupe } from "./couleurs";
 export { colorerFond, colorerTexte, colorerTextes, couleursPosees, libelleFond, libelleTexte, nomCouleur, propositionsApres, textesDuCote, textesLisibles, REGLAGES_PROPOSITIONS } from "./couleurs";
 export type { PoseCouleur, PropositionCouleur, GesteProposition } from "./couleurs";
-export { fondsPlanche } from "./selecteurs";
+export { fondsPlanche, reservesPlanche } from "./selecteurs";
 /* 18/11 (feat/analyse-et-v2, point 3) : la lecture COMPLÈTE (regard complémentaire, classement des couvertures, lecture v5) et le complément
    d'une lecture ancienne sans tout repayer */
 export {
