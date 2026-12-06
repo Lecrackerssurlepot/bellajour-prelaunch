@@ -76,7 +76,7 @@ import { POLICE_MOT_TITRE_V3, couvertureLisible, couvertureV3, couvertureVariee,
 import { estUneDate, sansRedite, textesLisibles } from "./lisibilite";
 import { paireDuMagazine, releverPetitsTextes } from "./typo";
 import { budgetDeCouleur, reteinterTextes } from "./budgetCouleur";
-import { GABARIT_NOM_AU_PLI, cleDeTitre, nomDeLieuPropre, nomsAuPli, titresSurLaPhoto } from "./titres";
+import { GABARIT_NOM_AU_PLI, cleDeTitre, lieuRetenu, nomDeLieuPropre, nomLuDe, nomsAuPli, titresSurLaPhoto } from "./titres";
 import { lireLeRecit, titreAuTemps, type ChoixTitre, type Recit } from "./recit";
 import { versRecit } from "./trame";
 import { policeDesGestes, unePoliceDeChapitre } from "./gestes";
@@ -580,6 +580,13 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
   /* les étapes saisies recoupent le temps : les lieux de l'IA (numérotés sur les chapitres du voyage) ne valent plus */
   const lieux = chap.fiche.size ? null : e.lieux;
   const P = charger(e, lieux, chap.chapitreDe);
+  /* CG-140 à CG-142 (réglage `lieuGpsEtVue`) : pour chaque photo qui porte un nom (lu ou vu) ou dont un lieu connu proche est retenu, le
+     lieu retenu et pourquoi ; c'est lui seul qui sert aux titres, légendes et noms au pli (`lieuSur`, `nomLuDe`) */
+  if (e.v2?.lieuGpsEtVue) for (const p of e.photos) {
+    const r = lieuRetenu(p);
+    if (!p.ia?.lieuLu?.trim() && !p.ia?.lieuVu && !r.nom) continue;
+    journal.push({ quoi: p.nom, ou: "lieu par le GPS et la vue", detail: r.nom ? `retenu : ${r.raison}` : `refusé : ${r.raison}`, regles: r.regles });
+  }
   /* CG-40 (réglage `dossierClient`, couple) : un selfie à deux vaut une photo de personnes */
   if (enCouple) {
     const selfies = [...P.values()].filter((x) => x.sujet !== "personnes" && selfieADeux(x.v2?.ia, x.visages.length));
@@ -957,7 +964,7 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
     }
     const r = nomsAuPli(pose.magazine, (id) => {
       const p = P.get(id);
-      const lu = nomDeLieuPropre(p?.ia?.lieuLu, p?.ia);
+      const lu = nomDeLieuPropre(nomLuDe(p, v2.lieuGpsEtVue), p?.ia);
       return { nom: titreDuGeste.get(id) ?? lu.nom ?? p?.ville ?? null, chaleur: p?.chaleur ?? null, surtitre: p?.date ? dateFr(T(p.date)) : null };
     }, v2.gestesForts ? new Set(titreDuGeste.keys()) : undefined);
     pose.magazine.planches = r.planches;
@@ -967,11 +974,11 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
   if (v2.titresJustes) {
     const P = new Map(e.photos.map((p) => [p.id, p]));
     const lieux = new Set<string>();
-    for (const p of e.photos) { if (p.ville) lieux.add(cleDeTitre(p.ville)); const lu = nomDeLieuPropre(p.ia?.lieuLu, p.ia).nom; if (lu) lieux.add(cleDeTitre(lu)); }
+    for (const p of e.photos) { if (p.ville) lieux.add(cleDeTitre(p.ville)); const lu = nomDeLieuPropre(nomLuDe(p, v2.lieuGpsEtVue), p.ia).nom; if (lu) lieux.add(cleDeTitre(lu)); }
     const poses = new Set(pose.magazine.planches.flatMap((pl) => [pl.double, pl.gauche, pl.droite]).flatMap((d) => d?.textes ?? []).map((t) => cleDeTitre(t.contenu)).filter(Boolean));
     const r = titresSurLaPhoto(pose.magazine, (id) => {
       const p = P.get(id);
-      return p ? { id, nom: p.nom, date: p.date, ville: p.ville ?? null, typeEndroit: p.ia?.typeEndroit ?? null, motif: p.ia?.motif ?? null, lu: nomDeLieuPropre(p.ia?.lieuLu, p.ia).nom } : null;
+      return p ? { id, nom: p.nom, date: p.date, ville: p.ville ?? null, typeEndroit: p.ia?.typeEndroit ?? null, motif: p.ia?.motif ?? null, lu: nomDeLieuPropre(nomLuDe(p, v2.lieuGpsEtVue), p.ia).nom } : null;
     }, lieux, poses);
     pose.magazine.planches = r.planches;
     const faitsT = (trame as Trame & { faits?: string[] }).faits;

@@ -55,6 +55,9 @@ export function champsV7(ia: PhotoIA, idDe: (nom: string) => string | undefined)
   if (ia.garder) out.garder = ia.garder.map((g) => ({ quoi: g.quoi, boite: [...g.boite] as [number, number, number, number], rang: g.rang }));
   if (ia.defauts) out.defauts = ia.defauts.map((d) => ({ type: d.type, boite: [...d.boite] as [number, number, number, number], enlevable: d.enlevable }));
   if (ia.recadrage_propose) out.recadragePropose = { boite: [...ia.recadrage_propose.boite] as [number, number, number, number], raison: ia.recadrage_propose.raison };
+  /* 06/12 (CG-140 à CG-142, lus seulement sous `lieuGpsEtVue`) : les textes de lieu et leur portée, le lieu vu parmi les candidats du GPS */
+  if (ia.textes_lieu) out.textesLieu = ia.textes_lieu.map((t) => ({ texte: t.texte, portee: t.portee }));
+  if (ia.lieu_vu !== undefined) out.lieuVu = ia.lieu_vu ? { nom: ia.lieu_vu.nom, parmiCandidats: ia.lieu_vu.parmi_candidats, preuve: ia.lieu_vu.preuve, confiance: ia.lieu_vu.confiance } : null;
   return out;
 }
 
@@ -86,6 +89,9 @@ export type DonneesEditeur = {
   /** 03/12 (CG-37) : ce que le client a écrit dans /composer (`Projet.dossier` : occasion, histoire, titre). Lu seulement sous le réglage
    *  `dossierClient` : la fiche en est remplie, ce que l'atelier y a saisi primant. Absent ou réglage éteint : la fiche telle quelle. */
   dossier?: DossierClient | null;
+  /** 06/12 (CG-140, lu seulement sous `lieuGpsEtVue`) : les lieux CONNUS proches du GPS de chaque photo (id de photo → noms, Geoapify, du
+   *  plus proche au plus loin), tels que l'écran les a reçus de la route `lieux`. Absent = pas demandés : aucune seconde preuve. */
+  lieuxProches?: ReadonlyMap<string, readonly string[]> | null;
 };
 
 export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
@@ -178,6 +184,7 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
         ...(typeof m?.netteteSujet === "number" && m.netteteSujet > 0 ? { netteteSujetMesuree: m.netteteSujet, netteteSujetSource: SOURCE_NETTETE_EDITEUR } : {}),
         /* 04/12 (GEO-01, GEO-02, lus seulement sous `recit`) : le GPS de la photo (base, Geoapify) ; le décalage horaire n'est pas connu ici */
         ...(p.gps && Number.isFinite(p.gps.lat) && Number.isFinite(p.gps.lon) ? { gps: { lat: p.gps.lat, lon: p.gps.lon } } : {}),
+        ...(d.lieuxProches?.has(p.id) ? { lieuxProches: [...d.lieuxProches.get(p.id)!] } : {}),
         ...(ia?.regard?.recadrage ? { recadrageConseil: ia.regard.recadrage } : {}),
         chapitre: chapDe.get(p.id) ?? null,
         ...(p.ville?.trim() ? { ville: p.ville.trim() } : {}),

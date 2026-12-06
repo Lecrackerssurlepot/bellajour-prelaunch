@@ -20,6 +20,8 @@ const SOURCE_LOT_B = "audits du DA et du coloriste du 03/12 (refonte du moteur, 
 const SOURCE_LOT_C = "audit de l'iconographe du 03/12 (refonte du moteur, lot C : N1 à N8, R-C1 à R-C5 ; lecture v7 « v3-garder » : boîtes à garder, défauts, rôle, personnes du voyage) ; audits du coloriste (règle c : agrandir avant de colorer) et de l'architecte (seule la couverture retenue sort ses photos du corps) ; constat du 03/12 : un ciel lisse noté flou, une photo sale notée forte, une fleur pénalisée comme un objet, une date posée en blanc sur la fleur, un fond sur toute une double derrière de petites photos";
 const SOURCE_LOT_D = "constat du 03/12 sur le banc Martinique (refonte du moteur, lot D) : titre posé sur une photo agitée sans contraste, la même date dite deux fois, une page qui ne porte qu'une date, un fond plein derrière une petite photo, un titre de chapitre au corps d'un texte, un titre de couverture sur un ciel chargé ; WCAG 2.x : 4,5:1 pour un texte, 3:1 pour un grand texte";
 const SOURCE_LOT_COUV = "constat du 04/12 sur le banc Martinique (famille, 40 photos, sans GPS) et sur les planches du lot (dos vides ou en timbre, mot-titre posé sur une statue) : trois couvertures de la même forme (un mot-titre long en Gravitas One jamais posé sur la photo), deux polices pour les titres de chapitre, une personne seule en couverture d'une famille, la dernière page sur une plage vide ; oui de Mathias du 04/12 pour le lot « couvertures »";
+const SOURCE_LIEU_GPS_VUE = "demande de Mathias du 06/12 (« un rapprochement entre le GPS et le lieu : est-ce que voit l'IA ? ») ; constat du 06/12 : les lieux connus proches du GPS ne sont jamais donnés à la lecture, un nom de chemin lu seul devient un titre, le nom d'un carreau n'est refusé que par son premier mot ; revue des photos du 01/12 (« le lieu sûr vient du texte d'un tableau, pas de l'endroit »)";
+const J6 = "2026-12-06";
 const SOURCE_V3 = "jugement de Mathias sur la v2 du 03/12 (« simples, souvent la même chose, souvent que 2 photos, pas de prise de risque, pas de photos bien mises en avant ») ; ses couvertures et ses doubles de Madère (Porto Moniz, Monte Palace) ; fiche du DA du 02/12 (DA-N01 à DA-N04)";
 
 export const MAGAZINE_AZ_03_12: readonly Regle[] = [
@@ -845,5 +847,42 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     profils: "tous", donnees: ["visages", "boîtes à garder (lecture v7)", "carte de chaleur"],
     statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
     controle: "compositeur/couvertures.ts#couvertureLisible",
+  },
+  /* ───────── le lieu par le GPS et la vue (06/12, CG-140 à CG-143), allumé au banc seulement (`REGLAGES_LIEU_GPS_VUE`) ───────── */
+  {
+    id: "CG-140", domaine: "texte", famille: "interdit",
+    enonce: "Avec GPS, un nom de lieu n'est imprimé que si un lieu connu proche du GPS et la vue de la photo s'accordent.",
+    quand: "le réglage `lieuGpsEtVue` est présent et la photo a un GPS",
+    alors: "le nom retenu est celui d'un lieu connu à moins de `RAYON_PRECIS_M` du GPS (Geoapify, `LIEUX_PROCHES_MAX` au plus) que la vue confirme : l'IA le voit parmi les candidats (preuve vue ou vue et panneau, confiance ≥ `LIEU_VU_CONFIANCE_MIN`), ou la photo montre le type d'endroit que son nom annonce (type d'endroit, motif ou sujet), ou un texte lu ici nomme ce même lieu ; un lieu connu dont le nom annonce ce que la photo ne montre pas est écarté ; sans lieux connus demandés, aucun nom ; il sert seul aux titres, légendes et noms au pli, et le journal dit pourquoi",
+    profils: "tous", donnees: ["GPS", "lieux connus proches (Geoapify)", "lieu vu (lecture)", "type d'endroit", "nom lu"],
+    statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
+    controle: "compositeur/titres.ts#lieuAvecGps",
+  },
+  {
+    id: "CG-141", domaine: "texte", famille: "interdit",
+    enonce: "Sans GPS, seul un lieu que la vue reconnaît sans ambiguïté est imprimé ; sinon la date.",
+    quand: "le réglage `lieuGpsEtVue` est présent et la photo n'a pas de GPS",
+    alors: "le lieu vu par l'IA ne passe qu'avec une confiance ≥ `LIEU_VU_CONFIANCE_SANS_GPS`, une preuve « vue » (un monument reconnaissable) ou « panneau et vue », et un type d'endroit qui ne le dément pas ; un panneau seul ou un nom lu seul ne donne rien, la date décide (TI-07)",
+    profils: "tous", donnees: ["lieu vu (lecture)", "type d'endroit", "nom lu"],
+    statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
+    controle: "compositeur/titres.ts#lieuSansGps",
+  },
+  {
+    id: "CG-142", domaine: "texte", famille: "interdit",
+    enonce: "Un mot lu seul, sur un carreau, une affiche, une enseigne ou un slogan, ne fait jamais un titre de lieu.",
+    quand: "le réglage `lieuGpsEtVue` est présent et un nom est lu sur la photo",
+    alors: "un texte dont la portée lue est « represente » ou « ailleurs », ou qui annonce un endroit que la photo ne montre pas, n'est jamais une preuve ; un texte lu ici n'est qu'une preuve, qui ne vaut qu'avec le GPS (CG-140) ou la vue (CG-141)",
+    profils: "tous", donnees: ["nom lu", "textes de lieu et leur portée (lecture)", "type d'endroit"],
+    statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
+    controle: "compositeur/titres.ts#texteQuiNommeIci",
+  },
+  {
+    id: "CG-143", domaine: "analyse", famille: "interdit",
+    enonce: "La lecture fine reçoit la courte liste des lieux connus proches du GPS et dit lequel elle voit, et comment.",
+    quand: "la consigne de regard avec lieux est demandée (banc ; pas encore la route)",
+    alors: "la consigne donne `LIEUX_PROCHES_MAX` lieux connus au plus (à moins de 300 m, nettoyés, sans doublon) et demande `lieu_vu` : nom, parmi les candidats, preuve (vue, panneau, les deux), confiance ; sans GPS, la liste est vide et la consigne le dit ; la relecture ne croit pas l'IA : « parmi les candidats » n'est vrai que si le nom est vraiment l'un d'eux",
+    profils: "tous", donnees: ["GPS", "lieux connus proches (Geoapify)", "photo"],
+    statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
+    controle: "editeur/lireLesPhotos.ts#consigneRegardLieu",
   },
 ];

@@ -14,13 +14,15 @@
  * v2 (03/12) : + `couvertures`, `titresVrais`, `budgetCouleur`, `typoProfil` (C29, CG-42 à CG-59), sortie dans `…/v2/`, et
  * `COUVERTURES.jpg` : les couvertures de la machine au-dessus des trois de Mathias.
  * 04/12 : `--couvertures-variees` ajoute les clés du lot « couvertures » (CG-125 à CG-129) aux réglages joués.
+ * 06/12 : `--lieu-gps-vue` ajoute `lieuGpsEtVue` (CG-140 à CG-143) ; `--lieux-lus <fichier.json>` pose les lieux connus proches et le lieu vu
+ * d'une relecture (hors git).
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { composerAvecTrame, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
-import { REGLAGES_COUVERTURES_VARIEES, REGLAGES_EDITEUR, REGLAGES_MOTEUR_A_Z, REGLAGES_MOTEUR_REFAIT } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_COUVERTURES_VARIEES, REGLAGES_EDITEUR, REGLAGES_LIEU_GPS_VUE, REGLAGES_MOTEUR_A_Z, REGLAGES_MOTEUR_REFAIT, type LieuVuCompo, type PhotoCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
 import { ficheAvecDossier, lireDossierClient } from "@/lib/mise-en-page/compositeur/dossierClient";
 import type { PlancheTrame, PhotoPlanche, TexteTrame } from "@/lib/mise-en-page/compositeur/pose";
 import { avecLieuxParDefaut, pagesDe } from "@/lib/mise-en-page/editeur";
@@ -75,7 +77,29 @@ const CHAMPS_V7 = ["typeEndroit", "memeEndroitQue", "garder", "defauts", "recadr
 const VARIEES = process.argv.includes("--couvertures-variees");
 const CLES_VARIEES: Partial<ReglagesV2> = { couverturesVariees: true, policeTitreTient: true, uneFamilleEnsemble: true, unePoliceDeChapitre: true };
 const REGLAGES_BASE = EDITEUR ? REGLAGES_EDITEUR : V3 ? REGLAGES_A_Z_V3 : REGLAGES_A_Z;
-const REGLAGES: ReglagesV2 = VARIEES ? (REGLAGES_BASE === REGLAGES_MOTEUR_REFAIT ? REGLAGES_COUVERTURES_VARIEES : { ...REGLAGES_BASE, ...CLES_VARIEES }) : REGLAGES_BASE;
+const REGLAGES_AVANT_LIEU: ReglagesV2 = VARIEES ? (REGLAGES_BASE === REGLAGES_MOTEUR_REFAIT ? REGLAGES_COUVERTURES_VARIEES : { ...REGLAGES_BASE, ...CLES_VARIEES }) : REGLAGES_BASE;
+/** `--lieu-gps-vue` (06/12, CG-140 à CG-143) : ajoute `lieuGpsEtVue` aux réglages joués (avec `--editeur` : `REGLAGES_LIEU_GPS_VUE`),
+ *  JAMAIS allumé dans l'éditeur tant que Mathias n'a pas vu l'exemple. `--lieux-lus <fichier.json>` (hors git) pose sur les photos du banc
+ *  ce qu'une relecture a rapporté : `{ photos: { "<id ou nom de fichier>": { lieuxProches?: string[], lieuVu?: …|null, textesLieu?: […] } } }`.
+ *  Sans les options, la sortie est identique. */
+const LIEU_GPS_VUE = process.argv.includes("--lieu-gps-vue");
+const REGLAGES: ReglagesV2 = !LIEU_GPS_VUE ? REGLAGES_AVANT_LIEU : REGLAGES_AVANT_LIEU === REGLAGES_EDITEUR ? REGLAGES_LIEU_GPS_VUE : { ...REGLAGES_AVANT_LIEU, lieuGpsEtVue: true };
+const LIEUX_LUS = option("--lieux-lus");
+
+/** `--lieux-lus` : la surcouche d'une relecture, posée photo par photo (l'id « 031 » ou le nom de fichier « IMG_1593.jpeg »). */
+export type SurcoucheLieux = { photos: Record<string, { lieuxProches?: string[]; lieuVu?: LieuVuCompo | null; textesLieu?: TexteLieuCompo[] }> };
+export function poserSurcouche(photos: readonly PhotoCompo[], s: SurcoucheLieux): number {
+  let n = 0;
+  for (const p of photos) {
+    const x = s.photos[p.id] ?? s.photos[p.nom];
+    if (!x) continue;
+    n++;
+    if (x.lieuxProches) p.lieuxProches = [...x.lieuxProches];
+    if (p.ia && x.lieuVu !== undefined) p.ia.lieuVu = x.lieuVu;
+    if (p.ia && x.textesLieu) p.ia.textesLieu = x.textesLieu.map((t) => ({ ...t }));
+  }
+  return n;
+}
 /** `--candidats` (03/12, document « le processus de Madère ») : pour chaque double, les AUTRES formes que la pose aurait pu prendre avec
  *  les mêmes photos (`Poseur.variantesDePlanche`, les candidats mêmes de la pose, sur un Poseur neuf : sans le contexte des doubles
  *  voisines), rendues dans `candidats/` avec `candidats.json` (niveau, règle qui écarte, fautes dures, note du premier tour). Sans l'option,
@@ -111,7 +135,7 @@ export async function composerMadere(reglages: ReglagesV2, editeur = false) {
 }
 /** Un banc rejouable composé avec ces réglages. Le dossier client n'existe que pour Madère : tout autre banc garde la fiche du banc.
  *  La netteté du sujet (CG-94) n'est mesurée que sous `notesJustes` ou `coupesSures` : sans eux, les entrées sont celles d'avant. */
-export async function composerBanc(nom: string, reglages: ReglagesV2, editeur = false) {
+export async function composerBanc(nom: string, reglages: ReglagesV2, editeur = false, surcouche: SurcoucheLieux | null = null) {
   const cb = BANCS_REJOUABLES.find((x) => x.nom === nom);
   if (!cb) throw new Error(`banc inconnu : ${nom} (connus : ${BANCS_REJOUABLES.map((x) => x.nom).join(", ")})`);
   const b = ouvrirBanc(path.resolve(BASE_BANC_AB, cb.banc), cb.projet);
@@ -124,6 +148,7 @@ export async function composerBanc(nom: string, reglages: ReglagesV2, editeur = 
     if (!AVEC_V7) for (const p of e0.photos) if (p.ia) for (const k of CHAMPS_V7) delete p.ia[k];
   } else if (reglages.notesJustes || reglages.coupesSures) await completerNetteteSujet(b, e0.photos);
   else for (const p of e0.photos) { delete p.netteteSujetMesuree; delete p.netteteSujetSource; }
+  if (surcouche) poserSurcouche(e0.photos, surcouche);
   const lum = await luminancesDuBanc(b, e0.photos.map((p) => p.id));
   /* --editeur : depuis le 04/12, l'éditeur lit le dossier du projet sous `dossierClient` (`entreeDepuisEditeur`), comme ici ; un banc sans
      dossier garde sa fiche */
@@ -143,7 +168,8 @@ async function main(): Promise<void> {
   const largeur = Number(option("--largeur") ?? 1600);
 
   const t0 = Date.now();
-  const { b, e0, r, trame, lum, fiche } = await composerBanc(BANC, REGLAGES, EDITEUR);
+  const surcouche = LIEUX_LUS ? (JSON.parse(fs.readFileSync(LIEUX_LUS, "utf8")) as SurcoucheLieux) : null;
+  const { b, e0, r, trame, lum, fiche } = await composerBanc(BANC, REGLAGES, EDITEUR, surcouche);
   console.log(`composé en ${((Date.now() - t0) / 1000).toFixed(1)} s : ${r.pages} pages, profil ${r.profil}, ${r.controle.fautes.length} faute(s) dure(s)`);
 
   const m = r.jet.magazine;
@@ -347,6 +373,11 @@ async function main(): Promise<void> {
     ...(r.titres?.length ? [
       "", "## Les titres et leurs choix (CG-92, réglage `titresJustes`)", "",
       ...r.titres.flatMap((t) => [`- ${t.ou} : « ${t.titre} »`, ...t.choix.map((c, k) => `  ${k + 1}. « ${c.texte} » (${c.sorte}) : ${c.raison}`)]),
+    ] : []),
+    ...(REGLAGES.lieuGpsEtVue ? [
+      "", "## Le lieu par le GPS et la vue (CG-140 à CG-143, réglage `lieuGpsEtVue`)", "",
+      `- Relecture posée : ${LIEUX_LUS ? `\`${path.basename(LIEUX_LUS)}\` (lieux connus proches et lieu vu)` : "aucune (pas de lieux connus proches : toute photo à GPS reste sans seconde preuve)"}.`,
+      ...r.decisions.filter((d) => d.ou === "lieu par le GPS et la vue").map((d) => `- ${d.quoi} : ${d.detail}`),
     ] : []),
     "", "## Couvertures", "", ...sectionsCouv, "", "## Planches", "", ...sections, "",
   ];

@@ -58,6 +58,19 @@ export function precisDepuisLieux(json: unknown): string | null {
   return null;
 }
 
+/** 06/12 (CG-140, CG-143) : TOUS les lieux nommés à moins de `RAYON_PRECIS_M` (la réponse est triée par proximité), sans doublon, `max` au
+ *  plus : les candidats donnés à l'IA (`consigneRegardLieu`) et la preuve GPS de `lieuAvecGps`. `precisDepuisLieux` n'en garde qu'un. */
+export function lieuxProchesDepuisLieux(json: unknown, max = 5): string[] {
+  const out: string[] = [];
+  for (const p of premieresProps(json)) {
+    const nom = nomFr(p);
+    const d = typeof p.distance === "number" ? p.distance : Infinity;
+    if (nom && d <= RAYON_PRECIS_M && !out.some((x) => x.toLocaleLowerCase("fr") === nom.toLocaleLowerCase("fr"))) out.push(nom);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 /** La première ville nommée (la plus proche : la requête est triée par proximité). */
 export const villeDepuisLieux = (json: unknown): string | null => {
   for (const p of premieresProps(json)) {

@@ -361,6 +361,10 @@ export const REGLES_MAGAZINE_AZ = {
   /* lot « couvertures » (04/12) : des dispositions variées (réglage `couverturesVariees`) */
   COUV_DERRIERE_CACHE_MAX: r(0.4, "CG-125", "réglage de départ, à faire valider par Mathias : un mot-titre « derrière la photo » (CV-08) n'est caché par elle que sur 40 % de la hauteur de ses lettres au plus, et sur une seule ligne ; au-delà, le mot ne se lit plus", "2026-12-04"),
   COUV_DOS_PHOTO_MIN: r(0.25, "CG-130", "réglage de départ, à faire valider par Mathias : la 4e d'une couverture proposée porte au moins 25 % de sa surface imprimée en photo (ses couvertures : grille de quatre, pleine page ou grand tirage ; jamais un aplat vide ni un timbre de 52 × 70 mm, 6 %)", "2026-12-04"),
+  /* 06/12 : le lieu par le GPS et la vue (réglage `lieuGpsEtVue`) */
+  LIEUX_PROCHES_MAX: r(5, "CG-143", "demande de Mathias du 06/12 : une liste COURTE de lieux connus proches du GPS donnée à l'IA, cinq au plus (la route Geoapify en demande cinq à moins de 300 m)", "2026-12-06"),
+  LIEU_VU_CONFIANCE_MIN: r(0.6, "CG-140", "réglage de départ, à faire valider par Mathias : avec GPS, le lieu VU par l'IA confirme un lieu connu proche s'il est donné à 0,6 de confiance au moins (le GPS est déjà une preuve)", "2026-12-06"),
+  LIEU_VU_CONFIANCE_SANS_GPS: r(0.85, "CG-141", "réglage de départ, à faire valider par Mathias : sans GPS, la vue est la seule preuve ; un lieu ne passe qu'à 0,85 de confiance au moins (un monument reconnaissable sans doute)", "2026-12-06"),
   /* lot 4 : la typo */
   CORPS_INFO_MIN: r(9, "CG-59", "réglage de départ du typographe (TY-N01), à faire valider par Mathias : aucun texte imprimé sous 9 pt", "2026-12-03"),
 } as const satisfies Table;
