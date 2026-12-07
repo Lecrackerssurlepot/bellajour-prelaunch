@@ -8,7 +8,8 @@ import { colonnesAvecMoyenne, lireAvecMoyenne } from "@/lib/collectif/grillePhot
 import { COMPTE_SANS_LIGNE, lireHorsCorbeille } from "@/lib/collectif/horsCorbeille";
 import { collectifOuvert } from "@/lib/collectif/interrupteur";
 import { lireToutesLesLignes } from "@/lib/collectif/lignes";
-import { ERREUR_MIGRATION_ABSENTE, colonneAbsente, tableAbsente } from "@/lib/collectif/migration";
+import { lireGouts, type Gouts } from "@/lib/collectif/gouts";
+import { ERREUR_MIGRATION_ABSENTE, colonneAbsente, styleGoutsAbsent, tableAbsente } from "@/lib/collectif/migration";
 import { phrasePhotosEffacees } from "@/lib/collectif/retention";
 import {
   COLONNES_PHOTOS_EDITION_MEP,
@@ -38,6 +39,13 @@ import type { MagazineEditionMep, ReponsePhotosEditionMep } from "@/app/admin/at
  *
  * L'état rendu est l'état EFFECTIF (`etatEffectif`) : une collecte dont la
  * clôture est passée est en composition, même sans cron.
+ *
+ * 04/12 (D36) : les GOÛTS du client (`collectif_editions.gouts`, migration
+ * 20261201), relus par `lireGouts` (une ligne d'avant les huit questions est
+ * reprise), pour l'encart « Goûts du client » de l'éditeur. Lus À PART : sans
+ * la colonne (42703 qui la nomme), `gouts: null` et `goutsAbsents: true` ;
+ * une autre erreur, `gouts: null` et une ligne de log. Composer ne dépend
+ * jamais d'eux.
  */
 
 export const runtime = "nodejs";
@@ -98,7 +106,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       return NextResponse.json({ error: "lecture_impossible" }, { status: 500, headers: SANS_CACHE });
     }
 
-    const [lues, mags, liensLus] = await Promise.all([
+    const [lues, mags, liensLus, goutsLus] = await Promise.all([
       /* `moyenne_key` (20261026) en plus ; si la base dit qu'elle manque, la même lecture sans elle. */
       lireAvecMoyenne((moyenne) =>
         lireToutesLesLignes<RangeePhotoEdition>(
@@ -117,6 +125,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       supabase.from("collectif_magazines").select("id, rang, nom").eq("edition_id", id).order("rang", { ascending: true }).returns<MagazineEditionMep[]>(),
       /* Les NOMS des liens (`libelle`, colonne de la migration de base : aucun repli 42703 à prévoir). */
       supabase.from("collectif_provenances").select("id, libelle").eq("edition_id", id).order("created_at", { ascending: true }).returns<{ id: string; libelle: string | null }[]>(),
+      /* Les goûts, à part : leur absence ne coûte que l'encart (repli ci-dessous). */
+      supabase.from("collectif_editions").select("gouts").eq("id", id).maybeSingle<{ gouts?: unknown }>(),
     ]);
     const { data, error } = lues;
     if (error) {
@@ -153,6 +163,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       )
     );
 
+    /* Les goûts : colonne absente = `goutsAbsents` (l'encart le dit) ; une autre erreur = rien, dit au log. Une ligne lue
+       sans la clé `gouts` (impossible avec la colonne nommée) vaut « rien dit ». */
+    let gouts: Gouts | null = null;
+    let goutsAbsents = false;
+    if (goutsLus.error) {
+      if (styleGoutsAbsent(goutsLus.error)) goutsAbsents = true;
+      else console.error("[collectif] mise en page : goûts illisibles", goutsLus.error.code);
+    } else {
+      gouts = lireGouts(goutsLus.data?.gouts ?? null);
+    }
+
     const etat = etatEffectif(edition.etat, edition.cloture_le, new Date());
     const corps: ReponsePhotosEditionMep = {
       edition: {
@@ -165,6 +186,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       },
       magazines: (mags.data ?? []).map((m) => ({ id: m.id, rang: m.rang, nom: m.nom })),
       photos,
+      gouts,
+      ...(goutsAbsents ? { goutsAbsents: true } : {}),
     };
     return NextResponse.json(corps, { status: 200, headers: SANS_CACHE });
   } catch (err) {

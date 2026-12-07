@@ -23,11 +23,12 @@ import { propositionPublieeDansEdition } from "@/lib/collectif/propositionStyleS
 import { lireCorps, refusAcces, refusDroit } from "@/lib/collectif/reponses";
 
 /**
- * POST /api/collectif/gouts — « Vos goûts », un geste à la fois (lot 2, 01/12).
- * `{ token, geste }`, `geste` lu par `lireGeste` (gouts.ts) :
- * - `{ type: "duel", cle, valeur: 0 | 1 }` ; `{ type: "passer", cle }` ;
- * - `{ type: "aimer", page, aime }` ; `{ type: "continuer_mur" }` ;
- * - `{ type: "texte", texte: "photos" | "peu" | "beaucoup" }` ; `{ type: "recommencer" }`.
+ * POST /api/collectif/gouts — « Vos goûts », un geste à la fois (lot 2, 01/12 ;
+ * les huit questions du 04/12, D36). `{ token, geste }`, `geste` lu par `lireGeste` (gouts.ts) :
+ * - `{ type: "duel", cle, valeur: 0 | 1 | 2 }` (borné par les réponses de la question) ;
+ * - `{ type: "passer", cle }` ; `{ type: "recommencer" }`.
+ * Les gestes du mur et de l'ancienne place du texte n'existent plus (422 `saisie`).
+ * Une ligne d'avant le 04/12 est relue par `lireGouts` et réécrite dans la nouvelle forme au premier geste.
  *
  * Réponse 200 : `{ ok: true, gouts, avancement, question, journal, inchange? }`
  * (les goûts NORMALISÉS, jamais `null` ; `question` = `questionEnCours`).

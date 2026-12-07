@@ -18,6 +18,15 @@
  * point ne passe jamais seul en début de ligne. L'ancien message (trois
  * paragraphes, planche 4 du 21/10) est dans `archive/partage-message-court-2026-10/`.
  *
+ * 06/12 (demande de Mathias : « le thème va dépendre de qui il s'agit ») : le
+ * MESSAGE D'INVITATION de l'édition (`invitation_texte`, le même texte que la
+ * page de dépôt) REMPLACE la seconde ligne quand il est écrit. Le titre, la
+ * ligne vide et le lien seul restent. Vide : le message ci-dessus, au mot près.
+ * Pour le partage seulement, il tient sur UNE ligne (les retours à la ligne
+ * deviennent des espaces : le lien reste seul après une seule ligne vide) et
+ * se coupe à `INVITATION_PARTAGE_MAX` (`invitationPourPartage`) ; la page de
+ * dépôt garde le texte entier.
+ *
  * Un lien nommé tutoie dans le registre « tu » (école) ; un lien sans nom
  * vouvoie. Le lien général (« Tous les participants ») ne se partage plus
  * depuis le 21/10 (planche 5) : la règle reste pour un texte qui le nommerait.
@@ -35,7 +44,27 @@ export type Partage = {
   /** Le jour de clôture déjà écrit (« 28 octobre »), vide s'il n'y en a pas. */
   cloture: string;
   tu: boolean;
+  /** Le message d'invitation de l'édition (`invitation_texte`) : écrit, il remplace la seconde ligne. Vide ou absent : la phrase d'office. */
+  invitation?: string | null;
 };
+
+/**
+ * La longueur du message d'invitation DANS un partage : 280 caractères, ce qu'un aperçu de
+ * WhatsApp ou de SMS montre d'un coup d'œil sans « Lire la suite ». Au-delà, il est coupé au
+ * dernier mot entier et finit par « … ». La page de dépôt garde le texte entier (1000).
+ */
+export const INVITATION_PARTAGE_MAX = 280;
+
+/** Le message d'invitation tel qu'il part avec un lien : une ligne, 280 caractères au plus, coupé au mot. Vide : "". */
+export function invitationPourPartage(texte: string | null | undefined): string {
+  const ligne = (texte ?? "").replace(/\s+/g, " ").trim();
+  if (ligne.length <= INVITATION_PARTAGE_MAX) return ligne;
+  const tete = ligne.slice(0, INVITATION_PARTAGE_MAX - 1);
+  const espace = tete.lastIndexOf(" ");
+  /* Aucune espace dans la seconde moitié (une adresse collée, un très long mot) : on coupe dans le mot plutôt que de perdre la moitié du texte. */
+  const coupe = espace > INVITATION_PARTAGE_MAX / 2 ? tete.slice(0, espace) : tete;
+  return `${coupe.replace(/[\s,;:.!?·-]+$/, "")}…`;
+}
 
 /**
  * Le nom du lien général des participants : l'adresse de BASE `/depot/<token_depot>`,
@@ -69,7 +98,9 @@ export function messagePartage(p: Partage): { texte: string; objet: string } {
   /* 2. Le geste et la date limite. */
   const quand = p.cloture ? `, jusqu'au ${p.cloture}` : "";
   const geste = `${tu ? "Dépose tes photos ici" : "Déposez vos photos ici"}${quand}.`;
+  /* 2 bis. Le message d'invitation de l'édition, s'il est écrit, prend sa place (06/12). */
+  const invitation = invitationPourPartage(p.invitation);
   /* Le lien seul, après une ligne vide. */
-  const texte = [titre, geste, "", p.url].join("\n");
+  const texte = [titre, invitation || geste, "", p.url].join("\n");
   return { texte, objet: `${tu ? "Tes" : "Vos"} photos : ${evenement}` };
 }

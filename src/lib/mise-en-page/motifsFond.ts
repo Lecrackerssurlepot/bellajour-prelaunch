@@ -18,7 +18,7 @@
 import { FOND_PERDU, PAGE_H, PAGE_L, type Rect } from "./geometrie";
 import type { Aplat } from "./types";
 import type { CoteSeul } from "./magazine";
-import type { CoteFond } from "./couleursLibres";
+import { hauteurDeBande, type BandeFond, type BandesPlanche, type CoteFond } from "./couleursLibres";
 import { ROLES_COULEUR, contraste, estHex, type CouleursNuancier, type RoleCouleur } from "./nuancier";
 import { KAPPA, couperParRect, demiDisque, losange, miroirChemin, ovale, polygone, vague, type Chemin, type PointForme } from "./formes";
 
@@ -99,10 +99,12 @@ const arrondi = (v: number): number => Math.round(v * 1000) / 1000;
  * Les aplats d'un motif sur un côté, en mm REPÈRE PLANCHE. La zone : la page et son fond perdu sur les bords extérieurs, jamais
  * au-delà du pli (une page seule s'y arrête aussi, comme le papier teinté dans l'IDML).
  */
-export function aplatsDuMotif(pose: MotifPose, cote: CoteFond): Aplat[] {
+export function aplatsDuMotif(pose: MotifPose, cote: CoteFond, bande?: BandeFond): Aplat[] {
   const m = motifParId(pose.id);
   if (!m) return [];
-  const zone: Rect = cote === "gauche" ? R(-FP, -FP, PAGE_L + FP, PAGE_H + 2 * FP) : R(0, -FP, PAGE_L + FP, PAGE_H + 2 * FP);
+  /* 07/12 : la hauteur réglée à la main (`Planche.bande`) borne le motif comme le fond ; fond perdu seulement au bord de la page */
+  const { y: zy, h: zh } = hauteurDeBande(bande, FP);
+  const zone: Rect = cote === "gauche" ? R(-FP, zy, PAGE_L + FP, zh) : R(0, zy, PAGE_L + FP, zh);
   const dx = cote === "gauche" ? 0 : PAGE_L;
   const e = 1e-6;
   const out: Aplat[] = [];
@@ -131,10 +133,10 @@ export function aplatsDuMotif(pose: MotifPose, cote: CoteFond): Aplat[] {
 }
 
 /** Tous les aplats de motif d'une planche (repère planche), le côté gauche d'abord ; une page seule ne lit que son côté. */
-export function aplatsMotifsPlanche(motif: MotifsPlanche | undefined, seul: CoteSeul | null): Aplat[] {
+export function aplatsMotifsPlanche(motif: MotifsPlanche | undefined, seul: CoteSeul | null, bande?: BandesPlanche): Aplat[] {
   if (!motif) return [];
   const cotes: CoteFond[] = seul ? [seul] : ["gauche", "droite"];
-  return cotes.flatMap((c) => (motif[c] ? aplatsDuMotif(motif[c] as MotifPose, c) : []));
+  return cotes.flatMap((c) => (motif[c] ? aplatsDuMotif(motif[c] as MotifPose, c, bande?.[c]) : []));
 }
 
 /**

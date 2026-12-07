@@ -496,16 +496,17 @@ export const REGLAGES_MOTEUR_REFAIT: ReglagesV2 = { ...REGLAGES_MOTEUR_A_Z, couv
  *  `scripts/magazine-a-z.ts --couvertures-variees`. Allumé dans l'éditeur le 05/12/2026, oui de Mathias sur la planche
  *  `couvertures-variees-2026-12-04/COUVERTURES-AVANT-APRES.pdf` (« Oui, allume-les »). */
 export const REGLAGES_COUVERTURES_VARIEES: ReglagesV2 = { ...REGLAGES_MOTEUR_REFAIT, couverturesVariees: true, policeTitreTient: true, uneFamilleEnsemble: true, unePoliceDeChapitre: true };
-export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_COUVERTURES_VARIEES;
-/** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
- *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
-export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIEES, lieuGpsEtVue: true };
 /** 06/12 (CG-144) : LE BANC du titre hors du détail, l'éditeur plus `titreHorsDuDetail`. Joué par
- *  `scripts/magazine-a-z.ts --titre-hors-du-detail` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur la planche. */
+ *  `scripts/magazine-a-z.ts --titre-hors-du-detail` ; allumé dans l'éditeur le 07/12/2026 avec CG-145. */
 export const REGLAGES_TITRE_HORS_DU_DETAIL: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIEES, titreHorsDuDetail: true };
 /** 07/12 (CG-145, T-221) : LE BANC du titre qui se déplace, le titre hors du détail plus `titreSeDeplace`. Joué par
- *  `scripts/magazine-a-z.ts --titre-se-deplace` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur la planche. */
+ *  `scripts/magazine-a-z.ts --titre-se-deplace`. Allumé dans l'éditeur le 07/12/2026, oui de Mathias sur la planche
+ *  `titre-se-deplace-2026-12-07/TITRE-SE-DEPLACE.pdf` (« Oui, allume-le »). L'éditeur d'avant = `REGLAGES_COUVERTURES_VARIEES`. */
 export const REGLAGES_TITRE_SE_DEPLACE: ReglagesV2 = { ...REGLAGES_TITRE_HORS_DU_DETAIL, titreSeDeplace: true };
+export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_TITRE_SE_DEPLACE;
+/** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
+ *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
+export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_EDITEUR, lieuGpsEtVue: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

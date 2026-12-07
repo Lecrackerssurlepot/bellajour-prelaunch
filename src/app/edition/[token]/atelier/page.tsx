@@ -33,6 +33,7 @@ export default async function PageAtelier({
   return (
     <Parler
       token={token}
+      evenement={edition.evenement}
       initiaux={messages}
       documents={documents.map((d) => ({ id: d.id, libelle: d.libelle, libelleType: d.libelleType }))}
       propositions={documents.filter((d) => d.type === 'proposition')}

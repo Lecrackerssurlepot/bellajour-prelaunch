@@ -1,0 +1,41 @@
+// Ancienne présentation ordinateur de CarteGouts puis CarteProposition (page.tsx), retirée le 07/12/2026.
+
+      <div className="ec-tdb-ordi">
+        <div className="ec-tdb-carte-tete">
+          <span className="ec-tdb-etiquette">{TEXTES_GOUTS.titre}</span>
+        </div>
+        <h2 className="ec-tdb-titre" id="ec-tdb-gouts">
+          {phraseAvancement(g)}
+        </h2>
+        {ecrire ? <p className="ec-texte">{TEXTES_GOUTS.carteChapo}</p> : null}
+        <div className="ec-tdb-gouts-apercu" aria-hidden="true">
+          <PagesDuel cle="dense" option={0} photos={photos} />
+          <PagesDuel cle="dense" option={1} photos={photos} />
+        </div>
+        <div className="ec-gt-prog" role="progressbar" aria-label={TEXTES_GOUTS.titre} aria-valuemin={0} aria-valuemax={TOTAL_QUESTIONS} aria-valuenow={faits} aria-valuetext={`${faits} sur ${TOTAL_QUESTIONS}`}>
+          {Array.from({ length: TOTAL_QUESTIONS }, (_, i) => (
+            <i key={i} className={i < faits ? 'ec-gt-prog-on' : undefined} />
+          ))}
+        </div>
+        <span className="ec-bouton ec-bouton--plein">{ecrire ? boutonGouts(g) : 'Voir'}</span>
+      </div>
+
+// ----
+
+      <div className="ec-tdb-ordi">
+        <div className="ec-tdb-carte-tete">
+          <span className="ec-tdb-etiquette">{TEXTES_PROPOSITION.documentNom}</span>
+          {etat === 'publiee' ? <span className="ec-tdb-etat">{TEXTES_PROPOSITION.documentAValider}</span> : null}
+          {etat === 'validee' ? <span className="ec-tdb-fait">{TEXTES_PROPOSITION.documentValidee}</span> : null}
+        </div>
+        <h2 className="ec-tdb-titre" id="ec-tdb-prop">
+          {e.titre}
+        </h2>
+        <p className="ec-texte">{e.texte}</p>
+        {couverture && etat !== 'attente' ? (
+          <div className="ec-tdb-prop-apercu" aria-hidden="true">
+            <img src={couverture} alt="" loading="lazy" decoding="async" />
+          </div>
+        ) : null}
+        {e.bouton ? <span className="ec-bouton ec-bouton--plein">{e.bouton}</span> : null}
+      </div>

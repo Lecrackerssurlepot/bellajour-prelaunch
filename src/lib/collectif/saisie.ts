@@ -145,7 +145,7 @@ export const LIBELLE_CHAMP: Record<string, string> = {
   couvertures_aimees_max: "Couvertures que le client peut aimer",
   styles_segment: "Styles proposés sur le mur",
   contenus_demandes: "À envoyer par le client",
-  invitation_texte: "Message d'accueil du lien des participants",
+  invitation_texte: "Message d'invitation",
   responsable_email: "E-mail du responsable",
   responsable_nom: "Nom du responsable",
   rdv_url: "Lien de rendez-vous",
@@ -220,6 +220,21 @@ function memeMinute(t: number, iso: string | null | undefined): boolean {
 
 function texte(v: unknown, max: number): string {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
+}
+
+/** La longueur du message d'invitation (`invitation_texte`), la même pour l'atelier et le responsable. */
+export const INVITATION_MAX = LONGUEURS.invitation_texte;
+
+/**
+ * Le message d'invitation saisi par le RESPONSABLE (06/12, D37) : la MÊME règle que les
+ * réglages de l'atelier (`lireSaisieEdition`) : texte rogné, coupé à 1000, vide = `null`
+ * (le dépôt et le partage reprennent alors leur phrase d'office). Une valeur qui n'est ni
+ * un texte ni `null` est refusée : elle n'efface jamais le message par accident.
+ */
+export function lireInvitation(v: unknown): { ok: true; valeur: string | null } | { ok: false; message: string } {
+  if (v === null) return { ok: true, valeur: null };
+  if (typeof v !== "string") return { ok: false, message: "Message illisible." };
+  return { ok: true, valeur: texte(v, LONGUEURS.invitation_texte) || null };
 }
 
 /** Un entier ≥ 0 saisi à l'écran, `null` pour un champ vide, `undefined` si illisible. */

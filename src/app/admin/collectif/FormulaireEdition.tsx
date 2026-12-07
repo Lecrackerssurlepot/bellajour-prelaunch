@@ -68,7 +68,6 @@ import DemandesClient from "./DemandesClient";
 import { instantDeParis, versChampParis } from "@/lib/collectif/dates";
 import { formaterJour } from "@/lib/collectif/livraison";
 import {
-  accueilParDefaut,
   ETAPES_EDITION,
   lireSaisieEdition,
   obligatoiresManquants,
@@ -1020,7 +1019,7 @@ export default function FormulaireEdition(props: Props) {
       <div className="eca-fm-apercu-zone">
         <div className="eca-champ">
           <label className="eca-champ-label" htmlFor={`${uid}-invitation`}>
-            {"Message d'accueil des participants"}
+            {"Message d'invitation"}
           </label>
           <textarea
             id={`${uid}-invitation`}
@@ -1030,7 +1029,7 @@ export default function FormulaireEdition(props: Props) {
             aria-invalid={erreurs.invitation_texte ? true : undefined}
           />
           <span className="eca-champ-aide">
-            {`Il s'affiche sous le nom de l'événement, sur la page qu'ouvrent les participants avec le lien ou le QR code. Vide : « ${accueilParDefaut(v.registre)} »`}
+            {`Part avec chaque lien et s'affiche sur la page de dépôt. Vide : le lien part avec « ${v.registre === "ecole_tu" ? "Dépose tes photos ici." : "Déposez vos photos ici."} »`}
           </span>
           {erreur("invitation_texte")}
         </div>

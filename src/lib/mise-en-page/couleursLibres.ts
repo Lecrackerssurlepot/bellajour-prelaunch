@@ -83,8 +83,42 @@ export function fondValide(v: unknown, seul: CoteSeul | null = null): v is FondP
   return cles.every((k) => couleurLibreValide((v as Record<string, unknown>)[k]));
 }
 
+/**
+ * 07/12 : la HAUTEUR du fond (et du motif) d'une page, réglée à la main en tirant ses bords : de `y0` à `y1` (mm, depuis le haut de
+ * la page). Absente : la page entière. Une double réglée d'un geste a la même bande des deux côtés.
+ */
+export type BandeFond = { y0: number; y1: number };
+export type BandesPlanche = Partial<Record<CoteFond, BandeFond>>;
+/** La bande la plus mince qu'on puisse tirer (mm) : en dessous, ce n'est plus un fond, c'est un filet. */
+export const BANDE_FOND_MIN = 10;
+
+export function bandeValide(v: unknown): v is BandeFond {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  const k = Object.keys(o);
+  if (k.length !== 2 || typeof o.y0 !== "number" || typeof o.y1 !== "number" || !Number.isFinite(o.y0) || !Number.isFinite(o.y1)) return false;
+  return o.y0 >= 0 && o.y1 <= PAGE_H && o.y1 - o.y0 >= BANDE_FOND_MIN - 1e-9 && !(o.y0 === 0 && o.y1 === PAGE_H);
+}
+
+/** Les bandes d'une planche, relues EXACTEMENT (clés `gauche` et/ou `droite`, au moins une ; une page seule n'a que la sienne). */
+export function bandesValides(v: unknown, seul: CoteSeul | null = null): v is BandesPlanche {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const k = Object.keys(v);
+  if (!k.length || k.some((c) => c !== "gauche" && c !== "droite") || (seul && k.some((c) => c !== seul))) return false;
+  return k.every((c) => bandeValide((v as Record<string, unknown>)[c]));
+}
+
+const memeBande = (a?: BandeFond, b?: BandeFond): boolean => (!a && !b) || (!!a && !!b && a.y0 === b.y0 && a.y1 === b.y1);
+
+/** La hauteur d'une pièce selon sa bande : le fond perdu `F` seulement là où la bande touche le bord de la page. */
+export function hauteurDeBande(b: BandeFond | undefined, F: number): { y: number; h: number } {
+  if (!b) return { y: -F, h: PAGE_H + 2 * F };
+  const y0 = b.y0 <= 0 ? -F : b.y0, y1 = b.y1 >= PAGE_H ? PAGE_H + F : b.y1;
+  return { y: y0, h: y1 - y0 };
+}
+
 /** Une pièce de fond, prête à dessiner : son côté (« double » quand les deux côtés ont la même couleur), son rectangle (mm, repère planche), sa couleur. */
-export type PieceFond = { cote: CoteFond | "double"; rect: Rect; couleur: CouleurLibre };
+export type PieceFond = { cote: CoteFond | "double"; rect: Rect; couleur: CouleurLibre; nature?: "coupe" | "reserve" };
 
 /**
  * Les pièces du fond d'une planche, en mm repère planche, sous les aplats du gabarit.
@@ -94,16 +128,19 @@ export type PieceFond = { cote: CoteFond | "double"; rect: Rect; couleur: Couleu
  * Une double aux deux côtés de la même couleur donne UNE pièce (un seul objet à recolorer dans Affinity). La page seule ne lit
  * que son côté.
  */
-export function piecesDuFond(fond: FondPlanche | undefined, seul: CoteSeul | null, o: { perdu: boolean; pliPerdu?: boolean }): PieceFond[] {
+export function piecesDuFond(fond: FondPlanche | undefined, seul: CoteSeul | null, o: { perdu: boolean; pliPerdu?: boolean }, bande?: BandesPlanche): PieceFond[] {
   if (!fond) return [];
   const F = o.perdu ? FOND_PERDU : 0;
   const P = o.perdu && o.pliPerdu ? FOND_PERDU : 0;
-  const h = PAGE_H + 2 * F;
-  const gauche = (seule: boolean): Rect => ({ x: -F, y: -F, l: PAGE_L + F + (seule ? P : 0), h });
-  const droite = (seule: boolean): Rect => ({ x: PAGE_L - (seule ? P : 0), y: -F, l: PAGE_L + F + (seule ? P : 0), h });
+  /* l'ordre des clés (x, y, l, h) est celui d'avant : l'empreinte d'un magazine sans bande ne bouge pas d'un octet */
+  const rect = (x: number, l: number, b?: BandeFond): Rect => { const v = hauteurDeBande(b, F); return { x, y: v.y, l, h: v.h }; };
+  const gauche = (seule: boolean): Rect => rect(-F, PAGE_L + F + (seule ? P : 0), bande?.gauche);
+  const droite = (seule: boolean): Rect => rect(PAGE_L - (seule ? P : 0), PAGE_L + F + (seule ? P : 0), bande?.droite);
   if (seul === "droite") return fond.droite ? [{ cote: "droite", rect: droite(true), couleur: fond.droite }] : [];
   if (seul === "gauche") return fond.gauche ? [{ cote: "gauche", rect: gauche(true), couleur: fond.gauche }] : [];
-  if (fond.gauche && fond.droite && fond.gauche === fond.droite) return [{ cote: "double", rect: { x: -F, y: -F, l: PLANCHE_L + 2 * F, h }, couleur: fond.gauche }];
+  if (fond.gauche && fond.droite && fond.gauche === fond.droite && memeBande(bande?.gauche, bande?.droite)) {
+    return [{ cote: "double", rect: rect(-F, PLANCHE_L + 2 * F, bande?.gauche), couleur: fond.gauche }];
+  }
   return [
     ...(fond.gauche ? [{ cote: "gauche" as const, rect: gauche(false), couleur: fond.gauche }] : []),
     ...(fond.droite ? [{ cote: "droite" as const, rect: droite(false), couleur: fond.droite }] : []),

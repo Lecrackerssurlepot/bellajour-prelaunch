@@ -1,0 +1,27 @@
+  .ec-espace .ec-tdb-parler {
+    position: relative;
+    width: var(--m-cible-mini);
+    height: var(--m-cible-mini);
+    min-height: var(--m-cible-mini);
+    padding: 0;
+    border-radius: var(--m-rayon-pilule);
+    border: 1px solid var(--ec-line);
+    background: var(--ec-creux);
+    color: var(--ec-text);
+  }
+  .ec-espace .ec-tdb-parler-icone {
+    display: block;
+  }
+  /* La pastille des non-lus : la coquille pose `data-nonlus` (la relève de 30 s la met à jour sans rechargement). */
+  .ec-espace .ec-coquille[data-nonlus] .ec-tdb-parler-point {
+    display: block;
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 14px;
+    height: 14px;
+    border-radius: var(--m-rayon-pilule);
+    background: var(--ec-danger);
+    border: 2px solid var(--ec-bg);
+    box-sizing: border-box;
+  }

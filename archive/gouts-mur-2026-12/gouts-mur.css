@@ -1,0 +1,120 @@
+/* CSS du mur, de la place du texte et des puces, rangé le 04/12/2026 (gouts.css, sans usage). Jamais importé. */
+/* ── le mur de douze pages : en colonnes, comme la maquette, chaque page à sa hauteur ── */
+.ec-espace .ec-gt-mur {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  columns: 4 200px;
+  column-gap: 10px;
+}
+.ec-espace .ec-gt-mur-li {
+  break-inside: avoid;
+  margin: 0 0 10px;
+}
+.ec-espace .ec-gt-aime {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: none;
+  color: var(--ec-text);
+  cursor: pointer;
+  transition: box-shadow var(--dur) var(--ease);
+}
+.ec-espace .ec-gt-aime--lu {
+  cursor: default;
+}
+.ec-espace .ec-gt-aime .ec-gt-sp {
+  box-shadow: none;
+  border-radius: 0;
+}
+.ec-espace .ec-gt-aime[aria-pressed="true"],
+.ec-espace .ec-gt-aime[data-aime="oui"] {
+  box-shadow: 0 0 0 3px var(--ec-text);
+}
+/* Le cœur se voit toujours (au doigt, il n'y a pas de survol) ; plein et sombre quand la page est aimée. */
+.ec-espace .ec-gt-coeur {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--m-rayon-rond);
+  background: var(--ec-page);
+  color: var(--ec-muted);
+  opacity: 0.9;
+}
+.ec-espace .ec-gt-aime[aria-pressed="true"] .ec-gt-coeur,
+.ec-espace .ec-gt-aime[data-aime="oui"] .ec-gt-coeur {
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  opacity: 1;
+}
+.ec-espace .ec-gt-aime--lu[data-aime="non"] .ec-gt-coeur {
+  display: none;
+}
+
+/* ── la place du texte : trois choix ── */
+.ec-espace .ec-gt-trois {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ec-espace .ec-gt-trois button {
+  min-height: 60px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--m-rayon-champ);
+  background: var(--ec-surface);
+  box-shadow: inset 0 0 0 1px var(--ec-line-fort);
+  color: var(--ec-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.ec-espace .ec-gt-trois button[aria-pressed="true"] {
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  box-shadow: none;
+}
+
+.ec-espace .ec-gt-puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-gt-puce {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--m-cible-mini);
+  padding: 0 var(--m-espace-4);
+  border: 0;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-surface);
+  box-shadow: inset 0 0 0 1px var(--ec-line-fort);
+  color: var(--ec-text);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  font-weight: 500;
+  cursor: pointer;
+}
+/* Hors lien : la puce du récapitulatif en lecture n'est pas un bouton. */
+.ec-espace span.ec-gt-puce {
+  cursor: default;
+}
+.ec-espace .ec-gt-puce[aria-pressed="true"],
+.ec-espace .ec-gt-puce[data-on="oui"] {
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  box-shadow: none;
+}
+

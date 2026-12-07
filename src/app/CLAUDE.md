@@ -205,8 +205,13 @@ layouts (`layout.tsx`, `(atelier)/layout.tsx`, `numero/layout.tsx`) ; next/font 
      barre des deux gestes aussi) ; une feuille du bas (`ec-s-feuille`) lit `--ec-z-feuille` et ne floute pas la grille (seul le menu de l'appui long, `ec-s-flou`, floute) ; l'intertitre collant d'un jour
      (`ec-s-jour`) se cale sous la barre du haut par ses jetons (`--ec-barre-h`, `--ec-barre-marge`, la zone sûre) : un nombre en dur le glisserait dessous. Une vignette ne porte QUE la photo : tout texte,
      badge ou bouton qu'on y remettrait contredit la planche 10 (le harnais rend la grille et compare).
-   - **Un geste de texte n'est JAMAIS un texte souligné** (21/10, retour de Mathias) : `.ec-ph-lien` (Photos), `.ec-dp-lien` (page du participant) sont de petites pilules douces,
+   - **Retouches du 06/12 (téléphone)** : plus de bulle « Parler à l'atelier » en haut du tableau de bord (la carte du bas, en tête si non lu : `archive/parler-bulle-2026-12/`) ; « 5 photos › » est un lien vers Photos, « +N » sur la dernière vignette ; Photos : la case « Inviter » est devenue la pilule « QR code » du haut (`archive/inviter-case-2026-12/`), Favoris est un cœur `.ec-s-fav` dans la ligne de chiffres, la taille des vignettes vit dans le « ··· », la barre du bas disparaît s'il ne reste que « Toutes » ; un dossier de « Mes photos » (ou celui de l'atelier) s'ouvre sur UNE ligne (`ec-collecte--dossier`). ⚠️ Seule exception au titre unique de 34 px : `ec-collecte--qr` (Photos, ligne qui porte la pilule), nommée au harnais.
+  - **Un geste de texte n'est JAMAIS un texte souligné** (21/10, retour de Mathias) : `.ec-ph-lien` (Photos), `.ec-dp-lien` (page du participant) sont de petites pilules douces,
      la zone qui répond au toucher dépasse de 6 px en haut et en bas (`::after`). Le harnais refuse `underline` dans ces règles.
+   - **Deux mises en page, une seule page (04/12, planches téléphone du tableau de bord et de Photos)** : `.ec-tdb-ordi` / `.ec-tdb-garde` sont des enveloppes `display: contents` au-dessus de 860 px (aucune boîte, la carte d'avant
+     est intacte) et `display: none` dessous, où `.ec-tdb-tel` prend le relais ; `.ec-tdb-lien` = une carte entière qui est un lien (son « bouton » est un `<span>`, jamais un lien dans un lien). Le QR d'invitation
+     (`_composants/QrInviter.tsx`, `qr-inviter.css`) sert le tableau de bord ET Photos : son CSS vit à côté de lui, `tableau.css` n'est pas chargé par `/photos`. La piste de la photo agrandie (`.ec-ag-piste`,
+     `.ec-ag-vol`, `.ec-ag-zoom`) n'a pas de boîte à l'ordinateur ; au téléphone `.ec-ag-photo` est `touch-action: none` et l'écart de 12 px entre photos est écrit deux fois (CSS et `ECART` d'`Agrandir.tsx`).
 
 ## Le questionnaire — chaque phrase est un correctif, pas du style
 
