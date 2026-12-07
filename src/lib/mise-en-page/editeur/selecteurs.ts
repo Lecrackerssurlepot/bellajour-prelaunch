@@ -300,7 +300,7 @@ export function fondsPlanche(e: EtatEditeur, plancheId?: string): PieceFond[] {
   if (!p) return [];
   const seul = coteSeul(e.magazine, i);
   /* 04/12 : la couleur coupée sur le bord d'une photo, au-dessus du fond (fondsRegles.ts) */
-  return [...piecesDuFond(p.fond, seul, { perdu: false }), ...piecesDeCoupe(p, seul, { perdu: false })];
+  return [...piecesDuFond(p.fond, seul, { perdu: false }, p.bande), ...piecesDeCoupe(p, seul, { perdu: false })];
 }
 
 /** 04/12 (CG-132) : la réserve unie sous chaque texte écrit d'une page à motif, au-dessus du motif. */

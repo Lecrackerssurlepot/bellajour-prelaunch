@@ -699,12 +699,12 @@ export function construireIdml(magazine: Magazine, photos: Map<string, PhotoExpo
       corps += papierXml(x0, x1 - x0, bl);
     }
     /* lot G : le fond de couleur de la planche, au-dessus du papier, sous les aplats du gabarit ; une page seule s'arrête au pli, comme le papier */
-    for (const f of piecesDuFond(p.fond, seul, { perdu: true })) corps += fondXml(f);
+    for (const f of piecesDuFond(p.fond, seul, { perdu: true }, p.bande)) corps += fondXml(f);
     /* 04/12 : la couleur coupée sur le bord d'une photo, au-dessus du fond, sous le motif (un rectangle uni, comme le fond) */
     for (const f of piecesDeCoupe(p, seul, { perdu: true })) corps += fondXml(f);
     let nA = 0;
     /* 04/12 : le motif de fond, au-dessus du fond de couleur, sous les aplats du gabarit (rectangles et formes déjà relus, D28) */
-    for (const a of aplatsMotifsPlanche(p.motif, seul)) {
+    for (const a of aplatsMotifsPlanche(p.motif, seul, p.bande)) {
       nA += 1;
       corps += aplatXml(a, nA);
     }

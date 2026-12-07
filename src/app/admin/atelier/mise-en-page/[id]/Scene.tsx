@@ -10,7 +10,8 @@ import { coteSeul, dispositionDe, type Magazine, type Planche } from "@/lib/mise
 import { choixDeLieux } from "@/lib/mise-en-page/lieux";
 import { cadrer, flouDe } from "@/lib/mise-en-page/recadrage";
 import { classeRole, texteTypo } from "@/lib/mise-en-page/style";
-import { cssDeCouleur, hexDeCouleur } from "@/lib/mise-en-page/couleursLibres";
+import { cssDeCouleur, hexDeCouleur, piecesDuFond } from "@/lib/mise-en-page/couleursLibres";
+import { piecesDeCoupe } from "@/lib/mise-en-page/fondsRegles";
 import { aplatsMotifsPlanche } from "@/lib/mise-en-page/motifsFond";
 import { luminance } from "@/lib/mise-en-page/nuancier";
 import { OMBRE_DOUCE } from "@/lib/mise-en-page/signatures";
@@ -23,6 +24,7 @@ import { useLieux } from "./lieuxClient";
 import { Chaleur } from "./Chaleur";
 import { Pastilles } from "./Gabarits";
 import { FondBord } from "./FondBord";
+import { FondMain, fondSousClic, type BandeProvisoire, type FondChoisi } from "./FondMain";
 import { BarreTexte } from "./BarreTexte";
 import { FormeTexteBarre, SEANCE_VIDE, type SeanceForme } from "./FormeTexteBarre";
 import { styleBoiteForme } from "./formeEcran";
@@ -58,6 +60,8 @@ export default function Scene() {
   const pl = m.planches[idx];
   /* la première planche est une page droite seule, la dernière (lot E) une page gauche seule : en face de la couverture intérieure */
   const seule = coteSeul(m, idx);
+  const [fondChoisi, setFondChoisi] = useState<FondChoisi | null>(null);
+  const [bandeTiree, setBandeTiree] = useState<BandeProvisoire | null>(null);
   const d = etat.glisser;
   const ss = ui.survolSel;
   const ap = apercuCourant(etat, ui);
@@ -101,11 +105,15 @@ export default function Scene() {
     const cle = c ? JSON.stringify(c) : null;
     if (cle !== (ss?.cle ?? null)) majUi({ survolSel: c && cle ? { cle, cible: c, source, apercu: apercuDepot(etat, c, source) } : null });
   };
-  const clicPlanche = (e: React.MouseEvent) => {
+  const clicPlanche = (e: React.MouseEvent<HTMLDivElement>) => {
     if (clicSupprime() || ro) return;
-    if ((e.target as HTMLElement).closest(".ed-pastille, .ed-rangee-gab, .ed-txt, .ed-cadre-barre, .ed-confirm, .ed-cs, button")) return;
+    if ((e.target as HTMLElement).closest(".ed-pastille, .ed-rangee-gab, .ed-txt, .ed-cadre-barre, .ed-confirm, .ed-cs, .ed-fondmain, button")) return;
     if (ss && ss.apercu && !ss.apercu.refus) { majUi({ survolSel: null }); envoyer({ type: "cliquerCible", cible: ss.cible }); flasher(ss.cible); return; }
-    if (!(e.target as HTMLElement).closest("[data-cadre]") && etat.cadreActif) envoyer({ type: "activerCadre", ref: null });
+    const surCadre = !!(e.target as HTMLElement).closest("[data-cadre]");
+    if (!surCadre && etat.cadreActif) envoyer({ type: "activerCadre", ref: null });
+    /* 07/12 : un clic sur le fond (couleur ou motif) hors de toute photo le prend en main */
+    const r = e.currentTarget.getBoundingClientRect();
+    setFondChoisi(surCadre || d ? null : fondSousClic(pl, seule ?? null, ((e.clientX - r.left) / r.width) * PLANCHE_L, ((e.clientY - r.top) / r.height) * PAGE_H));
   };
 
   /* les planches voisines en grand : la navigation est immédiate */
@@ -127,6 +135,12 @@ export default function Scene() {
   const bullePose = d && d.survol && d.apercu && !d.apercu.refus && ["page", "double", "cadre"].includes(d.survol.type) ? libelleApercu(d.source, d.survol, d.apercu) : null;
   const bulleSel = ss && ss.apercu && !ss.apercu.refus && !d ? libelleApercu(ss.source, ss.cible, ss.apercu) : null;
   const conf = etat.confirmation;
+  /* 07/12 : le fond pris en main (FondMain), et sa bande provisoire pendant qu'on tire un bord */
+  const fondPris = fondChoisi && fondChoisi.plancheId === pl.id && !ro && !d && !montrerApercu && !conf
+    && (fondChoisi.cible === "double" ? !!(pl.fond?.gauche || pl.motif?.gauche || pl.fond?.droite || pl.motif?.droite) : !!(pl.fond?.[fondChoisi.cible] || pl.motif?.[fondChoisi.cible])) ? fondChoisi : null;
+  const plV: Planche = bandeTiree && bandeTiree.plancheId === pl.id ? { ...pl, bande: bandeTiree.bande } : pl;
+  const fonds = plV === pl ? fondsPlanche(etat, pl.id) : [...piecesDuFond(plV.fond, seule ?? null, { perdu: false }, plV.bande), ...piecesDeCoupe(plV, seule ?? null, { perdu: false })];
+  const lignesPhotos = fondPris ? frames.filter((f) => f.role === "photo" && (fondPris.cible === "double" || f.ref.cible === fondPris.cible || f.ref.cible === "double")).flatMap((f) => [f.y, f.y + f.h]) : [];
 
   return (
     <div className="ed-scene" onPointerMove={survolSelection} onPointerLeave={() => { if (ss) majUi({ survolSel: null }); }}>
@@ -138,12 +152,12 @@ export default function Scene() {
             de 3 mm n'existe qu'à l'export, jamais à l'écran */}
         <div className="ed-rogne" aria-hidden="true">
         {/* lot G : le fond de couleur de la page ou de la double, sous tout le reste (le pli reste visible par-dessus) */}
-        {fondsPlanche(etat, pl.id).map((f) => (
+        {fonds.map((f) => (
           <div key={`f${f.cote}${f.nature ?? ""}`} className="ed-fond" aria-hidden="true"
             style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
         ))}
         {/* 04/12 : le motif de fond, sur le fond de couleur, sous le gabarit */}
-        {aplatsMotifsPlanche(pl.motif, seule ?? null).map((a, i) => (
+        {aplatsMotifsPlanche(plV.motif, seule ?? null, plV.bande).map((a, i) => (
           <div key={`m${i}`} className={cls("ed-aplat", "ed-motif", `ed-aplat--${a.teinte}`)} aria-hidden="true"
             style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a) }} />
         ))}
@@ -196,6 +210,7 @@ export default function Scene() {
         )) : null}
         {!montrerApercu ? <Selections frames={frames} /> : null}
         {!d && !ro && !(ss && ss.apercu) && act ? <Pastilles pl={pl} act={act} /> : null}
+        {fondPris ? <FondMain pl={pl} choisi={fondPris} lignes={lignesPhotos} provisoire={bandeTiree} choisir={setFondChoisi} tirer={setBandeTiree} /> : null}
         {/* le fond de chaque page se règle sur son bord extérieur (aucun / couleur / inversé) */}
         {!d && !ro && !montrerApercu && !etat.recadrage && !conf
           ? (pl.mode === "double" ? (["gauche", "droite"] as const) : seule ? ([seule] as const) : (["gauche", "droite"] as const)).map((c) => (

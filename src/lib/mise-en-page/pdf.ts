@@ -135,9 +135,9 @@ export function planPdf(magazine: Magazine): PagePdf[] {
       type: "aplat", rect: a.chemin ? rectSeul(a) : a, teinte: a.teinte, ...(sty ? { couleur: sty.couleurs[roleDeTeinte(a.teinte)] } : {}), ...(a.chemin ? { chemin: a.chemin } : {}),
     });
     const objets: ObjetPdf[] = [
-      ...[...piecesDuFond(p.fond, seul, { perdu: true, pliPerdu: true }), ...piecesDeCoupe(p, seul, { perdu: true, pliPerdu: true })].map((f): ObjetPdf => ({ type: "fond", rect: f.rect, couleur: hexDeCouleur(f.couleur, sty), teinte: f.couleur })),
+      ...[...piecesDuFond(p.fond, seul, { perdu: true, pliPerdu: true }, p.bande), ...piecesDeCoupe(p, seul, { perdu: true, pliPerdu: true })].map((f): ObjetPdf => ({ type: "fond", rect: f.rect, couleur: hexDeCouleur(f.couleur, sty), teinte: f.couleur })),
       /* 04/12 : le motif de fond, entre le fond de couleur et les aplats du gabarit ; la réserve unie sous ses textes (CG-132) */
-      ...aplatsMotifsPlanche(p.motif, seul).map(aplatPdf),
+      ...aplatsMotifsPlanche(p.motif, seul, p.bande).map(aplatPdf),
       ...reservesDuTexte(p, seul).map((f): ObjetPdf => ({ type: "fond", rect: f.rect, couleur: hexDeCouleur(f.couleur, sty), teinte: f.couleur })),
       ...parts.flatMap(({ d, cible }) => decorDe(d, cible)).map(aplatPdf),
     ];
