@@ -591,6 +591,8 @@ const attenduDroits: Record<Action, Role[]> = {
   /* 01/12 (lot 2, tranche 3) : la proposition de style ; publier = l'atelier (route admin), valider = le responsable (tranche 4). */
   publier_proposition_style: ["atelier"],
   valider_proposition_style: ["responsable"],
+  /* 06/12 (D37) : le message d'invitation, le responsable et l'atelier ; jamais l'equipe ni le participant. */
+  modifier_invitation: ["atelier", "responsable"],
 };
 ok("chaque action, chaque role : exactement le tableau du PRD",
    ACTIONS.length === Object.keys(attenduDroits).length
@@ -1037,12 +1039,15 @@ ok("a la creation, tout s'ajoute a partir du rang 1",
     /replace\(\/\\D\/g, ""\)/.test(pastille) && /disabled=\{n === null \|\| n <= plancher\}/.test(pastille)
       && /n === null \? null : <span className="eca-fm-pas-unite">\{p\.unite\}<\/span>/.test(pastille) && /inputMode="numeric"/.test(pastille)
       && (() => { const x = lireSaisieEdition({ ...creation, plafond_total: "" }, "creation"); return x.ok && x.edition.plafond_total === null; })());
-  ok("le message d'accueil : l'aide dit ou il s'affiche, et la phrase par defaut est MOT POUR MOT celle de la page des participants (vous et tu)",
-    /Il s'affiche sous le nom de l'événement, sur la page qu'ouvrent les participants avec le lien ou le QR code\. Vide : « \$\{accueilParDefaut\(v\.registre\)\} »/.test(formP)
+  /* 06/12 (D37) : le message d'invitation ; l'aide dit qu'il part avec le lien et s'affiche sur la page de dépôt ; vide, le lien part
+     avec la phrase d'office de `messagePartage`, et la page de dépôt n'affiche rien (la phrase par défaut reste MOT POUR MOT dans page.tsx). */
+  ok("le message d'invitation : l'aide dit qu'il part avec le lien et s'affiche sur la page de dépôt ; vide, la phrase d'office du partage (vous et tu) ; la phrase par defaut de la page des participants reste MOT POUR MOT (vous et tu)",
+    /\{"Message d'invitation"\}/.test(formP) && /Part avec chaque lien et s'affiche sur la page de dépôt\. Vide\u00a0: le lien part avec «\u00a0\$\{v\.registre === "ecole_tu" \? "Dépose tes photos ici\." : "Déposez vos photos ici\."\}\u00a0»/.test(formP)
       && depotPage.includes(`'${Saisie.accueilParDefaut("entreprise_vous")}'`) && depotPage.includes(`'${Saisie.accueilParDefaut("ecole_tu")}'`));
-  ok("l'apercu suit la frappe (les valeurs du formulaire, rien lu en base), avec le nom, l'invitation, le prenom et le bouton",
+  ok("l'apercu suit la frappe (les valeurs du formulaire, rien lu en base), avec le nom, l'invitation S'IL EST ECRIT, l'e-mail, le prenom, le nom, l'accord, le bouton (06/12 : plus de « prénom et nom (facultatif) »), et le message qui part avec un lien",
     /<ApercuDepot organisation=\{v\.organisation\} evenement=\{v\.evenement\} message=\{v\.invitation_texte\} registre=\{v\.registre\} \/>/.test(formP)
-      && (() => { const a = lire("src/app/admin/collectif/ApercuDepot.tsx"); return /vous invite/.test(a) && /t’invite/.test(a) && /Votre prénom et votre nom \(facultatif\)/.test(a) && /eca-fm-tel-bouton/.test(a) && !/supabase|fetch\(/.test(a) && !/#[0-9a-f]{3,8}\b/i.test(a); })());
+      && (() => { const a = lire("src/app/admin/collectif/ApercuDepot.tsx"); return /vous invite/.test(a) && /t’invite/.test(a) && /"Votre email"/.test(a) && /"Votre prénom"/.test(a) && /"Votre nom"/.test(a) && /eca-fm-tel-case/.test(a) && !/facultatif\)/.test(a.replace(/\/\*[\s\S]*?\*\//g, "")) && /\{texte \? <span className="eca-fm-tel-msg">/.test(a) && /messagePartage\(\{/.test(a) && /invitation: texte/.test(a) && /eca-fm-tel-bouton/.test(a) && !/supabase|fetch\(/.test(a) && !/#[0-9a-f]{3,8}\b/i.test(a); })()
+      && (() => { const d = lire("src/app/depot/[token]/Depot.tsx"); return /v\("Votre email", "Ton email"\)/.test(d) && /v\("Votre prénom", "Ton prénom"\)/.test(d) && /v\("Votre nom", "Ton nom"\)/.test(d) && /className="ec-dp-accord"/.test(d) && /props\.invitationEcrite \?/.test(d); })());
 }
 
 /* ═══════════════════════════ PHASE 1 : LES STYLES ═══════════════════════════ */
@@ -2935,7 +2940,7 @@ titre("— T-180 / T-181 : chaque personne nommée, les photos qui arrivent en d
   const collecte = lirePagePhotos();
   const carte = lire("src/app/edition/[token]/CartePhotos.tsx");
   ok("l'ecran : les personnes listees des la premiere (la colonne et la feuille), l'annonce « N nouvelles · Les voir » (une pastille au telephone, une ligne a l'ordinateur), le sondage de 30 s (pas 3,5 s) ; la vignette ne porte ni nom ni initiales",
-    /gens\.length >= 1/.test(lire("src/app/edition/[token]/photos/Listes.tsx")) && /placeholder="Chercher une personne"/.test(lire("src/app/edition/[token]/photos/FeuillePersonnes.tsx")) && /className="ec-s-nouvelles ec-ph-tel"/.test(collecte) && /className="ec-ph-annonce ec-ph-ordi"/.test(collecte) && /Les voir/.test(collecte) && /useSondage\(/.test(collecte) && /SONDAGE_PHOTOS_MS/.test(collecte)
+    /gens\.length >= 1/.test(lire("src/app/edition/[token]/photos/Listes.tsx")) && /placeholder="Chercher un participant"/.test(lire("src/app/edition/[token]/photos/FeuillePersonnes.tsx")) && /className="ec-s-nouvelles ec-ph-tel"/.test(collecte) && /className="ec-ph-annonce ec-ph-ordi"/.test(collecte) && /Les voir/.test(collecte) && /useSondage\(/.test(collecte) && /SONDAGE_PHOTOS_MS/.test(collecte)
       && !/ec-ph-qui/.test(lirePagePhotosCode()) && /useSondage\(/.test(carte) && /SONDAGE_TABLEAU_MS/.test(carte) && !/INTERVALLE_MESSAGES_MS/.test(collecte + carte));
   const depot = lire("src/app/depot/[token]/Depot.tsx");
   ok("le participant retrouve son prenom sur son telephone (lu sans setState d'hydratation) et il part avec les photos",
@@ -2966,7 +2971,7 @@ titre("— T-182 / D25 : le responsable termine la collecte, l'atelier voit la s
   const carte = lire("src/app/edition/[token]/CartePhotos.tsx");
   const finTsx = lire("src/app/edition/_composants/FinCollecte.tsx");
   ok("le tableau de bord : « Toutes les photos sont là ? » pour le responsable seulement, en DEUX temps (« Oui, terminer », dans la fenetre PARTAGEE avec la page Photos : FinCollecte.tsx porte l'appel)",
-    /p\.terminer && ouverte/.test(carte) && /Toutes les photos sont là \?/.test(carte) && /<FenetreTerminerCollecte/.test(carte) && !/\/api\/collectif\/collecte\/terminer/.test(carte) && !/<Fenetre /.test(carte)
+    /p\.terminer && ouverte/.test(carte) && /Toutes les photos sont là \?/.test(carte) && /<FenetreTerminerCollecte/.test(carte) && !/\/api\/collectif\/collecte\/terminer/.test(carte) && (carte.match(/<Fenetre /g) ?? []).length === 1 && /<Fenetre titre="Inviter"/.test(carte)
       && /Terminer\n/.test(finTsx) && /\/api\/collectif\/collecte\/terminer/.test(finTsx) && /Terminer la collecte \?/.test(finTsx)
       && /terminer=\{peut\(role, 'terminer_collecte'\)\}/.test(lire("src/app/edition/[token]/page.tsx")));
   const lot = lire("src/app/api/admin/collectif/editions/[id]/lot/route.ts");
@@ -6031,7 +6036,7 @@ titre("— 20/10 : la page Photos du responsable, des listes qui filtrent, coche
       && /APPUI_LONG_MS = 450/.test(grilleTsx) && /g\.onAppuiLong\(ph\)/.test(grilleTsx) && /-webkit-touch-callout: none/.test(css)
       && /if \(cocherActif\) cocher\(ph\.id, false\);\s*else \{\s*fermerAvis\(\);\s*setMenuPhoto\(ph\.id\);\s*\}/.test(collecteTsx) && /if \(!g\.ecrire \|\| e\.pointerType === "mouse"\) return;/.test(grilleTsx) && !/onEtoile|ec-ph-t-etoile/.test(vivantPage));
   ok("la photo agrandie : précédente / suivante au clavier, balayage au téléphone, Échap ferme ; ouverte DANS la colonne de contenu (portail) ; qui, quel lien, quand",
-    /e\.key === "ArrowLeft"/.test(agrandir) && /e\.key === "ArrowRight"/.test(agrandir) && /useEchap\(a\.onFermer\)/.test(agrandir) && /onTouchEnd=/.test(agrandir) && /Math\.abs\(dx\) > 50/.test(agrandir)
+    /e\.key === "ArrowLeft"/.test(agrandir) && /e\.key === "ArrowRight"/.test(agrandir) && /useEchap\(a\.onFermer\)/.test(agrandir) && /onPointerDown=\{pointeurBas\}/.test(agrandir) && /onPointerUp=/.test(agrandir) && /translate3d\(\$\{sansVoisine \? dx \* 0\.33 : dx\}px/.test(agrandir) && /prefers-reduced-motion: reduce/.test(agrandir)
       && /document\.querySelector\("\.ec-contenu"\)/.test(agrandir) && /createPortal\(vue, hote\)/.test(agrandir) && /<dt>Lien<\/dt>/.test(agrandir) && /<dt>Arrivée<\/dt>/.test(agrandir) && /<dt>Prise<\/dt>/.test(agrandir));
   /* Lot w2 : la même intention (Ne pas publier réversible) ; « Supprimer » a désormais son bouton, branché sur la corbeille, jamais pour l'équipe. */
   ok("le CŒUR passe par la route existante (`marquer`, `preselection`) et revient si elle refuse ; « Supprimer » = la corbeille de 30 jours, « Annuler » rend les MÊMES ids, et n'existe que pour le responsable ; plus de « Ne pas publier » chez le client (les marques `signalee` restent en base)",
@@ -7057,7 +7062,7 @@ async function verifPhotosW2() {
       && F.phraseNomPropose({ nom: "Léa Marin", le: "2026-11-07T14:02:00Z" }, false).endsWith("renommez la personne.")
       && /\{f\.ecrire && p\?\.nomPropose \? \(/.test(personneTsx) && !/nomPropose/.test(lirePagePhotosCode()) && /\{p\.nomPropose && !renommage \? \(/.test(panneauAtelier) && /renommez la personne/.test(panneauAtelier));
   ok("la visionneuse : la vignette tout de suite, l'original par-dessus dès qu'il arrive ; les voisines préchargent leur photo en grand",
-    /className=\{grandes\[p\.id\] \? "ec-ag-img ec-ag-img--grande ec-ag-img--la" : "ec-ag-img ec-ag-img--grande"\}/.test(lire("src/app/edition/[token]/photos/Agrandir.tsx")) && /\.map\(\(x\) => x\?\.grande \?\? x\?\.vignette\)/.test(collecte));
+    /className=\{grandeArrivee \? "ec-ag-img ec-ag-img--grande ec-ag-img--la" : "ec-ag-img ec-ag-img--grande"\}/.test(lire("src/app/edition/[token]/photos/Agrandir.tsx")) && /a\.precedente\.grande \?\? a\.precedente\.vignette/.test(lire("src/app/edition/[token]/photos/Agrandir.tsx")) && /new Image\(\)/.test(lire("src/app/edition/[token]/photos/Agrandir.tsx")) && /precedente=\{visibles\[iAgrandi - 1\] \?\? null\}/.test(collecte));
 }
 
 
@@ -8808,8 +8813,10 @@ function verifBarreFiltres() {
       /min-height: 0;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-tete")) && /padding: 8px 16px 6px;/.test(regle(tel, "\\.ec-espace \\.ec-ecran-tete")) && /padding: 8px 16px 6px;/.test(regle(photos, "  \\.ec-espace \\.ec-collecte \\.ec-ecran-tete")) || /padding: 8px 16px 6px;/.test(photos));
     ok("les 40 px du tableau de bord ne valent que pour l'ordinateur (`@media (min-width: 861px)`) : ce (0,3,0), chargé après espace.css, aurait remplacé les 34 px",
       /@media \(min-width: 861px\) \{\s*\.ec-espace \.ec-tdb \.ec-ecran-titre \{\s*font-size: 40px;/.test(tableau) && !/(?:^|\n)\.ec-espace \.ec-tdb \.ec-ecran-titre \{/.test(tableau));
-    ok("plus aucune taille propre à un écran pour son grand titre : 36 px (ordinateur, base), 34 px (téléphone), 40 px (tableau de bord, ordinateur) ; Photos n'a plus ses 30 px",
-      tousTitres.every((t) => ["36px", "34px", "40px"].includes(t.taille)) && tousTitres.length === 3);
+    /* 06/12 : UNE exception voulue par Mathias (« réduis le titre »), nommée : Photos au téléphone, quand la pilule « QR code » partage la ligne du titre (`ec-collecte--qr`). */
+    const titresSansQr = tousTitres.filter((t) => !/ec-collecte--qr/.test(t.sel));
+    ok("plus aucune taille propre à un écran pour son grand titre : 36 px (ordinateur, base), 34 px (téléphone), 40 px (tableau de bord, ordinateur) ; Photos n'a plus ses 30 px (seule exception, 06/12 : la ligne de Photos qui porte la pilule « QR code », `ec-collecte--qr`)",
+      titresSansQr.every((t) => ["36px", "34px", "40px"].includes(t.taille)) && titresSansQr.length === 3 && tousTitres.length - titresSansQr.length === 1);
   }
 
   titre("— 21/10, planche 1 : en défilant, le grand titre passe dans la barre (un observateur, aucun calcul au défilement) —");
@@ -8845,8 +8852,8 @@ function verifBarreFiltres() {
     ok("le choix « Toutes · Par lien » : un verre de 64 px, deux choix qui remplissent la hauteur, le choix actif sur une capsule pleine (`aria-current`) ; le rond « Personnes » de 64 px, avec un point quand des personnes sont choisies, et seulement dans « Toutes »",
       dans(simple, "  \\.ec-espace \\.ec-s-onglets,\\s*\\.ec-espace \\.ec-s-bas", /height: var\(--ec-fl-h\);\s*box-sizing: border-box;\s*border-radius: 999px;/) && dans(simple, "  \\.ec-espace \\.ec-s-onglets button\\[aria-current=\"true\"\\]", /background: var\(--ec-accent-soft\);/)
         && /width: var\(--ec-fl-h\);\s*height: var\(--ec-fl-h\);[\s\S]*border-radius: 50%;/.test(regle(simple, "  \\.ec-espace \\.ec-s-bas-rond")) && /aria-expanded=\{feuillePersonnes\}/.test(collecte) && /\{f\.personnes\.length \? <i aria-hidden="true" \/> : null\}/.test(collecte) && /\{f\.mode === "tout" \? \(\s*<button type="button" className="ec-s-bas-rond"/.test(collecte));
-    ok("trois choix, dans cet ordre : Toutes, Favoris (28/10), Par lien (`aria-current` suit `f.mode`), puis le rond « Personnes » ; « Personnes » n'est plus un choix de la barre (ni segment, ni mosaïque, ni mode)",
-      /aria-current=\{f\.mode === "tout" && !f\.favoris \? "true" : undefined\}[\s\S]{0,320}Toutes[\s\S]{0,900}Favoris[\s\S]{0,420}aria-current=\{f\.mode === "liens" \? "true" : undefined\}[\s\S]{0,320}Par lien[\s\S]{0,700}className="ec-s-bas-rond"/.test(collecte) && !/mode === "personnes"|genre="personne"/.test(collecte) && V.mode === "tout");
+    ok("trois choix, dans cet ordre (04/12, Favoris est devenu un cœur le 06/12) : Toutes, Participants (la feuille de recherche), Par lien (`aria-current` suit `f.mode`, TOUJOURS en bas depuis le 06/12 au soir : Mathias le veut à portée de pouce) ; « Participants » n'est pas une vue (ni segment, ni mosaïque, ni mode)",
+      /aria-current=\{f\.mode === "tout" && !f\.favoris \? "true" : undefined\}[\s\S]{0,320}Toutes[\s\S]{0,900}aria-haspopup="dialog"[\s\S]{0,700}Participants[\s\S]{0,700}aria-current=\{f\.mode === "liens" \? "true" : undefined\}[\s\S]{0,320}Par lien/.test(collecte) && /const voirParLien = true;/.test(collecte) && /cle: "parlien", libelle: "Par lien"/.test(collecte) && /cle: "taille", libelle: serre \? "Grandes vignettes" : "Petites vignettes"/.test(collecte) && !/boutonTaille\("ec-s-bas-rond"\)/.test(collecte) && !/mode === "personnes"|genre="personne"/.test(collecte) && V.mode === "tout");
     ok("en « Sélectionner », la MÊME place devient la barre des deux gestes (le cœur, Supprimer en rouge), par LE MÊME `agir()` (mêmes routes) ; le titre dit « N sélectionnées », « Terminé » est en haut",
       dans(simple, "  \\.ec-espace \\.ec-s-bas button", /flex: 1;/) && /color: var\(--ec-danger\);/.test(regle(simple, "  \\.ec-espace \\.ec-s-bas \\.ec-s-danger")) && /\) : cocherActif \? \(\s*<div className="ec-fl ec-ph-tel">/.test(collecte) && /<div className="ec-s-bas" role="toolbar" aria-label="Agir sur les photos sélectionnées">/.test(collecte)
         && /void agir\(toutesEnCoeur\(\) \? "retirer" : "poser"\)/.test(collecte) && /void agir\("supprimer"\)/.test(collecte) && !/void agir\("(?:ajouter|cacher)"\)/.test(collecte)
@@ -8859,8 +8866,8 @@ function verifBarreFiltres() {
     ok("rien ne passe sous la barre : la zone qui défile garde en bas `--ec-fl-reserve` (barre + zone sûre + 16 px), la barre d'actions plus haute sa propre réserve ; la page n'ajoute plus ses 120 px quand la barre est là",
       dans(photos, "  \\.ec-espace \\.ec-collecte--barre \\.ec-ph-defile", /padding-bottom: var\(--ec-fl-reserve\);/) && dans(photos, "  \\.ec-espace \\.ec-collecte--cocher \\.ec-ph-defile", /padding-bottom: calc\(var\(--ec-fl-actions-h\) \+ var\(--ec-fl-bas\) \+ 16px\);/)
         && dans(photos, "  \\.ec-espace \\.ec-collecte--barre", /padding-bottom: 0;/) && /\$\{barreBas \? " ec-collecte--barre" : ""\}/.test(collecte));
-    ok("la barre du bas n'est montrée que sur une édition qui a des photos, jamais dans « Supprimées récemment » (qui porte son titre) ; dans « Choisir d'abord mes préférées » elle ne porte que « Envoyer ma sélection »",
-      /const barreBas = !vide && !f\.corbeille;/.test(collecte) && /\{prefereesActif \? \(\s*<div className="ec-fl ec-ph-tel">[\s\S]{0,400}className="ec-s-envoyer"/.test(collecte));
+    ok("la barre du bas n'est montrée que sur une édition qui a des photos (et, depuis le 06/12, qu'avec un autre choix que « Toutes » : Participants, Par lien, ou un lien ou dossier à quitter), jamais dans « Supprimées récemment » (qui porte son titre) ; dans « Choisir d'abord mes préférées » elle ne porte que « Envoyer ma sélection »",
+      /const barreBas = !vide && !f\.corbeille && \(prefereesActif \|\| cocherActif \|\| nbOnglets > 1 \|\| Boolean\(f\.lien \|\| f\.dossier\)\);/.test(collecte) && /\{prefereesActif \? \(\s*<div className="ec-fl ec-ph-tel">[\s\S]{0,400}className="ec-s-envoyer"/.test(collecte));
   }
 
   titre("— 21/10, planche 2 : le filtre s'ouvre en feuille COMPACTE au-dessus de la barre —");
@@ -9079,7 +9086,7 @@ function verifMosaique() {
     ok("la feuille de la mosaïque : tout sous `.ec-espace`, aucune couleur en dur (des jetons), aucun `dvh`, aucun z-index numérique ; le voile de la tuile éteinte est celui du thème",
       css.split("{").slice(0, -1).every((b) => /\.ec-espace /.test(b.split("}").pop() ?? "") || /@media/.test(b.split("}").pop() ?? "")) && !/#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d/.test(css) && !/dvh/.test(css) && !/z-index:\s*\d{2,}/.test(css) && /background: var\(--ec-voile\);/.test(css));
     ok("l'album d'un lien (3C) : sa TUILE plus basse en tête (210 px, nom à 56 px), puis ses personnes en PASTILLES, puis la grille rangée par jour : aucune liste à part, aucune barre de plafond, aucun « Voir ses photos » ; le retour est la capsule « ‹ Par lien » (planche 12), jamais un lien de texte",
-      /<TuileDeLAlbum t=\{tuileDeLAlbum\} \/>/.test(collecte) && /<PastillesDePersonnes/.test(collecte) && !/Dernières photos/.test(collecte) && /height: 210px;/.test(regle(css, "\\.ec-espace \\.ec-tu--ouvert")) && /--tu-nom: 56px;/.test(regle(css, "\\.ec-espace \\.ec-tu--ouvert"))
+      /<TuileDeLAlbum t=\{tuileDeLAlbum\} \/>/.test(collecte) && /aria-label="Participants choisis"/.test(collecte) && !/<PastillesDePersonnes/.test(collecte) && !/Dernières photos/.test(collecte) && /height: 210px;/.test(regle(css, "\\.ec-espace \\.ec-tu--ouvert")) && /--tu-nom: 56px;/.test(regle(css, "\\.ec-espace \\.ec-tu--ouvert"))
         && !/ec-li-barre|Voir les \$\{autres\}|Voir ses photos|Tout le monde<\/b>/.test(collecte + mosaiqueTsx) && /tuileActive && telLienOuvert && !cocherActif\s*\? \{ texte: "Par lien", faire: \(\) => appliquer\(avecLien\(f, null\)\) \}/.test(collecte) && /className="ec-s-retour/.test(collecte) && !/FlecheRetour|ec-ph-fleche/.test(collecte + mosaiqueTsx + css));
     ok("l'en-tête d'un lien ouvert au téléphone : le grand titre et la ligne de chiffres se taisent (la tuile porte le nom et les chiffres) ; UNE ligne : la capsule « ‹ Par lien » à gauche, le « + » et le « … » à droite ; ces règles valent (0,4,0) : photos.css, chargée après, ne les écrase pas",
       /\.ec-espace \.ec-collecte\.ec-collecte--tuile \.ec-ecran-titres,\s*\.ec-espace \.ec-collecte\.ec-collecte--tuile \.ec-ph-mligne \{\s*display: none;/.test(tel) && /justify-content: flex-end;/.test(tel)
@@ -9218,7 +9225,7 @@ async function verifPhotosSimples() {
   ok("l'appui long : Favori, « Voir qui l'a envoyée », puis après un filet Supprimer en rouge ; une photo de l'atelier n'a pas de « Voir qui l'a envoyée » ; un favori se montre posé ; l'équipe n'a pas de menu",
     libs(photoMenu()) === "Favori | Voir qui l'a envoyée | Supprimer" && photoMenu().map((x) => `${x.danger ? "r" : "-"}${x.filetAvant ? "f" : "-"}`).join() === "--,--,rf" && libs(photoMenu({ voirQui: false })) === "Favori | Supprimer" && photoMenu({ favori: true })[0].pose === true && photoMenu({ ecrire: false }).length === 0);
   ok("l'écran branche ces deux listes (`entreesDuMenuHaut`, `entreesDuMenuPhoto`) sans en réécrire le contenu ; le « … » est UN bouton rond (`aria-haspopup=\"menu\"`) à côté du « + » de dépôt, et il n'existe pas sans ligne à montrer",
-    /entreesDuMenuHaut\(\{/.test(collecte) && /entreesDuMenuPhoto\(\{ ecrire: p\.ecrire/.test(collecte) && /aria-label="Plus d'options"\s*aria-haspopup="menu"/.test(collecte) && /entreesHaut\.length \? boutonPlus : null/.test(collecte) && /aria-label="Déposer des photos"/.test(collecte));
+    /entreesDuMenuHaut\(\{/.test(collecte) && /entreesDuMenuPhoto\(\{ ecrire: p\.ecrire/.test(collecte) && /aria-label="Plus d'options"\s*aria-haspopup="menu"/.test(collecte) && /actionsHaut\.length \? boutonPlus : null/.test(collecte) && /aria-label="Déposer des photos"/.test(collecte));
 
   /* ── 5. Terminer la collecte : deux choix ── */
   const journal: string[] = [];
@@ -9517,8 +9524,8 @@ async function verifDecisions26() {
       lignes.filter((l) => D.dansLeDossier(l as never, "selection", "M")).length === 2 && lignes.filter((l) => D.dansLeDossier(l as never, "tout", "M")).length === 3);
     const col = lire("src/app/edition/[token]/photos/Collecte.tsx");
     const lis = lire("src/app/edition/[token]/photos/Listes.tsx");
-    ok("Favoris : un segment de la barre du bas (téléphone) et de la colonne (ordinateur), à côté de Toutes et Par lien, aucun bouton de plus ; le cœur d'un favori se pose sur la vignette sans recevoir le toucher",
-      /appliquer\(\{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(col) && /changer\(\{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(lis)
+    ok("Favoris : au téléphone une ligne « Favoris seulement » / « Toutes les photos » dans le « ··· », seulement s'il existe un favori, et une pastille « Favoris ✕ » sur la ligne de chiffres quand le filtre est posé (07/12 ; le cœur de la ligne de chiffres du 06/12 est retiré), à l'ordinateur un segment de la colonne ; le cœur d'un favori se pose sur la vignette sans recevoir le toucher",
+      /: \{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(col) && /libelle: [^\n]*"Toutes les photos" : "Favoris seulement"/.test(col) && /\.\.\.\(voirFavoris\s*\?/.test(col) && /className="ec-ph-puce ec-s-fav-puce"/.test(col) && !/className="ec-s-fav"/.test(col) && /changer\(\{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(lis)
         && /\{\(g\.coeurs \? cochee : ph\.preselection\) \? \(/.test(lire("src/app/edition/[token]/photos/Grille.tsx")) && /\.ec-s-coeur \{[^}]*pointer-events: none;/.test(lire("src/app/edition/[token]/photos/simple.css")));
   }
   type LG = import("@/lib/collectif/grillePhotos").LigneGrille;
@@ -9730,7 +9737,7 @@ async function verifPremierAppareil28() {
   const R = "src/app/api/collectif/";
 
   /* Chaque route publique est CLASSÉE : une route nouvelle fait échouer ce contrôle tant qu'on n'a pas dit ce qu'elle est. */
-  const ECRIT = ["bat", "brief", "gouts", "collecte/terminer", "contenus", "depot/complete", "depot/presign", "dossiers", "messages/envoyer", "modification", "personnes", "photos/corbeille", "photos/marquer", "plafond", "proposition", "proposition-style", "provenances", "rendez-vous"].map((r) => `${R}${r}/route.ts`);
+  const ECRIT = ["bat", "brief", "gouts", "collecte/terminer", "contenus", "depot/complete", "depot/presign", "dossiers", "invitation", "messages/envoyer", "modification", "personnes", "photos/corbeille", "photos/marquer", "plafond", "proposition", "proposition-style", "provenances", "rendez-vous"].map((r) => `${R}${r}/route.ts`);
   const LIT = ["photos", "photos/etat", "messages", "messages/lus", "rendez-vous/creneaux", "depot/album"].map((r) => `${R}${r}/route.ts`);
   const PARTICIPANT = ["depot/participant", "depot/supprimer"].map((r) => `${R}${r}/route.ts`);
   const HORS = ["appareil", "retrouver"].map((r) => `${R}${r}/route.ts`);
@@ -10243,44 +10250,56 @@ async function verifGouts0112() {
   titre("— 01/12 : les goûts, le Style ouvert édition par édition —");
   const G = await import("@/lib/collectif/gouts");
   const M = await import("@/lib/collectif/migration");
-  const B = await import("@/lib/collectif/brief");
   const D = await import("@/lib/collectif/droits");
   const P = await import("@/lib/collectif/recit");
   let marqueur = false;
 
-  /* La maquette, recopiée. */
-  ok("six duels dans l'ordre de la maquette (dense, texte, couleur, typo, rythme, recit), leurs questions et leurs deux pages",
-    G.CLES_DUELS.join() === "dense,texte,couleur,typo,rythme,recit"
-      && G.DUELS[0].question === "Plus ou moins de photos ?" && G.DUELS[0].options[0].libelle === "Aérée" && G.DUELS[0].options[1].libelle === "Dense"
-      && G.DUELS[1].options[1].libelle === "Un vrai texte" && G.DUELS[4].options[1].libelle === "Une image sur toute la double"
-      && G.DUELS[5].question === "Raconté ou montré ?" && G.DUELS[5].options[0].libelle === "Dates et légendes" && G.DUELS[5].options[1].libelle === "Les images seules");
-  ok("le mur : les douze clés de la maquette, dans son ordre ; d0, d2, d4, d5 = la seconde page des duels 0, 2, 4, 5",
-    G.CLES_MUR.join() === "ouv,couv,d0,bris,d2,cote,dos,renc,d4,soir,d5,cote2"
-      && G.MUR.filter((p) => p.sorte === "duel").map((p) => (p.sorte === "duel" ? `${p.cle}:${p.duel}:${p.option}` : "")).join() === "d0:dense:1,d2:couleur:1,d4:rythme:1,d5:recit:1");
-  ok("la place du texte : les clés de PARTS_TEXTE (brief.ts), dans le même ordre, et les libellés de la maquette",
-    G.CHOIX_TEXTE.map((c) => c.cle).join() === B.PARTS_TEXTE.map((p) => p.cle).join()
-      && G.CHOIX_TEXTE.map((c) => c.court).join() === "Presque pas,Un peu,Beaucoup" && G.CHOIX_TEXTE[0].libelle === "Presque pas, les photos parlent");
+  /* Les huit questions du 04/12 (D36). */
+  ok("huit questions dans l'ordre du 04/12 (ton, dense, couleur, rythme, typo, mots, gens, chapitres), leurs libellés, deux ou trois réponses",
+    G.CLES_QUESTIONS.join() === "ton,dense,couleur,rythme,typo,mots,gens,chapitres" && G.TOTAL_QUESTIONS === 8 && G.QUESTIONS_GOUTS.length === 8
+      && G.QUESTIONS_GOUTS.map((q) => `${q.question}|${q.reponses.join("/")}|${q.nom}`).join("#") === [
+        "Ton ?|Institutionnel/Festif|Ton", "Photos ?|Aérée/Dense|Densité", "Fond ?|Papier clair/Aplats|Fond", "Rythme ?|Régulier/Contrasté|Rythme",
+        "Titres ?|Classique/Contemporain|Titres", "Texte ?|Presque pas/Légendes/Un vrai texte|Texte", "Les gens ?|Groupes partout/Quelques-uns/Fin du livre|Les gens",
+        "Chapitres ?|Par moments/Un seul fil|Chapitres"].join("#")
+      && G.QUESTIONS_GOUTS.every((q) => q.reponses.length >= 2 && q.reponses.length <= 3 && q.court.length === q.reponses.length));
+  ok("les clés dense, couleur, typo, rythme gardent leur sens et leurs index (une ligne d'avant reste juste)",
+    G.libelleReponse("dense", 0) === "Aérée" && G.libelleReponse("dense", 1) === "Dense" && G.libelleReponse("couleur", 0) === "Papier clair" && G.libelleReponse("couleur", 1) === "Aplats"
+      && G.libelleReponse("typo", 0) === "Classique" && G.libelleReponse("typo", 1) === "Contemporain" && G.libelleReponse("rythme", 0) === "Régulier" && G.libelleReponse("rythme", 1) === "Contrasté");
   const visibles = [...(Object.values(G.TEXTES_GOUTS) as unknown[]).filter((v): v is string => typeof v === "string"), G.TEXTES_GOUTS.etiquette(2), G.TEXTES_GOUTS.etiquette(null),
-    ...G.DUELS.flatMap((d) => [d.question, d.nom, ...d.options.map((o) => o.libelle)]), ...G.CHOIX_TEXTE.flatMap((c) => [c.libelle, c.court])];
-  ok("aucun texte visible des goûts ne porte « ! » ni de cadratin", visibles.every((t) => !t.includes("!") && !t.includes("—")));
+    ...G.QUESTIONS_GOUTS.flatMap((q) => [q.question, q.nom, ...q.reponses, ...q.court])];
+  ok("aucun texte visible des goûts ne porte « ! » ni de cadratin, ni de tutoiement", visibles.every((t) => !t.includes("!") && !t.includes("—") && !/\b(tu|ton|tes|toi)\b/i.test(t.replace(/^Ton \?$|^Ton$/, ""))));
+  ok("les textes des goûts sont courts (six mots au plus)", visibles.every((t) => t.split(/\s+/).filter((m) => m && m !== "·" && !/^\d+$/.test(m)).length <= 6));
   ok("« Vos goûts · question 3 sur 8 », puis « Vos goûts · merci »", G.TEXTES_GOUTS.etiquette(2) === "Vos goûts · question 3 sur 8" && G.TEXTES_GOUTS.etiquette(null) === "Vos goûts · merci");
 
   /* La normalisation d'un jsonb sale. */
-  const sale = JSON.parse('{"duels":{"dense":1,"texte":"passe","couleur":2,"typo":"1","inconnu":0,"rythme":null},"mur":["couv","couv","pirate",3,"ouv",null],"mur_fini":"oui","texte":"enorme","autre":1}');
+  const sale = JSON.parse('{"duels":{"dense":1,"ton":"passe","couleur":2,"typo":"1","inconnu":0,"rythme":null,"mots":2,"gens":3},"autre":1}');
   const lu = G.lireGouts(sale);
-  ok("un jsonb sale : clés inconnues et valeurs invalides ignorées, mur borné aux douze clés, dédoublonné, dans l'ordre du mur",
-    JSON.stringify(lu) === JSON.stringify({ duels: { dense: 1, texte: "passe" }, mur: ["ouv", "couv"], mur_fini: false, texte: null }));
+  ok("un jsonb sale : clés inconnues et valeurs invalides ignorées, un index hors des réponses de SA question refusé (couleur 2, gens 3), mots 2 gardé",
+    JSON.stringify(lu) === JSON.stringify({ duels: { ton: "passe", dense: 1, mots: 2 } }));
   const proto = G.lireGouts(JSON.parse('{"duels":{"__proto__":{"dense":1}},"__proto__":{"texte":"peu"}}'));
-  ok("`__proto__` ne vaut rien (ni dans les duels ni à la racine)", Object.keys(proto.duels).length === 0 && proto.texte === null);
+  ok("`__proto__` ne vaut rien (ni dans les duels ni à la racine)", Object.keys(proto.duels).length === 0);
   ok("null, undefined (colonne absente), un texte, un tableau, un nombre : des goûts vides, sans lever",
     [null, undefined, "x", [], 42, true].every((v) => G.goutsVides(G.lireGouts(v))));
-  ok("`versBase` : vide = null (« null = rien dit »), sinon la forme normalisée", G.versBase(G.lireGouts(null)) === null && JSON.stringify(G.versBase(lu)) === JSON.stringify(lu));
+  ok("`versBase` : vide = null (« null = rien dit »), sinon la nouvelle forme normalisée", G.versBase(G.lireGouts(null)) === null && JSON.stringify(G.versBase(lu)) === JSON.stringify(lu));
+
+  /* La reprise des lignes d'avant le 04/12 (six duels, le mur, la place du texte). */
+  const avant0412 = JSON.parse('{"duels":{"dense":1,"texte":0,"couleur":"passe","typo":1,"rythme":0,"recit":1},"mur":["couv","ouv"],"mur_fini":true,"texte":"peu"}');
+  const repris = G.lireGouts(avant0412);
+  ok("une ligne d'avant : dense, couleur, typo, rythme repris ; les duels `texte` et `recit`, `mur`, `mur_fini` ignorés ; `texte: \"peu\"` devient `mots` 1",
+    JSON.stringify(repris) === JSON.stringify({ duels: { dense: 1, couleur: "passe", rythme: 0, typo: 1, mots: 1 } }) && !("mur" in repris) && !("texte" in repris));
+  ok("l'ancienne place du texte : photos → mots 0, beaucoup → mots 2 ; un `mots` présent prime ; une valeur inconnue ne donne rien",
+    G.lireGouts({ texte: "photos" }).duels.mots === 0 && G.lireGouts({ texte: "beaucoup" }).duels.mots === 2
+      && G.lireGouts({ duels: { mots: "passe" }, texte: "beaucoup" }).duels.mots === "passe" && G.lireGouts({ texte: "enorme" }).duels.mots === undefined
+      && G.lireGouts({ texte: "constructor" }).duels.mots === undefined);
+  ok("une ligne d'avant complète compte 5 sur 8 et reprend à la question 1 (« Ton ? ») ; `versBase` la réécrit dans la nouvelle forme seule",
+    G.avancementGouts(repris).faits === 5 && G.questionEnCours(repris) === 0 && JSON.stringify(Object.keys(G.versBase(avant0412) ?? {})) === JSON.stringify(["duels"]));
+  ok("une ligne d'avant qui n'avait que le mur ou le duel `recit` : rien dit, vide en base", G.versBase(G.lireGouts({ mur: ["couv"], mur_fini: true, duels: { recit: 1, texte: 1 } })) === null);
 
   /* Les gestes. */
-  ok("`lireGeste` refuse un geste qui ne veut rien dire (valeur 2, page inconnue, texte inconnu, clé `constructor`, rien)",
-    [{ type: "duel", cle: "dense", valeur: 2 }, { type: "duel", cle: "constructor", valeur: 0 }, { type: "aimer", page: "pirate", aime: true }, { type: "aimer", page: "couv", aime: "oui" },
-      { type: "texte", texte: "enorme" }, { type: "passer", cle: "toString" }, { type: "effacer" }, null, "duel"].every((g) => G.lireGeste(g) === null)
-      && G.lireGeste({ type: "duel", cle: "dense", valeur: 0 })?.type === "duel" && G.lireGeste({ type: "continuer_mur" })?.type === "continuer_mur");
+  ok("`lireGeste` refuse un geste qui ne veut rien dire (2 sur une question à deux réponses, 3, clé `constructor`, anciens gestes du mur et du texte, rien)",
+    [{ type: "duel", cle: "dense", valeur: 2 }, { type: "duel", cle: "mots", valeur: 3 }, { type: "duel", cle: "constructor", valeur: 0 }, { type: "duel", cle: "texte", valeur: 0 },
+      { type: "aimer", page: "couv", aime: true }, { type: "continuer_mur" }, { type: "texte", texte: "peu" }, { type: "passer", cle: "toString" }, { type: "effacer" }, null, "duel"].every((x) => G.lireGeste(x) === null)
+      && G.lireGeste({ type: "duel", cle: "dense", valeur: 0 })?.type === "duel" && G.lireGeste({ type: "duel", cle: "gens", valeur: 2 })?.type === "duel" && G.lireGeste({ type: "recommencer" })?.type === "recommencer");
   let g = G.lireGouts(null);
   const etapes: number[] = [G.avancementGouts(g).faits];
   const questions: (number | null)[] = [G.questionEnCours(g)];
@@ -10291,34 +10310,31 @@ async function verifGouts0112() {
     etapes.push(G.avancementGouts(g).faits);
     questions.push(G.questionEnCours(g));
   };
+  jouer({ type: "duel", cle: "ton", valeur: 1 });
   jouer({ type: "duel", cle: "dense", valeur: 1 });
-  jouer({ type: "passer", cle: "texte" });
-  jouer({ type: "duel", cle: "couleur", valeur: 0 });
-  jouer({ type: "duel", cle: "typo", valeur: 1 });
+  jouer({ type: "passer", cle: "couleur" });
   jouer({ type: "duel", cle: "rythme", valeur: 0 });
-  jouer({ type: "duel", cle: "recit", valeur: 1 });
-  jouer({ type: "aimer", page: "couv", aime: true });
-  jouer({ type: "continuer_mur" });
-  jouer({ type: "texte", texte: "peu" });
-  ok("avancement 0/8 → 8/8 au fil de la maquette (un cœur n'avance pas, « Continuer » oui) ; complet à 8",
-    !marqueur && etapes.join() === "0,1,2,3,4,5,6,6,7,8" && G.avancementGouts(g).complet && G.avancementGouts(g).total === 8 && !G.avancementGouts(G.lireGouts(null)).complet);
-  ok("la question en cours suit l'ordre de la maquette (0 à 5 les duels, 6 le mur, 7 le texte), puis `null` (le récapitulatif)",
-    questions.join() === "0,1,2,3,4,5,6,6,7," && questions[questions.length - 1] === null);
-  ok("« Passer » COMPTE comme répondu (la maquette avance) et se lit « Sans avis » chez l'atelier",
-    g.duels.texte === "passe" && G.lignesGoutsAtelier(g)[1].sansAvis && G.lignesGoutsAtelier(g)[1].choix === "Sans avis" && G.lignesGoutsAtelier(g)[0].choix === "Dense"
-      && G.lignesGoutsAtelier(g)[6].choix === "Un peu" && G.lignesGoutsAtelier(g).length === 7);
-  const passeTout = G.CLES_DUELS.reduce((x, c) => G.appliquerGout(x, { type: "passer", cle: c }), G.lireGouts(null));
-  ok("six « Passer » : 6 sur 8, et pour l'atelier le client n'a « encore rien dit »", G.avancementGouts(passeTout).faits === 6 && G.rienDit(passeTout) && !G.rienDit(g));
+  jouer({ type: "duel", cle: "typo", valeur: 1 });
+  jouer({ type: "duel", cle: "mots", valeur: 1 });
+  jouer({ type: "duel", cle: "gens", valeur: 2 });
+  jouer({ type: "duel", cle: "chapitres", valeur: 0 });
+  ok("avancement 0/8 → 8/8 au fil des huit questions ; complet à 8", !marqueur && etapes.join() === "0,1,2,3,4,5,6,7,8" && G.avancementGouts(g).complet && G.avancementGouts(g).total === 8 && !G.avancementGouts(G.lireGouts(null)).complet);
+  ok("la question en cours suit l'ordre (0 à 7), puis `null` (le récapitulatif)", questions.join() === "0,1,2,3,4,5,6,7," && questions[questions.length - 1] === null);
+  const lignes = G.lignesGoutsAtelier(g);
+  ok("« Passer » COMPTE comme répondu et se lit « Sans avis » chez l'atelier ; huit lignes, dans l'ordre, une réponse à trois choix lue juste",
+    g.duels.couleur === "passe" && lignes.length === 8 && lignes[2].sansAvis && lignes[2].choix === "Sans avis" && lignes[2].nom === "Fond" && lignes[0].choix === "Festif"
+      && lignes[6].choix === "Fin du livre" && lignes[5].choix === "Légendes" && lignes.map((l) => l.cle).join() === G.CLES_QUESTIONS.join());
+  const passeTout = G.CLES_QUESTIONS.reduce((x, c) => G.appliquerGout(x, { type: "passer", cle: c }), G.lireGouts(null));
+  ok("huit « Passer » : 8 sur 8, et pour l'atelier le client n'a « encore rien dit »", G.avancementGouts(passeTout).faits === 8 && G.rienDit(passeTout) && !G.rienDit(g));
+  const troisSur8 = G.lireGouts({ duels: { ton: 0, dense: 1, couleur: "passe" } });
   ok("phrases : « 0 sur 8 », « 3 sur 8 », « Donnés » ; bouton Commencer, Continuer, Revoir ; pastille de la fiche",
-    G.phraseAvancement(G.lireGouts(null)) === "0 sur 8" && G.phraseAvancement({ ...passeTout, duels: { dense: 0, texte: 1, couleur: "passe" } }) === "3 sur 8" && G.phraseAvancement(g) === "Donnés"
-      && G.boutonGouts(G.lireGouts(null)) === "Commencer" && G.boutonGouts(passeTout) === "Continuer" && G.boutonGouts(g) === "Revoir"
-      && G.etiquetteAtelier(g) === "Goûts donnés" && G.etiquetteAtelier(passeTout) === "Goûts en cours" && G.etiquetteAtelier(G.lireGouts(null)) === "Goûts à donner");
-  const deux = G.appliquerGout(G.appliquerGout(g, { type: "aimer", page: "couv", aime: true }), { type: "aimer", page: "ouv", aime: true });
-  const retire = G.appliquerGout(deux, { type: "aimer", page: "couv", aime: false });
-  ok("aimer deux fois la même page ne la double pas ; ne plus l'aimer la retire ; un geste sans effet ne change rien (`memesGouts`)",
-    deux.mur.join() === "ouv,couv" && retire.mur.join() === "ouv" && G.memesGouts(g, G.appliquerGout(g, { type: "aimer", page: "couv", aime: true })) && !G.memesGouts(g, deux));
+    G.phraseAvancement(G.lireGouts(null)) === "0 sur 8" && G.phraseAvancement(troisSur8) === "3 sur 8" && G.phraseAvancement(g) === "Donnés"
+      && G.boutonGouts(G.lireGouts(null)) === "Commencer" && G.boutonGouts(troisSur8) === "Continuer" && G.boutonGouts(g) === "Revoir"
+      && G.etiquetteAtelier(g) === "Goûts donnés" && G.etiquetteAtelier(troisSur8) === "Goûts en cours" && G.etiquetteAtelier(G.lireGouts(null)) === "Goûts à donner");
+  ok("la ligne de résumé : les réponses en mots, sans les « Sans avis »", G.resumeGouts(troisSur8) === "Institutionnel · dense" && G.resumeGouts(G.lireGouts(null)) === "");
+  ok("un geste sans effet ne change rien (`memesGouts`) ; changer une réponse change", G.memesGouts(g, G.appliquerGout(g, { type: "duel", cle: "ton", valeur: 1 })) && !G.memesGouts(g, G.appliquerGout(g, { type: "duel", cle: "ton", valeur: 0 })));
   ok("« Recommencer » remet tout à zéro (en base : null) ; `appliquerGout` ne modifie jamais son entrée",
-    G.versBase(G.appliquerGout(g, { type: "recommencer" })) === null && g.mur.join() === "couv" && G.avancementGouts(g).complet);
+    G.versBase(G.appliquerGout(g, { type: "recommencer" })) === null && g.duels.ton === 1 && G.avancementGouts(g).complet);
 
   /* Les droits et le Style d'une édition. */
   ok("`dire_gouts` : le responsable SEUL (ni l'équipe, ni le participant, ni l'atelier par un token)",
@@ -10333,19 +10349,21 @@ async function verifGouts0112() {
 
   /* Le journal sobre. */
   const t0 = new Date("2026-12-01T10:00:00.000Z");
-  const avant7 = G.appliquerGout(g, { type: "recommencer" });
-  const presque = { ...g, texte: null };
-  ok("journal : commencé au premier geste, donné à la 8e, recommencé ; un cœur au milieu ou un geste sans effet n'écrit rien",
-    G.evenementGouts(avant7, G.appliquerGout(avant7, { type: "duel", cle: "dense", valeur: 0 }), { type: "duel", cle: "dense", valeur: 0 }, null, t0) === "gouts_commences"
-      && G.evenementGouts(presque, g, { type: "texte", texte: "peu" }, "2026-12-01T09:59:00.000Z", t0) === "gouts_donnes"
-      && G.evenementGouts(g, avant7, { type: "recommencer" }, "2026-12-01T09:59:00.000Z", t0) === "gouts_recommences"
-      && G.evenementGouts(passeTout, G.appliquerGout(passeTout, { type: "aimer", page: "ouv", aime: true }), { type: "aimer", page: "ouv", aime: true }, "2026-12-01T09:59:00.000Z", t0) === null
-      && G.evenementGouts(g, g, { type: "aimer", page: "couv", aime: true }, null, t0) === null);
+  const vide = G.appliquerGout(g, { type: "recommencer" });
+  const presque = G.lireGouts({ duels: { ...g.duels, chapitres: undefined } });
+  ok("journal : commencé au premier geste, donné à la 8e, recommencé ; un geste au milieu ou sans effet n'écrit rien",
+    G.evenementGouts(vide, G.appliquerGout(vide, { type: "duel", cle: "ton", valeur: 0 }), { type: "duel", cle: "ton", valeur: 0 }, null, t0) === "gouts_commences"
+      && G.evenementGouts(presque, g, { type: "duel", cle: "chapitres", valeur: 0 }, "2026-12-01T09:59:00.000Z", t0) === "gouts_donnes"
+      && G.evenementGouts(g, vide, { type: "recommencer" }, "2026-12-01T09:59:00.000Z", t0) === "gouts_recommences"
+      && G.evenementGouts(troisSur8, G.appliquerGout(troisSur8, { type: "duel", cle: "rythme", valeur: 1 }), { type: "duel", cle: "rythme", valeur: 1 }, "2026-12-01T09:59:00.000Z", t0) === null
+      && G.evenementGouts(g, g, { type: "duel", cle: "ton", valeur: 1 }, null, t0) === null);
   const change = G.appliquerGout(g, { type: "duel", cle: "dense", valeur: 0 });
   ok("journal : une fois complets, UNE ligne « modifiés » par session de 30 minutes",
     G.evenementGouts(g, change, { type: "duel", cle: "dense", valeur: 0 }, "2026-12-01T09:50:00.000Z", t0) === null
       && G.evenementGouts(g, change, { type: "duel", cle: "dense", valeur: 0 }, "2026-12-01T09:20:00.000Z", t0) === "gouts_modifies"
       && G.SESSION_GOUTS_MS === 30 * 60 * 1000);
+  ok("journal : une ligne d'avant (le mur seul) traitée comme vide : le premier geste « commence »",
+    G.evenementGouts(G.lireGouts({ mur: ["couv"], mur_fini: true }), G.lireGouts({ duels: { ton: 0 } }), { type: "duel", cle: "ton", valeur: 0 }, "2026-12-01T09:00:00.000Z", t0) === "gouts_commences");
   ok("le récit dit les six lignes en français (aucun nom brut)",
     ["style_ouvert", "style_ferme", "gouts_commences", "gouts_donnes", "gouts_modifies", "gouts_recommences"].every((t) => { const p = P.phraseEvenement(t, { par: "mathias" }); return p !== t && !p.includes("_"); }));
 
@@ -10840,7 +10858,146 @@ async function verifPropositionStyle0112() {
   void MAG2;
 }
 
-void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(() => {
+/* ── 04/12 : les goûts vont à l'éditeur de mise en page (D36) ──
+   `reglagesDepuisGouts` (goutsEditeur.ts, pur) : huit lignes lisibles, et des réglages de départ qui EXISTENT dans le moteur
+   (`Fiche`, `ReglagesV2`) ; la route de lecture de l'éditeur rend les goûts, l'Analyse les montre ; la fiche porte le lien. */
+async function verifGoutsEditeur0412() {
+  titre("— 04/12 : les goûts dans l'éditeur de mise en page —");
+  const E = await import("@/lib/collectif/goutsEditeur");
+  const G = await import("@/lib/collectif/gouts");
+  const C = await import("@/lib/mise-en-page/compositeur/types");
+  const F = await import("@/lib/mise-en-page/compositeur/fiche");
+
+  const tout = { duels: { ton: 1, dense: 1, couleur: 1, rythme: 0, typo: 1, mots: 2, gens: 2, chapitres: 0 } };
+  const r = E.reglagesDepuisGouts(tout);
+  ok("huit lignes, dans l'ordre des questions, la réponse du client en toutes lettres",
+    r.lignes.length === 8 && r.lignes.map((l) => l.cle).join() === G.CLES_QUESTIONS.join() && r.lignes[0].reponse === "Festif" && r.lignes[6].reponse === "Fin du livre" && !r.rienDit);
+  /* Chaque nom de réglage rendu EXISTE : les clés de fiche passent `lireFiche` sans perte, les clés moteur sont des clés des réglages de l'éditeur. */
+  const clesMoteur = new Set(Object.keys({ ...C.REGLAGES_MOTEUR_REFAIT, ...C.REGLAGES_REVUE_DA }));
+  const toutesLesReponses = G.QUESTIONS_GOUTS.flatMap((q) => q.reponses.map((_, v) => ({ [q.cle]: v })));
+  const sorties = [...toutesLesReponses.map((d) => E.reglagesDepuisGouts({ duels: d })), ...toutesLesReponses.map((d) => E.reglagesDepuisGouts({ duels: { ...d, dense: 0 } })), r];
+  ok("chaque réglage de FICHE rendu existe et se relit tel quel (`lireFiche`) ; chaque clé MOTEUR est une clé de `ReglagesV2` des réglages de l'éditeur",
+    sorties.every((x) => JSON.stringify(F.lireFiche(x.fiche)) === JSON.stringify(x.fiche) && Object.keys(x.moteur).every((k) => clesMoteur.has(k))
+      && x.lignes.every((l) => (!l.fiche || JSON.stringify(F.lireFiche(l.fiche)) === JSON.stringify(l.fiche)) && (!l.moteur || Object.keys(l.moteur).every((k) => clesMoteur.has(k))))));
+  ok("chaque valeur moteur rendue est une valeur du type (densite avant / serree, derniere gens, booléens)",
+    sorties.every((x) => (x.moteur.densite === undefined || ["avant", "serree"].includes(x.moteur.densite)) && (x.moteur.derniere === undefined || ["gens", "dernier_moment"].includes(x.moteur.derniere))
+      && [x.moteur.rythme, x.moteur.gestesForts].every((b) => b === undefined || typeof b === "boolean")));
+  ok("la table : Ton → Fiche.theme evenement / fete ; Photos → densite avant / serree ; Fond → ambiance sobre / stylise ; Rythme → rythme et gestesForts ; Fin du livre → derniere gens",
+    E.reglagesDepuisGouts({ duels: { ton: 0 } }).fiche.theme === "evenement" && r.fiche.theme === "fete"
+      && E.reglagesDepuisGouts({ duels: { dense: 0 } }).moteur.densite === "avant" && r.moteur.densite === "serree"
+      && E.reglagesDepuisGouts({ duels: { couleur: 0 } }).fiche.ambiance === "sobre" && r.fiche.ambiance === "stylise"
+      && r.moteur.rythme === false && r.moteur.gestesForts === false && E.reglagesDepuisGouts({ duels: { rythme: 1 } }).moteur.rythme === true
+      && r.moteur.derniere === "gens" && E.reglagesDepuisGouts({ duels: { gens: 0 } }).moteur.derniere === undefined);
+  ok("arbitrage prudent : Aplats avec Aérée = ambiance « equilibre » (jamais « stylise », qui monte la densité)",
+    E.reglagesDepuisGouts({ duels: { couleur: 1, dense: 0 } }).fiche.ambiance === "equilibre" && E.reglagesDepuisGouts({ duels: { couleur: 1, dense: "passe" } }).fiche.ambiance === "stylise");
+  ok("Titres, Texte, Chapitres : aucun réglage, « pas encore de réglage », même « Sans avis » ; Les gens sans avis : rien",
+    ["typo", "mots", "chapitres"].every((c) => { const l = r.lignes.find((x) => x.cle === c)!; return !l.fiche && !l.moteur && l.mention === E.MENTION_SANS_REGLAGE; })
+      && E.reglagesDepuisGouts(null).lignes.filter((l) => l.mention === "pas encore de réglage").map((l) => l.cle).join() === "typo,mots,chapitres"
+      && E.reglagesDepuisGouts(null).lignes.every((l) => l.sansAvis && !l.fiche && !l.moteur) && E.reglagesDepuisGouts(null).rienDit);
+  ok("une ligne d'avant le 04/12 passe aussi (texte « peu » → Texte : Légendes) ; un jsonb illisible ne lève pas",
+    E.reglagesDepuisGouts({ duels: { dense: 0 }, texte: "peu", mur: ["couv"] }).lignes.find((l) => l.cle === "mots")?.reponse === "Légendes"
+      && [undefined, "x", 3, []].every((v) => E.reglagesDepuisGouts(v).lignes.length === 8));
+  ok("« Appliquer les goûts » ne pose que les champs encore vides : jamais d'écrasement d'une saisie de l'atelier ; rien à poser = null",
+    JSON.stringify(E.ficheAAppliquer({}, r)) === JSON.stringify({ theme: "fete", ambiance: "stylise" })
+      && JSON.stringify(E.ficheAAppliquer({ theme: "road_trip" }, r)) === JSON.stringify({ ambiance: "stylise" })
+      && E.ficheAAppliquer({ theme: "autre", ambiance: "sobre" }, r) === null && E.ficheAAppliquer({}, E.reglagesDepuisGouts(null)) === null);
+  ok("goutsEditeur.ts est PUR : ni base, ni réseau, ni environnement, ni React",
+    (() => { const x = codeSeul("src/lib/collectif/goutsEditeur.ts"); return !/process\.env|makeSupabase|fetch\(|from "react"|next\//.test(x); })());
+
+  /* La route de lecture, l'éditeur, la fiche. */
+  const rp = codeSeul("src/app/api/admin/collectif/editions/[id]/mise-en-page/photos/route.ts");
+  ok("la route de lecture de l'éditeur rend les goûts relus par `lireGouts`, lus À PART, avec un repli nommé si la colonne manque (jamais un échec de la route)",
+    /from\("collectif_editions"\)\.select\("gouts"\)/.test(rp) && /gouts = lireGouts\(goutsLus\.data\?\.gouts \?\? null\)/.test(rp) && /styleGoutsAbsent\(goutsLus\.error\)\) goutsAbsents = true/.test(rp)
+      && /\n\s*gouts,\n/.test(rp) && !/goutsLus\.error[^\n]*return NextResponse/.test(rp));
+  const cc = codeSeul("src/app/admin/atelier/mise-en-page/[id]/chargerCatalogue.ts");
+  const an = codeSeul("src/app/admin/atelier/mise-en-page/[id]/Analyse.tsx");
+  ok("l'éditeur : le catalogue d'une édition porte `goutsClient` ; l'Analyse montre l'encart et n'applique la fiche que par le bouton, sans écraser",
+    /goutsClient: \{ valeur: r\.gouts \?\? null, colonneAbsente: r\.goutsAbsents === true \}/.test(cc)
+      && /reglagesDepuisGouts\(gouts\.valeur\)/.test(an) && /ficheAAppliquer\(saisie, g\)/.test(an) && /onClick=\{\(\) => \{ if \(aPoser\) poser\(aPoser\); \}\}/.test(an)
+      && (an.match(/poser\(aPoser\)/g) ?? []).length === 1 && /goutsClient=\{etat\.projet\?\.goutsClient\}/.test(codeSeul("src/app/admin/atelier/mise-en-page/[id]/Composer.tsx")));
+  ok("la fiche de l'édition : l'onglet-lien « Mise en page ↗ » vers l'éditeur de l'édition ; la carte des goûts ne parle plus du mur",
+    lire("src/app/admin/collectif/[id]/page.tsx").includes('{ cle: "mise-en-page", libelle: "Mise en page ↗", href: `/admin/atelier/mise-en-page/edition-${e.id}` }')
+      && !/goutsClient\.mur/.test(lire("src/app/admin/collectif/[id]/page.tsx")));
+  ok("plus aucun code ne lit le mur ni l'ancienne place du texte (`.mur`, `mur_fini`, `CHOIX_TEXTE`, `MUR`) hors de l'archive",
+    ["src/lib/collectif/gouts.ts", "src/app/edition/[token]/style/EcranGouts.tsx", "src/app/edition/[token]/style/GoutsPages.tsx", "src/app/admin/collectif/[id]/page.tsx", "src/app/api/collectif/gouts/route.ts"]
+      .every((f) => !/\.mur\b|mur_fini|CHOIX_TEXTE|\bMUR\b|continuer_mur/.test(codeSeul(f))));
+}
+
+/* ── 06/12 (D37) : UN message d'invitation par édition, sans colonne nouvelle ──
+   `invitation_texte` s'affiche sur la page de dépôt ET remplace la seconde ligne du partage ; le responsable le modifie
+   (`modifier_invitation`, `POST /api/collectif/invitation`), l'atelier dans ses réglages. */
+async function verifInvitation0612() {
+  titre("— 06/12 (D37) : le message d'invitation, au dépôt ET dans le partage ; le responsable le règle —");
+  const P = await import("@/lib/collectif/partage");
+  const D = await import("@/lib/collectif/droits");
+  const S = await import("@/lib/collectif/saisie");
+  const E = await import("@/lib/collectif/etats");
+  const R = await import("@/lib/collectif/recit");
+  const url = "https://www.bellajour.fr/l/AbCdEfGhIjKlMnOpQrStUv";
+  const base = { organisation: "Maison Aubier", evenement: "Séminaire d'automne", url, plafond: "30 photos par personne", cloture: "28 octobre", tu: false, groupe: "Équipe Lyon" };
+  const ancienVous = `Séminaire d'automne\u00a0· Équipe Lyon\nDéposez vos photos ici, jusqu'au 28 octobre.\n\n${url}`;
+  const ancienTu = `Les Mousses\u00a0· Bateau 1\nDépose tes photos ici, jusqu'au 16 novembre.\n\n${url}`;
+  const tuBase = { ...base, evenement: "Les Mousses", groupe: "Bateau 1", tu: true, cloture: "16 novembre" };
+  ok("vide (absent, null, \"\", des blancs) : l'ANCIEN message au mot près, vous et tu ; l'objet ne bouge pas",
+    [undefined, null, "", "   \n "].every((inv) => P.messagePartage({ ...base, invitation: inv }).texte === ancienVous && P.messagePartage({ ...tuBase, invitation: inv }).texte === ancienTu)
+      && P.messagePartage({ ...base, invitation: "Salut" }).objet === "Vos photos : Séminaire d'automne" && P.messagePartage({ ...tuBase, invitation: "Salut" }).objet === "Tes photos : Les Mousses");
+  const ecrit = P.messagePartage({ ...base, invitation: "  Vos plus belles photos du séminaire, merci !  " });
+  ok("écrit : il REMPLACE la seconde ligne ; le titre (événement · groupe), la ligne vide et le lien seul restent",
+    ecrit.texte === `Séminaire d'automne\u00a0· Équipe Lyon\nVos plus belles photos du séminaire, merci !\n\n${url}`
+      && P.messagePartage({ ...tuBase, invitation: "Allez les mousses !" }).texte === `Les Mousses\u00a0· Bateau 1\nAllez les mousses !\n\n${url}`);
+  const lignes = P.messagePartage({ ...base, invitation: "Bonjour à tous,\n\n\nvos photos ici.\r\nMerci" }).texte.split("\n");
+  ok("écrit sur plusieurs lignes : UNE ligne dans le partage (le lien reste seul après une seule ligne vide)",
+    lignes.length === 4 && lignes[1] === "Bonjour à tous, vos photos ici. Merci" && lignes[2] === "" && lignes[3] === url);
+  const long = Array.from({ length: 200 }, (_, i) => `mot${i}`).join(" ");
+  const coupe = P.invitationPourPartage(long);
+  const sansFin = coupe.slice(0, -1);
+  ok(`la coupe : ${P.INVITATION_PARTAGE_MAX} caractères au plus, au mot entier, finie par « … » ; en dessous, rien ne bouge`,
+    P.INVITATION_PARTAGE_MAX === 280 && coupe.length <= 280 && coupe.endsWith("…") && long.startsWith(sansFin) && long[sansFin.length] === " "
+      && P.invitationPourPartage("x".repeat(280)) === "x".repeat(280) && P.invitationPourPartage("x".repeat(400)).length === 280
+      && P.messagePartage({ ...base, invitation: long }).texte.split("\n")[1] === coupe);
+  ok("le droit : le responsable et l'atelier ; JAMAIS l'équipe ni le participant ; c'est une écriture",
+    D.peut("responsable", "modifier_invitation") && D.peut("atelier", "modifier_invitation") && !D.peut("equipe", "modifier_invitation") && !D.peut("participant", "modifier_invitation")
+      && D.ACTIONS_ECRITURE.includes("modifier_invitation"));
+  const lu = (v: unknown) => { const r = S.lireInvitation(v); return r.ok ? r.valeur : "REFUS"; };
+  ok("la saisie : la règle de l'atelier (rogné, 1000 caractères, vide = null) ; un non-texte refusé, jamais un effacement par accident",
+    lu("") === null && lu("   ") === null && lu(null) === null && lu("  Bonjour  ") === "Bonjour" && (lu("a".repeat(1500)) as string).length === 1000
+      && S.INVITATION_MAX === 1000 && lu(42) === "REFUS" && lu(undefined) === "REFUS" && lu({}) === "REFUS"
+      && /if \(present\("invitation_texte"\)\) e\.invitation_texte = texte\(s\.invitation_texte, LONGUEURS\.invitation_texte\) \|\| null;/.test(lire("src/lib/collectif/saisie.ts")));
+  ok("les états : modifiable en préparation et en composition (la collecte peut rouvrir) ; figé dès le bon à tirer, livrée comprise",
+    E.invitationModifiable("preparation") && E.invitationModifiable("composition")
+      && (["bat", "bat_valide", "impression", "expediee", "livree"] as const).every((e) => !E.invitationModifiable(e)));
+  ok("le journal : une ligne sobre, sans le texte",
+    R.phraseEvenement("invitation_modifiee", { par: "Claire" }) === "Message d'invitation modifié par Claire." && R.phraseEvenement("invitation_modifiee", { par: "Claire", vide: true }) === "Message d'invitation retiré par Claire.");
+  const route = codeSeul("src/app/api/collectif/invitation/route.ts");
+  const iPorte = route.indexOf("const acces = await accesPourEcrire(porte, \"modifier_invitation\")");
+  const iPeut = route.indexOf("if (!peut(acces.role, \"modifier_invitation\")) return refusDroit();");
+  const iEtat = route.indexOf("invitationModifiable(etatEffectif(edition.etat, edition.cloture_le, new Date()))");
+  const iEcrit = route.indexOf(".update({ invitation_texte: saisie.valeur })");
+  ok("la route : POST, token dans le CORPS, frein, porte, saisie AVANT la place, accesPourEcrire puis peut AVANT toute écriture, état effectif, relue en base et RENDUE, journal sans le texte, aucun mail",
+    /export async function POST\(/.test(route) && /chargerAcces\(String\(corps\.token \?\? ""\), "espace"\)/.test(route) && !/searchParams/.test(route)
+      && route.indexOf("tropVite(request)") > 0 && route.indexOf("tropVite(request)") < route.indexOf("lireCorps(")
+      && route.indexOf("lireInvitation(corps.texte)") < iPorte && iPorte > 0 && iPorte < iPeut && iPeut < iEtat && iEtat < iEcrit
+      && /\.select\("invitation_texte"\)/.test(route) && /texte: data\.invitation_texte \?\? ""/.test(route)
+      && /"invitation_modifiee",\s*\{ par: edition\.responsable_nom \?\? "le responsable", vide: data\.invitation_texte === null \}/.test(route)
+      && !/brevo|envoyerMail|sendBrevo/i.test(route));
+  const coq = codeSeul("src/app/edition/[token]/Coquille.tsx");
+  const lay = codeSeul("src/app/edition/[token]/layout.tsx");
+  const inv = codeSeul("src/app/edition/_composants/Invitation.tsx");
+  ok("l'espace : la coquille pose le fournisseur ; le bloc du nom n'est un bouton (« Réglages ») que pour qui peut, jamais en lecture seule ; le layout dit qui peut",
+    /<InvitationFournisseur/.test(coq) && /if \(peutModifier && !props\.lectureSeule\)/.test(coq) && /<Moi props=\{props\}/.test(coq)
+      && /peutModifier: peut\(role, 'modifier_invitation'\) && invitationModifiable\(etat\)/.test(lay) && /texte: edition\.invitation_texte/.test(lay));
+  ok("la feuille « Réglages » : un champ, un compteur, l'APERÇU par messagePartage, « Enregistrer » ; le texte rendu par la route prend la place en mémoire, sans router.refresh",
+    /<Fenetre titre="Réglages"/.test(inv) && /"Message d'invitation"/.test(inv) && /messagePartage\(\{/.test(inv) && /invitation: brouillon/.test(inv) && /\$\{n\} \/ \$\{INVITATION_MAX\}/.test(inv)
+      && /fetch\("\/api\/collectif\/invitation"/.test(inv) && /JSON\.stringify\(\{ token, texte: brouillon \}\)/.test(inv) && /onEnregistre\(json\.texte\)/.test(inv) && !/router\.refresh|useRouter/.test(inv)
+      && /parler\(registre\)/.test(inv) && !/—/.test(inv) && !/#[0-9a-f]{3,8}\b/i.test(lire("src/app/edition/_composants/invitation.css")));
+  const lc = codeSeul("src/app/edition/_composants/LienContribution.tsx");
+  ok("le partage part avec le texte EN MÉMOIRE : CartePhotos et Collecte le mettent dans leur contexte, texteDuLien le passe à messagePartage ; « Modifier le message » dans les fenêtres d'invitation et de partage",
+    /tu: c\.tu, invitation: c\.invitation \}\)/.test(lc) && /<ModifierLeMessage \/>/.test(lc)
+      && ["src/app/edition/[token]/CartePhotos.tsx", "src/app/edition/[token]/photos/Collecte.tsx"].every((f) => { const c = codeSeul(f); return /const invitation = useInvitation\(\)\.texte;/.test(c) && /tu: p\.tu, invitation \};/.test(c) && /<ModifierLeMessage \/>/.test(c); })
+      && /if \(!peutModifier\) return null;/.test(inv) && /Modifier le message/.test(inv));
+}
+
+void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

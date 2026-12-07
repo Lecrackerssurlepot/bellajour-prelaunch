@@ -363,6 +363,53 @@
   border-radius: var(--m-rayon-pilule);
   background: var(--eca-tel-bouton);
 }
+/* La case de l'accord (06/12) : une case et une ligne ; le texte légal n'est pas recopié dans l'aperçu. */
+.eca-root .eca-fm-tel-accord {
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-2);
+  margin-top: var(--m-espace-1);
+}
+.eca-root .eca-fm-tel-case {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--eca-tel-champ-bord);
+  background: var(--eca-tel-champ);
+}
+.eca-root .eca-fm-tel-ligne {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--eca-tel-champ-bord);
+}
+/* Le téléphone et, dessous, le message qui part avec un lien (06/12, D37). */
+.eca-root .eca-fm-apercus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+  min-width: 0;
+}
+.eca-root .eca-fm-partage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-1);
+  padding: var(--m-espace-2) var(--m-espace-3);
+  border-radius: var(--m-rayon-champ);
+  border: 1px dashed var(--m-couleur-papier-texte-doux);
+}
+.eca-root .eca-fm-partage-titre {
+  font-size: var(--m-taille-etiquette);
+  color: var(--m-couleur-papier-texte-doux);
+}
+.eca-root .eca-fm-partage-texte {
+  margin: 0;
+  font-size: var(--m-taille-etiquette);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 @media (max-width: 720px) {
   .eca-root .eca-fm-apercu-zone {
@@ -372,6 +419,9 @@
     width: 100%;
     max-width: 240px;
     box-sizing: border-box;
+  }
+  .eca-root .eca-fm-apercus {
+    max-width: 240px;
   }
   /* Sur téléphone, le nom garde toute la ligne ; où en est le client passe dessous, dans le cadre. */
   .eca-root .eca-form-corps .eca-fm-nom .eca-input {

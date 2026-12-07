@@ -5,14 +5,15 @@
    relations), (e) les filtres, (f) gardée, en réserve ou écartée, avec la raison, renversable. Les choix sont dans le module pur
    (`compositeur/analyse.ts`) ; les corrections sont gardées À PART (D12) et priment. Rien ici n'appelle l'IA. */
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   CHOIX_PROJET, CRANS, MOT_ETAT_AVANT, MOT_NOTE, NOMS_NOTES, QUESTIONS_CLIENT, TAGS_ANALYSE, chapitresDeLAnalyse, corrigerTagAnalyse, etatAvant,
   filtrerPhotos, leconTagAnalyse, lieuxDeTexte, ligneDuProjet, motTag, relationsDe, renverser, valeurSuivante, valeurTag,
   type CleProjet, type CorrectionsAtelier, type Cran, type EntreeCompo, type EtatAvant, type Fiche, type FiltreAnalyse, type IAPhoto,
   type PhotoChoisie, type ReglagesV2, type ResultatCompo,
 } from "@/lib/mise-en-page/compositeur";
-import type { Lecon, Mesure } from "@/lib/mise-en-page/editeur";
+import type { Lecon, Mesure, Projet } from "@/lib/mise-en-page/editeur";
+import { ficheAAppliquer, reglagesDepuisGouts } from "@/lib/collectif/goutsEditeur";
 import { cls, pluriel, type Adresse } from "./contexte";
 import { vignetteDe } from "./images";
 
@@ -37,6 +38,8 @@ type Props = {
   mesures: Readonly<Record<string, Mesure>>;
   lecon: (l: Lecon) => void;
   ro: boolean;
+  /** 04/12 (D36) : les goûts du client d'une ÉDITION (absent pour un dossier ou une création libre). */
+  goutsClient?: Projet["goutsClient"];
 };
 
 const MOT_LIEUX: Readonly<Record<ReglagesV2["lieux"], string>> = { chapitres: "Aux chapitres", nouveaux: "Lieux nouveaux", partout: "Partout" };
@@ -129,6 +132,8 @@ export function VueAnalyse(p: Props) {
           </div>
         </section>
 
+        {p.goutsClient ? <GoutsDuClient gouts={p.goutsClient} saisie={p.saisie} poser={p.poser} ro={p.ro} /> : null}
+
         {/* (e) les filtres, (f) les comptes */}
         <section className="ed-ana-bloc ed-ana-filtres" aria-label="Filtres">
           <span className="ed-compo-choix">
@@ -199,6 +204,42 @@ export function VueAnalyse(p: Props) {
         <aside className="ed-ana-fiche ed-ana-fiche--vide"><p className="ed-compo-sous">Touchez une photo</p></aside>
       )}
     </div>
+  );
+}
+
+/**
+ * 04/12 (D36) : les huit réponses de « Vos goûts » (Édition collective), à l'endroit où l'atelier règle la fiche. Les réglages de la
+ * FICHE proposés (`Type`, `Ambiance`) ne partent que par « Appliquer les goûts », et seulement sur les champs encore vides : jamais
+ * d'écrasement, tout se rechange dans la ligne du projet. Ceux du MOTEUR sont affichés, jamais appliqués (goutsEditeur.ts).
+ */
+function GoutsDuClient({ gouts, saisie, poser, ro }: { gouts: NonNullable<Projet["goutsClient"]>; saisie: Fiche; poser: (p: Partial<Fiche>) => void; ro: boolean }) {
+  const g = reglagesDepuisGouts(gouts.valeur);
+  const aPoser = ficheAAppliquer(saisie, g);
+  const proposeFiche = Object.keys(g.fiche).length > 0;
+  return (
+    <section className="ed-ana-bloc" aria-label="Goûts du client">
+      <h4 className="ed-ana-h">Goûts du client</h4>
+      {gouts.colonneAbsente ? <p className="ed-compo-sous">Base pas à jour</p> : g.rienDit ? <p className="ed-compo-sous">Rien dit encore</p> : null}
+      <dl className="ed-ana-dossier">
+        {g.lignes.map((l) => (
+          <Fragment key={l.cle}>
+            <dt>{l.nom}</dt>
+            <dd>
+              {l.reponse}
+              {l.propose ? <span className="ed-compo-sous"> · {l.propose}</span> : l.mention ? <span className="ed-compo-sous"> · {l.mention}</span> : null}
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+      {proposeFiche ? (
+        <p className="ed-compo-sous">
+          <button type="button" className="ed-bt" disabled={ro || !aPoser} onClick={() => { if (aPoser) poser(aPoser); }}>
+            {aPoser ? "Appliquer les goûts" : "Goûts appliqués"}
+          </button>
+        </p>
+      ) : null}
+      {Object.keys(g.moteur).length ? <p className="ed-compo-sous">Moteur : affiché, non appliqué</p> : null}
+    </section>
   );
 }
 

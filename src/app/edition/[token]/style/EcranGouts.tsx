@@ -1,22 +1,22 @@
 "use client";
 
-/* « Vos goûts » (lot 2, 01/12/2026) : l'écran que la page Style montre quand l'atelier
-   a OUVERT le Style de cette édition (`styleOuvertPour`). Porté de la maquette validée du
-   24/11 (`gouts()`), sans réinventer : une question à la fois, huit en tout.
-
-   - six duels (deux pages côte à côte, on touche la préférée, « Passer » discret) ;
-   - le mur de douze pages (on aime autant qu'on veut, « Continuer ») ;
-   - la place du texte (trois choix) ;
-   - puis le récapitulatif : « Vos réglages » (un toucher change un duel), « Le texte »,
-     « Votre mur », « Recommencer » (une confirmation légère).
+/* « Vos goûts » (lot 2, 01/12/2026 ; huit questions du 04/12, D36 ; écran refait le 04/12 d'après la planche
+   « 3 · Style » du fondateur) : l'écran que la page Style montre quand l'atelier a OUVERT le Style de cette
+   édition (`styleOuvertPour`). UN SEUL titre par écran.
+   - Les questions : une ligne « Vos goûts · 4 sur 8 » + « Passer », la jauge, la question en grand, puis une carte
+     par réponse (le dessin de la double page, son nom dessous). Sur téléphone le « Style » de l'en-tête n'est plus
+     montré (gouts.css) ; sur ordinateur il reste.
+   - Le récapitulatif : « Vos goûts », une pastille d'état, huit TUILES (le dessin de la réponse, « Ton », « Festif »). Toucher une tuile ROUVRE
+     sa question (la réponse actuelle marquée) ; on choisit, on revient aux tuiles. Plus de changement silencieux.
+     « Tout refaire » est rangé dans « ··· », avec sa confirmation.
    Une proposition PUBLIÉE change la page (02/12) : trois vues (VuesProposition.tsx), dont « Vos goûts » en
-   LECTURE, un rappel (une ligne de résumé, puis les réglages, le texte, le mur). Plus de repli sous la proposition.
-   Tous les mots viennent de `TEXTES_GOUTS` (gouts.ts) ; les règles (l'ordre, l'avancement,
-   ce qu'un geste change) aussi : cet écran n'en réécrit aucune.
+   LECTURE, un rappel (une ligne de résumé, puis la liste).
+   Tous les mots viennent de `TEXTES_GOUTS` et `QUESTIONS_GOUTS` (gouts.ts) ; les règles (l'ordre,
+   l'avancement, ce qu'un geste change) aussi : cet écran n'en réécrit aucune.
 
    Écriture OPTIMISTE : le geste s'applique ici tout de suite (`appliquerGout`, la même
-   règle que le serveur), part dans une file (un seul envoi à la fois : trois cœurs touchés
-   d'affilée arrivent dans l'ordre), puis la réponse du serveur fait foi. Un refus ramène à
+   règle que le serveur), part dans une file (un seul envoi à la fois : des touchers rapides
+   arrivent dans l'ordre), puis la réponse du serveur fait foi. Un refus ramène à
    l'état CONFIRMÉ et le dit en une ligne. Lecture seule (lien d'équipe, appareil inconnu) :
    le récapitulatif se lit, aucun geste n'existe. */
 
@@ -25,22 +25,22 @@ import { useEffect, useRef, useState } from "react";
 import {
   appliquerGout,
   avancementGouts,
-  CHOIX_TEXTE,
-  CLES_DUELS,
-  DUELS,
+  libelleReponse,
   lireGouts,
-  MUR,
+  QUESTIONS_GOUTS,
   questionEnCours,
+  resumeGouts,
   rienDit,
   TEXTES_GOUTS,
   TOTAL_QUESTIONS,
-  type ClePageMur,
+  type CleQuestion,
   type GesteGout,
   type Gouts,
+  type IndexReponse,
 } from "@/lib/collectif/gouts";
 import { EnTeteEcran } from "../../_composants/Ecran";
 import { BASE_PAS_A_JOUR } from "@/lib/collectif/textesBase";
-import { PageDuMur, PagesDuel, type Photos } from "./GoutsPages";
+import { DessinReponse, type Photos } from "./GoutsPages";
 import VuesProposition, { lireVue, type MagazinePublie } from "./VuesProposition";
 import "./gouts.css";
 
@@ -60,25 +60,11 @@ type Props = {
   /** La vue demandée par l'adresse (`?vue=`) et le magazine (`?m=`) ; une valeur inconnue = la proposition, le premier magazine. */
   vueInitiale?: string;
   rangInitial?: number;
-  /** « L'atelier prépare votre proposition » : SOUS le récapitulatif (ou à la place de « Rien n'est encore dit »), ou dans la vue Proposition. */
+  /** Le nom de l'événement : le titre d'exemple des dessins (« Le titre » à défaut). */
+  evenement?: string;
+  /** « L'atelier prépare votre proposition » : dans la vue Proposition seulement (plus dans le récapitulatif, la pastille d'état suffit). */
   propositionAttente?: React.ReactNode;
 };
-
-const nomPage = (cle: ClePageMur): string => {
-  const p = MUR.find((x) => x.cle === cle);
-  if (!p) return cle;
-  if (p.sorte === "duel") {
-    const d = DUELS.find((x) => x.cle === p.duel);
-    return d ? `${d.nom} : ${d.options[p.option].libelle}` : cle;
-  }
-  return /^\d/.test(p.page) ? `Pages ${p.page}` : p.page;
-};
-
-const Coeur = ({ plein }: { plein: boolean }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill={plein ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 20.4l-1.2-1.1C6 15.1 3 12.3 3 8.9 3 6.3 5 4.4 7.5 4.4c1.7 0 3.3.8 4.5 2.1 1.2-1.3 2.8-2.1 4.5-2.1C19 4.4 21 6.3 21 8.9c0 3.4-3 6.2-7.8 10.4L12 20.4z" />
-  </svg>
-);
 
 function Progression({ faits }: { faits: number }) {
   return (
@@ -90,29 +76,32 @@ function Progression({ faits }: { faits: number }) {
   );
 }
 
-/** Le mur de douze pages. `onAimer` absent : il se lit, rien ne se touche. */
-function MurDePages({ gouts, photos, onAimer }: { gouts: Gouts; photos: Photos; onAimer?: (cle: ClePageMur, aime: boolean) => void }) {
+/** Les huit tuiles : le dessin de la réponse choisie, la catégorie en petit, la réponse en plus marqué. Une question passée : un aplat neutre et « Sans avis ».
+ *  `ouvrir` absent (lecture, figé) : des tuiles à lire, rien ne s'ouvre. `ouvrir` : rouvre la question, jamais de changement au toucher. */
+function Tuiles({ gouts, photos, evenement, ouvrir }: { gouts: Gouts; photos: Photos; evenement?: string; ouvrir?: (cle: CleQuestion) => void }) {
   return (
-    <ul className="ec-gt-mur">
-      {MUR.map((p) => {
-        const aime = gouts.mur.includes(p.cle);
-        const dessin = (
+    <ul className="ec-gt-tuiles">
+      {QUESTIONS_GOUTS.map((q) => {
+        const v = gouts.duels[q.cle];
+        const choix = libelleReponse(q.cle, v);
+        const corps = (
           <>
-            <PageDuMur cle={p.cle} duel={p.sorte === "duel" ? p.duel : null} photos={photos} />
-            <span className="ec-gt-coeur" aria-hidden="true">
-              <Coeur plein={aime} />
+            <span className="ec-gt-tvis" aria-hidden="true">
+              {choix === null ? <i className="ec-gt-tvide" /> : <DessinReponse cle={q.cle} option={v as number} photos={photos} titre={evenement} />}
             </span>
+            <span className="ec-gt-tcat">{q.nom}</span>
+            <span className={choix === null ? "ec-gt-trep ec-gt-trep--sans" : "ec-gt-trep"}>{choix ?? TEXTES_GOUTS.sansAvis}</span>
           </>
         );
         return (
-          <li key={p.cle} className="ec-gt-mur-li">
-            {onAimer ? (
-              <button type="button" className="ec-gt-aime" aria-pressed={aime} aria-label={nomPage(p.cle)} onClick={() => onAimer(p.cle, !aime)}>
-                {dessin}
+          <li key={q.cle}>
+            {ouvrir ? (
+              <button type="button" className="ec-gt-tuile" aria-label={`${q.nom} : ${choix ?? TEXTES_GOUTS.sansAvis}, changer`} onClick={() => ouvrir(q.cle)}>
+                {corps}
               </button>
             ) : (
-              <div className="ec-gt-aime ec-gt-aime--lu" data-aime={aime ? "oui" : "non"} role="img" aria-label={`${nomPage(p.cle)}${aime ? " : aimée" : ""}`}>
-                {dessin}
+              <div className="ec-gt-tuile" role="group" aria-label={`${q.nom} : ${choix ?? TEXTES_GOUTS.sansAvis}`}>
+                {corps}
               </div>
             )}
           </li>
@@ -122,76 +111,14 @@ function MurDePages({ gouts, photos, onAimer }: { gouts: Gouts; photos: Photos; 
   );
 }
 
-/** La ligne de résumé, en mots : « Dense · peu de texte · aplats de couleur ». Les « sans avis » n'y figurent pas. */
-function resumeGouts(g: Gouts): string {
-  const mots = DUELS.flatMap((d) => {
-    const v = g.duels[d.cle];
-    return v === 0 || v === 1 ? [d.court[v]] : [];
-  });
-  const ligne = mots.join(" · ");
-  return ligne.charAt(0).toUpperCase() + ligne.slice(1);
-}
-
-/** Les trois rubriques du récapitulatif : « Vos réglages », « Le texte », « Votre mur ». `dire` absent : tout se lit, rien ne se touche. */
-function CorpsRecap({ gouts, photos, dire, aimer }: { gouts: Gouts; photos: Photos; dire?: (g: GesteGout) => void; aimer?: (cle: ClePageMur, aime: boolean) => void }) {
-  return (
-    <>
-      <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.vosReglages}</p>
-      <div className="ec-gt-regl">
-        {DUELS.map((d) => {
-          const v = gouts.duels[d.cle];
-          const sans = v !== 0 && v !== 1;
-          const dessin = (
-            <>
-              <PagesDuel cle={d.cle} option={v === 1 ? 1 : 0} photos={photos} />
-              <span className="ec-gt-etiq">{sans ? TEXTES_GOUTS.sansAvis : d.options[v].libelle}</span>
-            </>
-          );
-          const libelle = `${d.nom} : ${sans ? TEXTES_GOUTS.sansAvis : d.options[v].libelle}`;
-          return dire ? (
-            <button
-              key={d.cle}
-              type="button"
-              className={sans ? "ec-gt-choix ec-gt-choix--sans" : "ec-gt-choix"}
-              aria-label={libelle}
-              onClick={() => dire({ type: "duel", cle: d.cle, valeur: v === 0 ? 1 : 0 })}
-            >
-              {dessin}
-            </button>
-          ) : (
-            <div key={d.cle} className={sans ? "ec-gt-choix ec-gt-choix--sans ec-gt-choix--lu" : "ec-gt-choix ec-gt-choix--lu"} role="group" aria-label={libelle}>
-              {dessin}
-            </div>
-          );
-        })}
-      </div>
-
-      <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.leTexte}</p>
-      <div className="ec-gt-puces">
-        {CHOIX_TEXTE.map((c) =>
-          dire ? (
-            <button key={c.cle} type="button" className="ec-gt-puce" aria-pressed={gouts.texte === c.cle} onClick={() => dire({ type: "texte", texte: c.cle })}>
-              {c.court}
-            </button>
-          ) : (
-            <span key={c.cle} className="ec-gt-puce" data-on={gouts.texte === c.cle ? "oui" : "non"}>
-              {c.court}
-            </span>
-          ),
-        )}
-      </div>
-
-      <p className="ec-gt-eti ec-gt-rub">{TEXTES_GOUTS.votreMur}</p>
-      <MurDePages gouts={gouts} photos={photos} onAimer={aimer} />
-    </>
-  );
-}
-
-export default function EcranGouts({ token, gouts: initiaux, modifiable, photos, fige = false, propositionPubliee = null, vueInitiale, rangInitial, propositionAttente = null }: Props) {
+export default function EcranGouts({ token, gouts: initiaux, modifiable, photos, fige = false, propositionPubliee = null, vueInitiale, rangInitial, propositionAttente = null, evenement }: Props) {
   const router = useRouter();
   const [gouts, setGouts] = useState<Gouts>(() => lireGouts(initiaux));
   const [erreur, setErreur] = useState<string | null>(null);
-  const [confirmer, setConfirmer] = useState(false);
+  /* « ··· » : `null` fermé, `menu` ouvert, `confirme` la confirmation de « Tout refaire ». */
+  const [menu, setMenu] = useState<null | "menu" | "confirme">(null);
+  /* Une question rouverte depuis la liste. */
+  const [rouvre, setRouvre] = useState<CleQuestion | null>(null);
   /* Ce que le serveur a confirmé en dernier, la file des gestes pas encore partis, et « un envoi est en cours ». */
   const confirme = useRef<Gouts>(lireGouts(initiaux));
   const file = useRef<GesteGout[]>([]);
@@ -200,7 +127,9 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
   const titre = useRef<HTMLHeadingElement>(null);
   const premier = useRef(true);
 
-  const question = modifiable ? questionEnCours(gouts) : null;
+  const debut = modifiable ? questionEnCours(gouts) : null;
+  const rouverte = modifiable && debut === null && rouvre !== null;
+  const question = debut ?? (rouverte ? QUESTIONS_GOUTS.findIndex((q) => q.cle === rouvre) : null);
   const a = avancementGouts(gouts);
 
   /* Une nouvelle question : le focus passe à son titre (clavier, lecteur d'écran) ; pas au premier rendu. */
@@ -215,7 +144,7 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
   function revenir(statut: number, json: { error?: string; message?: string }) {
     file.current = [];
     setGouts(confirme.current);
-    setConfirmer(false);
+    setMenu(null);
     if (statut === 503 && json.error === ERREUR_MIGRATION) setErreur(BASE_PAS_A_JOUR);
     else if (statut === 409 && json.error === "style_ferme") {
       setErreur("Le style n'est plus ouvert.");
@@ -271,69 +200,55 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
     void vider();
   }
 
-  const aimer = (cle: ClePageMur, aime: boolean) => dire({ type: "aimer", page: cle, aime });
-
-  /* ───── les huit questions ───── */
-  if (question !== null) {
-    const d = question < CLES_DUELS.length ? DUELS[question] : null;
+  /* ───── une question (la suivante, ou une réponse qu'on rouvre) ───── */
+  if (question !== null && question >= 0) {
+    const q = QUESTIONS_GOUTS[question];
+    const actuelle = gouts.duels[q.cle];
     return (
       <section className="ec-ecran ec-gt">
         <EnTeteEcran titre="Style" />
         <div className="ec-ecran-corps">
           <div className="ec-defile ec-gt-defile">
-            <div className="ec-gt-q" key={question}>
-              <div className="ec-gt-tete">
-                <p className="ec-gt-eti">{TEXTES_GOUTS.etiquette(question)}</p>
-                <Progression faits={a.faits} />
-              </div>
-
-              {d ? (
-                <>
-                  <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
-                    {d.question}
-                  </h2>
-                  <div className="ec-gt-duel">
-                    {([0, 1] as const).map((v) => (
-                      <button key={v} type="button" className="ec-gt-choix" onClick={() => dire({ type: "duel", cle: d.cle, valeur: v })}>
-                        <PagesDuel cle={d.cle} option={v} photos={photos} />
-                        <span className="ec-gt-etiq">{d.options[v].libelle}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="ec-gt-pied">
-                    <span className="ec-gt-eti">{TEXTES_GOUTS.piedDuel}</span>
-                    <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={() => dire({ type: "passer", cle: d.cle })}>
+            <div className="ec-gt-q" key={`${question}${rouverte ? "r" : ""}`}>
+              <div className="ec-gt-tete ec-gt-tete--serre">
+                <div className="ec-gt-haut">
+                  <p className="ec-gt-pos">{TEXTES_GOUTS.position(question)}</p>
+                  {rouverte ? (
+                    <button type="button" className="ec-gt-lien" onClick={() => setRouvre(null)}>
+                      {TEXTES_GOUTS.retour}
+                    </button>
+                  ) : (
+                    <button type="button" className="ec-gt-lien" onClick={() => dire({ type: "passer", cle: q.cle })}>
                       {TEXTES_GOUTS.passer}
                     </button>
-                  </div>
-                </>
-              ) : question === CLES_DUELS.length ? (
-                <>
-                  <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
-                    {TEXTES_GOUTS.murQuestion}
-                  </h2>
-                  <MurDePages gouts={gouts} photos={photos} onAimer={aimer} />
-                  <div className="ec-gt-pied">
-                    <span className="ec-gt-eti">{TEXTES_GOUTS.murPied}</span>
-                    <button type="button" className="ec-bouton ec-bouton--petit" onClick={() => dire({ type: "continuer_mur" })}>
-                      {TEXTES_GOUTS.continuer}
+                  )}
+                </div>
+                <Progression faits={rouverte ? TOTAL_QUESTIONS : a.faits} />
+              </div>
+
+              <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
+                {q.question}
+              </h2>
+              <div className={q.reponses.length > 2 ? "ec-gt-duel ec-gt-duel--trois" : "ec-gt-duel"}>
+                {q.reponses.map((libelle, v) => {
+                  const pris = rouverte && actuelle === v;
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      className={pris ? "ec-gt-choix ec-gt-choix--pris" : "ec-gt-choix"}
+                      aria-pressed={rouverte ? pris : undefined}
+                      onClick={() => {
+                        dire({ type: "duel", cle: q.cle, valeur: v as IndexReponse });
+                        setRouvre(null);
+                      }}
+                    >
+                      <DessinReponse cle={q.cle} option={v} photos={photos} titre={evenement} />
+                      <span className="ec-gt-etiq">{libelle}</span>
                     </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
-                    {TEXTES_GOUTS.texteQuestion}
-                  </h2>
-                  <div className="ec-gt-trois">
-                    {CHOIX_TEXTE.map((c) => (
-                      <button key={c.cle} type="button" aria-pressed={gouts.texte === c.cle} onClick={() => dire({ type: "texte", texte: c.cle })}>
-                        {c.libelle}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
+                  );
+                })}
+              </div>
 
               {erreur ? (
                 <p className="ec-note ec-note--erreur ec-gt-erreur" role="alert">
@@ -366,14 +281,14 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
                   <section className="ec-pr ec-pr-lecture" aria-label={TEXTES_GOUTS.titre}>
                     <div className="ec-gt-tete">
                       <h2 className="ec-gt-titre">{TEXTES_GOUTS.titre}</h2>
-                      <p className="ec-gt-chapo">{TEXTES_GOUTS.recapFige}</p>
+                      <p className="ec-gt-etat ec-gt-etat--fige">{TEXTES_GOUTS.recapFige}</p>
                     </div>
                     {rienDit(gouts) ? (
                       <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p>
                     ) : (
                       <>
                         {resume ? <p className="ec-pr-resume">{resume}</p> : null}
-                        <CorpsRecap gouts={gouts} photos={photos} />
+                        <Tuiles gouts={gouts} photos={photos} evenement={evenement} />
                       </>
                     )}
                   </section>
@@ -388,59 +303,59 @@ export default function EcranGouts({ token, gouts: initiaux, modifiable, photos,
 
   /* ───── le récapitulatif (huit faites, ou lecture seule) ───── */
   const vide = !modifiable && rienDit(gouts);
+  const pastille = fige ? { texte: TEXTES_GOUTS.recapFige, fige: true } : a.complet ? { texte: TEXTES_GOUTS.envoyes, fige: false } : null;
   return (
     <section className="ec-ecran ec-gt">
       <EnTeteEcran titre="Style" />
       <div className="ec-ecran-corps">
         <div className="ec-defile ec-gt-defile">
           <div className="ec-gt-q" key="recap">
-            <div className="ec-gt-tete">
+            <div className="ec-gt-recaphaut" onKeyDown={(e) => (e.key === "Escape" ? setMenu(null) : undefined)}>
               <h2 className="ec-gt-titre" ref={titre} tabIndex={-1}>
                 {TEXTES_GOUTS.titre}
               </h2>
-              {modifiable ? <p className="ec-gt-chapo">{TEXTES_GOUTS.recapModifiable}</p> : fige ? <p className="ec-gt-chapo">{TEXTES_GOUTS.recapFige}</p> : null}
+              {modifiable ? (
+                <>
+                  <button type="button" className="ec-gt-plus" aria-label={TEXTES_GOUTS.plus} aria-expanded={menu !== null} onClick={() => setMenu(menu === null ? "menu" : null)}>
+                    ···
+                  </button>
+                  {menu === "menu" ? (
+                    <div className="ec-gt-menu">
+                      <button type="button" className="ec-gt-lien" onClick={() => setMenu("confirme")}>
+                        {TEXTES_GOUTS.toutRefaire}
+                      </button>
+                    </div>
+                  ) : null}
+                  {menu === "confirme" ? (
+                    <div className="ec-gt-menu" role="group" aria-label={TEXTES_GOUTS.toutRefaire}>
+                      <span className="ec-gt-pos">{TEXTES_GOUTS.toutRefaire} ?</span>
+                      <button
+                        type="button"
+                        className="ec-bouton ec-bouton--petit"
+                        onClick={() => {
+                          setMenu(null);
+                          setRouvre(null);
+                          dire({ type: "recommencer" });
+                        }}
+                      >
+                        Oui
+                      </button>
+                      <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={() => setMenu(null)}>
+                        Non
+                      </button>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
             </div>
+            {pastille ? <p className={pastille.fige ? "ec-gt-etat ec-gt-etat--fige" : "ec-gt-etat"}>{pastille.texte}</p> : null}
 
-            {vide ? (
-              (propositionAttente ?? <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p>)
-            ) : (
-              <>
-                <CorpsRecap gouts={gouts} photos={photos} dire={modifiable ? dire : undefined} aimer={modifiable ? aimer : undefined} />
-                {propositionAttente}
-              </>
-            )}
+            {vide ? <p className="ec-gt-chapo">Rien n&apos;est encore dit.</p> : <Tuiles gouts={gouts} photos={photos} evenement={evenement} ouvrir={modifiable && !fige ? setRouvre : undefined} />}
 
             {erreur ? (
               <p className="ec-note ec-note--erreur ec-gt-erreur" role="alert">
                 {erreur}
               </p>
-            ) : null}
-
-            {modifiable ? (
-              <div className="ec-gt-pied ec-gt-pied--fin">
-                {confirmer ? (
-                  <div className="ec-gt-confirme" role="group" aria-label={TEXTES_GOUTS.recommencer}>
-                    <span className="ec-gt-eti">{TEXTES_GOUTS.recommencer} ?</span>
-                    <button
-                      type="button"
-                      className="ec-bouton ec-bouton--petit"
-                      onClick={() => {
-                        setConfirmer(false);
-                        dire({ type: "recommencer" });
-                      }}
-                    >
-                      Oui
-                    </button>
-                    <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={() => setConfirmer(false)}>
-                      Non
-                    </button>
-                  </div>
-                ) : (
-                  <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={() => setConfirmer(true)}>
-                    {TEXTES_GOUTS.recommencer}
-                  </button>
-                )}
-              </div>
             ) : null}
           </div>
         </div>

@@ -866,3 +866,28 @@ témoin à l'octet. Sans lecture v7 (la route de prod ne la demande pas), `notes
 replis. Dans l'éditeur, le plafond de densité du profil prime (CG-124). La composition est plus lente que l'éditeur d'avant, sur le fil
 principal du navigateur (aucun Web Worker) : après les mémoires du 04/12, en Node, Madère 2,2 s, Martinique 5,9 s, un lot de 164 photos
 à 60 pages environ 42 s (1,9 s avant), plus les autres tailles composées à la suite : à mettre dans un Worker avant la mise en ligne.
+
+D36 (04/12/2026, oui de Mathias le 04/12) — **« Vos goûts » : huit questions nouvelles, le mur retiré, les réponses transmises à
+l'éditeur de mise en page.** Les huit questions de l'Édition collective sont REMPLACÉES : `ton` (Institutionnel / Festif), `dense`
+(Aérée / Dense), `couleur` (Papier clair / Aplats), `rythme` (Régulier / Contrasté), `typo` (Classique / Contemporain), `mots` (Presque
+pas / Légendes / Un vrai texte), `gens` (Groupes partout / Quelques-uns / Fin du livre), `chapitres` (Par moments / Un seul fil), chacune
+avec « Passer ». Le mur de douze pages, les duels `texte` et `recit` et la question « Quelle place pour le texte ? » quittent le parcours
+(code rangé dans `archive/gouts-mur-2026-12/`). Aucune migration : la forme du jsonb `collectif_editions.gouts` reste, les clés `dense`,
+`couleur`, `typo`, `rythme` gardent leur sens, l'ancien `texte` devient `mots`, le reste d'une ligne d'avant est ignoré. Les réponses
+arrivent dans l'Analyse de l'éditeur (`/admin/atelier/mise-en-page/edition-<id>`) : un encart « Goûts du client », et les réglages de
+FICHE qu'elles proposent (`theme`, `ambiance`) posés seulement par « Appliquer les goûts », jamais sur une saisie de l'atelier. Les
+réglages du MOTEUR qu'elles évoquent (`densite`, `rythme`, `gestesForts`, `derniere`) sont affichés, pas appliqués, tant que l'éditeur
+compose avec `REGLAGES_EDITEUR` (D35) sans réglage par l'atelier : les rendre réglables est une décision à part, après un passage au banc.
+Le détail est dans `src/lib/collectif/CLAUDE.md`.
+
+D37 (06/12/2026, demande de Mathias le 06/12 : « le thème va dépendre de qui il s'agit : plutôt formel, entre potes ou autre ») —
+**UN message d'invitation par édition, réglable par le responsable ET par l'atelier, sans colonne nouvelle.** `collectif_editions.
+invitation_texte` (1000 caractères) devient LE message d'invitation : il s'affiche sur la page de dépôt (inchangé, seulement s'il est écrit)
+ET, écrit, il remplace la seconde ligne du message qui part avec un lien (`messagePartage`, partage.ts) ; le titre « événement · groupe »,
+la ligne vide et le lien seul restent. Vide : l'ancien message au mot près. Dans le partage seulement, il tient sur une ligne et se coupe
+à 280 caractères au mot entier, avec « … » (`INVITATION_PARTAGE_MAX`, ce qu'un aperçu WhatsApp ou SMS montre sans « Lire la suite ») ;
+la page de dépôt garde le texte entier. Le responsable le règle dans « Réglages » (le bloc de son nom en bas du menu) ou par « Modifier le
+message » dans une fenêtre d'invitation ; droit `modifier_invitation` (responsable et atelier, jamais l'équipe ni le participant), route
+`POST /api/collectif/invitation`, même saisie que l'atelier (`lireInvitation`), modifiable en préparation et en composition seulement
+(`invitationModifiable` : figé dès le bon à tirer). L'atelier le règle dans ses réglages, sous le libellé « Message d'invitation ».
+**Pas tranché :** le réglage « dans la conversation » (un geste du menu « + » de « Parler à l'atelier ») n'est pas codé.
