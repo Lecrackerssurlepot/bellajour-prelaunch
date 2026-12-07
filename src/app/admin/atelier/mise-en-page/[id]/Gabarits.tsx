@@ -69,11 +69,11 @@ export function Mini({ planche, seule }: { planche: Planche; seule?: CoteSeul | 
     <span className="ed-mini" aria-hidden="true">
       {seule ? <span className={seule === "gauche" ? "ed-mini-g ed-mini-g--d" : "ed-mini-g"} /> : null}
       {/* lot G : le fond de couleur de la planche, en petit */}
-      {[...piecesDuFond(planche.fond, seule ?? null, { perdu: false }), ...piecesDeCoupe(planche, seule ?? null, { perdu: false })].map((f) => (
+      {[...piecesDuFond(planche.fond, seule ?? null, { perdu: false }, planche.bande), ...piecesDeCoupe(planche, seule ?? null, { perdu: false })].map((f) => (
         <i key={`f${f.cote}${f.nature ?? ""}`} className="ed-mini-a" style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
       ))}
       {/* 04/12 : le motif de fond, en petit */}
-      {aplatsMotifsPlanche(planche.motif, seule ?? null).map((a, i) => (
+      {aplatsMotifsPlanche(planche.motif, seule ?? null, planche.bande).map((a, i) => (
         <i key={`m${i}`} className={`ed-mini-a ed-aplat--${a.teinte}`} style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a) }} />
       ))}
       {reservesDuTexte(planche, seule ?? null).map((f, i) => (

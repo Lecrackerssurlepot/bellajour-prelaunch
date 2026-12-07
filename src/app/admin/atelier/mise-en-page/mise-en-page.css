@@ -2583,3 +2583,13 @@
 .mep-editeur .ed-detour-barre { flex: 0 0 auto; padding: var(--m-espace-2) var(--m-espace-3); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); }
 .mep-editeur .ed-detour-dit { min-width: 150px; padding: 0 var(--m-espace-2); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
 .mep-editeur .ed-detour-barre .ed-detour-ok { background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); }
+
+/* 07/12 : le fond pris en main (FondMain.tsx) : un cadre sur la bande, deux poignées à tirer (haut, bas), « Retirer le fond ».
+   Le cadre laisse passer les clics ; seules les poignées et le bouton les prennent. */
+.mep-editeur .ed-fondmain { position: absolute; z-index: 6; outline: 2px solid var(--m-couleur-accent); outline-offset: -2px; pointer-events: none; }
+.mep-editeur .ed-fondmain-poignee { position: absolute; left: 0; right: 0; height: 14px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; pointer-events: auto; touch-action: none; }
+.mep-editeur .ed-fondmain-poignee--haut { top: -7px; }
+.mep-editeur .ed-fondmain-poignee--bas { bottom: -7px; }
+.mep-editeur .ed-fondmain-poignee i { width: 44px; height: 8px; border-radius: 4px; background: var(--m-couleur-accent); box-shadow: 0 0 0 2px var(--m-couleur-papier-fond); }
+.mep-editeur .ed-fondmain-poignee:hover i { width: 56px; }
+.mep-editeur .ed-fondmain-retirer { position: absolute; top: 14px; right: 10px; pointer-events: auto; }

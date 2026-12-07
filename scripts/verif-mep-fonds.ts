@@ -14,7 +14,9 @@ import { TEMPLATES_DESSINES, type Disposition, type Magazine, type Planche } fro
 import { contenuValide } from "@/lib/mise-en-page/sauvegarde";
 import { construireIdml } from "@/lib/mise-en-page/idml";
 import { planPdf } from "@/lib/mise-en-page/pdf";
-import { couperFond, poserMotif } from "@/lib/mise-en-page/editeur";
+import { borderFond, colorerFond, couperFond, poserMotif, retirerFond } from "@/lib/mise-en-page/editeur";
+import { bandesValides, piecesDuFond } from "@/lib/mise-en-page/couleursLibres";
+import { aplatsMotifsPlanche } from "@/lib/mise-en-page/motifsFond";
 import { COULEURS_ORIGINE } from "@/lib/mise-en-page/style";
 import { PAGE_H, PAGE_L } from "@/lib/mise-en-page/geometrie";
 
@@ -121,4 +123,33 @@ export async function verifierMepFonds(ok: Rapporter, titre: (t: string) => void
   const pdfA = planPdf(mA)[1], pdfM = planPdf(mM)[1];
   ok("fonds : le PDF porte la coupe et les réserves comme des fonds (rectangles unis)",
     pdfM.objets.filter((o) => o.type === "fond").length === pdfA.objets.filter((o) => o.type === "fond").length + 1 + res.length);
+
+  /* ─── 5. la hauteur du fond, tirée à la main (07/12) ─── */
+  const moitie = { y0: PAGE_H / 2, y1: PAGE_H };
+  ok("fonds : sans fond ni motif, régler la hauteur ne change rien", borderFond(mA, "pl-2", "double", moitie) === mA);
+  const mF = colorerFond(mA, "pl-2", "double", "accent");
+  const mB = borderFond(mF, "pl-2", "double", moitie);
+  const pB = mB.planches[1];
+  const ecran = piecesDuFond(pB.fond, null, { perdu: false }, pB.bande);
+  const exp = piecesDuFond(pB.fond, null, { perdu: true }, pB.bande);
+  ok("fonds : à mi-hauteur sur la double, une seule pièce sur les deux pages, de 148,5 à 297 mm ; relue ; reposée, rien ne change",
+    ecran.length === 1 && ecran[0].cote === "double" && Math.abs(ecran[0].rect.y - PAGE_H / 2) < 1e-6 && Math.abs(ecran[0].rect.h - PAGE_H / 2) < 1e-6
+      && contenuValide(mB) && borderFond(mB, "pl-2", "double", moitie) === mB);
+  ok("fonds : à l'export la bande déborde de 3 mm au bord de la page seulement (en bas), pas en haut au milieu de la page",
+    exp.length === 1 && Math.abs(exp[0].rect.y - PAGE_H / 2) < 1e-6 && Math.abs(exp[0].rect.y + exp[0].rect.h - (PAGE_H + 3)) < 1e-6);
+  const mBM = poserMotif(mB, "pl-2", "double", "MF-05", style);
+  const ap = aplatsMotifsPlanche(mBM.planches[1].motif, null, mBM.planches[1].bande);
+  ok(`fonds : le motif suit la même bande (${ap.length} formes, aucune au-dessus de 148,5 mm)`, ap.length > 0 && ap.every((a) => a.y >= PAGE_H / 2 - 1e-6));
+  const pdfB = planPdf(mB)[1].objets.filter((o) => o.type === "fond");
+  ok("fonds : le PDF porte la bande comme un fond uni de la bonne hauteur", pdfB.length === 1 && pdfB[0].type === "fond" && Math.abs(pdfB[0].rect.y - PAGE_H / 2) < 1e-6);
+  ok("fonds : la page entière efface la bande ; une bande trop mince ne se pose pas",
+    !("bande" in borderFond(mB, "pl-2", "double", { y0: 0, y1: PAGE_H }).planches[1]) && !("bande" in borderFond(mB, "pl-2", "double", null).planches[1])
+      && borderFond(mF, "pl-2", "double", { y0: 100, y1: 105 }) === mF);
+  ok("fonds : la relecture refuse une bande hors page, trop mince, pleine, mal formée, ou du mauvais côté d'une page seule",
+    !bandesValides({ gauche: { y0: 0, y1: 300 } }) && !bandesValides({ gauche: { y0: 10, y1: 12 } }) && !bandesValides({ gauche: { y0: 0, y1: PAGE_H } })
+      && !bandesValides({ gauche: { y0: 0, y1: 100, x: 1 } }) && !bandesValides({ gauche: moitie }, "droite") && !bandesValides({}) && bandesValides({ droite: moitie }, "droite"));
+  const mR = retirerFond(mBM, "pl-2", "double");
+  ok("fonds : retirer le fond enlève d'un geste couleur, motif et hauteur, et se relit", !("fond" in mR.planches[1]) && !("motif" in mR.planches[1]) && !("bande" in mR.planches[1]) && contenuValide(mR) && retirerFond(mR, "pl-2", "double") === mR);
+  const mG = colorerFond(mB, "pl-2", "gauche", null);
+  ok("fonds : la couleur retirée d'une page emporte sa bande, l'autre page garde la sienne", !mG.planches[1].bande?.gauche && !!mG.planches[1].bande?.droite && contenuValide(mG));
 }

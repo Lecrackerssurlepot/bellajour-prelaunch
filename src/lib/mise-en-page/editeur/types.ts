@@ -12,7 +12,7 @@ import type { Recadrage } from "../recadrage";
 import type { Cote } from "../geometrie";
 import type { Orientation, Template } from "../types";
 import type { StyleMagazine } from "../style";
-import type { CouleurLibre } from "../couleursLibres";
+import type { BandeFond, CouleurLibre } from "../couleursLibres";
 import type { CoupeFond } from "../fondsRegles";
 import type { ReglagesGabarit } from "../reglagesGabarit";
 import type { SourceMep } from "../sauvegarde";
@@ -305,6 +305,10 @@ export type GesteModifiant =
   /* 04/12 : le motif de fond d'une page ou d'une double (motifsFond.ts), `null` le retire */
   | { type: "motifFond"; plancheId: string; cible: Cible; motif: string | null; confirme?: boolean }
   | { type: "couperFond"; plancheId: string; cible: "gauche" | "droite"; coupe: CoupeFond | null; confirme?: boolean }
+  /** 07/12 : la HAUTEUR du fond et du motif d'une page ou de la double, tirée par ses bords ; `null` rend la page entière. */
+  | { type: "borderFond"; plancheId: string; cible: Cible; bande: BandeFond | null; confirme?: boolean }
+  /** 07/12 : retirer d'un geste la couleur, le motif et la hauteur du fond d'une page ou de la double. */
+  | { type: "retirerFond"; plancheId: string; cible: Cible; confirme?: boolean }
   /** Lot G : la couleur d'un texte (intérieur ou couverture) ; `null` rend celle du gabarit. Pendant la séance de ce texte, elle s'y fond (une entrée). */
   | { type: "colorerTexte"; ref: RefCadre; couleur: CouleurLibre | null; confirme?: boolean }
   /** Lot Palette (T-209, second temps) : la couleur de PLUSIEURS textes d'une même planche en un geste (la proposition « Texte » d'un fond posé). Une entrée d'historique. */
@@ -429,7 +433,7 @@ export type OpPlan =
   /* lot E : le premier jet */
   | "chargerPremierJet"
   /* lot G : les couleurs libres */
-  | "colorerFond" | "colorerTexte" | "colorerTextes" | "motifFond" | "couperFond"
+  | "colorerFond" | "colorerTexte" | "colorerTextes" | "motifFond" | "couperFond" | "borderFond" | "retirerFond"
   /* T-212 : un texte ajouté proprement */
   | "ajouterTexte"
   /* habillage (01/12 soir) */
