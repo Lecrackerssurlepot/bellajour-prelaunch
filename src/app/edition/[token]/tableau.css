@@ -1482,3 +1482,21 @@
   justify-content: flex-start;
   min-height: var(--m-cible-mini);
 }
+
+/* 07/12, Mathias sur ordinateur : « la double page doit être plus grande, centrée ». Au-dessus de 860 px, le titre reste en haut,
+   la double page prend le milieu de la carte, en grand ; les réponses et la phrase d'état restent en bas. Le téléphone ne change pas. */
+@media (min-width: 861px) {
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-rang {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--m-espace-4);
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-mini {
+    width: min(100%, 400px);
+    align-self: center;
+    margin-block: auto;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-mini--couv {
+    width: min(55%, 210px);
+  }
+}
