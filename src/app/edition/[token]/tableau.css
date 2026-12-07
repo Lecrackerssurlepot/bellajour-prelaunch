@@ -1443,6 +1443,8 @@
     justify-content: space-between;
     gap: var(--m-espace-3);
     flex: 1 1 100%;
+    /* Sans ce zéro, le bouton prend la largeur de son texte sur une ligne et sort de la carte (vu le 07/12). */
+    min-width: 0;
     min-height: var(--m-cible-mini);
     padding: 0;
     border: 0;
@@ -1460,10 +1462,23 @@
   }
   /* Les noms des demandes : une seule ligne, coupée par des points de suspension. */
   .ec-espace .ec-tdb-ligne-tel-noms {
+    position: relative;
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* La copie qui sert à mesurer les noms (LigneContenus, `NomsEntiers`) : hors flux, jamais vue. */
+  .ec-espace .ec-tdb-ligne-tel-mesure {
+    position: absolute;
+    inset: 0 auto auto 0;
+    visibility: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .ec-espace .ec-tdb-ligne-tel-mesure > span {
+    display: inline-block;
+    white-space: pre;
   }
   .ec-espace .ec-tdb-ligne-tel-fin {
     flex: none;

@@ -18,7 +18,7 @@
    écran (demandes héritées). */
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { contenuClient, QUESTIONS_MOT } from "@/lib/collectif/contenus";
 import { accepteDe, lireFichierDemande, type VueDemande } from "@/lib/collectif/demandes";
 import Fenetre from "../_composants/Fenetre";
@@ -47,7 +47,7 @@ export default function LigneContenus(p: Props) {
   const tout = recus === contenus.length;
   /* Les noms des demandes (ceux de l'atelier, dans l'ordre), celles qui restent à envoyer d'abord : la ligne dit QUOI mettre. */
   const aEnvoyer = contenus.filter((c) => !envois.some((e) => e.type === c.cle));
-  const nomsAEnvoyer = [...aEnvoyer, ...contenus.filter((c) => !aEnvoyer.includes(c))].map((c) => c.libelle).join(", ");
+  const nomsAEnvoyer = [...aEnvoyer, ...contenus.filter((c) => !aEnvoyer.includes(c))].map((c) => c.libelle);
   /* Règle de Mathias (15/10) : à partir de TROIS choses à envoyer, la ligne
      prend toute la largeur pour qu'on les voie toutes, et le message de
      l'atelier passe dessous. */
@@ -87,9 +87,7 @@ export default function LigneContenus(p: Props) {
       <button type="button" className="ec-tdb-ligne-tel" aria-haspopup="dialog" onClick={() => setListe(true)}>
         <span className="ec-tdb-ligne-tel-texte">
           <strong>À envoyer</strong>
-          <span className="ec-note ec-tdb-ligne-tel-noms">
-            {recus} sur {contenus.length} · {nomsAEnvoyer}
-          </span>
+          <NomsEntiers tete={`${recus} sur ${contenus.length}`} noms={nomsAEnvoyer} />
         </span>
         <span className="ec-tdb-ligne-tel-fin" aria-hidden="true">
           {tout ? "✓" : "›"}
@@ -115,6 +113,51 @@ export default function LigneContenus(p: Props) {
         />
       ) : null}
     </section>
+  );
+}
+
+/** « 0 sur 4 · Logo · Programme… » sur UNE ligne : seuls les noms qui tiennent EN ENTIER se montrent, jamais un mot coupé ni
+    un texte qui sort du cadre (07/12) ; « … » dit qu'il en reste, la fenêtre les porte tous. Une copie invisible donne les largeurs. */
+function NomsEntiers({ tete, noms }: { tete: string; noms: string[] }) {
+  const boite = useRef<HTMLSpanElement>(null);
+  const mesure = useRef<HTMLSpanElement>(null);
+  const [tiennent, setTiennent] = useState(noms.length);
+  const cle = noms.join("\n");
+  useEffect(() => {
+    const b = boite.current;
+    const m = mesure.current;
+    if (!b || !m || typeof ResizeObserver === "undefined") return;
+    const compter = () => {
+      const l = Array.from(m.children).map((e) => e.getBoundingClientRect().width);
+      const suite = l[l.length - 1] ?? 0;
+      const total = l.length - 2;
+      let pris = l[0] ?? 0;
+      let n = 0;
+      while (n < total && pris + l[n + 1] + (n + 1 < total ? suite : 0) <= b.clientWidth) {
+        pris += l[n + 1];
+        n += 1;
+      }
+      setTiennent(n);
+    };
+    const ro = new ResizeObserver(compter);
+    ro.observe(b);
+    void document.fonts?.ready.then(compter);
+    return () => ro.disconnect();
+  }, [tete, cle]);
+  const n = Math.min(tiennent, noms.length);
+  return (
+    <span className="ec-note ec-tdb-ligne-tel-noms" ref={boite}>
+      {tete}
+      {noms.slice(0, n).map((nom) => ` · ${nom}`)}
+      {n < noms.length ? "…" : ""}
+      <span className="ec-tdb-ligne-tel-mesure" ref={mesure} aria-hidden="true">
+        <span>{tete}</span>
+        {noms.map((nom, i) => (
+          <span key={i}>{` · ${nom}`}</span>
+        ))}
+        <span>…</span>
+      </span>
+    </span>
   );
 }
 
