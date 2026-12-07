@@ -14,7 +14,7 @@ import { cssDeCouleur, hexDeCouleur } from "@/lib/mise-en-page/couleursLibres";
 import { aplatsMotifsPlanche } from "@/lib/mise-en-page/motifsFond";
 import { luminance } from "@/lib/mise-en-page/nuancier";
 import { OMBRE_DOUCE } from "@/lib/mise-en-page/signatures";
-import { PAGE_H, PLANCHE_L, type Rect } from "@/lib/mise-en-page/geometrie";
+import { PAGE_H, PAGE_L, PLANCHE_L, type Rect } from "@/lib/mise-en-page/geometrie";
 import { cls, fermerTexteDom, formeCss, memeRef, pc, type Ui, useEd } from "./contexte";
 import { cibleSous, libelleApercu } from "./glisser";
 import { grandeDe, precharger, vignetteDe } from "./images";
@@ -134,6 +134,9 @@ export default function Scene() {
       <button type="button" className="ed-nav ed-nav--d" aria-label="Double page suivante" disabled={idx >= m.planches.length - 1} onClick={() => envoyer({ type: "naviguer", sens: 1 })}>›</button>
       <div key={pl.id} className={cls("ed-planche", ui.dir === "d" && "ed-planche--d", ui.dir === "g" && "ed-planche--g")} aria-label={`Planche ${idx + 1}`} onClick={clicPlanche}>
         <div className="ed-feuille" />
+        {/* 07/12 : tout ce qui est dessiné (fond, coupe, motif, réserves, aplats) s'arrête au bord de la page coupée : le fond perdu
+            de 3 mm n'existe qu'à l'export, jamais à l'écran */}
+        <div className="ed-rogne" aria-hidden="true">
         {/* lot G : le fond de couleur de la page ou de la double, sous tout le reste (le pli reste visible par-dessus) */}
         {fondsPlanche(etat, pl.id).map((f) => (
           <div key={`f${f.cote}${f.nature ?? ""}`} className="ed-fond" aria-hidden="true"
@@ -149,6 +152,7 @@ export default function Scene() {
           <div key={`r${i}`} className="ed-fond" aria-hidden="true"
             style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
         ))}
+        </div>
         {seule ? <div className={cls("ed-couv-int", seule === "gauche" && "ed-couv-int--d")} aria-hidden="true">{seule === "gauche" ? "Couverture intérieure arrière" : "Couverture intérieure"}</div> : null}
         {cotes.map((c) => {
           const vide = !(c === "double" ? pl.double : pl[c]);
@@ -159,10 +163,12 @@ export default function Scene() {
             </div>
           );
         })}
+        <div className="ed-rogne" aria-hidden="true">
         {aplatsPlanche(etat, pl.id).map((a, i) => (
           <div key={`a${i}`} className={cls("ed-aplat", `ed-aplat--${a.teinte}`)} aria-hidden="true"
             style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a), ...(montrerApercu ? { opacity: 0 } : {}) }} />
         ))}
+        </div>
         {frames.map((f) => (
           <CadreVue key={`${f.ref.cible}${f.ref.index}${f.role}`} f={f} pl={pl} rep={rep} sous={montrerApercu} cibleCour={cibleCour} refus={refus} alerte={alertes.get(`${f.ref.cible}|${f.ref.index}`)} />
         ))}
@@ -217,6 +223,20 @@ export default function Scene() {
   );
 }
 
+/**
+ * 07/12 : une photo s'arrête au bord de SA page (une page gauche au pli, une page droite au pli, une double aux bords de la planche),
+ * jamais dans le fond perdu ni chez la voisine : la partie qui sort est rognée (`clip-path`), le cadre et son recadrage ne changent pas.
+ * Un cadre tourné garde son dessin (le rognage suivrait sa rotation).
+ */
+function rognageALaPage(f: { x: number; y: number; l: number; h: number; rotation?: number; ref: { cible: string } }): React.CSSProperties {
+  if (f.rotation || f.l <= 0 || f.h <= 0) return {};
+  const x0 = f.ref.cible === "droite" ? PAGE_L : 0, x1 = f.ref.cible === "gauche" ? PAGE_L : PLANCHE_L;
+  const g = Math.max(0, x0 - f.x), d = Math.max(0, f.x + f.l - x1), h = Math.max(0, -f.y), b = Math.max(0, f.y + f.h - PAGE_H);
+  if (g < 0.01 && d < 0.01 && h < 0.01 && b < 0.01) return {};
+  const p = (v: number, t: number) => `${((v / t) * 100).toFixed(3)}%`;
+  return { clipPath: `inset(${p(h, f.h)} ${p(d, f.l)} ${p(b, f.h)} ${p(g, f.l)})` };
+}
+
 /** Une longueur en mm, à l'échelle de la planche (la planche est un conteneur `inline-size`). */
 const mmEnCqw = (mm: number): string => `${(mm / PLANCHE_L) * 100}cqw`;
 
@@ -233,6 +253,7 @@ function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus, alerte }:
   const st: React.CSSProperties = {
     left: pc(f.x, PLANCHE_L), top: pc(f.y, PAGE_H), width: pc(f.l, PLANCHE_L), height: pc(f.h, PAGE_H),
     ...(f.rotation ? { transform: `rotate(${f.rotation}deg)` } : {}), ...(sous ? { opacity: 0 } : {}),
+    ...(f.role === "photo" ? rognageALaPage(f) : {}),
     ...(f.role === "photo" && f.rayon ? { borderRadius: mmEnCqw(f.rayon) } : {}),
     /* lot Signatures (R184) : l'ombre douce d'un tirage, les mêmes nombres que le PDF et l'IDML */
     ...(f.role === "photo" && f.ombre && !sous ? { boxShadow: `${mmEnCqw(OMBRE_DOUCE.dx)} ${mmEnCqw(OMBRE_DOUCE.dy)} ${mmEnCqw(OMBRE_DOUCE.flou)} rgba(0, 0, 0, ${OMBRE_DOUCE.opacite})` } : {}),
