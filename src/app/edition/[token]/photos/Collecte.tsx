@@ -1484,6 +1484,16 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
     ? [
         ...(dossierCompact && renommable && dossierNoeud?.renommable ? [{ cle: "renommer", libelle: "Renommer le dossier", icone: ICONES.crayon, faire: commencerRenommer }] : []),
         { cle: "taille", libelle: serre ? "Grandes vignettes" : "Petites vignettes", icone: ICONES.toutes, faire: () => setSerre((x) => !x) },
+        ...(voirFavoris
+          ? [
+              {
+                cle: "favoris",
+                libelle: f.mode === "tout" && f.favoris && !f.personnes.length ? "Toutes les photos" : "Favoris seulement",
+                icone: ICONES.coeur,
+                faire: () => appliquer(f.favoris ? { ...f, mode: "tout", lien: null, dossier: null, favoris: false } : { ...FILTRES_VIDES, favoris: true }),
+              },
+            ]
+          : []),
         ...actionsAvecParLien,
       ]
     : actionsAvecParLien;
@@ -1583,17 +1593,15 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       </button>
     ) : null;
   /* Les photos prêtes à agir : « Terminer la collecte » n'est pas posé sur la page (il est dans le « … »). */
-  /* Le cœur « Favoris » (06/12) : un petit bouton rond au bout de la ligne de chiffres, seulement s'il existe un favori (ou si on est déjà dans cette vue). */
-  const filtreFavoris = voirFavoris ? (
-    <button
-      type="button"
-      className="ec-s-fav"
-      aria-label="Favoris"
-      aria-pressed={f.mode === "tout" && f.favoris && !f.personnes.length}
-      onClick={() => appliquer(f.favoris ? { ...f, mode: "tout", lien: null, dossier: null, favoris: false } : { ...FILTRES_VIDES, favoris: true })}
-    >
-      <Trace d={ICONES.coeur} taille={20} plein={f.mode === "tout" && f.favoris && !f.personnes.length} epais={1.8} />
-    </button>
+  /* « Favoris » (07/12) : plus de cœur sur la ligne de chiffres (trop de boutons). Le filtre est dans le « ··· » ; actif, une pastille « Favoris ✕ » le retire d'un toucher. */
+  const favorisActif = f.mode === "tout" && f.favoris && !f.personnes.length;
+  const filtreFavoris = favorisActif ? (
+    <span className="ec-ph-puce ec-s-fav-puce">
+      Favoris
+      <button type="button" aria-label="Retirer le filtre « Favoris »" onClick={() => appliquer({ ...f, favoris: false })}>
+        <Trace d={TRACE.fermer} taille={12} epais={2.4} />
+      </button>
+    </span>
   ) : null;
   const mligne = stats && !cocherActif && !ecranPropre && !enTuile && !dossierCompact && !albums ? (
     <p className="ec-ph-mligne ec-ph-tel">

@@ -277,8 +277,8 @@
   box-shadow: var(--ec-ombre-douce);
 }
 .ec-espace .ec-parler-ligne .ec-champ {
-  border: 0;
-  background: transparent;
+  border: 1px solid var(--ec-line-fort);
+  background: var(--ec-surface);
 }
 .ec-espace .ec-parler-zone {
   flex: 1;
@@ -841,7 +841,7 @@
     min-height: var(--m-cible-mini);
     max-height: calc(5 * 1.4em + 2 * var(--m-espace-3) + 2px);
     padding: var(--m-espace-3) var(--m-espace-4);
-    border: 1px solid var(--ec-line);
+    border: 1px solid var(--ec-line-fort);
     border-radius: 22px;
     background: var(--ec-surface);
     line-height: 1.4;

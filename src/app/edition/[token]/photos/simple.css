@@ -1139,34 +1139,15 @@
     font-size: min(26px, 6.4vw);
   }
 
-  /* Le cœur « Favoris » : un rond de 44 px au bout de la ligne de chiffres, creux, plein quand le filtre est posé. */
-  .ec-espace .ec-ph-mligne:has(> .ec-s-fav) {
+  /* La ligne de chiffres : du texte, un espace net avant la grille ; la pastille « Favoris ✕ » n'apparaît que filtre actif (le filtre est dans le « ··· »). */
+  .ec-espace .ec-ph-mligne {
+    padding-bottom: var(--m-espace-3);
+  }
+  .ec-espace .ec-ph-mligne:has(> .ec-s-fav-puce) {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--m-espace-3);
-  }
-  .ec-espace .ec-s-fav {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: var(--m-cible-mini);
-    height: var(--m-cible-mini);
-    padding: 0;
-    border: 1px solid var(--ec-carte-bord);
-    border-radius: 50%;
-    background: var(--ec-carte);
-    color: var(--ec-text);
-    cursor: pointer;
-  }
-  .ec-espace .ec-s-fav[aria-pressed="true"] {
-    border-color: transparent;
-    background: var(--ec-accent-soft);
-    color: var(--ec-accent-texte);
-  }
-  .ec-espace .ec-s-fav:focus-visible {
-    outline: 3px solid var(--ec-accent);
-    outline-offset: 2px;
   }
 
   /* Un dossier ouvert : l'en-tête n'est plus qu'une ligne « ‹ Nom 12 » avec le « + » et le « … » à droite (le grand titre, la capsule « Par lien » et la

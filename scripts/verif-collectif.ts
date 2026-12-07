@@ -9457,8 +9457,8 @@ async function verifDecisions26() {
       lignes.filter((l) => D.dansLeDossier(l as never, "selection", "M")).length === 2 && lignes.filter((l) => D.dansLeDossier(l as never, "tout", "M")).length === 3);
     const col = lire("src/app/edition/[token]/photos/Collecte.tsx");
     const lis = lire("src/app/edition/[token]/photos/Listes.tsx");
-    ok("Favoris : au téléphone un petit cœur rond (`aria-pressed`, « Favoris ») dans la ligne de chiffres, seulement s'il existe un favori (06/12 ; avant, un segment de la barre du bas), à l'ordinateur un segment de la colonne ; le cœur d'un favori se pose sur la vignette sans recevoir le toucher",
-      /: \{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(col) && /className="ec-s-fav"[\s\S]{0,80}aria-label="Favoris"[\s\S]{0,80}aria-pressed=/.test(col) && /const filtreFavoris = voirFavoris \?/.test(col) && /changer\(\{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(lis)
+    ok("Favoris : au téléphone une ligne « Favoris seulement » / « Toutes les photos » dans le « ··· », seulement s'il existe un favori, et une pastille « Favoris ✕ » sur la ligne de chiffres quand le filtre est posé (07/12 ; le cœur de la ligne de chiffres du 06/12 est retiré), à l'ordinateur un segment de la colonne ; le cœur d'un favori se pose sur la vignette sans recevoir le toucher",
+      /: \{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(col) && /libelle: [^\n]*"Toutes les photos" : "Favoris seulement"/.test(col) && /\.\.\.\(voirFavoris\s*\?/.test(col) && /className="ec-ph-puce ec-s-fav-puce"/.test(col) && !/className="ec-s-fav"/.test(col) && /changer\(\{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(lis)
         && /\{\(g\.coeurs \? cochee : ph\.preselection\) \? \(/.test(lire("src/app/edition/[token]/photos/Grille.tsx")) && /\.ec-s-coeur \{[^}]*pointer-events: none;/.test(lire("src/app/edition/[token]/photos/simple.css")));
   }
   type LG = import("@/lib/collectif/grillePhotos").LigneGrille;

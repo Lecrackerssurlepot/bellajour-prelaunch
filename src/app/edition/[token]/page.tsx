@@ -26,9 +26,9 @@ import { vuesDemandes } from '@/lib/collectif/demandes'
 import { peut } from '@/lib/collectif/droits'
 import { joursAvant, parler, phraseJours } from '@/lib/collectif/espace'
 import { LIBELLE_ETAT_EDITION, collecteOuverte, etatEffectif } from '@/lib/collectif/etats'
-import { TEXTES_GOUTS, TOTAL_QUESTIONS, avancementGouts, boutonGouts, goutsModifiables, lireGouts, lignesGoutsAtelier, phraseAvancement, styleOuvertPour, type Gouts } from '@/lib/collectif/gouts'
+import { TEXTES_GOUTS, TOTAL_QUESTIONS, avancementGouts, lireGouts, lignesGoutsAtelier, styleOuvertPour, type Gouts } from '@/lib/collectif/gouts'
 import { stylesOuverts } from '@/lib/collectif/interrupteur'
-import { TEXTES_PROPOSITION, encartClient, estPubliee, type EtatProposition } from '@/lib/collectif/propositionStyle'
+import { TEXTES_PROPOSITION, estPubliee, type EtatProposition } from '@/lib/collectif/propositionStyle'
 import { origineDepuis } from '@/lib/collectif/liens'
 import { plafondLienMax } from '@/lib/collectif/plafonds'
 import { phrasePhotosEffacees } from '@/lib/collectif/retention'
@@ -142,7 +142,7 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
           {etatProposition === 'publiee' || etatProposition === 'validee' || (styleOuvert && goutsComplets && propositions) ? (
             <CarteProposition token={token} etat={etatProposition} couverture={premiereCouverture(propositions)} gouts={edition.gouts} photos={tableau.mosaique} />
           ) : styleOuvert ? (
-            <CarteGouts token={token} gouts={edition.gouts} ecrire={goutsModifiables({ role, styleOuvert: true, propositionPubliee: propositions?.publieeDansEdition ?? false }) && !acces.appareilInconnu} photos={tableau.mosaique} />
+            <CarteGouts token={token} gouts={edition.gouts} photos={tableau.mosaique} />
           ) : (
             <CarteStyle token={token} tableau={tableau} p={p} ecrire={peut(role, 'choisir_style')} ouverts={stylesOuverts()} />
           )}
@@ -251,36 +251,31 @@ function VisuelCarte({ g, photos, couverture }: { g: Gouts; photos: string[]; co
   )
 }
 
+/* Les réponses de la carte : jusqu'à quatre pastilles (jamais « Sans avis »), ou « Aucune préférence donnée » quand il n'y en a aucune. */
+function ReponsesCarte({ mots }: { mots: string[] }) {
+  if (!mots.length) return <span className="ec-tdb-tel-aucune">Aucune préférence donnée</span>
+  return (
+    <div className="ec-tdb-tel-pastilles">
+      {mots.map((m) => (
+        <span key={m} className="ec-tdb-tel-pastille">
+          {m}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 /* L'encart « Vos goûts » (lot 2, 01/12), à la place de l'encart Style quand l'atelier a ouvert le
    Style de CETTE édition : l'état sur huit, la consigne de la maquette, une jauge et UN bouton qui
    mène à la page Style (« Commencer », « Continuer », « Revoir » ; « Voir » en lecture seule).
    04/12, téléphone : TOUTE la carte est le lien (un lien dans un lien serait invalide : le bouton est
    un faux bouton), elle montre une mini double page à droite, et, les huit questions faites, jusqu'à
    quatre réponses en pastilles avec une seule phrase d'état (« Envoyés à l'atelier »). */
-function CarteGouts({ token, gouts, ecrire, photos }: { token: string; gouts: unknown; ecrire: boolean; photos: string[] }) {
+function CarteGouts({ token, gouts, photos }: { token: string; gouts: unknown; photos: string[] }) {
   const g = lireGouts(gouts)
   const { faits, complet } = avancementGouts(g)
   return (
     <Link href={cheminSection(token, 'style')} prefetch={false} className="ec-carte ec-tdb-carte ec-tdb-style ec-tdb-gouts ec-tdb-lien">
-      <div className="ec-tdb-ordi">
-        <div className="ec-tdb-carte-tete">
-          <span className="ec-tdb-etiquette">{TEXTES_GOUTS.titre}</span>
-        </div>
-        <h2 className="ec-tdb-titre" id="ec-tdb-gouts">
-          {phraseAvancement(g)}
-        </h2>
-        {ecrire ? <p className="ec-texte">{TEXTES_GOUTS.carteChapo}</p> : null}
-        <div className="ec-tdb-gouts-apercu" aria-hidden="true">
-          <PagesDuel cle="dense" option={0} photos={photos} />
-          <PagesDuel cle="dense" option={1} photos={photos} />
-        </div>
-        <div className="ec-gt-prog" role="progressbar" aria-label={TEXTES_GOUTS.titre} aria-valuemin={0} aria-valuemax={TOTAL_QUESTIONS} aria-valuenow={faits} aria-valuetext={`${faits} sur ${TOTAL_QUESTIONS}`}>
-          {Array.from({ length: TOTAL_QUESTIONS }, (_, i) => (
-            <i key={i} className={i < faits ? 'ec-gt-prog-on' : undefined} />
-          ))}
-        </div>
-        <span className="ec-bouton ec-bouton--plein">{ecrire ? boutonGouts(g) : 'Voir'}</span>
-      </div>
       <div className="ec-tdb-tel">
         <div className="ec-tdb-tel-rang">
           <div className="ec-tdb-tel-texte">
@@ -290,13 +285,7 @@ function CarteGouts({ token, gouts, ecrire, photos }: { token: string; gouts: un
           <VisuelCarte g={g} photos={photos} />
         </div>
         {complet ? (
-          <div className="ec-tdb-tel-pastilles">
-            {reponsesEnPastilles(g).map((m) => (
-              <span key={m} className="ec-tdb-tel-pastille">
-                {m}
-              </span>
-            ))}
-          </div>
+          <ReponsesCarte mots={reponsesEnPastilles(g)} />
         ) : (
           <div className="ec-gt-prog" aria-hidden="true">
             {Array.from({ length: TOTAL_QUESTIONS }, (_, i) => (
@@ -314,46 +303,20 @@ function CarteGouts({ token, gouts, ecrire, photos }: { token: string; gouts: un
    04/12 : TOUTE la carte mène à Style dans les trois états (avant, « prépare » et « Validée » ne menaient nulle part). Au téléphone :
    la même carte que « Vos goûts » (les réponses en pastilles, la couverture en petit) et une seule phrase d'état. */
 function CarteProposition({ token, etat, couverture, gouts, photos }: { token: string; etat: 'attente' | 'publiee' | 'validee'; couverture: string | null; gouts: unknown; photos: string[] }) {
-  const e = encartClient(etat === 'validee' ? 'validee' : etat === 'publiee' ? 'publiee' : 'brouillon')
   const g = lireGouts(gouts)
   const mots = reponsesEnPastilles(g)
   const phrase = etat === 'validee' ? 'Validée' : etat === 'publiee' ? 'Proposition prête' : 'Proposition en préparation'
   return (
     <Link href={cheminSection(token, 'style')} prefetch={false} className="ec-carte ec-tdb-carte ec-tdb-style ec-tdb-prop ec-tdb-lien">
-      <div className="ec-tdb-ordi">
-        <div className="ec-tdb-carte-tete">
-          <span className="ec-tdb-etiquette">{TEXTES_PROPOSITION.documentNom}</span>
-          {etat === 'publiee' ? <span className="ec-tdb-etat">{TEXTES_PROPOSITION.documentAValider}</span> : null}
-          {etat === 'validee' ? <span className="ec-tdb-fait">{TEXTES_PROPOSITION.documentValidee}</span> : null}
-        </div>
-        <h2 className="ec-tdb-titre" id="ec-tdb-prop">
-          {e.titre}
-        </h2>
-        <p className="ec-texte">{e.texte}</p>
-        {couverture && etat !== 'attente' ? (
-          <div className="ec-tdb-prop-apercu" aria-hidden="true">
-            <img src={couverture} alt="" loading="lazy" decoding="async" />
-          </div>
-        ) : null}
-        {e.bouton ? <span className="ec-bouton ec-bouton--plein">{e.bouton}</span> : null}
-      </div>
       <div className="ec-tdb-tel">
         <div className="ec-tdb-tel-rang">
           <div className="ec-tdb-tel-texte">
-            <strong className="ec-tdb-tel-titre">{mots.length ? TEXTES_GOUTS.titre : TEXTES_PROPOSITION.documentNom}</strong>
-            {mots.length ? <span className="ec-note">Envoyés à l’atelier</span> : null}
+            <strong className="ec-tdb-tel-titre">{avancementGouts(g).complet || mots.length ? TEXTES_GOUTS.titre : TEXTES_PROPOSITION.documentNom}</strong>
+            {avancementGouts(g).complet || mots.length ? <span className="ec-note">Envoyés à l’atelier</span> : null}
           </div>
           <VisuelCarte g={g} photos={photos} couverture={etat !== 'attente' ? couverture : null} />
         </div>
-        {mots.length ? (
-          <div className="ec-tdb-tel-pastilles">
-            {mots.map((m) => (
-              <span key={m} className="ec-tdb-tel-pastille">
-                {m}
-              </span>
-            ))}
-          </div>
-        ) : null}
+        {avancementGouts(g).complet || mots.length ? <ReponsesCarte mots={mots} /> : null}
         <span className={etat === 'publiee' ? 'ec-tdb-tel-etat ec-tdb-tel-etat--prete' : 'ec-tdb-tel-etat'}>{phrase}</span>
       </div>
     </Link>

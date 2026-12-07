@@ -1100,6 +1100,148 @@
   outline: 2px solid var(--ec-accent);
   outline-offset: 2px;
 }
+/* « Vos goûts » et la proposition : une carte d'encre, un petit visuel à droite, des pastilles, une phrase d'état. */
+.ec-espace .ec-tdb-grille > .ec-tdb-lien {
+  padding: var(--m-espace-6);
+  gap: var(--m-espace-3);
+  justify-content: flex-start;
+  border-color: var(--ec-text);
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  min-height: var(--m-cible-mini);
+}
+.ec-espace .ec-tdb-lien .ec-tdb-tel-titre {
+  color: var(--ec-bg);
+}
+.ec-espace .ec-tdb-lien .ec-note {
+  color: color-mix(in srgb, var(--ec-bg) 70%, transparent);
+}
+.ec-espace .ec-tdb-tel-rang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-4);
+}
+.ec-espace .ec-tdb-tel-texte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-1);
+  min-width: 0;
+}
+/* La mini double page : le dessin de `style/GoutsPages.tsx`, en lecture. */
+.ec-espace .ec-tdb-mini {
+  flex: none;
+  display: block;
+  width: 84px;
+}
+.ec-espace .ec-tdb-mini--couv {
+  width: 60px;
+}
+.ec-espace .ec-tdb-mini--couv img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--m-rayon-image);
+  box-shadow: var(--ec-ombre-couv);
+}
+.ec-espace .ec-tdb-tel-pastilles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-tdb-tel-pastille {
+  padding: var(--m-espace-1) var(--m-espace-3);
+  border-radius: var(--m-rayon-pilule);
+  background: color-mix(in srgb, var(--ec-bg) 16%, transparent);
+  color: var(--ec-bg);
+  font-size: var(--m-taille-petit);
+  white-space: nowrap;
+}
+.ec-espace .ec-tdb-tel-etat {
+  font-size: var(--m-taille-petit);
+  color: color-mix(in srgb, var(--ec-bg) 70%, transparent);
+}
+.ec-espace .ec-tdb-tel-etat--prete {
+  color: var(--ec-bg);
+  font-weight: 600;
+}
+.ec-espace .ec-tdb-lien .ec-gt-prog i {
+  background: color-mix(in srgb, var(--ec-bg) 28%, transparent);
+}
+.ec-espace .ec-tdb-lien .ec-gt-prog i.ec-gt-prog-on {
+  background: var(--ec-bg);
+}
+
+/* Les goûts et la proposition : UNE seule carte riche, du téléphone à l'ordinateur (07/12). L'ancienne présentation
+   (`.ec-tdb-ordi` de ces deux cartes) est dans archive/tableau-cartes-gouts-ordi-2026-12. */
+.ec-espace .ec-tdb-lien > .ec-tdb-ordi {
+  display: none;
+}
+.ec-espace .ec-tdb-lien > .ec-tdb-tel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--m-espace-4);
+  min-width: 0;
+}
+.ec-espace .ec-tdb-lien .ec-tdb-tel-titre {
+  margin: 0;
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(28px, 2.4vw, 36px);
+  line-height: 1.05;
+  letter-spacing: 0;
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
+}
+.ec-espace .ec-tdb-lien .ec-tdb-tel-rang {
+  flex: 1;
+  align-items: flex-start;
+}
+.ec-espace .ec-tdb-lien .ec-tdb-mini {
+  width: clamp(120px, 12vw, 190px);
+}
+.ec-espace .ec-tdb-lien .ec-tdb-mini--couv {
+  width: clamp(84px, 8vw, 120px);
+}
+.ec-espace .ec-tdb-lien .ec-tdb-tel-etat,
+.ec-espace .ec-tdb-lien .ec-tdb-tel-aucune {
+  margin-top: auto;
+}
+.ec-espace .ec-tdb-tel-aucune {
+  font-size: var(--m-taille-petit);
+  color: color-mix(in srgb, var(--ec-bg) 70%, transparent);
+}
+@media (max-width: 860px) {
+  .ec-espace .ec-tdb-grille > .ec-tdb-lien {
+    padding: var(--m-espace-4) var(--m-espace-5);
+  }
+  .ec-espace .ec-tdb-lien > .ec-tdb-tel {
+    gap: var(--m-espace-3);
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-titre {
+    font-size: 22px;
+    line-height: 1.1;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-rang {
+    flex: none;
+    align-items: center;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-mini {
+    width: 84px;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-mini--couv {
+    width: 60px;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-etat,
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-aucune {
+    margin-top: 0;
+  }
+}
 @media (max-width: 860px) {
   .ec-espace .ec-tdb-ordi {
     display: none;
@@ -1285,80 +1427,6 @@
   .ec-espace .ec-tdb-inviter-nom {
     font-weight: 600;
     text-align: center;
-  }
-
-  /* « Vos goûts » et la proposition : une carte d'encre, un petit visuel à droite, des pastilles, une phrase d'état. */
-  .ec-espace .ec-tdb-grille > .ec-tdb-lien {
-    padding: var(--m-espace-4) var(--m-espace-5);
-    gap: var(--m-espace-3);
-    border-color: var(--ec-text);
-    background: var(--ec-text);
-    color: var(--ec-bg);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    min-height: var(--m-cible-mini);
-  }
-  .ec-espace .ec-tdb-lien .ec-tdb-tel-titre {
-    color: var(--ec-bg);
-  }
-  .ec-espace .ec-tdb-lien .ec-note {
-    color: color-mix(in srgb, var(--ec-bg) 70%, transparent);
-  }
-  .ec-espace .ec-tdb-tel-rang {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--m-espace-4);
-  }
-  .ec-espace .ec-tdb-tel-texte {
-    display: flex;
-    flex-direction: column;
-    gap: var(--m-espace-1);
-    min-width: 0;
-  }
-  /* La mini double page : le dessin de `style/GoutsPages.tsx`, en lecture. */
-  .ec-espace .ec-tdb-mini {
-    flex: none;
-    display: block;
-    width: 84px;
-  }
-  .ec-espace .ec-tdb-mini--couv {
-    width: 60px;
-  }
-  .ec-espace .ec-tdb-mini--couv img {
-    display: block;
-    width: 100%;
-    aspect-ratio: 3 / 4;
-    object-fit: cover;
-    border-radius: var(--m-rayon-image);
-    box-shadow: var(--ec-ombre-couv);
-  }
-  .ec-espace .ec-tdb-tel-pastilles {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--m-espace-2);
-  }
-  .ec-espace .ec-tdb-tel-pastille {
-    padding: var(--m-espace-1) var(--m-espace-3);
-    border-radius: var(--m-rayon-pilule);
-    background: color-mix(in srgb, var(--ec-bg) 16%, transparent);
-    color: var(--ec-bg);
-    font-size: var(--m-taille-petit);
-    white-space: nowrap;
-  }
-  .ec-espace .ec-tdb-tel-etat {
-    font-size: var(--m-taille-petit);
-    color: color-mix(in srgb, var(--ec-bg) 70%, transparent);
-  }
-  .ec-espace .ec-tdb-tel-etat--prete {
-    color: var(--ec-bg);
-    font-weight: 600;
-  }
-  .ec-espace .ec-tdb-lien .ec-gt-prog i {
-    background: color-mix(in srgb, var(--ec-bg) 28%, transparent);
-  }
-  .ec-espace .ec-tdb-lien .ec-gt-prog i.ec-gt-prog-on {
-    background: var(--ec-bg);
   }
 
   /* « À envoyer · 1 sur 4 » : UNE ligne qui ouvre la fenêtre des puces. */
