@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  actionsPlanche, aimanter, aplatsPlanche, lignesDeGrille, pagesPosees, apercuDepot, cadresPlanche, COTE_MIN, DEPLACEMENT, faitsDePage, fondsPlanche, lieuSur, lignesAimant, idsPlanche, LIBELLE, pageEntiere, REGLAGES_TEXTE_ECRAN, REPERE_GEANT, photosDe, rangCalque, reperesBibliotheque, resumeIssue,
+  actionsPlanche, aimanter, aplatsPlanche, lignesDeGrille, pagesPosees, apercuDepot, cadresPlanche, COTE_MIN, DEPLACEMENT, faitsDePage, fondsPlanche, reservesPlanche, lieuSur, lignesAimant, idsPlanche, LIBELLE, pageEntiere, REGLAGES_TEXTE_ECRAN, REPERE_GEANT, photosDe, rangCalque, reperesBibliotheque, resumeIssue,
   SEUIL_DPI, SEUIL_DPI_CONFORT, selectionOrdonnee, REGLAGES_HABILLAGE, type CadrePhoto, type CadrePlanche, type CadreTexte, type CibleDepot, type EtatEditeur, type Geste,
   type Guide, type Lignes, type SensCalque, type SourceGlisser,
 } from "@/lib/mise-en-page/editeur";
@@ -11,6 +11,7 @@ import { choixDeLieux } from "@/lib/mise-en-page/lieux";
 import { cadrer, flouDe } from "@/lib/mise-en-page/recadrage";
 import { classeRole, texteTypo } from "@/lib/mise-en-page/style";
 import { cssDeCouleur, hexDeCouleur } from "@/lib/mise-en-page/couleursLibres";
+import { aplatsMotifsPlanche } from "@/lib/mise-en-page/motifsFond";
 import { luminance } from "@/lib/mise-en-page/nuancier";
 import { OMBRE_DOUCE } from "@/lib/mise-en-page/signatures";
 import { PAGE_H, PLANCHE_L, type Rect } from "@/lib/mise-en-page/geometrie";
@@ -135,7 +136,17 @@ export default function Scene() {
         <div className="ed-feuille" />
         {/* lot G : le fond de couleur de la page ou de la double, sous tout le reste (le pli reste visible par-dessus) */}
         {fondsPlanche(etat, pl.id).map((f) => (
-          <div key={`f${f.cote}`} className="ed-fond" aria-hidden="true"
+          <div key={`f${f.cote}${f.nature ?? ""}`} className="ed-fond" aria-hidden="true"
+            style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
+        ))}
+        {/* 04/12 : le motif de fond, sur le fond de couleur, sous le gabarit */}
+        {aplatsMotifsPlanche(pl.motif, seule ?? null).map((a, i) => (
+          <div key={`m${i}`} className={cls("ed-aplat", "ed-motif", `ed-aplat--${a.teinte}`)} aria-hidden="true"
+            style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a) }} />
+        ))}
+        {/* 04/12 (CG-132) : la réserve unie sous un texte posé sur un motif */}
+        {reservesPlanche(etat, pl.id).map((f, i) => (
+          <div key={`r${i}`} className="ed-fond" aria-hidden="true"
             style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
         ))}
         {seule ? <div className={cls("ed-couv-int", seule === "gauche" && "ed-couv-int--d")} aria-hidden="true">{seule === "gauche" ? "Couverture intérieure arrière" : "Couverture intérieure"}</div> : null}

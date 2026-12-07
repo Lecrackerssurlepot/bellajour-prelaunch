@@ -1157,9 +1157,24 @@ Le contrat des écrans : `docs/produit/collectif/CONTRAT-PERSONNES-CORBEILLE.md`
 - **Une photo de la corbeille ne compte plus dans la place**, qui que soit celui qui l'a supprimée
   (`compteDansLaPlace`) ; la même photo rechoisie ne repart jamais (sa clé) : « déjà là », ou
   revenue si son auteur l'avait supprimée (21/10, voir plus bas).
-- **Les freins du participant** (`freins.ts`) : par adresse du CLIENT et par LIEN (une classe
-  derrière le Wi-Fi du campus passe), plus un frein large sur l'adresse que Vercel voit ;
-  `presenter` seul compte dans `depot/participant`. Une `Map` par instance : un frein seulement.
+- **Les freins du participant** (`freins.ts`) : par adresse du CLIENT et par LIEN, plus un frein large
+  sur l'adresse que Vercel voit ; `presenter` seul compte dans `depot/participant`. Une `Map` par
+  instance : un frein seulement.
+  **Dimensionnés pour 500 personnes derrière UNE adresse depuis le 04/12 (T-220)** : les seuils par
+  minute se CALCULENT (`PERSONNES_PAR_ADRESSE` × `GESTES_PAR_PERSONNE` × 1,2 : presenter 2 400, album
+  3 600, supprimer 1 200 ; large 7 200). Les seuils du 20/10 (300, 600, 200) valaient pour 80 personnes :
+  500 personnes font 1 000 présentations dans la minute du scan, et 500 téléphones qui relisent l'album
+  toutes les 45 s font 667 lectures par minute EN CONTINU. Pour ne pas rouvrir l'annuaire, `presenter`
+  porte en plus un seuil par HEURE (6 000 par adresse et par lien, 12 000 par adresse de connexion ;
+  `creerFrein(max, fenetreMs)`) : la rafale d'une salle passe, un script qui insiste obtient trois fois
+  moins qu'avant (18 000 par heure avec 300 par minute). Pour un effectif plus grand : changer
+  `PERSONNES_PAR_ADRESSE`, rien d'autre ; le harnais recalcule. ⚠️ En production le site passe par
+  Cloudflare : l'adresse du client est `cf-connecting-ip`, celle « de connexion » est un serveur de
+  Cloudflare que tous les téléphones du lieu peuvent partager ; le frein large doit donc rester au-dessus
+  des seuils par lien. `depot/presign` et `depot/complete` n'ont AUCUN frein (le plafond de photos et
+  l'accord les bornent). Le banc : `scripts/banc-depot-evenement.ts` (serveur local qu'il lance, fausse
+  base : 500 personnes, zéro 429, puis le refus au rang exact ; `--durees --vraiment` mesure les routes
+  sur une édition de test dans la vraie base, avec l'accord de Mathias).
 - **L'album ne signe jamais l'original** (EXIF, GPS) ; ses comptes viennent de la vue
   `collectif_photos_album` (20261023), sinon `personnes: null`.
 - **Le serveur n'accepte qu'une version d'accord ≤ `VERSION_ACCORD`** (`versionAcceptee`) : la

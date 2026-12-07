@@ -20,6 +20,8 @@ import { cadresDe, type Magazine, type Planche } from "../magazine";
 import type { Ph } from "./selection";
 import { REGLAGES_MAGAZINE_AZ } from "./reglagesCompositeur";
 import { estNature, jourFr, type PhotoRecit } from "./recit";
+import { RAYON_PRECIS_M } from "../lieux";
+import type { IAPhoto, PhotoCompo } from "./types";
 
 const sansAccents = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -209,3 +211,108 @@ export function titresSurLaPhoto(m: Magazine, lieuDe: (photoId: string) => Photo
   }
   return { planches, phrases, faits, changes };
 }
+
+/* ─────────────────────────── le lieu par le GPS ET la vue (06/12, CG-140 à CG-142, réglage `lieuGpsEtVue`) ─────────────────────────── */
+
+/** Ce que la règle lit d'une photo : le nom lu (regard fin), la lecture (type d'endroit, sujet, motif, lieu vu, textes et leur portée), le
+ *  GPS et les lieux connus proches (Geoapify). Une `PhotoCompo` s'y range telle quelle. */
+export type PhotoLieuVu = Pick<PhotoCompo, "gps" | "lieuxProches"> & {
+  ia?: Partial<Pick<IAPhoto, "lieuLu" | "typeEndroit" | "sujet" | "motif" | "lieuVu" | "textesLieu">> | null;
+};
+/** Le lieu retenu d'une photo : un nom (le nom CONNU quand le GPS le prouve), ou null ; la raison et les règles qui ont joué. */
+export type LieuRetenu = { nom: string | null; raison: string; regles: string[]; gps: boolean };
+
+/** CG-140 : deux noms désignent-ils le même lieu ? Même clé (casse, accents, ponctuation ignorés), ou le plus court (deux mots au moins)
+ *  contenu en mots entiers dans l'autre (« BMW Welt » et « BMW Welt Munich »). « Monte » seul ne vaut pas « Monte Palace ». */
+export function memeLieu(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = cleDeTitre(a ?? ""), y = cleDeTitre(b ?? "");
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const [court, long] = x.length <= y.length ? [x, y] : [y, x];
+  return court.split(" ").length >= 2 && ` ${long} `.includes(` ${court} `);
+}
+
+/** Les types d'endroit (lecture v7) qui montrent l'élément qu'un nom annonce (CG-50) : la même liste que la lecture, aucun type inventé. */
+const TYPES_DE_L_ELEMENT: Readonly<Record<string, readonly string[]>> = {
+  "la cascade": ["cascade"], "l'église": ["monument"], "la plage": ["plage", "piscine_naturelle"], "le sommet": ["montagne"],
+  "le belvédère": ["belvedere"], "le lac": [], "le phare": ["monument"], "le musée": ["monument", "interieur"], "le jardin": ["jardin"], "la levada": ["sentier"],
+};
+/**
+ * CG-140 : le type d'endroit que la photo MONTRE est-il celui que le nom annonce ? Vrai si le nom commence par un élément (cascade,
+ * église, plage…) que la lecture voit (type d'endroit v7, motif ou sujet) ; faux s'il l'annonce et que rien ne le montre ; null si le nom
+ * n'annonce aucun élément (« BMW Welt ») : le type ne peut alors ni prouver ni démentir.
+ */
+export function typeCompatible(nom: string, ia: PhotoLieuVu["ia"]): boolean | null {
+  const premier = sansAccents(nom.trim().split(/\s+/)[0] ?? "").replace(/[^a-z]/g, "");
+  const el = ELEMENTS.find((e) => e.mots.includes(premier));
+  if (!el) return null;
+  if (ia?.typeEndroit && (TYPES_DE_L_ELEMENT[el.nom] ?? []).includes(ia.typeEndroit)) return true;
+  const vu = sansAccents(`${ia?.motif ?? ""} ${ia?.sujet ?? ""}`);
+  return el.vu.some((v) => vu.includes(v));
+}
+
+/**
+ * CG-142 : un texte LU nomme-t-il l'endroit où l'on est ? Jamais s'il est recopié d'une image (portée « represente » : un carreau, une
+ * affiche, une carte) ou s'il nomme un ailleurs ; jamais s'il annonce un élément que la photo ne montre pas (le carreau « Cascata » d'une
+ * photo d'azulejos). Même vrai, il n'est qu'UNE preuve : il ne fait un titre qu'avec le GPS (CG-140) ou la vue (CG-141).
+ */
+export function texteQuiNommeIci(lu: string | null | undefined, ia: PhotoLieuVu["ia"]): { ok: boolean; raison: string } {
+  const n = typeof lu === "string" ? lu.replace(/\s+/g, " ").trim() : "";
+  if (!n) return { ok: false, raison: "aucun texte lu" };
+  const t = (ia?.textesLieu ?? []).find((x) => memeLieu(x.texte, n) || cleDeTitre(x.texte) === cleDeTitre(n));
+  if (t && t.portee !== "ici") return { ok: false, raison: `« ${n} » est ${t.portee === "represente" ? "écrit sur ce que l'image représente (carreau, affiche, carte)" : "le nom d'un autre endroit"} : il ne dit pas où la photo est prise (CG-142)` };
+  if (typeCompatible(n, ia) === false) return { ok: false, raison: `« ${n} » annonce un endroit que la photo ne montre pas (lecture « ${ia?.typeEndroit ?? ia?.motif ?? ia?.sujet ?? "inconnue"} ») : un mot lu seul (CG-142)` };
+  return { ok: true, raison: `« ${n} » lu sur la photo${t ? ", portée « ici »" : ""}` };
+}
+
+/**
+ * CG-140 (AVEC GPS) : un nom de lieu n'est retenu que si deux preuves s'accordent : un lieu CONNU à moins de `RAYON_PRECIS_M` du GPS
+ * (Geoapify, `lieuxProches`) ET la vue : l'IA voit ce lieu parmi les candidats qu'on lui a donnés (`lieuVu`, preuve « vue » ou « les_deux »,
+ * confiance ≥ `LIEU_VU_CONFIANCE_MIN`), ou le type d'endroit montré est celui que le nom connu annonce, ou un texte lu « ici » nomme ce même
+ * lieu connu. Le nom retenu est celui du lieu connu. Sans lieux connus demandés : aucune seconde preuve, rien n'est retenu.
+ */
+export function lieuAvecGps(p: PhotoLieuVu): LieuRetenu {
+  const ia = p.ia ?? null;
+  const lu = ia?.lieuLu?.trim() || null;
+  const proches = p.lieuxProches;
+  if (!proches) return { nom: null, gps: true, regles: ["CG-140"], raison: `${lu ? `« ${lu} » lu, mais ` : ""}les lieux connus autour du GPS n'ont pas été demandés : aucune seconde preuve, pas de nom de lieu (CG-140)` };
+  const texte = lu ? texteQuiNommeIci(lu, ia) : null;
+  const v = ia?.lieuVu ?? null;
+  const vuFiable = !!v && v.parmiCandidats && v.confiance >= REGLAGES_MAGAZINE_AZ.LIEU_VU_CONFIANCE_MIN;
+  const ecartes: string[] = [];
+  for (const c of proches.slice(0, REGLAGES_MAGAZINE_AZ.LIEUX_PROCHES_MAX)) {
+    const type = typeCompatible(c, ia);
+    if (type === false) { ecartes.push(`« ${c} » (la photo ne le montre pas)`); continue; }
+    const vuIci = vuFiable && memeLieu(v!.nom, c);
+    if (vuIci && v!.preuve !== "panneau") return { nom: c, gps: true, regles: ["CG-140"], raison: `« ${c} » : un lieu connu à moins de ${RAYON_PRECIS_M} m du GPS, et l'IA le voit (${v!.preuve === "les_deux" ? "vue et panneau" : "vue"}, confiance ${v!.confiance}) (CG-140)` };
+    if (texte?.ok && memeLieu(lu, c)) return { nom: c, gps: true, regles: ["CG-140", "CG-142"], raison: `« ${c} » : un lieu connu à moins de ${RAYON_PRECIS_M} m du GPS, et ${texte.raison} (CG-140)` };
+    if (vuIci) return { nom: c, gps: true, regles: ["CG-140"], raison: `« ${c} » : un lieu connu à moins de ${RAYON_PRECIS_M} m du GPS, et un panneau le nomme selon l'IA (confiance ${v!.confiance}) (CG-140)` };
+    if (type === true) return { nom: c, gps: true, regles: ["CG-140"], raison: `« ${c} » : un lieu connu à moins de ${RAYON_PRECIS_M} m du GPS, et la photo montre ce qu'il annonce (lecture « ${ia?.typeEndroit ?? ia?.motif ?? ia?.sujet} ») (CG-140)` };
+  }
+  const liste = proches.length ? proches.slice(0, REGLAGES_MAGAZINE_AZ.LIEUX_PROCHES_MAX).map((c) => `« ${c} »`).join(", ") : "aucun";
+  const pourquoi = texte && !texte.ok ? texte.raison : lu ? `« ${lu} » n'est aucun des lieux connus à moins de ${RAYON_PRECIS_M} m (${liste})` : v ? `l'IA voit « ${v.nom} »${v.parmiCandidats ? "" : " hors des candidats"}${vuFiable ? "" : ` (confiance ${v.confiance})`}, aucun lieu connu proche ne s'accorde (${liste})` : `aucun lieu connu proche n'est montré par la photo (${liste})`;
+  return { nom: null, gps: true, regles: ["CG-140", ...(lu ? ["CG-142"] : [])], raison: `${pourquoi}${ecartes.length ? ` ; écartés : ${ecartes.join(", ")}` : ""} : pas de nom de lieu, un mot lu seul ne suffit jamais (CG-140)` };
+}
+
+/**
+ * CG-141 (SANS GPS) : seule une vue sans ambiguïté nomme le lieu : l'IA le voit (« vue », un monument reconnaissable) ou un panneau le
+ * nomme ET la vue le confirme (« les_deux »), à `LIEU_VU_CONFIANCE_SANS_GPS` au moins, sans que le type d'endroit le démente. Un nom lu
+ * seul, ou un panneau que la vue ne confirme pas : rien, la date décide (TI-07).
+ */
+export function lieuSansGps(p: PhotoLieuVu): LieuRetenu {
+  const ia = p.ia ?? null;
+  const lu = ia?.lieuLu?.trim() || null;
+  const v = ia?.lieuVu ?? null;
+  const seuil = REGLAGES_MAGAZINE_AZ.LIEU_VU_CONFIANCE_SANS_GPS;
+  if (v && v.preuve !== "panneau" && v.confiance >= seuil && typeCompatible(v.nom, ia) !== false)
+    return { nom: v.nom, gps: false, regles: ["CG-141"], raison: `« ${v.nom} » : sans GPS, l'IA le reconnaît sans doute (${v.preuve === "les_deux" ? "panneau et vue" : "vue"}, confiance ${v.confiance}) (CG-141)` };
+  const pourquoi = v ? `l'IA dit « ${v.nom} » (${v.preuve === "panneau" ? "un panneau seul, la vue ne le confirme pas" : typeCompatible(v.nom, ia) === false ? "la photo ne montre pas ce que le nom annonce" : `confiance ${v.confiance}, sous ${seuil}`})` : lu ? `« ${lu} » est un mot lu seul` : "aucun lieu vu";
+  return { nom: null, gps: false, regles: ["CG-141", ...(lu ? ["CG-142"] : [])], raison: `sans GPS, ${pourquoi} : pas de nom de lieu, la date décide (CG-141, TI-07)` };
+}
+
+/** CG-140 à CG-142 : le lieu retenu d'une photo, par le GPS et la vue (avec GPS : `lieuAvecGps`, sans : `lieuSansGps`). */
+export const lieuRetenu = (p: PhotoLieuVu): LieuRetenu => (p.gps && Number.isFinite(p.gps.lat) && Number.isFinite(p.gps.lon) ? lieuAvecGps(p) : lieuSansGps(p));
+
+/** Le nom lu d'une photo tel que les titres le lisent : sous `lieuGpsEtVue`, le lieu RETENU (CG-140 à CG-142) ; sans, le nom lu, à l'identique. */
+export const nomLuDe = (p: PhotoLieuVu | null | undefined, gpsEtVue: boolean | undefined): string | null =>
+  !p ? null : gpsEtVue ? lieuRetenu(p).nom : p.ia?.lieuLu ?? null;

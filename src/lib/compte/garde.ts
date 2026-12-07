@@ -14,13 +14,15 @@ type Entree = { count: number; resetAt: number };
 
 /**
  * Un plafond par CLÉ, que l'appelant compose (une adresse IP, une IP et un
- * lien…) : `max` demandes par minute et par clé, `true` = refuser. Même fenêtre
- * et même règle que `creerPlafond`, qui n'est que ce frein-ci tenu par l'en-tête
- * `x-forwarded-for` brut. Une `Map` par instance : un frein, pas une garantie.
+ * lien…) : `max` demandes par fenêtre (une minute, sauf `fenetreMs`) et par clé,
+ * `true` = refuser. Même fenêtre et même règle que `creerPlafond`, qui n'est que
+ * ce frein-ci tenu par l'en-tête `x-forwarded-for` brut. Une `Map` par instance :
+ * un frein, pas une garantie. Hors production : fenêtre six fois plus courte et
+ * plafond six fois plus haut, quelle que soit la fenêtre.
  */
-export function creerFrein(max: number): (cle: string) => boolean {
+export function creerFrein(max: number, fenetreMs: number = 60_000): (cle: string) => boolean {
   const parCle = new Map<string, Entree>();
-  const fenetre = process.env.NODE_ENV === "production" ? 60_000 : 10_000;
+  const fenetre = process.env.NODE_ENV === "production" ? fenetreMs : fenetreMs / 6;
   const plafond = process.env.NODE_ENV === "production" ? max : max * 6;
   return (cle: string): boolean => {
     const now = Date.now();
