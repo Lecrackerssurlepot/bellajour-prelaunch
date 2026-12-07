@@ -885,4 +885,22 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
     controle: "editeur/lireLesPhotos.ts#consigneRegardLieu",
   },
+  {
+    id: "CG-144", domaine: "couverture", famille: "interdit",
+    enonce: "Le mot-titre d'une couverture ne couvre jamais un détail qui se détache de la photo (une statue, un monument), même quand la lecture ne le situe pas.",
+    quand: "le mot-titre est posé sur une photo de couverture et le réglage `titreHorsDuDetail` est allumé (banc seulement)",
+    alors: "sur la carte de chaleur 16 × 16, aucune case que le titre couvre au moins à `COUV_DETAIL_PART` ne vaut `COUV_DETAIL_MIN` ou plus en dépassant de `COUV_DETAIL_ECART` la chaleur moyenne sous lui ; sinon le titre essaie l'autre bande, puis le papier avec la photo en tirage (CG-112), puis une autre disposition (CG-125) ; un ciel uniformément nuageux ne compte pas",
+    profils: "tous", donnees: ["carte de chaleur", "recadrage de la couverture"],
+    statut: "codee", source: "retour de Mathias sur les planches du 04/12 (la statue de Madère sous le titre) ; constat du 06/12 : la lecture de la photo ne porte aucune boîte « à garder » et la chaleur moyenne sous le titre vaut 1,8 sur 9, sous le seuil de CG-112, alors que la statue vaut 3 et 4", depuis: J6,
+    controle: "compositeur/couvertures.ts#detailSousLeTitre",
+  },
+  {
+    id: "CG-145", domaine: "couverture", famille: "preference", poids: 1,
+    enonce: "Quand le mot-titre ne se lit pas où il est posé sur la photo pleine, il cherche d'abord une autre place sur la même photo avant de la quitter.",
+    quand: "une couverture v3 à photo pleine devant (titre dans le ciel ou au pied) dont le titre couvre un visage, une boîte « à garder », un détail qui se détache, une zone agitée ou manque de contraste, et le réglage `titreSeDeplace` est allumé (banc seulement)",
+    alors: "à sa largeur : à gauche ou à droite à sa hauteur, puis plus haut ou plus bas par pas de `COUV_PLACE_PAS` (au plus `COUV_PLACE_PAS_MAX`), dans la zone sûre ; puis la photo de devant reprise entière (le ciel au-dessus du sujet revient) et les mêmes places ; puis le cadre resserré de `COUV_PLACE_RETRAIT` jusqu'à `COUV_PLACE_LARGEUR_MIN`, le corps jamais sous `COUV_TITRE_CORPS_MIN` ; l'autre bande et le papier ne viennent qu'après. La place est portée par l'id du gabarit (`CV-20~rrggbb@g24w89`), sans table",
+    profils: "tous", donnees: ["carte de chaleur", "visages", "boîtes à garder", "luminance", "recadrage de la couverture"],
+    statut: "codee", source: "Mathias, 07/12 (T-221) : « cacher la statue, non, c'est pas possible. Tu vois, par exemple, si la statue était tout petit peu décalée à droite, ça veut dire que Madère, peut-être, il aurait fallu le mettre à gauche » ; sa couverture de Madère à la main garde la photo pleine et pose le titre dans le ciel au-dessus de la statue", depuis: "2026-12-07",
+    controle: "compositeur/couvertures.ts#placesAEssayer",
+  },
 ];
