@@ -18,7 +18,7 @@ import { contraste } from "@/lib/mise-en-page/nuancier";
 import { REGLAGES_MAGAZINE_AZ } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
 import type { Ph } from "@/lib/mise-en-page/compositeur/selection";
 import type { Luminance } from "@/lib/mise-en-page/compositeur/types";
-import { GABARITS_COUVERTURE, GABARITS_COUVERTURE_APERCU, defautsGabarit, gabaritAvecFilet, gabaritCouverture } from "@/lib/mise-en-page/couverture";
+import { GABARITS_COUVERTURE, GABARITS_COUVERTURE_APERCU, defautsGabarit, gabaritAvecFilet, gabaritCouverture, nombresDuGabarit, placeDuTitre } from "@/lib/mise-en-page/couverture";
 import { TEMPLATES_DESSINES, cadresDe, templateParId, type Magazine } from "@/lib/mise-en-page/magazine";
 import { estNature, joursFr, lireLeRecit, type PhotoRecit } from "@/lib/mise-en-page/compositeur/recit";
 import { cleDeTitre, titreDeLieux, titresSurLaPhoto } from "@/lib/mise-en-page/compositeur/titres";
@@ -38,11 +38,11 @@ import { encreDuTexte, estUneDate, memeInformation, contrasteSous, seuilContrast
 import { couvertureTitreLong, couvertureAutreBande, couvertureTitrePapier, GABARITS_COUVERTURE_LISIBLES } from "@/lib/mise-en-page/couverture";
 import { REGLAGES_COUVERTURES_VARIEES } from "@/lib/mise-en-page/compositeur/types";
 import { GABARITS_COUVERTURE_DOS_PLEIN } from "@/lib/mise-en-page/couverture";
-import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION, couvertureLisible, partPhotoDuDos, couvertureEnGabarit, couvertureVariee, detailSousLeTitre, familleDeCouverture, groupeDuVoyage, policeDuMotTitre, troisCouvertures } from "@/lib/mise-en-page/compositeur/couvertures";
+import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION, couvertureLisible, partPhotoDuDos, couvertureEnGabarit, couvertureVariee, detailSousLeTitre, familleDeCouverture, placesAEssayer, groupeDuVoyage, policeDuMotTitre, troisCouvertures } from "@/lib/mise-en-page/compositeur/couvertures";
 import { unePoliceDeChapitre } from "@/lib/mise-en-page/compositeur/gestes";
 import { largeurEmPolice } from "@/lib/mise-en-page/style";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
-import { REGLAGES_LIEU_GPS_VUE, REGLAGES_TITRE_HORS_DU_DETAIL, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_LIEU_GPS_VUE, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
 import { lieuRetenu, memeLieu, nomLuDe, texteQuiNommeIci, typeCompatible, type PhotoLieuVu } from "@/lib/mise-en-page/compositeur/titres";
 import { charger } from "@/lib/mise-en-page/compositeur/selection";
 import { CANDIDATS_LIEU_MAX, SCHEMA_C3, SCHEMA_C3L, candidatsPropres, consigneRegardLieu, consigneRegardV3, corpsRegardLieu, lireReponseRegardLieu } from "@/lib/mise-en-page/editeur/lireLesPhotos";
@@ -801,6 +801,21 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
     (() => { const x = regleParId("CG-144"); return !!x && x.statut === "codee" && !!x.controle; })() && REGLAGES_TITRE_HORS_DU_DETAIL.titreHorsDuDetail === true && REGLAGES_EDITEUR.titreHorsDuDetail === undefined && REGLAGES_V2_DEFAUT.titreHorsDuDetail === undefined
       && Object.entries(REGLAGES_EDITEUR).every(([k, v]) => JSON.stringify(REGLAGES_TITRE_HORS_DU_DETAIL[k as keyof ReglagesV2]) === JSON.stringify(v))
       && empreinte(composer(entree(photosC, REGLAGES_EDITEUR))) === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, titreHorsDuDetail: false }))));
+  /* CG-145 (réglage `titreSeDeplace`, T-221) : le titre se déplace sur la photo avant de la quitter */
+  const chDroite = carte((r, c) => (r <= 5 && c >= 11 && c <= 13 ? 4 : 1));
+  const l145 = couvertureLisible(cvLis, phDet(chDroite), lumL, styT13, "#fbf8f1", true, true, true), l145sans = couvertureLisible(cvLis, phDet(chDroite), lumL, styT13, "#fbf8f1", true, true);
+  const p145 = placeDuTitre("CV-20~d9d2b8@g24w89"), g145 = gabaritCouverture("CV-20~d9d2b8@g24w89"), g0 = gabaritCouverture("CV-20~d9d2b8")!;
+  const t145 = g145?.cadres.find((c) => c.motTitre);
+  ok(`CG-145 : un détail à droite du titre : avec le réglage le titre glisse à gauche sur la même photo (${l145.couverture.templateId}, ${l145.phrases.find((x) => /CG-145/.test(x))?.slice(0, 70) ?? "?"}) ; sans lui il quitte la photo (${l145sans.couverture.templateId}) ; ${placesAEssayer("CV-20~d9d2b8").length} places pour CV-20, aucune hors de la zone sûre`,
+    /^CV-17@g\d+$/.test(l145.couverture.templateId) && l145.phrases.some((x) => /CG-145/.test(x)) && !l145sans.couverture.templateId.includes("@")
+      && !!p145 && p145.calage === "g" && p145.cap === 24 && p145.largeur === 89 && !!t145 && t145.x === 15 && t145.y === 20 && t145.l === 89
+      && JSON.stringify(nombresDuGabarit("CV-20~d9d2b8@g24w89")) === JSON.stringify(nombresDuGabarit("CV-20~d9d2b8")) && g145!.cadres.length === g0.cadres.length
+      && placeDuTitre("CV-20@c18") === null && placeDuTitre("CV-19@c32") === null && placeDuTitre("CV-20@g32w200") === null && gabaritCouverture("CV-20@c18") === null
+      && familleDeCouverture("CV-20~d9d2b8@g24w89") === familleDeCouverture("CV-20~d9d2b8") && placesAEssayer("CV-19").length === 0
+      && placesAEssayer("CV-20~d9d2b8").every((x) => !!placeDuTitre(x.id)) && A.COUV_PLACE_PAS === 8 && A.COUV_PLACE_PAS_MAX === 4 && A.COUV_PLACE_RETRAIT === 17 && A.COUV_PLACE_LARGEUR_MIN === 72);
+  ok("CG-145 : au registre, codée, avec son contrôle ; le réglage n'est allumé que dans `REGLAGES_TITRE_SE_DEPLACE` (avec `titreHorsDuDetail`), absent de l'éditeur et des réglages par défaut ; à false = l'éditeur à l'octet",
+    (() => { const x = regleParId("CG-145"); return !!x && x.statut === "codee" && !!x.controle; })() && REGLAGES_TITRE_SE_DEPLACE.titreSeDeplace === true && REGLAGES_TITRE_SE_DEPLACE.titreHorsDuDetail === true && REGLAGES_EDITEUR.titreSeDeplace === undefined && REGLAGES_V2_DEFAUT.titreSeDeplace === undefined
+      && empreinte(composer(entree(photosC, REGLAGES_EDITEUR))) === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, titreSeDeplace: false }))));
   /* CG-126 : la police du mot-titre */
   const p126 = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styT13), p126c = policeDuMotTitre("MADÈRE", styT13), p126p = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styleDePaire("T-07"));
   ok(`CG-126 : un titre long passe dans une capitale plus étroite du catalogue (${p126.police.id} ${p126.police.graisse}), un titre court garde ${p126c.police.id} ; la paire T-07 (Anton) donne Anton (${p126p.police.id}) ; chaque candidate a ses chasses (aucune police ajoutée)`,

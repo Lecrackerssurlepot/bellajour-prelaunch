@@ -432,6 +432,11 @@ export type ReglagesV2 = {
    *  (`COUV_DETAIL_MIN` au moins, `COUV_DETAIL_ECART` au-dessus de la moyenne sous lui) : une statue, un monument, un objet net dans un
    *  ciel calme, que la lecture ne situe pas (sans boîte « à garder »). Lu avec `couverturesVariees`. */
   titreHorsDuDetail?: boolean;
+  /** CG-145 (T-221, 07/12) : quand le mot-titre ne se lit pas où il est (visage, boîte « à garder », détail qui se détache, zone agitée,
+   *  contraste), il cherche d'abord sa PLACE sur la même photo pleine (à gauche, centré ou à droite ; plus haut ou plus bas par pas de
+   *  `COUV_PLACE_PAS` ; puis un cadre plus étroit, le corps jamais sous le minimum) ; l'autre bande et le papier ne viennent qu'ensuite.
+   *  Lu avec `couverturesLisibles`. ALLUMÉ SEULEMENT AU BANC avant le oui de Mathias. ABSENT = à l'octet. */
+  titreSeDeplace?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -498,6 +503,9 @@ export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIE
 /** 06/12 (CG-144) : LE BANC du titre hors du détail, l'éditeur plus `titreHorsDuDetail`. Joué par
  *  `scripts/magazine-a-z.ts --titre-hors-du-detail` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur la planche. */
 export const REGLAGES_TITRE_HORS_DU_DETAIL: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIEES, titreHorsDuDetail: true };
+/** 07/12 (CG-145, T-221) : LE BANC du titre qui se déplace, le titre hors du détail plus `titreSeDeplace`. Joué par
+ *  `scripts/magazine-a-z.ts --titre-se-deplace` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur la planche. */
+export const REGLAGES_TITRE_SE_DEPLACE: ReglagesV2 = { ...REGLAGES_TITRE_HORS_DU_DETAIL, titreSeDeplace: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

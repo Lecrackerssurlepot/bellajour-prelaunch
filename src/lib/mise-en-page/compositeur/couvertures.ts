@@ -18,7 +18,7 @@
  */
 
 import { RECADRAGE_NEUTRE, cadrer, recadrageParContenu, type Recadrage } from "../recadrage";
-import { cadresPhotoCouverture, cadresTexteCouverture, largeurEm, couvertureAutreBande, couvertureTitreLong, couvertureTitrePapier, gabaritAvecFilet, gabaritCouverture, gabaritCouvertureV3, mesureDuTexte, tailleMotTitre, type Couverture } from "../couverture";
+import { cadresPhotoCouverture, cadresTexteCouverture, largeurEm, couvertureAutreBande, couvertureAvecPlace, couvertureTitreLong, couvertureTitrePapier, gabaritAvecFilet, gabaritCouverture, gabaritCouvertureV3, mesureDuTexte, tailleMotTitre, type Couverture } from "../couverture";
 import { PT_PAR_MM } from "../geometrie";
 import { chaleurDeBoite, contrasteSous, lumaDeBoite, seuilContraste } from "./lisibilite";
 import { contraste, hexDeLch, lchDeHex } from "../nuancier";
@@ -460,6 +460,35 @@ export function detailSousLeTitre(chaleur: string | null | undefined, f: { x: nu
 const raisonDuDetail = (nom: string, d: { valeur: number; moyenne: number }): string => `il couvrirait un détail qui se détache sur ${nom} (une case à ${d.valeur} sur 9 pour ${fmt(d.moyenne)} en moyenne sous lui, CG-144)`;
 
 /**
+ * CG-145 (T-221) : les PLACES du mot-titre à essayer sur la photo pleine d'une forme v3 (CV-17, CV-18, CV-20, CV-21), dans l'ordre du
+ * moindre changement : à sa largeur d'abord, à sa hauteur (à gauche, à droite), puis de pas en pas plus haut et plus bas (centré, à
+ * gauche, à droite), puis le cadre resserré. Vide hors de ces formes. Pur.
+ */
+export function placesAEssayer(id: string): { id: string; dit: string; largeur: number }[] {
+  const m = /^(CV-(17|18|20|21))(~[0-9a-f]{6})?$/.exec(id);
+  const g = m ? gabaritCouverture(id) : null;
+  const t = g?.cadres.find((c) => c.motTitre && c.face === "premiere");
+  if (!m || !t) return [];
+  const cap0 = t.y + 4, l0 = t.l;
+  const MOT = { g: "à gauche", c: "centré", d: "à droite" } as const;
+  const out: { id: string; dit: string; largeur: number }[] = [];
+  for (let l = l0; l >= R.COUV_PLACE_LARGEUR_MIN - 1e-9; l -= R.COUV_PLACE_RETRAIT) {
+    for (let k = 0; k <= R.COUV_PLACE_PAS_MAX; k++) {
+      for (const cap of k === 0 ? [cap0] : [cap0 - k * R.COUV_PLACE_PAS, cap0 + k * R.COUV_PLACE_PAS]) {
+        for (const calage of ["c", "g", "d"] as const) {
+          if (k === 0 && calage === "c" && l === l0) continue;
+          const pid = couvertureAvecPlace(id, { calage, cap, largeur: l });
+          if (!pid) continue;
+          const ecart = cap === cap0 ? "à sa hauteur" : `${Math.abs(cap - cap0)} mm plus ${cap < cap0 ? "haut" : "bas"}`;
+          out.push({ id: pid, largeur: l, dit: `${MOT[calage]}, ${ecart}${l === l0 ? "" : `, dans un cadre de ${Math.round(l)} mm`}` });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * CG-112 (réglage `couverturesLisibles`, avec `couverturesV3`) : une couverture v3 dont le mot-titre ne se lit pas change de forme, jamais de
  * mot. (1) Le mot-titre s'imprime au moins à `COUV_TITRE_CORPS_MIN` : sinon il passe sur deux ou trois lignes dans le cadre large de la même
  * forme (`couvertureTitreLong`). (2) Posé sur une photo, il exige une zone calme (écart-type de la luminance sous son encre sous
@@ -467,7 +496,7 @@ const raisonDuDetail = (nom: string, d: { valeur: number; moyenne: number }): st
  * à son propre seuil) avec sa couleur, le blanc ou l'encre : sinon l'autre bande de la photo (`couvertureAutreBande`), sinon le papier
  * (`couvertureTitrePapier`, recadrages remis au neutre). Rend la couverture (copie) et une phrase par décision. Hors v3 : inchangée.
  */
-export function couvertureLisible(cv: Couverture, photos: ReadonlyMap<string, PhotoCouvertureLisible>, luminances: ReadonlyMap<string, Luminance> | undefined, style: StyleMagazine | null, papier: string, sujet = false, detail = false): { couverture: Couverture; phrases: string[] } {
+export function couvertureLisible(cv: Couverture, photos: ReadonlyMap<string, PhotoCouvertureLisible>, luminances: ReadonlyMap<string, Luminance> | undefined, style: StyleMagazine | null, papier: string, sujet = false, detail = false, deplacer = false): { couverture: Couverture; phrases: string[] } {
   if (!couvertureTitreLong(cv.templateId)) return { couverture: cv, phrases: [] };
   const g0 = gabaritCouverture(cv.templateId);
   if (!g0) return { couverture: cv, phrases: [] };
@@ -536,7 +565,22 @@ export function couvertureLisible(cv: Couverture, photos: ReadonlyMap<string, Ph
     if (ja.raison) return `l'année : ${ja.raison}`;
     return { titre: jt.ok[0], annee: ja.ok.includes(jt.ok[0]) ? jt.ok[0] : ja.ok[0] };
   };
-  const formes: { id: string; photos: Couverture["photos"]; dit: string }[] = [{ id: cv.templateId, photos: cv.photos, dit: "" }];
+  const formes: { id: string; photos: Couverture["photos"]; dit: string; place?: true }[] = [{ id: cv.templateId, photos: cv.photos, dit: "" }];
+  /* CG-145 (`deplacer`, réglage `titreSeDeplace`) : d'abord une autre PLACE sur la même photo, la moins éloignée de celle d'origine */
+  if (deplacer) {
+    const places = placesAEssayer(cv.templateId);
+    const l0 = places.length ? Math.max(...places.map((p) => p.largeur)) : 0;
+    /* la photo de devant reprend son cadrage entier (le ciel au-dessus du sujet revient), comme Mathias à la main sur Madère */
+    const g0 = gabaritCouverture(cv.templateId);
+    const kDevant = g0 ? cadresPhotoCouverture(g0).findIndex((c) => c.face === "premiere") : -1;
+    const r0 = kDevant >= 0 ? cv.photos[kDevant]?.recadrage : undefined;
+    const entiere = r0 && JSON.stringify(r0) !== JSON.stringify(RECADRAGE_NEUTRE) ? cv.photos.map((a, k) => (k === kDevant ? { ...a, recadrage: { ...RECADRAGE_NEUTRE } } : a)) : null;
+    const ronde = (ph: Couverture["photos"], dit: string, large: boolean) => { for (const p of places) if ((p.largeur === l0) === large) formes.push({ id: p.id, photos: ph, dit: `${p.dit}${dit}`, place: true }); };
+    ronde(cv.photos, "", true);
+    if (entiere) { formes.push({ id: cv.templateId, photos: entiere, dit: "à sa place, la photo de devant reprise entière", place: true }); ronde(entiere, ", la photo de devant reprise entière", true); }
+    ronde(cv.photos, "", false);
+    if (entiere) ronde(entiere, ", la photo de devant reprise entière", false);
+  }
   const bande = couvertureAutreBande(cv.templateId);
   if (bande) formes.push({ id: bande, photos: cv.photos, dit: "dans l'autre bande de la photo" });
   const pap = couvertureTitrePapier(cv.templateId) ?? couvertureTitrePapier(couvertureAutreBande(cv.templateId) ?? "");
@@ -544,8 +588,10 @@ export function couvertureLisible(cv: Couverture, photos: ReadonlyMap<string, Ph
   const corps0 = titre.taille;
   for (const [n, fo] of formes.entries()) {
     const d = dimensionner(fo.id);
+    if (fo.place && (d.id !== fo.id || d.corps < R.COUV_TITRE_CORPS_MIN)) continue;
     const j = juger(d.id, d.texte, d.corps, fo.photos);
-    if (typeof j === "string") { phrases.push(`CG-112 : ${n === 0 ? "le titre posé" : `le titre ${fo.dit}`} ne se lit pas : ${j}`); continue; }
+    if (typeof j === "string") { if (!fo.place) phrases.push(`CG-112 : ${n === 0 ? "le titre posé" : `le titre ${fo.dit}`} ne se lit pas : ${j}`); continue; }
+    if (fo.place) phrases.push(`CG-145 : le titre reste sur la photo et se déplace : ${fo.dit} (${n}e forme essayée)`);
     if (n === 0 && d.id === cv.templateId && d.texte === titre.contenu && j.titre === (titre.couleur ?? "#ffffff") && (iA < 0 || !annee?.contenu.trim() || j.annee === (annee.couleur ?? "#ffffff"))) {
       phrases.push(`CG-112 : le mot-titre se lit où il est (${fmt(d.corps)} pt, zone calme, contraste tenu)`);
       return { couverture: cv, phrases };
@@ -622,7 +668,8 @@ const FAMILLE_PAR_NUMERO: Readonly<Record<number, FamilleCouverture>> = {
 };
 /** CG-125 : la famille de disposition d'un gabarit de couverture (teinte du filet comprise), ou null. */
 export function familleDeCouverture(id: string): FamilleCouverture | null {
-  const m = /^CV-(\d+)(?:~[0-9a-f]{6})?$/.exec(id);
+  /* CG-145 : un titre déplacé (`…@…`) garde la disposition de sa forme */
+  const m = /^CV-(\d+)(?:~[0-9a-f]{6})?(?:@[gcd]\d{2,3}(?:w\d{2,3})?)?$/.exec(id);
   return m ? FAMILLE_PAR_NUMERO[Number(m[1])] ?? null : null;
 }
 /**
