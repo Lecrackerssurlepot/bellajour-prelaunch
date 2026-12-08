@@ -71,6 +71,40 @@ export function lieuxProchesDepuisLieux(json: unknown, max = 5): string[] {
   return out;
 }
 
+/** 08/12 (CG-146) : les noms de RUE ou de chemin d'une réponse de géocodage INVERSE (propriété `street`, du plus proche au plus loin, à
+ *  moins de `RAYON_PRECIS_M` quand la distance est donnée), sans doublon, `max` au plus : la confirmation GPS d'un panneau de rue. */
+export function ruesDepuisInverse(json: unknown, max = 3): string[] {
+  const out: string[] = [];
+  for (const p of premieresProps(json)) {
+    const rue = texte(p.street);
+    const d = typeof p.distance === "number" ? p.distance : 0;
+    if (rue && d <= RAYON_PRECIS_M && !out.some((x) => x.toLocaleLowerCase("fr") === rue.toLocaleLowerCase("fr"))) out.push(rue);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** 08/12 (CG-146) : les rues d'une RECHERCHE du nom lu près du GPS (`geocode/search`, type « street », biais de proximité) dont le point
+ *  est à moins de `RAYON_PRECIS_M` du GPS de la photo (distance à vol d'oiseau, la réponse ne la donne pas) : le géocodage inverse ne rend
+ *  que les adresses les plus proches, un chemin à 30 m peut lui échapper. */
+export function ruesDepuisRecherche(json: unknown, gps: { lat: number; lon: number }): string[] {
+  const out: string[] = [];
+  const feats = (json as { features?: { properties?: Props; geometry?: { coordinates?: unknown } }[] } | null)?.features ?? [];
+  for (const f of feats) {
+    const rue = texte(f.properties?.street) ?? texte(f.properties?.name);
+    const c = f.geometry?.coordinates;
+    if (!rue || !Array.isArray(c) || typeof c[0] !== "number" || typeof c[1] !== "number") continue;
+    if (distanceM(gps, { lat: c[1], lon: c[0] }) <= RAYON_PRECIS_M && !out.some((x) => x.toLocaleLowerCase("fr") === rue.toLocaleLowerCase("fr"))) out.push(rue);
+  }
+  return out;
+}
+/** Distance à vol d'oiseau en mètres (haversine). */
+export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const t = Math.PI / 180, dl = (b.lat - a.lat) * t, dg = (b.lon - a.lon) * t;
+  const x = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin(dg / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(x));
+}
+
 /** La première ville nommée (la plus proche : la requête est triée par proximité). */
 export const villeDepuisLieux = (json: unknown): string | null => {
   for (const p of premieresProps(json)) {

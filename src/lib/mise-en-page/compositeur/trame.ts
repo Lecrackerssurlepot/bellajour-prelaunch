@@ -26,7 +26,7 @@ import type { StyleMagazine } from "../style";
 import { cadresPhotoSurFace, gabaritCouverture, gabaritsTournes, ordreGabaritsProposes } from "../couverture";
 import { MOT_HUMEUR, groupeDuVoyage, horsDuCorps, troisCouvertures } from "./couvertures";
 import { GABARIT_DEUX_PLEINES_TIRAGE, gesteDOuverture, gesteDansLeBudget, pliLibre, tientLaPleine, type GesteOuverture, type PhotoGeste } from "./gestes";
-import { GABARIT_NOM_AU_PLI, cleDeTitre, nomDeLieuPropre, titreDeLieux, titreDOuverture } from "./titres";
+import { GABARIT_NOM_AU_PLI, cleDeTitre, memeLieu, nomDeLieuPropre, titreDeLieux, titreDOuverture } from "./titres";
 import { coutDeRythme, picDuChapitre, varierLesDoubles, type DoubleAVarier } from "./rythme";
 
 /** Le banc du tunnel donne deux photos à la 4e d'une couverture (CV-01, CV-03 et CV-04 en ont deux cadres). */
@@ -1670,6 +1670,17 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
       else if (chapDitLeJour || titresPoses.has(cleDeTitre(t))) journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `« ${t} » non posé : le chapitre dit déjà ce jour (CG-90, TI-05)`, regles: ["CG-90"] });
       else { joursTitres.add(j); pose = { texte: t, sorte: "date", raison: "un jour fort du voyage (N-53)", source: "dates" }; regles.push("N-53", "D9"); }
     }
+    /* CG-146 (réglage `panneauEnTitre`) : le nom de rue d'un panneau que le GPS confirme est UN titre possible : posé seulement quand la
+       double n'a aucun autre titre (et pas juste après un titre, TI-10), sinon offert parmi les choix ; jamais un lieu déjà posé */
+    const panX = V2r.panneauEnTitre ? g.find((x) => x.panneau) : undefined;
+    const panNom = panX?.panneau ?? null;
+    const panDejaPose = !!panNom && (lieuxVus.has(panNom) || [...titresPoses].some((t) => t === cleDeTitre(panNom) || memeLieu(t, panNom)));
+    let panChoix = false;
+    if (panNom && panDejaPose) journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » (panneau de ${panX!.nom}) n'est pas proposé : ce lieu est déjà un titre ailleurs, jamais deux fois (CG-146, CG-90)`, regles: ["CG-146", "CG-90"] });
+    else if (panNom && pose && memeLieu(pose.texte, panNom)) journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » : le titre posé dit déjà ce lieu (CG-146)`, regles: ["CG-146"] });
+    else if (panNom && pose) { panChoix = true; journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » (panneau de ${panX!.nom}, GPS confirmé) : offert parmi les choix, « ${pose.texte} » reste posé (CG-146)`, regles: ["CG-146"] }); }
+    else if (panNom && (titreAvant || g.length > 5)) journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » (panneau de ${panX!.nom}) non posé : ${titreAvant ? "la double d'avant porte déjà un titre, une respiration entre deux (CG-93, TI-10)" : "trop de photos sur la double pour un titre"} (CG-146)`, regles: ["CG-146", "CG-93"] });
+    else if (panNom) { lieuxVus.add(panNom); pose = { texte: panNom, sorte: "lieu", raison: "un panneau de rue, le GPS confirme qu'on y était (CG-146)", source: "panneau" }; regles.push("CG-146"); journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » (panneau de ${panX!.nom}, GPS confirmé) posé : la double n'avait aucun autre titre (CG-146)`, regles: ["CG-146"] }); }
     titreAvant = !!pose;
     if (!pose) return;
     textes.push({ role: "titre", contenu: pose.texte, lie_a: null, source: pose.source, facultatif: true });
@@ -1678,6 +1689,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     regles.push("CG-92");
     /* CG-92 (CH-01, CH-02) : les choix de l'atelier, la machine en premier ; un interdit seulement en dernier, avec sa raison */
     const choix: ChoixTitre[] = [{ texte: pose.texte, sorte: pose.sorte, raison: pose.raison }];
+    if (panChoix && panNom) choix.push({ texte: panNom, sorte: "lieu", raison: "un panneau de rue, le GPS confirme qu'on y était (CG-146)" });
     if (j && pose.sorte !== "date") choix.push({ texte: jourFr(j), sorte: "date", raison: "le jour des photos" });
     if (j && pose.sorte === "lieu" && !pose.texte.startsWith("De ")) choix.push({ texte: `${pose.texte} · ${jourFr(j)}`, sorte: "melange", raison: "le lieu en grand, la date en surtitre (TI-11)" });
     if (j) choix.push({ texte: `Jour ${jourN(j)}`, sorte: "jour", raison: "le rang du jour depuis l'arrivée" });

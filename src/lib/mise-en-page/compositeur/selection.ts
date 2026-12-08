@@ -7,7 +7,7 @@
 import { RECADRAGE_NEUTRE, cadrer } from "../recadrage";
 import { REGLAGES_COMPO } from "./reglagesCompositeur";
 import { defautsNonEnlevables, estFlore, personnesDuVoyage } from "./notesJustes";
-import { lieuRetenu } from "./titres";
+import { lieuRetenu, panneauDeRue } from "./titres";
 import type { CauseEcart, CinqNotes, Decision, EntreeCompo, Forme, IAPhoto, LieuxChapitres, PhotoCompo } from "./types";
 
 export type Boite4 = [number, number, number, number];
@@ -21,6 +21,8 @@ export type Ph = {
   tropPetite: boolean;
   interet: number; roleIa: string | null; sujet: string | null; plan: string | null; nbPers: number;
   lieuLu: string | null; lieuSur: string | null; couvIa: boolean;
+  /** CG-146 (réglage `panneauEnTitre`) : le nom de rue d'un panneau que le GPS confirme ; écrit seulement sous le réglage. */
+  panneau?: string;
   visages: Boite4[]; zone: Boite4 | null; corps: Boite4[];
   calme: string | null; net: number; moment: string | null; palette: string[];
   chap: number | null; chapSource: string;
@@ -151,6 +153,7 @@ export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe
       /* M-05 / M-01 : une enseigne n'est jamais un lieu (un nom non classé reste un lieu lu) */
       lieuSur: retenu ? (retenu.nom && (retenu.gps || sorte !== "enseigne") ? casseTitre(retenu.nom) : null) : lieu && sorte !== "enseigne" ? casseTitre(lieu) : null,
       couvIa: !!ia?.couverture,
+      ...(e.v2?.lieuGpsEtVue && e.v2.panneauEnTitre ? (() => { const pr = panneauDeRue(p); return pr.nom ? { panneau: pr.nom } : {}; })() : {}),
       visages, zone: p.zone ? [p.zone.x, p.zone.y, p.zone.l, p.zone.h] : null, corps: [],
       calme: p.calme, net: p.netteteRel, moment: p.moment, palette: p.palette,
       chap: chapitreDe.get(p.id) ?? null, chapSource: !p.date ? "IA (couche 7)" : "date de prise",

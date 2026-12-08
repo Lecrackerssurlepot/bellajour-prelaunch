@@ -42,11 +42,11 @@ import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION,
 import { unePoliceDeChapitre } from "@/lib/mise-en-page/compositeur/gestes";
 import { largeurEmPolice } from "@/lib/mise-en-page/style";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
-import { REGLAGES_LIEU_GPS_VUE, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
-import { lieuRetenu, memeLieu, nomLuDe, texteQuiNommeIci, typeCompatible, type PhotoLieuVu } from "@/lib/mise-en-page/compositeur/titres";
+import { REGLAGES_LIEU_GPS_VUE, REGLAGES_PANNEAU_EN_TITRE, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { estNomDeRue, lieuRetenu, memeLieu, nomLuDe, panneauDeRue, texteQuiNommeIci, typeCompatible, type PhotoLieuVu } from "@/lib/mise-en-page/compositeur/titres";
 import { charger } from "@/lib/mise-en-page/compositeur/selection";
 import { CANDIDATS_LIEU_MAX, SCHEMA_C3, SCHEMA_C3L, candidatsPropres, consigneRegardLieu, consigneRegardV3, corpsRegardLieu, lireReponseRegardLieu } from "@/lib/mise-en-page/editeur/lireLesPhotos";
-import { lieuxProchesDepuisLieux } from "@/lib/mise-en-page/lieux";
+import { distanceM, lieuxProchesDepuisLieux, ruesDepuisInverse, ruesDepuisRecherche } from "@/lib/mise-en-page/lieux";
 
 type Ok = (nom: string, cond: boolean) => void;
 
@@ -956,6 +956,42 @@ async function verifierLieuGpsEtVue(ok: Ok, titre: (t: string) => void, photosC:
   ok("CG-140 : les lieux connus proches lus dans une réponse Geoapify : à moins de 300 m, sans doublon, dans l'ordre, cinq au plus",
     lieuxProchesDepuisLieux({ features: [{ properties: { name: "BMW Welt", distance: 40 } }, { properties: { name: "bmw welt", distance: 50 } }, { properties: { name: "Olympiapark", distance: 280 } }, { properties: { name: "Loin", distance: 900 } }, { properties: { distance: 10 } }] }).join() === "BMW Welt,Olympiapark"
       && lieuxProchesDepuisLieux(null).length === 0);
+
+  /* CG-146 (réglage `panneauEnTitre`, décision de Mathias du 08/12) : le panneau de rue que le GPS confirme est un titre possible */
+  const gpsP = { lat: 32.73, lon: -17.21 };
+  const iaP = { lieuLu: "VEREDA DA LAURA", textesLieu: [{ texte: "VEREDA DA LAURA", portee: "ici" as const }] };
+  const p146 = panneauDeRue({ gps: gpsP, ruesProches: ["Vereda da Laura"], ia: iaP });
+  ok(`CG-146 : un panneau « Vereda » lu « ici » et le GPS sur la même rue : titre possible (${p146.nom}) ; sans GPS, sans rues demandées, sur une autre rue, recopié d'une image ou pas un nom de rue : rien`,
+    p146.nom === "Vereda da Laura" && /CG-146/.test(p146.raison)
+      && panneauDeRue({ gps: null, ruesProches: ["Vereda da Laura"], ia: iaP }).nom === null
+      && panneauDeRue({ gps: gpsP, ia: iaP }).nom === null
+      && panneauDeRue({ gps: gpsP, ruesProches: ["Rua do Sol"], ia: iaP }).nom === null
+      && panneauDeRue({ gps: gpsP, ruesProches: ["Vereda da Laura"], ia: { lieuLu: "Vereda da Laura", textesLieu: [{ texte: "Vereda da Laura", portee: "represente" }] } }).nom === null
+      && panneauDeRue({ gps: gpsP, ruesProches: ["Jardim do Mar"], ia: { lieuLu: "Jardim do Mar", textesLieu: [{ texte: "Jardim do Mar", portee: "ici" }] } }).nom === null
+      && estNomDeRue("Rua Direita") && estNomDeRue("Chemin des Dames") && !estNomDeRue("Jardim do Mar") && !estNomDeRue(null));
+  ok("CG-146 : les rues proches du GPS : dans un géocodage inverse (la propriété `street`, à moins de 300 m, sans doublon, dans l'ordre) et dans une recherche du nom lu (le point de la rue à moins de 300 m du GPS)",
+    ruesDepuisInverse({ features: [{ properties: { street: "Vereda da Laura", distance: 12 } }, { properties: { street: "vereda da laura", distance: 20 } }, { properties: { street: "Rua do Sol" } }, { properties: { street: "Loin", distance: 900 } }, { properties: { name: "X" } }] }).join() === "Vereda da Laura,Rua do Sol"
+      && ruesDepuisInverse(null).length === 0
+      && ruesDepuisRecherche({ features: [{ properties: { street: "Vereda da Laura" }, geometry: { coordinates: [-17.2103, 32.7302] } }, { properties: { street: "Vereda da Laura" }, geometry: { coordinates: [-17.10, 32.70] } }] }, gpsP).join() === "Vereda da Laura"
+      && ruesDepuisRecherche({ features: [{ properties: { street: "Loin" }, geometry: { coordinates: [-17.10, 32.70] } }] }, gpsP).length === 0 && ruesDepuisRecherche(null, gpsP).length === 0
+      && Math.abs(distanceM({ lat: 0, lon: 0 }, { lat: 0, lon: 1 }) - 111195) < 5);
+  const jsonDe = (r: ResultatCompo) => JSON.stringify([r.jet.magazine, r.titres ?? null]);
+  ok("CG-146 : au registre, codée, avec son contrôle ; le réglage n'est allumé que dans `REGLAGES_PANNEAU_EN_TITRE` (le lieu par le GPS et la vue + lui), absent de l'éditeur ; à false, ou sans aucun panneau confirmé : le banc du lieu à l'octet",
+    (() => { const x = regleParId("CG-146"); return !!x && x.statut === "codee" && !!x.controle; })() && REGLAGES_PANNEAU_EN_TITRE.panneauEnTitre === true && REGLAGES_PANNEAU_EN_TITRE.lieuGpsEtVue === true
+      && REGLAGES_EDITEUR.panneauEnTitre === undefined && REGLAGES_LIEU_GPS_VUE.panneauEnTitre === undefined && REGLAGES_V2_DEFAUT.panneauEnTitre === undefined
+      && jsonDe(composer(entree(photosC, REGLAGES_LIEU_GPS_VUE))) === jsonDe(composer(entree(photosC, { ...REGLAGES_LIEU_GPS_VUE, panneauEnTitre: false })))
+      && jsonDe(composer(entree(photosC, REGLAGES_LIEU_GPS_VUE))) === jsonDe(composer(entree(photosC, REGLAGES_PANNEAU_EN_TITRE))));
+  /* deux photos du même panneau (deux doubles) : un seul titre posé, jamais deux fois ; la décision au journal */
+  const lotP = photosC.map((p) => ({ ...p, ia: p.ia ? { ...p.ia } : p.ia }));
+  const iP = [Math.floor(lotP.length / 3), Math.floor((2 * lotP.length) / 3)];
+  for (const i of iP) lotP[i] = { ...lotP[i], gps: gpsP, ruesProches: ["Vereda da Laura"], ia: { ...lotP[i].ia!, lieuLu: "Vereda da Laura", textesLieu: [{ texte: "Vereda da Laura", portee: "ici" }] } };
+  const rP = composer(entree(lotP, REGLAGES_PANNEAU_EN_TITRE));
+  const posesP = rP.jet.magazine.planches.flatMap((pl) => [pl.double, pl.gauche, pl.droite]).flatMap((d) => d?.textes ?? []).filter((t) => cleDeTitre(t.contenu) === cleDeTitre("Vereda da Laura")).length;
+  const offertsP = (rP.titres ?? []).filter((t) => t.choix.some((c) => cleDeTitre(c.texte) === cleDeTitre("Vereda da Laura"))).length;
+  const jP = rP.decisions.filter((d) => d.ou === "titre de panneau" || d.ou === "panneau de rue");
+  ok(`CG-146 : le lot fabriqué avec deux photos du même panneau confirmé : posé ${posesP} fois, offert sur ${offertsP} double(s) ; ${jP.length} décision(s) au journal (${jP.map((d) => d.detail.slice(0, 60)).join(" | ")}) ; ${rP.controle.fautes.length} faute(s) dure(s)`,
+    posesP <= 1 && posesP + offertsP >= 1 && jP.some((d) => d.ou === "panneau de rue" && /^titre possible/.test(d.detail)) && jP.some((d) => d.ou === "titre de panneau")
+      && rP.controle.fautes.length <= composer(entree(lotP, REGLAGES_LIEU_GPS_VUE)).controle.fautes.length && pagesSansRien(rP.jet.magazine).length === 0);
 
   /* le banc de Madère (hors git), en mode éditeur avec le réglage et sans relecture : aucune photo n'a de lieux connus proches */
   if (maz.bancMadereLa()) {

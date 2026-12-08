@@ -903,4 +903,13 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     statut: "codee", source: "Mathias, 07/12 (T-221) : « cacher la statue, non, c'est pas possible. Tu vois, par exemple, si la statue était tout petit peu décalée à droite, ça veut dire que Madère, peut-être, il aurait fallu le mettre à gauche » ; sa couverture de Madère à la main garde la photo pleine et pose le titre dans le ciel au-dessus de la statue", depuis: "2026-12-07",
     controle: "compositeur/couvertures.ts#placesAEssayer",
   },
+  {
+    id: "CG-146", domaine: "texte", famille: "preference", poids: 1,
+    enonce: "Un nom de rue ou de chemin lu sur un panneau devient un titre possible quand le GPS confirme qu'on y était ; il n'est jamais forcé ni posé deux fois.",
+    quand: "une photo porte un texte lu « ici » qui commence par un mot de rue ou de chemin, la photo a son GPS, et les réglages `lieuGpsEtVue` et `panneauEnTitre` sont allumés (banc seulement)",
+    alors: "le nom n'est retenu que si une rue au point GPS (géocodage inverse, `ruesProches`) porte ce nom ; il est alors offert parmi les choix de titre de la double qui porte sa photo, après le titre posé ; il n'est posé que si la double n'a aucun autre titre (et pas juste après une double titrée, TI-10) ; un lieu déjà posé ailleurs (même nom, ou nom qui le contient) n'est ni posé ni offert",
+    profils: "tous", donnees: ["texte lu et sa portée", "GPS", "rues au point GPS (Geoapify)"],
+    statut: "codee", source: "Mathias, 08/12 : un panneau de rue ou de chemin « ça peut être un des titres, après à voir comment ça rend. Et ça peut faire doublon » ; accepté quand le GPS confirme qu'on y était", depuis: "2026-12-08",
+    controle: "compositeur/titres.ts#panneauDeRue",
+  },
 ];

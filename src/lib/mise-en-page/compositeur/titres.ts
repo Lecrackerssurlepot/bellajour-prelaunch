@@ -216,7 +216,7 @@ export function titresSurLaPhoto(m: Magazine, lieuDe: (photoId: string) => Photo
 
 /** Ce que la règle lit d'une photo : le nom lu (regard fin), la lecture (type d'endroit, sujet, motif, lieu vu, textes et leur portée), le
  *  GPS et les lieux connus proches (Geoapify). Une `PhotoCompo` s'y range telle quelle. */
-export type PhotoLieuVu = Pick<PhotoCompo, "gps" | "lieuxProches"> & {
+export type PhotoLieuVu = Pick<PhotoCompo, "gps" | "lieuxProches" | "ruesProches"> & {
   ia?: Partial<Pick<IAPhoto, "lieuLu" | "typeEndroit" | "sujet" | "motif" | "lieuVu" | "textesLieu">> | null;
 };
 /** Le lieu retenu d'une photo : un nom (le nom CONNU quand le GPS le prouve), ou null ; la raison et les règles qui ont joué. */
@@ -316,3 +316,31 @@ export const lieuRetenu = (p: PhotoLieuVu): LieuRetenu => (p.gps && Number.isFin
 /** Le nom lu d'une photo tel que les titres le lisent : sous `lieuGpsEtVue`, le lieu RETENU (CG-140 à CG-142) ; sans, le nom lu, à l'identique. */
 export const nomLuDe = (p: PhotoLieuVu | null | undefined, gpsEtVue: boolean | undefined): string | null =>
   !p ? null : gpsEtVue ? lieuRetenu(p).nom : p.ia?.lieuLu ?? null;
+
+/* ─────────────────────────── le panneau de rue en titre (08/12, CG-146, réglage `panneauEnTitre`) ─────────────────────────── */
+
+/** Le texte commence-t-il par un mot de rue ou de chemin (« Vereda », « Rua », « Chemin »…) ? */
+export const estNomDeRue = (n: string | null | undefined): boolean =>
+  typeof n === "string" && RUES.has(sansAccents(n.trim().split(/\s+/)[0] ?? "").replace(/[^a-z]/g, ""));
+
+/**
+ * CG-146 : un nom de RUE ou de chemin lu sur un panneau devient un titre possible quand le GPS confirme qu'on y était : le texte est lu
+ * « ici » (jamais recopié d'une image ni le nom d'un ailleurs, CG-142), la photo a son GPS, et une rue au point GPS porte ce nom
+ * (`ruesProches`). Sans GPS, sans rues demandées, ou une autre rue au point GPS : rien. Le nom rendu est nettoyé (CG-50).
+ */
+export function panneauDeRue(p: PhotoLieuVu): { nom: string | null; raison: string } {
+  const ia = p.ia ?? null;
+  const candidats = [ia?.lieuLu ?? null, ...(ia?.textesLieu ?? []).filter((t) => t.portee === "ici").map((t) => t.texte)]
+    .filter((t): t is string => typeof t === "string" && estNomDeRue(t));
+  if (!candidats.length) return { nom: null, raison: "aucun nom de rue lu" };
+  const lu = candidats[0].replace(/\s+/g, " ").trim();
+  const texte = texteQuiNommeIci(lu, ia);
+  if (!texte.ok) return { nom: null, raison: `${texte.raison} : pas de titre de panneau (CG-146)` };
+  if (!(p.gps && Number.isFinite(p.gps.lat) && Number.isFinite(p.gps.lon))) return { nom: null, raison: `« ${lu} » lu sur un panneau, mais la photo n'a pas de GPS : rien ne confirme qu'on y était (CG-146)` };
+  if (!p.ruesProches) return { nom: null, raison: `« ${lu} » lu sur un panneau, mais les rues au point GPS n'ont pas été demandées : aucune confirmation (CG-146)` };
+  const rue = p.ruesProches.find((r) => memeLieu(r, lu) || cleDeTitre(r) === cleDeTitre(lu));
+  if (!rue) return { nom: null, raison: `« ${lu} » lu sur un panneau, mais le GPS est ${p.ruesProches.length ? `sur ${p.ruesProches.map((r) => `« ${r} »`).join(", ")}` : "loin de toute rue nommée"} : pas de titre de panneau (CG-146)` };
+  /* un panneau lu en capitales se titre en casse de lieu (« VEREDA DA LAURA » → « Vereda da Laura ») */
+  const nom = casseDeLieu(lu === lu.toLocaleUpperCase("fr") ? lu.toLocaleLowerCase("fr").replace(/(^|[\s'’-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toLocaleUpperCase("fr")) : lu);
+  return { nom, raison: `« ${nom} » : un panneau de rue lu « ici », et le GPS est bien sur « ${rue} » (CG-146)` };
+}

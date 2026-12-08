@@ -76,7 +76,7 @@ import { POLICE_MOT_TITRE_V3, couvertureLisible, couvertureV3, couvertureVariee,
 import { estUneDate, sansRedite, textesLisibles } from "./lisibilite";
 import { paireDuMagazine, releverPetitsTextes } from "./typo";
 import { budgetDeCouleur, reteinterTextes } from "./budgetCouleur";
-import { GABARIT_NOM_AU_PLI, cleDeTitre, lieuRetenu, nomDeLieuPropre, nomLuDe, nomsAuPli, titresSurLaPhoto } from "./titres";
+import { GABARIT_NOM_AU_PLI, cleDeTitre, estNomDeRue, lieuRetenu, nomDeLieuPropre, nomLuDe, nomsAuPli, panneauDeRue, titresSurLaPhoto } from "./titres";
 import { lireLeRecit, titreAuTemps, type ChoixTitre, type Recit } from "./recit";
 import { versRecit } from "./trame";
 import { policeDesGestes, unePoliceDeChapitre } from "./gestes";
@@ -586,6 +586,12 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
     const r = lieuRetenu(p);
     if (!p.ia?.lieuLu?.trim() && !p.ia?.lieuVu && !r.nom) continue;
     journal.push({ quoi: p.nom, ou: "lieu par le GPS et la vue", detail: r.nom ? `retenu : ${r.raison}` : `refusé : ${r.raison}`, regles: r.regles });
+  }
+  /* CG-146 (réglage `panneauEnTitre`) : chaque panneau de rue lu, confirmé par le GPS ou non, et pourquoi */
+  if (e.v2?.lieuGpsEtVue && e.v2.panneauEnTitre) for (const p of e.photos) {
+    if (!estNomDeRue(p.ia?.lieuLu) && !(p.ia?.textesLieu ?? []).some((t) => t.portee === "ici" && estNomDeRue(t.texte))) continue;
+    const r = panneauDeRue(p);
+    journal.push({ quoi: p.nom, ou: "panneau de rue", detail: r.nom ? `titre possible : ${r.raison}` : `refusé : ${r.raison}`, regles: ["CG-146"] });
   }
   /* CG-40 (réglage `dossierClient`, couple) : un selfie à deux vaut une photo de personnes */
   if (enCouple) {

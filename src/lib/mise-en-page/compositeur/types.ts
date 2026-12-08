@@ -151,6 +151,10 @@ export type PhotoCompo = {
   /** 06/12 (CG-140, réglage `lieuGpsEtVue`) : les lieux CONNUS à moins de `RAYON_PRECIS_M` du GPS de la photo (Geoapify, `lieux.ts`,
    *  `LIEUX_PROCHES_MAX` au plus, du plus proche au plus loin) ; [] = demandés, aucun ; absent = pas demandés (aucune seconde preuve). */
   lieuxProches?: string[] | null;
+  /** 08/12 (CG-146, réglage `panneauEnTitre`) : les noms de RUE ou de chemin à moins de `RAYON_PRECIS_M` du GPS de la photo (Geoapify :
+   *  géocodage inverse, `ruesDepuisInverse`, et recherche du nom lu près du GPS, `ruesDepuisRecherche`, dans `lieux.ts`) ; [] = demandés,
+   *  aucun ; absent = pas demandés (un panneau de rue n'a alors aucune confirmation). */
+  ruesProches?: string[] | null;
   /** 03/12 nuit (GEO-01) : le décalage horaire de l'appareil (« -04:00 ») ; absent = inconnu. Lu seulement sous `recit`. */
   decalage?: string | null;
   /** 03/12 nuit (N1, réglage `notesJustes`) : la netteté BRUTE du sujet (variance du laplacien dans le visage ou la zone de l'éditeur, sinon
@@ -426,6 +430,11 @@ export type ReglagesV2 = {
    *  s'accordent : avec GPS, un lieu connu proche ET la vue (lieu vu parmi les candidats, type d'endroit compatible, ou texte « ici » qui
    *  le nomme) ; sans GPS, une vue sans ambiguïté (confiance haute, vue ou panneau ET vue). Un mot lu seul ne suffit jamais. */
   lieuGpsEtVue?: boolean;
+  /** 08/12 (CG-146, décision de Mathias du 08/12) : un nom de RUE ou de chemin lu sur un panneau, porté « ici », que le GPS confirme (la rue
+   *  au point GPS porte ce nom, `PhotoCompo.ruesProches`), devient UN titre possible de la double qui porte sa photo : parmi les choix
+   *  de l'atelier quand un autre titre est posé, posé seulement quand la double n'en a aucun ; jamais deux fois le même lieu (même nom,
+   *  ou un nom déjà posé ailleurs). Lu seulement avec `lieuGpsEtVue`. ALLUMÉ SEULEMENT AU BANC avant le oui de Mathias. ABSENT = à l'octet. */
+  panneauEnTitre?: boolean;
   /* ── 06/12 (CG-144) : le mot-titre de couverture hors du détail qui se détache (la statue de Madère). ALLUMÉ SEULEMENT AU BANC
      (`REGLAGES_TITRE_HORS_DU_DETAIL`, `scripts/magazine-a-z.ts --titre-hors-du-detail`) avant le oui de Mathias. ABSENT = à l'octet. ── */
   /** CG-144 : posé sur une photo de couverture, le mot-titre ne couvre aucune case de la carte de chaleur qui se détache
@@ -507,6 +516,9 @@ export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_TITRE_SE_DEPLACE;
 /** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
  *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
 export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_EDITEUR, lieuGpsEtVue: true };
+/** 08/12 (CG-146) : LE BANC du panneau de rue en titre, le lieu par le GPS et la vue plus `panneauEnTitre`. Joué par
+ *  `scripts/magazine-a-z.ts --lieu-gps-vue --panneau-en-titre` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur un rendu. */
+export const REGLAGES_PANNEAU_EN_TITRE: ReglagesV2 = { ...REGLAGES_LIEU_GPS_VUE, panneauEnTitre: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */
