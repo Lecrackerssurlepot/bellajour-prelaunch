@@ -22,6 +22,7 @@ const SOURCE_LOT_D = "constat du 03/12 sur le banc Martinique (refonte du moteur
 const SOURCE_LOT_COUV = "constat du 04/12 sur le banc Martinique (famille, 40 photos, sans GPS) et sur les planches du lot (dos vides ou en timbre, mot-titre posé sur une statue) : trois couvertures de la même forme (un mot-titre long en Gravitas One jamais posé sur la photo), deux polices pour les titres de chapitre, une personne seule en couverture d'une famille, la dernière page sur une plage vide ; oui de Mathias du 04/12 pour le lot « couvertures »";
 const SOURCE_LIEU_GPS_VUE = "demande de Mathias du 06/12 (« un rapprochement entre le GPS et le lieu : est-ce que voit l'IA ? ») ; constat du 06/12 : les lieux connus proches du GPS ne sont jamais donnés à la lecture, un nom de chemin lu seul devient un titre, le nom d'un carreau n'est refusé que par son premier mot ; revue des photos du 01/12 (« le lieu sûr vient du texte d'un tableau, pas de l'endroit »)";
 const J6 = "2026-12-06";
+const SOURCE_FAISCEAU = "plan de l'architecte du 04/12 (`design-explorations/refonte-moteur-2026-12-03/audit/faisceau-plan.md`, clés L8 `faisceau` et L10 `reparationLocale`) ; confiance de Mathias le 05/12 pour le faisceau ; constat : le glouton garde la meilleure forme ICI, une forme un peu moins bonne laisse parfois une meilleure double ensuite, et les quatre passes de retouche reposaient le magazine entier à chaque essai";
 const SOURCE_V3 = "jugement de Mathias sur la v2 du 03/12 (« simples, souvent la même chose, souvent que 2 photos, pas de prise de risque, pas de photos bien mises en avant ») ; ses couvertures et ses doubles de Madère (Porto Moniz, Monte Palace) ; fiche du DA du 02/12 (DA-N01 à DA-N04)";
 
 export const MAGAZINE_AZ_03_12: readonly Regle[] = [
@@ -847,6 +848,79 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     profils: "tous", donnees: ["visages", "boîtes à garder (lecture v7)", "carte de chaleur"],
     statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
     controle: "compositeur/couvertures.ts#couvertureLisible",
+  },
+  /* ───────── la pose en faisceau (06/12, CG-132 à CG-139), allumée au banc seulement (`REGLAGES_FAISCEAU`) ───────── */
+  {
+    id: "CG-132", domaine: "pose", famille: "preference", poids: 1,
+    enonce: "La pose garde plusieurs suites de doubles et retient celle au coût total le plus bas, jamais plus chère que la suite gloutonne.",
+    quand: "le réglage `faisceau` est présent",
+    alors: "à chaque planche, chaque suite essaie `K` formes (la première est celle du glouton, puis les meilleures déjà construites ; une planche « pages » : doubles entières et paires gauche × droite) ; deux suites au même état fusionnent ; les `B` moins chères restent, la suite gloutonne toujours ; au-delà de `EVALUATIONS_MAX_POSE` appels à `construire`, seule la gloutonne avance ; `{ K: 1, B: 1 }` rend le glouton à l'octet",
+    profils: "tous", donnees: ["trame", "formes construites par la pose"],
+    statut: "codee", source: SOURCE_FAISCEAU, depuis: J6,
+    controle: "compositeur/pose.ts#poserEnFaisceau",
+  },
+  {
+    id: "CG-133", domaine: "pose", famille: "preference", poids: 1,
+    enonce: "Le coût d'une planche compte ses fautes dures, sa note, ses pages unies, ses photos mal placées et les rôles non tenus.",
+    quand: "le réglage `faisceau` est présent",
+    alors: "coût local = `W_DUR` par faute dure (celles de `fautesDuresDe` et du pli ; `W_BLANC_MORT` pour un blanc mort, CG-16), plus la note de la pose, plus `W_UNIE` par page que M-07 habillerait, plus `W_PLACE` par photo mal placée (CG-29 à CG-31), plus `W_ROLE` par rôle non tenu (CG-72) ; en entiers",
+    profils: "tous", donnees: ["pose de la planche"],
+    statut: "codee", source: SOURCE_FAISCEAU, depuis: J6,
+    controle: "compositeur/faisceau.ts#coutLocal",
+  },
+  {
+    id: "CG-134", domaine: "pose", famille: "interdit",
+    enonce: "Le même gabarit ne revient pas sur la planche voisine, sauf une répétition voulue par la trame.",
+    quand: "le réglage `faisceau` est présent",
+    alors: "le passage d'une planche à la suivante qui reprend un gabarit coûte `W_VOISINE` (une faute dure, N-11 bis), sauf une série ou une répétition voulue (N-17)",
+    profils: "tous", donnees: ["gabarits posés"],
+    statut: "codee", source: SOURCE_FAISCEAU, depuis: J6,
+    controle: "compositeur/faisceau.ts#W_VOISINE",
+  },
+  {
+    id: "CG-135", domaine: "couleur", famille: "preference", poids: 1,
+    enonce: "Un fond de M-07 se choisit à la pose : jamais à côté d'un autre fond ou d'une ouverture, ni juste après une double forte, ni au-delà du quota de profonds.",
+    quand: "le réglage `faisceau` est présent",
+    alors: "une page unie paie `W_FOND_VOISIN` à côté d'une double qui en a une ou d'une ouverture (B-VOISIN), `W_FOND_FORTE` après une double forte (B-FORTE), `W_PROFOND_QUOTA` par page au-delà du quota de CG-74 (B-BUDGET) ; M-07, le budget de couleur et les fonds des accords tournent ensuite sur la suite retenue",
+    profils: "tous", donnees: ["pages imprimées", "idée de la planche"],
+    statut: "codee", source: SOURCE_FAISCEAU, depuis: J6,
+    controle: "compositeur/faisceau.ts#W_FOND_VOISIN",
+  },
+  {
+    id: "CG-136", domaine: "pose", famille: "preference", poids: 1,
+    enonce: "Deux doubles d'une seule photo ne se suivent pas.",
+    quand: "le réglage `faisceau` est présent",
+    alors: "deux planches intérieures de suite qui ne posent qu'une photo chacune paient `W_SEULE` (CG-78)",
+    profils: "tous", donnees: ["photos posées"],
+    statut: "codee", source: SOURCE_FAISCEAU, depuis: J6,
+    controle: "compositeur/faisceau.ts#W_SEULE",
+  },
+  {
+    id: "CG-137", domaine: "pose", famille: "interdit",
+    enonce: "Une réparation ne repose que sa fenêtre : le reste du magazine garde ses formes à l'octet.",
+    quand: "les réglages `faisceau` et `reparationLocale` sont présents",
+    alors: "une fenêtre de une ou deux planches libres du même chapitre est reposée en faisceau (`K_FENETRE` formes par planche), les compteurs remplis par les planches d'avant ET d'après ; les autres planches sont reprises de la pose précédente telles quelles ; cette réparation remplace CG-27, CG-36, CG-35 et CG-115, qui restent jouées sans la clé",
+    profils: "tous", donnees: ["pose précédente", "trame changée"],
+    statut: "codee", source: SOURCE_FAISCEAU, depuis: J6,
+    controle: "compositeur/pose.ts#poserFenetre",
+  },
+  {
+    id: "CG-138", domaine: "pose", famille: "interdit",
+    enonce: "Un mouvement de la réparation n'est gardé que s'il baisse les fautes dures du contrôle, ou à fautes égales le coût de la pose.",
+    quand: "les réglages `faisceau` et `reparationLocale` sont présents",
+    alors: "mêmes photos, une photo vers la voisine ou la réserve, une photo de la réserve du même moment (sinon du même jour), une pleine page à la place, deux pages en double ; la photo du plus grand cadre de la planche qui reçoit y reste la plus grande, CG-119 et CG-124 tiennent, une photo n'est reprise qu'une fois ; arrêt après un tour sans gain, `MOUVEMENTS_MAX` mouvements ou `EVALUATIONS_MAX_REPARATION` appels à `construire` ; chaque mouvement est journalisé avec sa règle",
+    profils: "tous", donnees: ["contrôle", "réserve", "moments et jours"],
+    statut: "codee", source: SOURCE_FAISCEAU, depuis: J6,
+    controle: "compositeur/index.ts#reparerLocalement",
+  },
+  {
+    id: "CG-139", domaine: "pose", famille: "preference", poids: 1,
+    enonce: "Après les fautes, les planches libres à la note la plus chère sont reposées dans un faisceau plus large.",
+    quand: "les réglages `faisceau` et `reparationLocale` sont présents",
+    alors: "les trois planches libres à la note la plus haute sont reposées seules (mêmes photos, `K_FENETRE` formes), gardées selon CG-138",
+    profils: "tous", donnees: ["note de la pose"],
+    statut: "codee", source: SOURCE_FAISCEAU, depuis: J6,
+    controle: "compositeur/index.ts#CG-139",
   },
   /* ───────── le lieu par le GPS et la vue (06/12, CG-140 à CG-143), allumé au banc seulement (`REGLAGES_LIEU_GPS_VUE`) ───────── */
   {

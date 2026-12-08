@@ -47,6 +47,11 @@ import { lieuRetenu, memeLieu, nomLuDe, texteQuiNommeIci, typeCompatible, type P
 import { charger } from "@/lib/mise-en-page/compositeur/selection";
 import { CANDIDATS_LIEU_MAX, SCHEMA_C3, SCHEMA_C3L, candidatsPropres, consigneRegardLieu, consigneRegardV3, corpsRegardLieu, lireReponseRegardLieu } from "@/lib/mise-en-page/editeur/lireLesPhotos";
 import { lieuxProchesDepuisLieux } from "@/lib/mise-en-page/lieux";
+import { REGLAGES_FAISCEAU, REGLAGES_FAISCEAU_REPARATION } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_FAISCEAU_POSE } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
+import { ECHELLE_COUT, couleurApres, coutDePassage, coutLocal, faisceauDe, type InfoPassage } from "@/lib/mise-en-page/compositeur/faisceau";
+import { Poseur, coutDeLaPose, memoPose } from "@/lib/mise-en-page/compositeur/pose";
+import { composerAvecTrame } from "@/lib/mise-en-page/compositeur";
 
 type Ok = (nom: string, cond: boolean) => void;
 
@@ -833,6 +838,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
 
   /* ───────── le lieu par le GPS et la vue (06/12, CG-140 à CG-143) : allumé au banc seulement ───────── */
   await verifierLieuGpsEtVue(ok, titre, photosC, maz);
+  await verifierFaisceau(ok, titre, photosC, maz);
 }
 
 /** 06/12 (CG-140 à CG-143, réglage `lieuGpsEtVue`) : un nom lu seul ne fait jamais un titre ; le GPS et la vue doivent s'accorder. */
@@ -935,6 +941,91 @@ async function verifierLieuGpsEtVue(ok: Ok, titre: (t: string) => void, photosC:
     ok(`CG-140 sur le banc de Madère (mode éditeur, sans relecture) : ${j.length} nom(s) lu(s) jugé(s), ${j.filter((d) => /^refusé/.test(d.detail)).length} refusé(s) ; aucun nom lu seul dans les titres ni leurs choix ; ${r.controle.fautes.length} faute(s) dure(s), aucune page sans rien`,
       j.length >= 3 && j.every((d) => /^refusé/.test(d.detail)) && !choix.some((c) => /vereda|cascata|igreja/.test(c)) && r.controle.fautes.length === 0 && pagesSansRien(r.jet.magazine).length === 0);
   } else ok("CG-140 : le banc de Madère (hors git) n'est pas sur cette machine : test SAUTÉ", true);
+}
+
+/** 06/12 (CG-132 à CG-139, réglages `faisceau` et `reparationLocale`) : la pose en faisceau et la réparation locale. */
+async function verifierFaisceau(ok: Ok, titre: (t: string) => void, photosC: PhotoCompo[], maz: typeof import("./magazine-a-z")): Promise<void> {
+  titre("— mise en page, la pose en faisceau et la réparation locale (06/12, CG-132 à CG-139, réglages `faisceau` et `reparationLocale`) —");
+  const F = REGLAGES_FAISCEAU_POSE;
+  ok("Faisceau : CG-132 à CG-139 au registre, codées, chacune avec son contrôle", Array.from({ length: 8 }, (_, k) => `CG-${132 + k}`).every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("Faisceau : les réglages ne sont allumés que dans les constantes du banc (`REGLAGES_FAISCEAU` = l'éditeur + `faisceau`, `REGLAGES_FAISCEAU_REPARATION` = + `reparationLocale`) ; absents de l'éditeur, du moteur refait, de l'éditeur d'avant et des réglages par défaut",
+    REGLAGES_FAISCEAU.faisceau === true && REGLAGES_FAISCEAU.reparationLocale === undefined && REGLAGES_FAISCEAU_REPARATION.faisceau === true && REGLAGES_FAISCEAU_REPARATION.reparationLocale === true
+      && [REGLAGES_EDITEUR, REGLAGES_MOTEUR_REFAIT, REGLAGES_EDITEUR_AVANT, REGLAGES_V2_DEFAUT].every((r) => r.faisceau === undefined && r.reparationLocale === undefined)
+      && Object.entries(REGLAGES_EDITEUR).every(([k, v]) => JSON.stringify(REGLAGES_FAISCEAU[k as keyof ReglagesV2]) === JSON.stringify(v)));
+  ok(`Faisceau : seuils nommés (K ${F.K}, B ${F.B}, une faute dure ${F.W_DUR}, une page unie ${F.W_UNIE}, ${F.MOUVEMENTS_MAX} mouvements, budgets en appels à construire)`,
+    F.K === 6 && F.B === 4 && F.W_DUR === 1000 && F.W_UNIE === 500 && F.MOUVEMENTS_MAX === 24 && F.EVALUATIONS_MAX_POSE > 0 && F.EVALUATIONS_MAX_REPARATION > 0);
+  ok("CG-132 : `true` = K et B de départ ; un objet partiel garde l'autre ; jamais sous 1, toujours entier",
+    JSON.stringify(faisceauDe(true)) === JSON.stringify({ K: 6, B: 4 }) && JSON.stringify(faisceauDe({ K: 1 })) === JSON.stringify({ K: 1, B: 4 }) && JSON.stringify(faisceauDe({ K: 0, B: 2.7 })) === JSON.stringify({ K: 1, B: 2 }));
+  /* CG-133 à CG-136 : les coûts, purs et entiers */
+  const info = (o: Partial<InfoPassage> = {}): InfoPassage => ({ gabarits: ["E-D1"], repetitionVoulue: false, unies: 0, forte: false, ouverture: false, interieure: true, photos: 3, ...o });
+  const zero = { unies: 0 };
+  ok("CG-133 : le coût local est un entier ; une faute dure pèse plus que toute note ; un blanc mort un quart ; une page unie plus que la note",
+    Number.isInteger(coutLocal({ fautes: [], score: 1.2345678, unies: 0, malPlacees: 0, rolesNonTenus: 0 }))
+      && coutLocal({ fautes: ["x : visage coupé"], score: 0, unies: 0, malPlacees: 0, rolesNonTenus: 0 }) > coutLocal({ fautes: [], score: 900, unies: 0, malPlacees: 0, rolesNonTenus: 0 })
+      && coutLocal({ fautes: ["blanc mort page gauche (CG-16)"], score: 0, unies: 0, malPlacees: 0, rolesNonTenus: 0 }) === 250 * ECHELLE_COUT
+      && coutLocal({ fautes: [], score: 0, unies: 1, malPlacees: 0, rolesNonTenus: 0 }) > coutLocal({ fautes: [], score: 300, unies: 0, malPlacees: 0, rolesNonTenus: 0 }));
+  ok("CG-134 : le même gabarit sur la planche voisine coûte une faute dure ; pas sous une répétition voulue ; rien pour deux gabarits différents",
+    coutDePassage(info(), info(), zero, false, 3) === F.W_VOISINE * ECHELLE_COUT && coutDePassage(info(), info({ repetitionVoulue: true }), zero, false, 3) === 0 && coutDePassage(info(), info({ gabarits: ["E-D2"] }), zero, false, 3) === 0);
+  ok("CG-135 : une page unie à côté d'une page unie, d'une ouverture (avant ou après) ou après une double forte paie ; au-delà du quota de profonds aussi ; une page sans fond ne paie rien",
+    coutDePassage(info({ gabarits: ["a"], unies: 1 }), info({ unies: 1 }), zero, false, 3) === F.W_FOND_VOISIN * ECHELLE_COUT
+      && coutDePassage(info({ gabarits: ["a"] }), info({ unies: 1 }), zero, true, 3) === F.W_FOND_VOISIN * ECHELLE_COUT
+      && coutDePassage(info({ gabarits: ["a"], forte: true }), info({ unies: 1 }), zero, false, 3) === F.W_FOND_FORTE * ECHELLE_COUT
+      && coutDePassage(info({ gabarits: ["a"] }), info({ unies: 1 }), { unies: 3 }, false, 3) === F.W_PROFOND_QUOTA * ECHELLE_COUT
+      && coutDePassage(info({ gabarits: ["a"], unies: 1, forte: true }), info({ unies: 0 }), { unies: 9 }, true, 3) === 0
+      && couleurApres({ unies: 1 }, info({ unies: 2 })).unies === 3 && couleurApres({ unies: 1 }, info({ unies: 2, interieure: false })).unies === 1);
+  ok("CG-136 : deux planches intérieures d'une seule photo de suite paient ; la page 1 ne compte pas",
+    coutDePassage(info({ gabarits: ["a"], photos: 1 }), info({ photos: 1 }), zero, false, 3) === F.W_SEULE * ECHELLE_COUT && coutDePassage(info({ gabarits: ["a"], photos: 1, interieure: false }), info({ photos: 1 }), zero, false, 3) === 0);
+
+  /* la sortie à l'octet */
+  const eE = empreinte(composer(entree(photosC, REGLAGES_EDITEUR)));
+  ok("Faisceau : `faisceau` à false ou undefined = l'éditeur, à l'octet ; `reparationLocale` sans `faisceau` aussi",
+    eE === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, faisceau: false }))) && eE === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, faisceau: undefined })))
+      && eE === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, reparationLocale: true }))));
+  ok("CG-132 : `{ K: 1, B: 1 }` rend le glouton à l'octet (lot fabriqué)", eE === empreinte(composer(entree(photosC, { ...REGLAGES_EDITEUR, faisceau: { K: 1, B: 1 } }))));
+  const rF = composer(entree(photosC, REGLAGES_FAISCEAU));
+  ok("CG-132 : déterministe : la même entrée composée deux fois en faisceau rend le même magazine à l'octet", empreinte(rF) === empreinte(composer(entree(photosC, REGLAGES_FAISCEAU))));
+  const coutsDits = (r: ResultatCompo): [number, number] | null => {
+    const d = r.decisions.find((x) => /CG-132 : pose en faisceau/.test(x.detail));
+    const m = d ? /coût (-?[\d.]+) contre (-?[\d.]+)/.exec(d.detail) : null;
+    return m ? [Number(m[1]), Number(m[2])] : null;
+  };
+  const cF = coutsDits(rF);
+  ok(`CG-132 : la suite retenue ne coûte jamais plus que la gloutonne, et la trace le dit (lot fabriqué : ${cF ? `${cF[0]} contre ${cF[1]}` : "rien dit"})`, !!cF && cF[0] <= cF[1]);
+  const rG = composer(entree(photosC, REGLAGES_EDITEUR));
+  const fonds = (m: Magazine) => m.planches.reduce((n, p) => n + (p.fond?.gauche ? 1 : 0) + (p.fond?.droite ? 1 : 0), 0);
+  const refus = (r: ResultatCompo) => r.decisions.filter((d) => d.ou === "B-VOISIN" || d.ou === "B-FORTE").length;
+  const seules = (m: Magazine) => m.planches.slice(1, -1).filter((p, i, a) => i > 0 && [p, a[i - 1]].every((q) => [q.double, q.gauche, q.droite].flatMap((d) => d?.photos ?? []).filter((x) => x.photoId).length === 1)).length;
+  ok(`Faisceau sur le lot fabriqué : fautes dures ${rF.controle.fautes.length} contre ${rG.controle.fautes.length}, fonds ${fonds(rF.jet.magazine)} contre ${fonds(rG.jet.magazine)}, refus B-VOISIN ou B-FORTE ${refus(rF)} contre ${refus(rG)}, « seule » deux fois de suite ${seules(rF.jet.magazine)} contre ${seules(rG.jet.magazine)}, aucune page sans rien`,
+    rF.controle.fautes.length <= rG.controle.fautes.length && fonds(rF.jet.magazine) <= fonds(rG.jet.magazine) && refus(rF) <= refus(rG) && seules(rF.jet.magazine) <= seules(rG.jet.magazine) && pagesSansRien(rF.jet.magazine).length === 0);
+
+  /* CG-137 : la fenêtre réparée ne touche que sa fenêtre */
+  const { trame: tR } = composerAvecTrame(entree(photosC, REGLAGES_FAISCEAU_REPARATION));
+  const p0 = new Poseur(tR, undefined, "2026-12-03T00:00:00.000Z", memoPose()).poser();
+  const libres = tR.planches.map((pl, i) => ({ pl, i })).filter(({ pl }) => pl.type !== "page1" && pl.type !== "derniere" && !["ouverture", "itineraire"].includes(String(pl.idee ?? ""))).map(({ i }) => i);
+  const a = libres[0] ?? 1, b = libres.includes(a + 1) ? a + 1 : a;
+  const pW = new Poseur(tR, undefined, "2026-12-03T00:00:00.000Z", memoPose()).poserFenetre(p0, a, b);
+  const formes = (m: Magazine, j: number) => JSON.stringify([m.planches[j].mode, m.planches[j].double, m.planches[j].gauche, m.planches[j].droite]);
+  ok(`CG-137 : la fenêtre ${a} à ${b} reposée, toutes les autres planches gardent leurs formes à l'octet ; le coût de la pose est connu ; sans enregistrement, rien`,
+    !!pW && pW.magazine.planches.length === p0.magazine.planches.length && p0.magazine.planches.every((_, j) => (j >= a && j <= b) || formes(pW.magazine, j) === formes(p0.magazine, j))
+      && coutDeLaPose(pW) !== null && new Poseur(tR, undefined, "2026-12-03T00:00:00.000Z", memoPose()).poserFenetre(new Poseur({ ...tR, reparationLocale: undefined }, undefined, "2026-12-03T00:00:00.000Z", memoPose()).poser(), a, b) === null);
+  const rR = composer(entree(photosC, REGLAGES_FAISCEAU_REPARATION));
+  const jR = rR.decisions.find((d) => d.regles.includes("CG-137"));
+  ok(`CG-138 : la réparation locale est journalisée avec ses règles (${jR?.detail ?? "rien"}) ; fautes dures ${rR.controle.fautes.length} contre ${rG.controle.fautes.length} au glouton ; déterministe`,
+    !!jR && /mouvement\(s\) essayé\(s\)/.test(jR.detail) && rR.controle.fautes.length <= rG.controle.fautes.length && empreinte(rR) === empreinte(composer(entree(photosC, REGLAGES_FAISCEAU_REPARATION))));
+
+  /* les deux bancs (hors git) : fautes, fonds, coût, temps */
+  for (const banc of ["madere", "martinique"]) {
+    if (!(banc === "madere" ? maz.bancMadereLa() : maz.bancLa(banc))) { ok(`Faisceau : le banc ${banc} (hors git) n'est pas sur cette machine : test SAUTÉ`, true); continue; }
+    const { e0, lum, fiche } = await maz.composerBanc(banc, REGLAGES_EDITEUR, true);
+    const temps = (reg: ReglagesV2) => { const t0 = performance.now(); const x = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: reg, corrections: null }).resultat; return { r: x, ms: performance.now() - t0 }; };
+    const g = temps(REGLAGES_EDITEUR), f = temps(REGLAGES_FAISCEAU), rp = temps(REGLAGES_FAISCEAU_REPARATION);
+    const c = coutsDits(f.r);
+    ok(`Faisceau, banc ${banc} : coût ${c ? `${c[0]} contre ${c[1]}` : "?"} ; fautes dures ${f.r.controle.fautes.length} (réparation ${rp.r.controle.fautes.length}) contre ${g.r.controle.fautes.length} ; fonds ${fonds(f.r.jet.magazine)} contre ${fonds(g.r.jet.magazine)} ; refus B-VOISIN ou B-FORTE ${refus(f.r)} contre ${refus(g.r)} ; aucune page sans rien`,
+      !!c && c[0] <= c[1] && f.r.controle.fautes.length <= g.r.controle.fautes.length && rp.r.controle.fautes.length <= g.r.controle.fautes.length && fonds(f.r.jet.magazine) <= fonds(g.r.jet.magazine)
+        && refus(f.r) <= refus(g.r) && pagesSansRien(f.r.jet.magazine).length === 0 && pagesSansRien(rp.r.jet.magazine).length === 0);
+    ok(`Faisceau, banc ${banc} : temps ${Math.round(f.ms)} ms (×${(f.ms / g.ms).toFixed(2)}) ≤ 2 × le glouton (${Math.round(g.ms)} ms) ; avec la réparation ${Math.round(rp.ms)} ms (×${(rp.ms / g.ms).toFixed(2)}) ≤ 3 ×`,
+      f.ms <= 2 * g.ms && rp.ms <= 3 * g.ms);
+  }
 }
 
 if (process.argv[1]?.endsWith("verif-mep-magazine-az.ts")) {
