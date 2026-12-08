@@ -13,7 +13,7 @@ import { calculerPhotos, cleDeposant, estTelephone, ficheDuProjet, MELANGES, REG
 import { REGLAGES_V2, PARAMETRES_PROFIL } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
 import { choixDuProjet, densiteDuMelange, lireSaisieProjet, projetMoteur } from "@/lib/mise-en-page/projet/reglagesProjet";
 import { composer, REGLAGES_EDITEUR, type EntreeCompo, type PhotoCompo, type ProjetCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
-import { REGLAGES_PROJET } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_PROJET, REGLAGES_TITRE_SE_DEPLACE } from "@/lib/mise-en-page/compositeur/types";
 import { parametresDuProjet, reglagesDuProjet } from "@/lib/mise-en-page/compositeur/projet";
 import { regleParId } from "@/lib/mise-en-page/regles";
 import { lot } from "./verif-mep-magazine-az";
@@ -76,7 +76,8 @@ export async function verifierMepReglagesProjet(ok: Ok, titre: (t: string) => vo
   /* ─────────── lot 2 : le projet pilote le moteur ─────────── */
   titre("— mise en page, le projet pilote le moteur (08/12, lot 2, CG-170 à CG-173, réglage `projet`) —");
   ok("lot 2 : CG-170 à CG-173 au registre, codées, chacune avec son contrôle", ["CG-170", "CG-171", "CG-172", "CG-173"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
-  ok("lot 2 : `projet` éteint dans l'éditeur (avant le oui de Mathias), allumé au banc seulement", !REGLAGES_EDITEUR.projet && REGLAGES_PROJET.projet === true);
+  ok("lot 2 : `projet` allumé dans l'éditeur le 08/12, oui de Mathias (`REGLAGES_EDITEUR` = `REGLAGES_PROJET`) ; absent de l'éditeur d'avant",
+    REGLAGES_EDITEUR === REGLAGES_PROJET && REGLAGES_PROJET.projet === true && REGLAGES_TITRE_SE_DEPLACE.projet === undefined);
 
   /* les choix et leur source */
   const rien = choixDuProjet(undefined, undefined);
@@ -113,11 +114,11 @@ export async function verifierMepReglagesProjet(ok: Ok, titre: (t: string) => vo
   const lotCompo: PhotoCompo[] = lot();
   const entreeCompo = (v2: ReglagesV2, projet?: ProjetCompo): EntreeCompo => ({ photos: lotCompo, voyage: null, lieux: null, fiche: { titreClient: "Voyage Essai 2026" }, titre: "Essai", piles: 0, quand: "2026-12-08T00:00:00.000Z", v2, ...(projet ? { projet } : {}) });
   const empreinte = (r: ResultatCompo) => JSON.stringify({ m: r.jet.magazine, s: r.selection.photos.map((p) => [p.id, p.etat, p.raison]), d: r.decisions, p: r.profil, c: r.propositionsCouverture ?? null });
-  const eE = empreinte(composer(entreeCompo(REGLAGES_EDITEUR)));
-  ok("compositeur : `projet` allumé sans projet = l'éditeur, à l'octet", eE === empreinte(composer(entreeCompo(REGLAGES_PROJET))));
-  ok("compositeur : `projet` allumé, projet vide = l'éditeur, à l'octet", eE === empreinte(composer(entreeCompo(REGLAGES_PROJET, {}))));
+  const eE = empreinte(composer(entreeCompo(REGLAGES_TITRE_SE_DEPLACE)));
+  ok("compositeur : `projet` allumé sans projet = l'éditeur d'avant, à l'octet", eE === empreinte(composer(entreeCompo(REGLAGES_PROJET))));
+  ok("compositeur : `projet` allumé, projet vide = l'éditeur d'avant, à l'octet", eE === empreinte(composer(entreeCompo(REGLAGES_PROJET, {}))));
   const dit: ProjetCompo = { densite: { moyenne: 5.2, plafond: 6 }, pagesFortes: false, derniere: "gens", niveauGraphique: 1 };
-  ok("compositeur : `projet` éteint (l'éditeur), un projet dit ne change rien, à l'octet", eE === empreinte(composer(entreeCompo(REGLAGES_EDITEUR, dit))));
+  ok("compositeur : `projet` éteint (l'éditeur d'avant), un projet dit ne change rien, à l'octet", eE === empreinte(composer(entreeCompo(REGLAGES_TITRE_SE_DEPLACE, dit))) && eE === empreinte(composer(entreeCompo({ ...REGLAGES_PROJET, projet: false }, dit))));
   const rP = composer(entreeCompo(REGLAGES_PROJET, dit));
   const cite = (id: string) => rP.decisions.some((d) => d.regles.includes(id));
   ok("compositeur : `projet` allumé, chaque valeur dite laisse sa décision (CG-170 à CG-173)", cite("CG-170") && cite("CG-171") && cite("CG-172") && cite("CG-173"));

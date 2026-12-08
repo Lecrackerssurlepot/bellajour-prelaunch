@@ -458,7 +458,7 @@ export type ReglagesV2 = {
   titreSeDeplace?: boolean;
   /** CG-170 à CG-173 (08/12, lot 2 des réglages du projet) : LE PROJET PILOTE LE MOTEUR. Les valeurs dites du projet (`EntreeCompo.projet` :
    *  densité, pages fortes, dernière page, niveau graphique) passent avant le profil et les réglages ; chaque valeur absente laisse la
-   *  machine décider comme avant. ALLUMÉ SEULEMENT AU BANC avant le oui de Mathias. ABSENT (ou projet absent) = à l'octet. */
+   *  machine décider comme avant. Allumé dans l'éditeur le 08/12/2026, oui de Mathias (`REGLAGES_EDITEUR`). ABSENT (ou projet absent) = à l'octet. */
   projet?: boolean;
 };
 
@@ -526,13 +526,14 @@ export const REGLAGES_TITRE_HORS_DU_DETAIL: ReglagesV2 = { ...REGLAGES_COUVERTUR
  *  `scripts/magazine-a-z.ts --titre-se-deplace`. Allumé dans l'éditeur le 07/12/2026, oui de Mathias sur la planche
  *  `titre-se-deplace-2026-12-07/TITRE-SE-DEPLACE.pdf` (« Oui, allume-le »). L'éditeur d'avant = `REGLAGES_COUVERTURES_VARIEES`. */
 export const REGLAGES_TITRE_SE_DEPLACE: ReglagesV2 = { ...REGLAGES_TITRE_HORS_DU_DETAIL, titreSeDeplace: true };
-export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_TITRE_SE_DEPLACE;
+/** 08/12 (CG-170 à CG-173) : LE PROJET QUI PILOTE LE MOTEUR, le titre qui se déplace plus `projet`. Joué par
+ *  `scripts/magazine-a-z.ts --projet '<json>' [--pages N]`. Allumé dans l'éditeur le 08/12/2026, oui de Mathias sur la planche
+ *  `projet-pilote-2026-12-08/PROJET-AVANT-APRES.jpg` (« Oui, allume-le »). L'éditeur d'avant = `REGLAGES_TITRE_SE_DEPLACE`. */
+export const REGLAGES_PROJET: ReglagesV2 = { ...REGLAGES_TITRE_SE_DEPLACE, projet: true };
+export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_PROJET;
 /** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
  *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
 export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_EDITEUR, lieuGpsEtVue: true };
-/** 08/12 (CG-170 à CG-173) : LE BANC du projet qui pilote le moteur, l'éditeur plus `projet`. Joué par `scripts/magazine-a-z.ts --projet` ;
- *  JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur planche. */
-export const REGLAGES_PROJET: ReglagesV2 = { ...REGLAGES_EDITEUR, projet: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

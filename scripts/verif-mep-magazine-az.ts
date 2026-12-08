@@ -42,7 +42,7 @@ import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION,
 import { unePoliceDeChapitre } from "@/lib/mise-en-page/compositeur/gestes";
 import { largeurEmPolice } from "@/lib/mise-en-page/style";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
-import { REGLAGES_LIEU_GPS_VUE, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_LIEU_GPS_VUE, REGLAGES_PROJET, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
 import { lieuRetenu, memeLieu, nomLuDe, texteQuiNommeIci, typeCompatible, type PhotoLieuVu } from "@/lib/mise-en-page/compositeur/titres";
 import { charger } from "@/lib/mise-en-page/compositeur/selection";
 import { CANDIDATS_LIEU_MAX, SCHEMA_C3, SCHEMA_C3L, candidatsPropres, consigneRegardLieu, consigneRegardV3, corpsRegardLieu, lireReponseRegardLieu } from "@/lib/mise-en-page/editeur/lireLesPhotos";
@@ -650,7 +650,7 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
   titre("— mise en page, le moteur refait allumé dans l'éditeur (04/12, oui de Mathias ; CG-116 à CG-120) —");
   ok("Éditeur : CG-116 à CG-120 au registre, codées, chacune avec son contrôle", ["CG-116", "CG-117", "CG-118", "CG-119", "CG-120"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
   ok("Éditeur (empreinte) : REGLAGES_EDITEUR est LA constante partagée du moteur refait, la même que le banc v3 (`REGLAGES_A_Z_V3`) et le banc A à Z (`REGLAGES_A_Z`)",
-    REGLAGES_EDITEUR === REGLAGES_TITRE_SE_DEPLACE && maz.REGLAGES_A_Z_V3 === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z === REGLAGES_MOTEUR_A_Z
+    REGLAGES_EDITEUR === REGLAGES_PROJET && REGLAGES_PROJET.titreSeDeplace === true && maz.REGLAGES_A_Z_V3 === REGLAGES_MOTEUR_REFAIT && maz.REGLAGES_A_Z === REGLAGES_MOTEUR_A_Z
       && Object.entries(REGLAGES_MOTEUR_A_Z).every(([k, v]) => JSON.stringify(REGLAGES_EDITEUR[k as keyof ReglagesV2]) === JSON.stringify(v)));
   ok("Éditeur (empreinte) : le banc des accords lit la même constante (`REGLAGES_BANC` = `REGLAGES_BANC_MOTEUR`, `VARIANTES.tous` = `ACCORDS_TOUS`), et l'éditeur porte l'une et l'autre",
     bam.REGLAGES_BANC === REGLAGES_BANC_MOTEUR && bam.VARIANTES.tous === ACCORDS_TOUS && REGLAGES_EDITEUR.accords === ACCORDS_TOUS
@@ -813,8 +813,8 @@ export async function verifierMepMagazineAZ(ok: Ok, titre: (t: string) => void):
       && placeDuTitre("CV-20@c18") === null && placeDuTitre("CV-19@c32") === null && placeDuTitre("CV-20@g32w200") === null && gabaritCouverture("CV-20@c18") === null
       && familleDeCouverture("CV-20~d9d2b8@g24w89") === familleDeCouverture("CV-20~d9d2b8") && placesAEssayer("CV-19").length === 0
       && placesAEssayer("CV-20~d9d2b8").every((x) => !!placeDuTitre(x.id)) && A.COUV_PLACE_PAS === 8 && A.COUV_PLACE_PAS_MAX === 4 && A.COUV_PLACE_RETRAIT === 17 && A.COUV_PLACE_LARGEUR_MIN === 72);
-  ok("CG-145 : au registre, codée, avec son contrôle ; allumé dans l'éditeur le 07/12, oui de Mathias (`REGLAGES_EDITEUR` = `REGLAGES_TITRE_SE_DEPLACE`, avec `titreHorsDuDetail`), absent des réglages par défaut ; à false = le titre hors du détail à l'octet",
-    (() => { const x = regleParId("CG-145"); return !!x && x.statut === "codee" && !!x.controle; })() && REGLAGES_TITRE_SE_DEPLACE.titreSeDeplace === true && REGLAGES_TITRE_SE_DEPLACE.titreHorsDuDetail === true && REGLAGES_EDITEUR === REGLAGES_TITRE_SE_DEPLACE && REGLAGES_EDITEUR.titreSeDeplace === true && REGLAGES_V2_DEFAUT.titreSeDeplace === undefined
+  ok("CG-145 : au registre, codée, avec son contrôle ; allumé dans l'éditeur le 07/12, oui de Mathias (`REGLAGES_TITRE_SE_DEPLACE`, avec `titreHorsDuDetail`, sous `REGLAGES_PROJET` depuis le 08/12), absent des réglages par défaut ; à false = le titre hors du détail à l'octet",
+    (() => { const x = regleParId("CG-145"); return !!x && x.statut === "codee" && !!x.controle; })() && REGLAGES_TITRE_SE_DEPLACE.titreSeDeplace === true && REGLAGES_TITRE_SE_DEPLACE.titreHorsDuDetail === true && REGLAGES_EDITEUR === REGLAGES_PROJET && REGLAGES_EDITEUR.titreSeDeplace === true && REGLAGES_V2_DEFAUT.titreSeDeplace === undefined
       && empreinte(composer(entree(photosC, REGLAGES_TITRE_HORS_DU_DETAIL))) === empreinte(composer(entree(photosC, { ...REGLAGES_TITRE_HORS_DU_DETAIL, titreSeDeplace: false }))));
   /* CG-126 : la police du mot-titre */
   const p126 = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styT13), p126c = policeDuMotTitre("MADÈRE", styT13), p126p = policeDuMotTitre("LA GEFFROY FAMILY EN MARTINIQUE", styleDePaire("T-07"));

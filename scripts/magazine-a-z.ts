@@ -94,8 +94,8 @@ const TITRE_SE_DEPLACE = process.argv.includes("--titre-se-deplace");
 const REGLAGES_AVANT_PLACE: ReglagesV2 = !TITRE_HORS_DU_DETAIL && !TITRE_SE_DEPLACE ? REGLAGES_AVANT_DETAIL : REGLAGES_AVANT_DETAIL === REGLAGES_EDITEUR ? REGLAGES_TITRE_HORS_DU_DETAIL : { ...REGLAGES_AVANT_DETAIL, titreHorsDuDetail: true };
 const REGLAGES_AVANT_PROJET: ReglagesV2 = !TITRE_SE_DEPLACE ? REGLAGES_AVANT_PLACE : REGLAGES_AVANT_PLACE === REGLAGES_TITRE_HORS_DU_DETAIL ? REGLAGES_TITRE_SE_DEPLACE : { ...REGLAGES_AVANT_PLACE, titreSeDeplace: true };
 /** `--projet '<json>'` (08/12, CG-170 à CG-173) : ajoute le réglage `projet` et pose sur l'entrée ce que le projet DIT (`ProjetCompo` :
- *  `{"densite":{"moyenne":5.2,"plafond":6},"pagesFortes":false,"derniere":"gens","niveauGraphique":1}`, chaque clé facultative). JAMAIS
- *  allumé dans l'éditeur tant que Mathias n'a pas vu la planche. Sans l'option, la sortie est identique. */
+ *  `{"densite":{"moyenne":5.2,"plafond":6},"pagesFortes":false,"derniere":"gens","niveauGraphique":1}`, chaque clé facultative). Allumé
+ *  dans l'éditeur le 08/12/2026 (oui de Mathias) ; avec `--editeur`, l'option ne fait que poser le projet. Sans elle, la sortie est identique. */
 const PROJET: ProjetCompo | null = option("--projet") ? (JSON.parse(option("--projet")!) as ProjetCompo) : null;
 const PAGES: number | null = option("--pages") ? Number(option("--pages")) : null;
 const REGLAGES: ReglagesV2 = PROJET ? { ...REGLAGES_AVANT_PROJET, projet: true } : REGLAGES_AVANT_PROJET;

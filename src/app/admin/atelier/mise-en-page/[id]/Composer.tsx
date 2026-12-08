@@ -94,7 +94,7 @@ function marquesAtelier(e: EtatEditeur, p: Proposition | null): { coeurs: string
  *  L'éditeur compose avec `REGLAGES_EDITEUR` : depuis le 04/12/2026, le moteur refait (oui de Mathias) ; la v1 reste rejouable par le script de rejeu. */
 type Extra = { corrections?: CorrectionsAtelier; lieux?: ReglagesV2["lieux"]; projet?: ProjetCompo };
 /** 08/12 (réglages du projet, lot 2) : ce que le moteur lira du projet (les valeurs dites par l'atelier ou le client), sous le réglage
- *  `projet` ; tant qu'il est éteint dans l'éditeur (`REGLAGES_EDITEUR`), l'entrée le porte et le compositeur l'ignore, à l'octet. */
+ *  `projet`, allumé dans l'éditeur le 08/12/2026 (oui de Mathias). Rien de dit = `{}` : la machine décide comme avant. */
 const projetDe = (gouts: unknown, saisie: SaisieProjet | undefined): ProjetCompo => projetMoteur(choixDuProjet(gouts, saisie));
 const reglagesDe = (x: Extra): ReglagesV2 => ({ ...REGLAGES_EDITEUR, ...(x.lieux ? { lieux: x.lieux } : {}) });
 

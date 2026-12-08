@@ -2,8 +2,8 @@
 
 /* LES RÉGLAGES DU PROJET dans l'Analyse (08/12, `src/lib/mise-en-page/projet/reglagesProjet.ts`) : ce que le moteur croit du projet,
    chaque valeur avec sa source, et combien de photos garder pour les trois pastilles du client (lot 1). Lot 2 : l'atelier CHOISIT la
-   pastille, le rythme, la dernière page et le niveau (« Auto » rend la main au client, sinon à la machine). Le compositeur ne les lit
-   que sous le réglage `projet`, éteint dans l'éditeur jusqu'au oui de Mathias : d'ici là, rien ne change au magazine composé. */
+   pastille, le rythme, la dernière page et le niveau (« Auto » rend la main au client, sinon à la machine). Le compositeur les lit
+   sous le réglage `projet`, allumé dans l'éditeur le 08/12/2026 (oui de Mathias). */
 
 import { Fragment } from "react";
 import {
@@ -65,7 +65,6 @@ export function ReglagesProjet({ f, saisie, choisir, ro }: { f: FicheProjet; sai
   return (
     <section className="ed-ana-bloc" aria-label="Réglages du projet">
       <h4 className="ed-ana-h">Réglages du projet</h4>
-      <p className="ed-compo-sous">Pas encore lu par le moteur</p>
       <ul className="ed-ana-ligne">
         <Mot etiquette="Pages" mot={f.pages.valeur === null ? "?" : String(f.pages.valeur)} source={f.pages.source} />
         <Mot etiquette="À garder" mot={c ? `${nf.format(c.photosRetenues)} sur ${nf.format(f.photos)}` : "?"} source={f.pastille.source} />
