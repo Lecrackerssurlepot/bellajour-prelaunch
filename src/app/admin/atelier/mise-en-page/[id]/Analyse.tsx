@@ -14,7 +14,7 @@ import {
 } from "@/lib/mise-en-page/compositeur";
 import type { Lecon, Mesure, Projet } from "@/lib/mise-en-page/editeur";
 import { ficheAAppliquer, reglagesDepuisGouts } from "@/lib/collectif/goutsEditeur";
-import { ficheDuProjet, type PhotoProjet } from "@/lib/mise-en-page/projet/reglagesProjet";
+import { ficheDuProjet, type PhotoProjet, type SaisieProjet } from "@/lib/mise-en-page/projet/reglagesProjet";
 import { cls, pluriel, type Adresse } from "./contexte";
 import { ReglagesProjet } from "./ReglagesProjet";
 import { vignetteDe } from "./images";
@@ -45,6 +45,9 @@ type Props = {
   /** 08/12 (réglages du projet, lot 1) : le projet de l'éditeur et ses photos (déposant, appareil), pour la fiche en lecture seule. */
   projet: Projet | null;
   photosProjet: readonly PhotoProjet[];
+  /** 08/12 (lot 2) : ce que l'atelier a choisi dans la fiche du projet, gardé avec la fiche. */
+  saisieProjet: SaisieProjet;
+  setSaisieProjet: (s: SaisieProjet) => void;
 };
 
 const MOT_LIEUX: Readonly<Record<ReglagesV2["lieux"], string>> = { chapitres: "Aux chapitres", nouveaux: "Lieux nouveaux", partout: "Partout" };
@@ -70,8 +73,8 @@ export function VueAnalyse(p: Props) {
     pagesCommandees: p.pagesCommandees, pagesPrevues: p.projet?.pagesPrevues ?? null, pagesMachine: r.pages,
     gouts: p.goutsClient?.valeur, ambiance: { saisie: p.saisie.ambiance, devinee: p.devinee.ambiance },
     participants: { saisie: p.saisie.personnes, devinee: p.devinee.personnes },
-    photos: p.photosProjet, gardees: new Set(r.selection.photos.filter((x) => etatAvant(x) === "gardee").map((x) => x.id)),
-  }), [p.projet, p.pagesCommandees, r, p.goutsClient, p.saisie.ambiance, p.devinee.ambiance, p.saisie.personnes, p.devinee.personnes, p.photosProjet]);
+    photos: p.photosProjet, gardees: new Set(r.selection.photos.filter((x) => etatAvant(x) === "gardee").map((x) => x.id)), saisie: p.saisieProjet,
+  }), [p.projet, p.pagesCommandees, r, p.goutsClient, p.saisie.ambiance, p.devinee.ambiance, p.saisie.personnes, p.devinee.personnes, p.photosProjet, p.saisieProjet]);
 
   const vignettes = (ids: readonly string[]) => (
     <ul className="ed-ana-grille">
@@ -144,7 +147,7 @@ export function VueAnalyse(p: Props) {
           </div>
         </section>
 
-        <ReglagesProjet f={ficheProjet} />
+        <ReglagesProjet f={ficheProjet} saisie={p.saisieProjet} choisir={p.setSaisieProjet} ro={p.ro} />
 
         {p.goutsClient ? <GoutsDuClient gouts={p.goutsClient} saisie={p.saisie} poser={p.poser} ro={p.ro} /> : null}
 

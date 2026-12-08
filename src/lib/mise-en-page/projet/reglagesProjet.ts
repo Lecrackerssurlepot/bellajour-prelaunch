@@ -4,8 +4,10 @@
  * Un projet a des VALEURS (pages, combien de photos garder, part de pages folles, participants, déposants, photographe…), chacune avec
  * sa SOURCE (atelier, client, photos, machine, défaut, décision). Les règles ne changent jamais : le client change des valeurs.
  *
- * LOT 1 = LECTURE SEULE. Ce module calcule la fiche et l'Analyse l'affiche ; le compositeur ne la lit PAS encore (`EntreeCompo` n'a
- * pas changé) : aucun magazine ne bouge. Le lot 2 branchera les valeurs dans le compositeur, projet absent = sortie d'avant, à l'octet.
+ * LOT 1 = LECTURE SEULE. Ce module calcule la fiche et l'Analyse l'affiche.
+ * LOT 2 (08/12, CG-170 à CG-173) : `projetMoteur` rend ce que le compositeur lit (`EntreeCompo.projet`, sous le réglage `projet`) : les
+ * SEULES valeurs dites par le client ou l'atelier (densité, rythme, dernière page, niveau graphique). Ce que personne n'a dit n'y entre
+ * pas : la machine décide alors avec ce qu'elle a, comme pour un particulier. Projet vide = sortie d'avant, à l'octet.
  *
  * Module PUR : ni base, ni réseau, ni horloge ; importable par le navigateur et par le worker. Ne lève jamais : une entrée illisible
  * donne le défaut et une alerte.
@@ -13,7 +15,7 @@
 
 import { lireGouts } from "@/lib/collectif/gouts";
 import { REGLAGES_V2 } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
-import type { AmbianceFiche } from "@/lib/mise-en-page/compositeur/types";
+import type { AmbianceFiche, ProjetCompo } from "@/lib/mise-en-page/compositeur/types";
 
 /* ─────────────────────────── les sources ─────────────────────────── */
 
@@ -192,6 +194,71 @@ function lesGens(photos: readonly PhotoProjet[], gardees: ReadonlySet<string>): 
   };
 }
 
+/* ─────────────────────────── les choix du projet (lot 2) ─────────────────────────── */
+
+export const RYTHMES = ["regulier", "contraste"] as const;
+export type Rythme = (typeof RYTHMES)[number];
+export const MOT_RYTHME: Readonly<Record<Rythme, string>> = { regulier: "Régulier", contraste: "Contrasté" };
+export const DERNIERES = ["gens", "dernier_moment"] as const;
+export type Derniere = (typeof DERNIERES)[number];
+export const MOT_DERNIERE: Readonly<Record<Derniere, string>> = { gens: "Les gens", dernier_moment: "Dernier moment" };
+export const NIVEAUX = [1, 2, 3] as const;
+export type Niveau = (typeof NIVEAUX)[number];
+export const MOT_NIVEAU: Readonly<Record<Niveau, string>> = { 1: "Sobre", 2: "Décalé", 3: "Très stylé" };
+
+/** Ce que l'ATELIER a choisi dans la fiche du projet (gardé dans le navigateur avec la fiche) ; chaque clé absente = pas choisi. */
+export type SaisieProjet = { pastille?: Pastille; rythme?: Rythme; derniere?: Derniere; niveau?: Niveau };
+
+/** Relit une saisie gardée : une clé inconnue ou une valeur hors liste est ignorée, jamais une erreur. */
+export function lireSaisieProjet(x: unknown): SaisieProjet {
+  if (!x || typeof x !== "object") return {};
+  const o = x as Record<string, unknown>;
+  const s: SaisieProjet = {};
+  if ((PASTILLES as readonly unknown[]).includes(o.pastille)) s.pastille = o.pastille as Pastille;
+  if ((RYTHMES as readonly unknown[]).includes(o.rythme)) s.rythme = o.rythme as Rythme;
+  if ((DERNIERES as readonly unknown[]).includes(o.derniere)) s.derniere = o.derniere as Derniere;
+  if ((NIVEAUX as readonly unknown[]).includes(o.niveau)) s.niveau = o.niveau as Niveau;
+  return s;
+}
+
+export type ChoixProjet = { pastille: Valeur<Pastille>; rythme: Valeur<Rythme | null>; derniere: Valeur<Derniere | null>; niveau: Valeur<Niveau | null> };
+
+/**
+ * Les choix du projet et leur source : l'atelier d'abord, puis la réponse du client (« Photos ? », « Rythme ? », « Les gens ? »), sinon
+ * rien (valeur null, ou « Comme proposé » pour la pastille) : la machine décide. « Les gens : fin du livre » pose la dernière page sur les
+ * gens ; « groupes partout » et « quelques-uns » ne disent rien de la dernière page. Le niveau graphique n'est pas une question au client.
+ */
+export function choixDuProjet(gouts: unknown, saisie: SaisieProjet | undefined): ChoixProjet {
+  const d = gouts !== undefined && gouts !== null ? lireGouts(gouts).duels : {};
+  const pastille: Valeur<Pastille> = saisie?.pastille ? { valeur: saisie.pastille, source: "atelier" }
+    : d.dense === 0 ? { valeur: "plus_d_air", source: "client" } : d.dense === 1 ? { valeur: "plus_de_photos", source: "client" }
+    : { valeur: "comme_propose", source: "defaut" };
+  const rythme: Valeur<Rythme | null> = saisie?.rythme ? { valeur: saisie.rythme, source: "atelier" }
+    : d.rythme === 0 ? { valeur: "regulier", source: "client" } : d.rythme === 1 ? { valeur: "contraste", source: "client" }
+    : { valeur: null, source: "machine" };
+  const derniere: Valeur<Derniere | null> = saisie?.derniere ? { valeur: saisie.derniere, source: "atelier" }
+    : d.gens === 2 ? { valeur: "gens", source: "client" } : { valeur: null, source: "machine" };
+  const niveau: Valeur<Niveau | null> = saisie?.niveau ? { valeur: saisie.niveau, source: "atelier" } : { valeur: null, source: "machine" };
+  return { pastille, rythme, derniere, niveau };
+}
+
+/** CG-170 : la densité d'un mélange, en photos par double : la moyenne des riches et des aérées à leur part, le plafond = une riche. */
+export function densiteDuMelange(m: Melange): { moyenne: number; plafond: number } {
+  return { moyenne: Math.round(((1 - m.aereMin) * m.densiteRiche + m.aereMin * m.densiteAeree) * 100) / 100, plafond: m.densiteRiche };
+}
+
+const dit = (s: Source): boolean => s === "atelier" || s === "client";
+
+/** Ce que le compositeur lit (`EntreeCompo.projet`) : les seules valeurs DITES (atelier, client). Rien de dit = `{}`. */
+export function projetMoteur(c: ChoixProjet): ProjetCompo {
+  return {
+    ...(dit(c.pastille.source) ? { densite: densiteDuMelange(MELANGES[c.pastille.valeur]) } : {}),
+    ...(c.rythme.valeur && dit(c.rythme.source) ? { pagesFortes: c.rythme.valeur === "contraste" } : {}),
+    ...(c.derniere.valeur && dit(c.derniere.source) ? { derniere: c.derniere.valeur } : {}),
+    ...(c.niveau.valeur && dit(c.niveau.source) ? { niveauGraphique: c.niveau.valeur } : {}),
+  };
+}
+
 /* ─────────────────────────── la fiche ─────────────────────────── */
 
 export type EntreesProjet = {
@@ -211,6 +278,8 @@ export type EntreesProjet = {
   photos: readonly PhotoProjet[];
   /** Les photos que la machine garde (sa sélection) : pour compter les déposants actifs. */
   gardees: ReadonlySet<string>;
+  /** Lot 2 : ce que l'atelier a choisi dans la fiche (pastille, rythme, dernière page, niveau). */
+  saisie?: SaisieProjet;
 };
 
 export type FicheProjet = {
@@ -218,6 +287,12 @@ export type FicheProjet = {
   /** Lot 1 : aucun critère n'existe encore, toujours 0 (défaut). */
   pagesLibresFin: Valeur<number>;
   pastille: Valeur<Pastille>;
+  /** Lot 2 : rythme, dernière page, niveau graphique ; null = la machine décide. */
+  rythme: Valeur<Rythme | null>;
+  derniere: Valeur<Derniere | null>;
+  niveau: Valeur<Niveau | null>;
+  /** Lot 2 : ce que le compositeur lira (les valeurs dites seulement). */
+  moteur: ProjetCompo;
   partFolles: Valeur<number>;
   follesMax: Valeur<number>;
   participants: Valeur<number | null>;
@@ -244,13 +319,9 @@ export function ficheDuProjet(e: EntreesProjet): FicheProjet {
   if (pages.valeur !== null && (pages.valeur % 2 !== 0 || pages.valeur < 4)) alertes.push(`${pages.valeur} pages : impossible à découper en doubles`);
   if (e.source === "edition" && pages.source === "machine") alertes.push("pagination prévue absente : la machine propose la taille");
 
-  /* la pastille : la réponse « Photos ? » du client (Aérée / Dense), sinon « Comme proposé » */
-  let pastille: Valeur<Pastille> = { valeur: "comme_propose", source: "defaut" };
-  if (e.gouts !== undefined && e.gouts !== null) {
-    const r = lireGouts(e.gouts).duels.dense;
-    if (r === 0) pastille = { valeur: "plus_d_air", source: "client" };
-    else if (r === 1) pastille = { valeur: "plus_de_photos", source: "client" };
-  }
+  /* la pastille, le rythme, la dernière page, le niveau : l'atelier, puis la réponse du client, sinon la machine (lot 2) */
+  const choix = choixDuProjet(e.gouts, e.saisie);
+  const { pastille } = choix;
 
   const ton: Valeur<AmbianceFiche> = e.ambiance.saisie ? { valeur: e.ambiance.saisie, source: "atelier" }
     : e.ambiance.devinee ? { valeur: e.ambiance.devinee, source: "machine" } : { valeur: "equilibre", source: "defaut" };
@@ -277,7 +348,7 @@ export function ficheDuProjet(e: EntreesProjet): FicheProjet {
   }
 
   return {
-    pages, pagesLibresFin, pastille, partFolles, follesMax, participants,
+    pages, pagesLibresFin, pastille, rythme: choix.rythme, derniere: choix.derniere, niveau: choix.niveau, moteur: projetMoteur(choix), partFolles, follesMax, participants,
     photos: e.photos.length, deposants, photographe,
     calcul: variantes ? variantes[pastille.valeur] : null, variantes, alertes,
   };

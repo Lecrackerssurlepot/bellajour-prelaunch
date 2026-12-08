@@ -24,7 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { composerAvecTrame, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
-import { REGLAGES_COUVERTURES_VARIEES, REGLAGES_EDITEUR, REGLAGES_LIEU_GPS_VUE, REGLAGES_MOTEUR_A_Z, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, REGLAGES_MOTEUR_REFAIT, type LieuVuCompo, type PhotoCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_COUVERTURES_VARIEES, REGLAGES_EDITEUR, REGLAGES_LIEU_GPS_VUE, REGLAGES_MOTEUR_A_Z, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, REGLAGES_MOTEUR_REFAIT, type LieuVuCompo, type PhotoCompo, type ProjetCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
 import { ficheAvecDossier, lireDossierClient } from "@/lib/mise-en-page/compositeur/dossierClient";
 import type { PlancheTrame, PhotoPlanche, TexteTrame } from "@/lib/mise-en-page/compositeur/pose";
 import { avecLieuxParDefaut, pagesDe } from "@/lib/mise-en-page/editeur";
@@ -92,7 +92,13 @@ const TITRE_HORS_DU_DETAIL = process.argv.includes("--titre-hors-du-detail");
 /** `--titre-se-deplace` (07/12, CG-145, T-221) : ajoute `titreSeDeplace` ET `titreHorsDuDetail` (avec `--editeur` seul : `REGLAGES_TITRE_SE_DEPLACE`). */
 const TITRE_SE_DEPLACE = process.argv.includes("--titre-se-deplace");
 const REGLAGES_AVANT_PLACE: ReglagesV2 = !TITRE_HORS_DU_DETAIL && !TITRE_SE_DEPLACE ? REGLAGES_AVANT_DETAIL : REGLAGES_AVANT_DETAIL === REGLAGES_EDITEUR ? REGLAGES_TITRE_HORS_DU_DETAIL : { ...REGLAGES_AVANT_DETAIL, titreHorsDuDetail: true };
-const REGLAGES: ReglagesV2 = !TITRE_SE_DEPLACE ? REGLAGES_AVANT_PLACE : REGLAGES_AVANT_PLACE === REGLAGES_TITRE_HORS_DU_DETAIL ? REGLAGES_TITRE_SE_DEPLACE : { ...REGLAGES_AVANT_PLACE, titreSeDeplace: true };
+const REGLAGES_AVANT_PROJET: ReglagesV2 = !TITRE_SE_DEPLACE ? REGLAGES_AVANT_PLACE : REGLAGES_AVANT_PLACE === REGLAGES_TITRE_HORS_DU_DETAIL ? REGLAGES_TITRE_SE_DEPLACE : { ...REGLAGES_AVANT_PLACE, titreSeDeplace: true };
+/** `--projet '<json>'` (08/12, CG-170 à CG-173) : ajoute le réglage `projet` et pose sur l'entrée ce que le projet DIT (`ProjetCompo` :
+ *  `{"densite":{"moyenne":5.2,"plafond":6},"pagesFortes":false,"derniere":"gens","niveauGraphique":1}`, chaque clé facultative). JAMAIS
+ *  allumé dans l'éditeur tant que Mathias n'a pas vu la planche. Sans l'option, la sortie est identique. */
+const PROJET: ProjetCompo | null = option("--projet") ? (JSON.parse(option("--projet")!) as ProjetCompo) : null;
+const PAGES: number | null = option("--pages") ? Number(option("--pages")) : null;
+const REGLAGES: ReglagesV2 = PROJET ? { ...REGLAGES_AVANT_PROJET, projet: true } : REGLAGES_AVANT_PROJET;
 const LIEUX_LUS = option("--lieux-lus");
 
 /** `--lieux-lus` : la surcouche d'une relecture, posée photo par photo (l'id « 031 » ou le nom de fichier « IMG_1593.jpeg »). */
@@ -161,9 +167,10 @@ export async function composerBanc(nom: string, reglages: ReglagesV2, editeur = 
   const lum = await luminancesDuBanc(b, e0.photos.map((p) => p.id));
   /* --editeur : depuis le 04/12, l'éditeur lit le dossier du projet sous `dossierClient` (`entreeDepuisEditeur`), comme ici ; un banc sans
      dossier garde sa fiche */
-  const base = { ...b.ficheDeBase, taille: "machine" as const };
+  /* `--pages N` (08/12) : le nombre de pages imposé, comme une pagination prévue au devis ; sans l'option, la machine propose */
+  const base = { ...b.ficheDeBase, taille: PAGES ?? ("machine" as const) };
   const fiche = nom !== "madere" ? base : editeur ? (reglages.dossierClient ? ficheAvecDossier(base, DOSSIER_MADERE) : base) : ficheAvecDossier(base, DOSSIER_MADERE);
-  const { resultat: r, trame } = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: reglages, corrections: null });
+  const { resultat: r, trame } = composerAvecTrame({ ...e0, luminances: lum, couverture: null, fiche, v2: reglages, corrections: null, ...(PROJET ? { projet: PROJET } : {}) });
   return { b, e0, r, trame, lum, fiche };
 }
 

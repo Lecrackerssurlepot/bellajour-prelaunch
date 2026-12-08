@@ -107,7 +107,7 @@ function lotRecit(gps: boolean, meme: boolean): PhotoRecit[] {
 }
 
 /** Un lot fabriqué de 54 photos sur 9 jours : paysages, un tiers à deux, des couchers, des noms lus (un panneau de rue, une cascade sans cascade). */
-function lot(): PhotoCompo[] {
+export function lot(): PhotoCompo[] {
   let g = 29;
   const r = () => { g = (g * 1103515245 + 12345) % 2147483648; return g / 2147483648; };
   const motifs = ["sentier", "plage", "jardin", "vallée", "azulejos", "coucher de soleil"];

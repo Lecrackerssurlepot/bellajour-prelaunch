@@ -3,12 +3,20 @@
  * Sans base, sans réseau. Contrôle : le calcul des photos (cas Agicap, 40 pages, une double libre), les garde-fous N-45 et N-47, les
  * sources des valeurs (commandé > prévu > machine), la pastille tirée des goûts, l'équité relative, le photographe à l'appareil, et que
  * le compositeur ne lit RIEN de la fiche (lot 1 = lecture seule).
+ * Lot 2 (08/12, CG-170 à CG-173) : les choix et leur source, `projetMoteur` (seules les valeurs dites), la densité d'un mélange, le
+ * réglage `projet` éteint dans l'éditeur, projet absent, vide ou réglage éteint = sortie à l'octet, et chaque valeur dite appliquée.
  */
 
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { calculerPhotos, cleDeposant, estTelephone, ficheDuProjet, MELANGES, REGLAGES_PROJET_DEPART, type PhotoProjet } from "@/lib/mise-en-page/projet/reglagesProjet";
-import { REGLAGES_V2 } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
+import { REGLAGES_V2, PARAMETRES_PROFIL } from "@/lib/mise-en-page/compositeur/reglagesCompositeur";
+import { choixDuProjet, densiteDuMelange, lireSaisieProjet, projetMoteur } from "@/lib/mise-en-page/projet/reglagesProjet";
+import { composer, REGLAGES_EDITEUR, type EntreeCompo, type PhotoCompo, type ProjetCompo, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
+import { REGLAGES_PROJET } from "@/lib/mise-en-page/compositeur/types";
+import { parametresDuProjet, reglagesDuProjet } from "@/lib/mise-en-page/compositeur/projet";
+import { regleParId } from "@/lib/mise-en-page/regles";
+import { lot } from "./verif-mep-magazine-az";
 
 type Ok = (nom: string, cond: boolean) => void;
 
@@ -60,10 +68,60 @@ export async function verifierMepReglagesProjet(ok: Ok, titre: (t: string) => vo
   ok("photographe : 30 % visés, 20 % au moins", f.photographe.partVisee === 0.3 && f.photographe.partMin === 0.2);
   ok("photographe : sans appareil connu, rien n'est deviné, et l'édition le dit", (() => { const g = ficheDuProjet({ ...entree, photos: photos.map((x) => ({ ...x, appareil: undefined })) }); return g.photographe.candidat === null && g.alertes.some((a) => a.includes("appareils")); })());
 
-  /* lot 1 = lecture seule : le compositeur n'importe pas la fiche */
+  /* lot 1 : le compositeur n'importe pas la fiche (il ne reçoit que `EntreeCompo.projet`, déjà réduit aux valeurs dites) */
   const dossier = join(process.cwd(), "src/lib/mise-en-page/compositeur");
-  const lit = readdirSync(dossier).filter((n) => n.endsWith(".ts")).filter((n) => readFileSync(join(dossier, n), "utf8").includes("projet/reglagesProjet"));
-  ok("lot 1 : aucun module du compositeur ne lit la fiche du projet", lit.length === 0);
+  const lit = readdirSync(dossier).filter((n) => n.endsWith(".ts")).filter((n) => /from\s+["'][^"']*projet\/reglagesProjet["']/.test(readFileSync(join(dossier, n), "utf8")));
+  ok("lot 1 : aucun module du compositeur n'importe la fiche du projet", lit.length === 0);
+
+  /* ─────────── lot 2 : le projet pilote le moteur ─────────── */
+  titre("— mise en page, le projet pilote le moteur (08/12, lot 2, CG-170 à CG-173, réglage `projet`) —");
+  ok("lot 2 : CG-170 à CG-173 au registre, codées, chacune avec son contrôle", ["CG-170", "CG-171", "CG-172", "CG-173"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; }));
+  ok("lot 2 : `projet` éteint dans l'éditeur (avant le oui de Mathias), allumé au banc seulement", !REGLAGES_EDITEUR.projet && REGLAGES_PROJET.projet === true);
+
+  /* les choix et leur source */
+  const rien = choixDuProjet(undefined, undefined);
+  ok("choix : rien de dit = « Comme proposé » par défaut, rythme, dernière page et niveau à la machine",
+    rien.pastille.valeur === "comme_propose" && rien.pastille.source === "defaut" && rien.rythme.valeur === null && rien.derniere.valeur === null && rien.niveau.valeur === null);
+  ok("choix : rien de dit = rien pour le moteur (la machine décide, comme pour un particulier)", Object.keys(projetMoteur(rien)).length === 0);
+  const client = choixDuProjet({ duels: { dense: 1, rythme: 0, gens: 2 } }, undefined);
+  ok("choix : le client dit dense, régulier, les gens en fin de livre",
+    client.pastille.valeur === "plus_de_photos" && client.pastille.source === "client" && client.rythme.valeur === "regulier" && client.rythme.source === "client" && client.derniere.valeur === "gens");
+  ok("choix : « groupes partout » ne dit rien de la dernière page", choixDuProjet({ duels: { gens: 0 } }, undefined).derniere.valeur === null);
+  const atelier = choixDuProjet({ duels: { dense: 1, rythme: 0 } }, { pastille: "plus_d_air", rythme: "contraste", derniere: "dernier_moment", niveau: 3 });
+  ok("choix : l'atelier passe avant le client", atelier.pastille.valeur === "plus_d_air" && atelier.pastille.source === "atelier" && atelier.rythme.valeur === "contraste" && atelier.niveau.valeur === 3);
+  const m = projetMoteur(client);
+  ok("moteur : densité, pages fortes et dernière page dites ; aucun niveau inventé",
+    !!m.densite && m.pagesFortes === false && m.derniere === "gens" && m.niveauGraphique === undefined);
+  ok("moteur : « Comme proposé » choisi par l'atelier est dit (5 et 2 à 20 % = 4,4 par double, 5 au plus)",
+    JSON.stringify(projetMoteur(choixDuProjet(undefined, { pastille: "comme_propose" })).densite) === JSON.stringify({ moyenne: 4.4, plafond: 5 }));
+  ok("densité : plus d'air = 4 et 2 à 30 % = 3,4 par double, 4 au plus", JSON.stringify(densiteDuMelange(MELANGES.plus_d_air)) === JSON.stringify({ moyenne: 3.4, plafond: 4 }));
+  ok("saisie : une valeur hors liste est ignorée, jamais une erreur",
+    JSON.stringify(lireSaisieProjet({ pastille: "xx", rythme: "regulier", niveau: 7, autre: 1 })) === JSON.stringify({ rythme: "regulier" }) && Object.keys(lireSaisieProjet(null)).length === 0);
+
+  /* les fonctions du compositeur */
+  const j: { regles: string[] }[] = [];
+  const pp = parametresDuProjet("evenement_un_jour", { densite: { moyenne: 4.4, plafond: 5 } }, j as never);
+  ok("CG-170 : la densité dite remplace la fourchette et le plafond, le reste du profil reste",
+    pp.moyenne[0] === 4.4 && pp.moyenne[1] === 4.4 && pp.plafond === 5 && pp.pleines === PARAMETRES_PROFIL.evenement_un_jour.pleines && j.some((d) => d.regles.includes("CG-170")));
+  const ill: { regles: string[] }[] = [];
+  ok("CG-170 : une densité illisible est dite et ignorée", parametresDuProjet("couple", { densite: { moyenne: 9, plafond: 3 } }, ill as never) === PARAMETRES_PROFIL.couple && ill.length === 1);
+  ok("CG-171 à CG-173 : rien de dit = les mêmes réglages (le même objet)", reglagesDuProjet(REGLAGES_EDITEUR, {}, []) === REGLAGES_EDITEUR);
+  const rr = reglagesDuProjet(REGLAGES_EDITEUR, { pagesFortes: false, derniere: "gens", niveauGraphique: 3 }, []);
+  ok("CG-171 à CG-173 : régulier éteint les gestes forts, la dernière page et le niveau suivent", rr.gestesForts === false && rr.derniere === "gens" && rr.niveauGraphique === 3);
+
+  /* le compositeur : à l'octet sans projet, et chaque valeur appliquée */
+  const lotCompo: PhotoCompo[] = lot();
+  const entreeCompo = (v2: ReglagesV2, projet?: ProjetCompo): EntreeCompo => ({ photos: lotCompo, voyage: null, lieux: null, fiche: { titreClient: "Voyage Essai 2026" }, titre: "Essai", piles: 0, quand: "2026-12-08T00:00:00.000Z", v2, ...(projet ? { projet } : {}) });
+  const empreinte = (r: ResultatCompo) => JSON.stringify({ m: r.jet.magazine, s: r.selection.photos.map((p) => [p.id, p.etat, p.raison]), d: r.decisions, p: r.profil, c: r.propositionsCouverture ?? null });
+  const eE = empreinte(composer(entreeCompo(REGLAGES_EDITEUR)));
+  ok("compositeur : `projet` allumé sans projet = l'éditeur, à l'octet", eE === empreinte(composer(entreeCompo(REGLAGES_PROJET))));
+  ok("compositeur : `projet` allumé, projet vide = l'éditeur, à l'octet", eE === empreinte(composer(entreeCompo(REGLAGES_PROJET, {}))));
+  const dit: ProjetCompo = { densite: { moyenne: 5.2, plafond: 6 }, pagesFortes: false, derniere: "gens", niveauGraphique: 1 };
+  ok("compositeur : `projet` éteint (l'éditeur), un projet dit ne change rien, à l'octet", eE === empreinte(composer(entreeCompo(REGLAGES_EDITEUR, dit))));
+  const rP = composer(entreeCompo(REGLAGES_PROJET, dit));
+  const cite = (id: string) => rP.decisions.some((d) => d.regles.includes(id));
+  ok("compositeur : `projet` allumé, chaque valeur dite laisse sa décision (CG-170 à CG-173)", cite("CG-170") && cite("CG-171") && cite("CG-172") && cite("CG-173"));
+  ok("compositeur : `projet` allumé, un projet dit change le magazine", empreinte(rP) !== eE);
 }
 
 if (process.argv[1]?.endsWith("verif-mep-reglages-projet.ts")) {

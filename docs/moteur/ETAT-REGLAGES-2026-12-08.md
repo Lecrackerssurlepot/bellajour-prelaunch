@@ -98,6 +98,12 @@ Dans l'ordre :
 - **2a. Brancher ce qui existe déjà** : densité, rythme et pages fortes, dernière page (les trois goûts affichés),
   plus le nombre de pages fortes (`GESTES_PAR_CHAPITRE`) et le niveau graphique (fixé à 2).
 - **2b. La densité en nombres** : riches, aérées et leur part (la fiche du lot 1) passent avant le profil.
+**Fait le 08/12 au soir (2a et 2b, sur branche)** : `EntreeCompo.projet` et le réglage `projet` (CG-170 à CG-173,
+`compositeur/projet.ts`) ; la carte « Réglages du projet » laisse l'atelier choisir Photos, Rythme, Dernière page et Niveau
+(« Auto » = le client, sinon la machine) ; seules les valeurs DITES partent au moteur (`projetMoteur`). Le réglage reste ÉTEINT
+dans l'éditeur jusqu'au oui de Mathias sur la planche `design-explorations/projet-pilote-2026-12-08/PROJET-AVANT-APRES.jpg`
+(banc : `scripts/magazine-a-z.ts --editeur --projet '<json>' [--pages N]`). Projet absent, vide ou réglage éteint = sortie à l'octet.
+
 - **2c. Les gens** : déposant et appareil dans `PhotoCompo`, plafond par déposant, part du photographe (30 %, 20 % au moins).
 - **2d. Les goûts sans réglage** : texte (mots), chapitres (un seul fil), titres (classique ou contemporain).
 - **2e. Les quatre tags inutilisés** : `candidate` pour la couverture, `insolite` pour les pages fortes, `texteLisible`

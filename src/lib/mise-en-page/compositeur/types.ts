@@ -249,6 +249,25 @@ export type EntreeCompo = {
   v2?: ReglagesV2 | null;
   /** v2 (décision 12) : les corrections de l'atelier, gardées À PART, qui priment toujours sur la machine. */
   corrections?: CorrectionsAtelier | null;
+  /** 08/12 (lot 2 des réglages du projet, CG-170 à CG-173) : ce que le CLIENT ou l'ATELIER a dit de ce projet, lu seulement sous le
+   *  réglage `projet`. Chaque clé absente = la machine décide comme avant (le « non-critère », comme pour un particulier). */
+  projet?: ProjetCompo | null;
+};
+
+/**
+ * 08/12 (lot 2 des réglages du projet) : LES VALEURS D'UN PROJET que le moteur lit. Seules y entrent les valeurs DITES (par le client ou
+ * l'atelier) : une valeur de la machine ou du défaut n'est jamais posée ici, la machine la retrouverait seule. Construite par
+ * `projetMoteur` (`projet/reglagesProjet.ts`), pure. Les RÈGLES ne changent pas : le projet change des valeurs.
+ */
+export type ProjetCompo = {
+  /** CG-170 : la densité du projet (photos par double) : `moyenne` remplace la fourchette du profil, `plafond` son plafond. */
+  densite?: { moyenne: number; plafond: number };
+  /** CG-171 : « contrasté » (true) : les pages fortes aux temps forts (`gestesForts`) ; « régulier » (false) : aucune. */
+  pagesFortes?: boolean;
+  /** CG-172 : la dernière page : les gens ensemble, ou le dernier moment fort (`ReglagesV2.derniere`). */
+  derniere?: "gens" | "dernier_moment";
+  /** CG-173 : le niveau graphique du projet (1 sobre, 2 décalé, 3 très stylé ; `ReglagesV2.niveauGraphique`). */
+  niveauGraphique?: 1 | 2 | 3;
 };
 
 /**
@@ -437,6 +456,10 @@ export type ReglagesV2 = {
    *  `COUV_PLACE_PAS` ; puis un cadre plus étroit, le corps jamais sous le minimum) ; l'autre bande et le papier ne viennent qu'ensuite.
    *  Lu avec `couverturesLisibles`. ALLUMÉ SEULEMENT AU BANC avant le oui de Mathias. ABSENT = à l'octet. */
   titreSeDeplace?: boolean;
+  /** CG-170 à CG-173 (08/12, lot 2 des réglages du projet) : LE PROJET PILOTE LE MOTEUR. Les valeurs dites du projet (`EntreeCompo.projet` :
+   *  densité, pages fortes, dernière page, niveau graphique) passent avant le profil et les réglages ; chaque valeur absente laisse la
+   *  machine décider comme avant. ALLUMÉ SEULEMENT AU BANC avant le oui de Mathias. ABSENT (ou projet absent) = à l'octet. */
+  projet?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -507,6 +530,9 @@ export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_TITRE_SE_DEPLACE;
 /** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
  *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
 export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_EDITEUR, lieuGpsEtVue: true };
+/** 08/12 (CG-170 à CG-173) : LE BANC du projet qui pilote le moteur, l'éditeur plus `projet`. Joué par `scripts/magazine-a-z.ts --projet` ;
+ *  JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur planche. */
+export const REGLAGES_PROJET: ReglagesV2 = { ...REGLAGES_EDITEUR, projet: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

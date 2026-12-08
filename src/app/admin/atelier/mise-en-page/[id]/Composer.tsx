@@ -1,5 +1,6 @@
 "use client";
 
+import { choixDuProjet, projetMoteur, type SaisieProjet } from "@/lib/mise-en-page/projet/reglagesProjet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -12,7 +13,7 @@ import {
   REGLAGES_EDITEUR, appliquerCorrections, autresTailles, devinerFiche, entreeDepuisEditeur, leconsDesDifferences, lieuxDeTexte,
   releverDifferences, titreImprimable,
   type CorrectionsAtelier, type Difference, type EntreeCompo, type Fiche, type IssueCompo, type Luminance, type PhotoChoisie, type ReglagesV2,
-  type ResultatCompo,
+  type ProjetCompo, type ResultatCompo,
 } from "@/lib/mise-en-page/compositeur";
 import { BANC_18_11_COMPLEMENT, REGARD_COMPLEMENT_MAX, relierLectureIA as relier, type Lecon } from "@/lib/mise-en-page/editeur";
 import { VueAnalyse } from "./Analyse";
@@ -91,7 +92,10 @@ function marquesAtelier(e: EtatEditeur, p: Proposition | null): { coeurs: string
 
 /** 18/11 soir : ce que l'atelier a corrigé dans l'Analyse (D12) et sa réponse à « Les lieux : aux chapitres seulement, ou partout ? ».
  *  L'éditeur compose avec `REGLAGES_EDITEUR` : depuis le 04/12/2026, le moteur refait (oui de Mathias) ; la v1 reste rejouable par le script de rejeu. */
-type Extra = { corrections?: CorrectionsAtelier; lieux?: ReglagesV2["lieux"] };
+type Extra = { corrections?: CorrectionsAtelier; lieux?: ReglagesV2["lieux"]; projet?: ProjetCompo };
+/** 08/12 (réglages du projet, lot 2) : ce que le moteur lira du projet (les valeurs dites par l'atelier ou le client), sous le réglage
+ *  `projet` ; tant qu'il est éteint dans l'éditeur (`REGLAGES_EDITEUR`), l'entrée le porte et le compositeur l'ignore, à l'octet. */
+const projetDe = (gouts: unknown, saisie: SaisieProjet | undefined): ProjetCompo => projetMoteur(choixDuProjet(gouts, saisie));
 const reglagesDe = (x: Extra): ReglagesV2 => ({ ...REGLAGES_EDITEUR, ...(x.lieux ? { lieux: x.lieux } : {}) });
 
 /* 04/12 (le gel de l'éditeur) : plus aucune composition sur le fil principal. Toute composition de cet écran part par `composerEnFond`
@@ -127,6 +131,7 @@ function entreeLocale(e: EtatEditeur, fiche: Fiche, luminances: ReadonlyMap<stri
     douteuse: s.suspecte ? { photos: s.douteuses, toute: s.toute, raison: s.raisons.join(", ") } : null,
     pagesCommandees: e.projet?.nbPagesCible ?? null,
     reglages: reglagesDe(x), corrections: x.corrections ?? null,
+    ...(x.projet && Object.keys(x.projet).length ? { projet: x.projet } : {}),
   }));
 }
 
@@ -194,11 +199,13 @@ function Feuille({ fermer }: { fermer: () => void }) {
   /* l'Analyse : les corrections (D12) et la réponse aux lieux, gardées avec le projet ; la proposition à confirmer (rien n'écrase sans oui) */
   const [corrections, setCorrections] = useState<CorrectionsAtelier>(garde.corrections ?? {});
   const [repLieux, setLieuxR] = useState<ReglagesV2["lieux"]>(garde.lieux ?? REGLAGES_EDITEUR.lieux);
+  const [saisieProjet, setSaisieProjetR] = useState<SaisieProjet>(garde.projet ?? {});
+  const projetEntree = projetDe(etat.projet?.goutsClient?.valeur, saisieProjet);
   const [confirmer, setConfirmer] = useState<{ r: ResultatCompo; dollars: number; autres: AutreTaille[]; marques: { coeurs: string[]; gardees: string[] } } | null>(null);
   const [paye, setPaye] = useState<number | null>(null);
   /* 04/12 : le worker n'est pas venu, la dernière composition s'est faite sur le fil principal (l'écran le dit) */
   const [repli, setRepli] = useState(false);
-  const extra: Extra = { corrections, lieux: repLieux };
+  const extra: Extra = { corrections, lieux: repLieux, projet: projetEntree };
   const arret = useRef<AbortController | null>(null);
   const dernierMode = useRef<Mode>("normal");
   const cle = cleProjet ? cleDeRoute(cleProjet) : "";
@@ -498,7 +505,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
   const charger_ = (r: ResultatCompo, dollars: number, autres: AutreTaille[], marques: { gardees: string[] }) => {
     envoyer({ type: "chargerPremierJet", jet: r.jet });
     setConfirmer(null);
-    if (cleProjet) void garder(cleProjet, { fiche: ficheSaisie(), proposition: resumer(r, dollars, autres, marques, extra, ficheSaisie()), corrections, lieux: repLieux });
+    if (cleProjet) void garder(cleProjet, { fiche: ficheSaisie(), proposition: resumer(r, dollars, autres, marques, extra, ficheSaisie()), corrections, lieux: repLieux, ...(Object.keys(saisieProjet).length ? { projet: saisieProjet } : {}) });
   };
 
   /* l'Analyse, recomposée sans rien payer à chaque correction (la lecture est déjà là) */
@@ -509,7 +516,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
   const ecarteesC = triDe(etat.magazine).ecartees.join();
   const base = useMemo(() => {
     const lums = luminancesGardees(cleProjet);
-    const e = entreeLocale(etat, JSON.parse(cleFiche) as Fiche, lums, null, JSON.parse(cleMarques) as { coeurs: string[]; gardees: string[] }, { corrections, lieux: repLieux });
+    const e = entreeLocale(etat, JSON.parse(cleFiche) as Fiche, lums, null, JSON.parse(cleMarques) as { coeurs: string[]; gardees: string[] }, { corrections, lieux: repLieux, projet: projetEntree });
     return { entree: appliquerCorrections(e), brute: e, iaLue: new Map(e.photos.map((x) => [x.id, x.ia])) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etat.catalogue, etat.lecture, etat.lectureIA, ecarteesC, cleFiche, cleMarques, corrections, repLieux, cleProjet]);
@@ -536,6 +543,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
   const vueAnnulee = !issueCourante && !calculVue.calcul && annuleeVue === base.brute;
   const corriger = (c: CorrectionsAtelier) => { setCorrections(c); if (cleProjet) void garder(cleProjet, { ...garde, fiche: ficheSaisie(), corrections: c, lieux: repLieux }); };
   const setLieux = (l: ReglagesV2["lieux"]) => { setLieuxR(l); if (cleProjet) void garder(cleProjet, { ...garde, fiche: ficheSaisie(), corrections, lieux: l }); };
+  const setSaisieProjet = (sp: SaisieProjet) => { setSaisieProjetR(sp); if (cleProjet) void garder(cleProjet, { ...garde, fiche: ficheSaisie(), corrections, lieux: repLieux, projet: sp }); };
   const lecon = (l: Lecon) => envoyer({ type: "ajouterLecon", lecon: l });
 
   /* « Mise en page » : elle s'ouvre sur la proposition déjà faite ; une Analyse corrigée la recharge, jamais par-dessus des retouches sans oui */
@@ -623,7 +631,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
               lieuxTexte={lieuxTexte} setLieuxTexte={setLieuxTexte} corrections={corrections} corriger={corriger} lieux={repLieux} setLieux={setLieux}
               dossier={etat.projet?.dossier ?? null} pagesCommandees={etat.projet?.nbPagesCible ?? null} adresses={adresses}
               mesures={etat.lecture.mesures ?? {}} lecon={lecon} ro={ro} goutsClient={etat.projet?.goutsClient}
-              projet={etat.projet ?? null} photosProjet={photosProjet} />
+              projet={etat.projet ?? null} photosProjet={photosProjet} saisieProjet={saisieProjet} setSaisieProjet={setSaisieProjet} />
           ) : (
             <div className="ed-ana-vide">
               <p className="ed-compo-texte ed-lire-err" role="status">{vue.issue.phrase}</p>
@@ -692,7 +700,7 @@ export function BandeauProposition() {
   /* l'empreinte de l'intérieur tel qu'il vient d'être chargé */
   /* M-30 : la proposition TELLE QUE CHARGÉE (le magazine de la machine, couverture comprise) : « Ce que j'ai changé » la compare */
   useEffect(() => { if (p && !p.empreinte && cleProjet) void garder(cleProjet, { ...garde, proposition: { ...p, empreinte: emp, magazine: p.magazine ?? (JSON.parse(JSON.stringify(magCourant)) as typeof magCourant) } }); }, [p, emp, cleProjet, garde, magCourant]);
-  const extra: Extra = { corrections: garde.corrections, lieux: garde.lieux };
+  const extra: Extra = { corrections: garde.corrections, lieux: garde.lieux, projet: projetDe(etat.projet?.goutsClient?.valeur, garde.projet) };
   const [releve, setReleve] = useState(false);
   /* M-10 : une photo de couverture posée aussi à l'intérieur : on recompose l'intérieur sans elle (sans demander si l'intérieur n'a pas bougé) */
   const faces = facesCouverture(etat);
