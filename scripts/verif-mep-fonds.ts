@@ -152,4 +152,24 @@ export async function verifierMepFonds(ok: Rapporter, titre: (t: string) => void
   ok("fonds : retirer le fond enlève d'un geste couleur, motif et hauteur, et se relit", !("fond" in mR.planches[1]) && !("motif" in mR.planches[1]) && !("bande" in mR.planches[1]) && contenuValide(mR) && retirerFond(mR, "pl-2", "double") === mR);
   const mG = colorerFond(mB, "pl-2", "gauche", null);
   ok("fonds : la couleur retirée d'une page emporte sa bande, l'autre page garde la sienne", !mG.planches[1].bande?.gauche && !!mG.planches[1].bande?.droite && contenuValide(mG));
+
+  /* ─── 6. la largeur du fond, coupée sur les côtés (08/12) ─── */
+  const PL = 2 * PAGE_L;
+  const mL = borderFond(mF, "pl-2", "double", { y0: 0, y1: PAGE_H, x0: 30, x1: PL - 30 });
+  const pL = mL.planches[1];
+  const eL = piecesDuFond(pL.fond, null, { perdu: true }, pL.bande);
+  ok("fonds : rentré de 30 mm de chaque côté sur la double, une seule pièce de 30 à 390 mm, sans fond perdu sur les côtés, avec en haut et en bas ; relue",
+    eL.length === 1 && eL[0].cote === "double" && Math.abs(eL[0].rect.x - 30) < 1e-6 && Math.abs(eL[0].rect.x + eL[0].rect.l - (PL - 30)) < 1e-6
+      && Math.abs(eL[0].rect.y + 3) < 1e-6 && contenuValide(mL) && pL.bande?.gauche?.x0 === 30 && pL.bande?.gauche?.x1 === undefined && pL.bande?.droite?.x1 === PAGE_L - 30);
+  const aL = aplatsMotifsPlanche(poserMotif(mL, "pl-2", "double", "MF-05", style).planches[1].motif, null, pL.bande);
+  ok(`fonds : le motif reste dans la largeur coupée (${aL.length} formes, toutes entre 30 et 390 mm)`, aL.length > 0 && aL.every((a) => a.x >= 30 - 1e-6 && a.x + a.l <= PL - 30 + 1e-6));
+  const mH = borderFond(mF, "pl-2", "gauche", { y0: 0, y1: PAGE_H, x1: PAGE_L / 2 });
+  const eH = piecesDuFond(mH.planches[1].fond, null, { perdu: true }, mH.planches[1].bande);
+  ok("fonds : la page gauche coupée à mi-largeur s'arrête au milieu (fond perdu au bord extérieur), la droite reste pleine : deux pièces",
+    eH.length === 2 && Math.abs(eH[0].rect.x + 3) < 1e-6 && Math.abs(eH[0].rect.x + eH[0].rect.l - PAGE_L / 2) < 1e-6 && eH[1].cote === "droite" && contenuValide(mH));
+  ok("fonds : sur la double, un bord qui passe le pli ne se pose pas ; une largeur trop mince non plus",
+    borderFond(mF, "pl-2", "double", { y0: 0, y1: PAGE_H, x0: PAGE_L + 20 }) === mF && borderFond(mF, "pl-2", "gauche", { y0: 0, y1: PAGE_H, x0: 50, x1: 55 }) === mF);
+  ok("fonds : la relecture refuse un bord écrit collé à la page (x0 = 0, x1 = la page) et accepte une bande d'avant (hauteur seule)",
+    !bandesValides({ gauche: { y0: 0, y1: PAGE_H, x0: 0 } }) && !bandesValides({ gauche: { y0: 0, y1: PAGE_H, x1: PAGE_L } })
+      && bandesValides({ gauche: { y0: 0, y1: PAGE_H, x0: 20 } }) && bandesValides({ gauche: moitie }));
 }

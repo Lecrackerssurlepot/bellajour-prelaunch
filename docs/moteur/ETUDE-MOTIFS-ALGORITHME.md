@@ -40,3 +40,18 @@ sinon.
 - **Proposition ou pose automatique** : je recommande la proposition seule.
 
 Coût : aucun appel d'IA, une fonction et ses tests. L'export n'a rien de nouveau (les motifs sont déjà fidèles à Affinity, D28).
+
+## Règles retenues par Mathias (08/12), étude en pause
+
+Le moteur n'est pas codé ; ces règles sont celles à suivre quand on reprendra.
+
+- **Le fond de couleur suit déjà sa règle** (CG-26, en service) : seulement sur une page qui a du blanc (imprimée à moins de
+  60 %, `FOND_PART_MAX`), jamais sur une double de plus de 3 photos (`FOND_DENSE_MAX`), une double sur 3 au plus
+  (`FOND_RYTHME`), jamais deux de suite. C'est ce que Mathias demande : « quand il n'y a pas beaucoup de photos sur la page ou
+  qu'il y a beaucoup de blanc, et pas tout le temps ».
+- **Les motifs sont dominants, donc rares** : mêmes conditions que le fond (peu de photos, beaucoup de blanc), au plus un par
+  magazine, et seulement dans les styles qui s'y prêtent (table style → motif toujours à fournir par Mathias).
+- **Piste couverture** : un motif serait plus souvent à sa place en couverture qu'à l'intérieur. À regarder avec le chantier
+  des couvertures, rien de fait.
+- **La taille vient de la main** : l'algorithme pose un fond plein page ; couper en hauteur ou en largeur reste un geste de
+  l'éditeur (`borderFond`).
