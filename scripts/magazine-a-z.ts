@@ -15,6 +15,8 @@
  * `COUVERTURES.jpg` : les couvertures de la machine au-dessus des trois de Mathias.
  * 06/12 : `--faisceau` (CG-132 à CG-136) et `--faisceau --reparation` (CG-137 à CG-139) ajoutent la pose en faisceau aux réglages joués.
  * 04/12 : `--couvertures-variees` ajoute les clés du lot « couvertures » (CG-125 à CG-129) aux réglages joués.
+ * 07/12 : `--titre-se-deplace` ajoute `titreSeDeplace` et `titreHorsDuDetail` (CG-145, T-221, le titre cherche sa place sur la photo).
+ * 06/12 : `--titre-hors-du-detail` ajoute `titreHorsDuDetail` (CG-144, le titre de couverture hors du détail qui se détache).
  * 06/12 : `--lieu-gps-vue` ajoute `lieuGpsEtVue` (CG-140 à CG-143) ; `--lieux-lus <fichier.json>` pose les lieux connus proches et le lieu vu
  * d'une relecture (hors git).
  */
@@ -23,7 +25,7 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { composerAvecTrame, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
-import { REGLAGES_COUVERTURES_VARIEES, REGLAGES_EDITEUR, REGLAGES_FAISCEAU, REGLAGES_FAISCEAU_REPARATION, REGLAGES_LIEU_GPS_VUE, REGLAGES_MOTEUR_A_Z, REGLAGES_MOTEUR_REFAIT, type LieuVuCompo, type PhotoCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_COUVERTURES_VARIEES, REGLAGES_EDITEUR, REGLAGES_FAISCEAU, REGLAGES_FAISCEAU_REPARATION, REGLAGES_LIEU_GPS_VUE, REGLAGES_MOTEUR_A_Z, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, REGLAGES_MOTEUR_REFAIT, type LieuVuCompo, type PhotoCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
 import { ficheAvecDossier, lireDossierClient } from "@/lib/mise-en-page/compositeur/dossierClient";
 import type { PlancheTrame, PhotoPlanche, TexteTrame } from "@/lib/mise-en-page/compositeur/pose";
 import { avecLieuxParDefaut, pagesDe } from "@/lib/mise-en-page/editeur";
@@ -84,7 +86,14 @@ const REGLAGES_AVANT_LIEU: ReglagesV2 = VARIEES ? (REGLAGES_BASE === REGLAGES_MO
  *  ce qu'une relecture a rapporté : `{ photos: { "<id ou nom de fichier>": { lieuxProches?: string[], lieuVu?: …|null, textesLieu?: […] } } }`.
  *  Sans les options, la sortie est identique. */
 const LIEU_GPS_VUE = process.argv.includes("--lieu-gps-vue");
-const REGLAGES_AVANT_FAISCEAU: ReglagesV2 = !LIEU_GPS_VUE ? REGLAGES_AVANT_LIEU : REGLAGES_AVANT_LIEU === REGLAGES_EDITEUR ? REGLAGES_LIEU_GPS_VUE : { ...REGLAGES_AVANT_LIEU, lieuGpsEtVue: true };
+const REGLAGES_AVANT_DETAIL: ReglagesV2 = !LIEU_GPS_VUE ? REGLAGES_AVANT_LIEU : REGLAGES_AVANT_LIEU === REGLAGES_EDITEUR ? REGLAGES_LIEU_GPS_VUE : { ...REGLAGES_AVANT_LIEU, lieuGpsEtVue: true };
+/** `--titre-hors-du-detail` (06/12, CG-144) : ajoute `titreHorsDuDetail` aux réglages joués (avec `--editeur` seul :
+ *  `REGLAGES_TITRE_HORS_DU_DETAIL`). JAMAIS allumé dans l'éditeur tant que Mathias n'a pas vu la planche. */
+const TITRE_HORS_DU_DETAIL = process.argv.includes("--titre-hors-du-detail");
+/** `--titre-se-deplace` (07/12, CG-145, T-221) : ajoute `titreSeDeplace` ET `titreHorsDuDetail` (avec `--editeur` seul : `REGLAGES_TITRE_SE_DEPLACE`). */
+const TITRE_SE_DEPLACE = process.argv.includes("--titre-se-deplace");
+const REGLAGES_AVANT_PLACE: ReglagesV2 = !TITRE_HORS_DU_DETAIL && !TITRE_SE_DEPLACE ? REGLAGES_AVANT_DETAIL : REGLAGES_AVANT_DETAIL === REGLAGES_EDITEUR ? REGLAGES_TITRE_HORS_DU_DETAIL : { ...REGLAGES_AVANT_DETAIL, titreHorsDuDetail: true };
+const REGLAGES_AVANT_FAISCEAU: ReglagesV2 = !TITRE_SE_DEPLACE ? REGLAGES_AVANT_PLACE : REGLAGES_AVANT_PLACE === REGLAGES_TITRE_HORS_DU_DETAIL ? REGLAGES_TITRE_SE_DEPLACE : { ...REGLAGES_AVANT_PLACE, titreSeDeplace: true };
 /** `--faisceau` (06/12, lots F1 et F2, CG-132 à CG-136) : ajoute `faisceau` aux réglages joués (avec `--editeur` seul : `REGLAGES_FAISCEAU`) ;
  *  `--reparation` (lot F3, CG-137 à CG-139) y ajoute `reparationLocale`. JAMAIS dans l'éditeur avant le oui de Mathias sur les planches. */
 const FAISCEAU = process.argv.includes("--faisceau");

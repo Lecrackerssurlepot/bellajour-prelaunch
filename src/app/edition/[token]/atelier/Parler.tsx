@@ -20,7 +20,7 @@
    3,5 s, onglet visible (useMessagerie) ; « marquer lu » se fait par un
    effet, jamais au rendu. */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { libelleCreneau, RDV_A_VENIR_MAX, REGLES_RDV } from "@/lib/collectif/creneaux";
 import { formaterHeureParis, formaterJourParis } from "@/lib/collectif/dates";
 import { demandesDuFil, lireMessageDemande } from "@/lib/collectif/livraison";
@@ -43,6 +43,8 @@ type EnvoiCite = { id: string; libelle: string; nom: string | null; recuLe: stri
 
 type Props = {
   token: string;
+  /** Le nom de l'événement, sous « L'atelier » dans l'en-tête du téléphone. */
+  evenement: string;
   initiaux: Message[];
   documents: DocumentCite[];
   envois: EnvoiCite[];
@@ -88,6 +90,12 @@ export default function Parler(p: Props) {
   const [etatRdv, setEtatRdv] = useState<{ texte: string; erreur: boolean } | null>(null);
   const [maintenant] = useState(() => Date.now());
   const fil = useRef<HTMLDivElement>(null);
+  const ecran = useRef<HTMLElement>(null);
+  const bande = useRef<HTMLDivElement>(null);
+  const ecrireRef = useRef<EcrireApi>(null);
+  /* Téléphone : la bande du haut se replie quand elle prendrait plus d'un tiers de l'écran. */
+  const [bandeTrop, setBandeTrop] = useState(false);
+  const [bandeOuverte, setBandeOuverte] = useState(false);
   const vision = useVisionneuse();
   /* Le message auquel on répond (T-152) : choisi sur une bulle, montré dans la zone d'écriture. */
   const [reponse, setReponse] = useState<Message | null>(null);
@@ -176,6 +184,34 @@ export default function Parler(p: Props) {
   }
   const demandes = useMemo(() => demandesDuFil(messages), [messages]);
 
+  /* Téléphone : la hauteur utile suit le clavier (`visualViewport`), la zone d'écriture reste visible et le fil
+     reste calé sur le dernier message. `--app-height` est gelé à la largeur : seul ce repère voit le clavier. */
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const e = ecran.current;
+    if (!vv || !e) return;
+    const caler = () => {
+      e.style.setProperty("--ec-vis-h", `${Math.round(vv.height)}px`);
+      const f = fil.current;
+      if (f) f.scrollTop = f.scrollHeight;
+    };
+    vv.addEventListener("resize", caler);
+    return () => {
+      vv.removeEventListener("resize", caler);
+      e.style.removeProperty("--ec-vis-h");
+    };
+  }, []);
+
+  /* La bande est-elle plus haute qu'un tiers de l'écran ? (téléphone seulement) */
+  useEffect(() => {
+    const b = bande.current;
+    const e = ecran.current;
+    if (!b || !e) return;
+    const mobile = window.matchMedia("(max-width: 860px)").matches;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBandeTrop(mobile && b.scrollHeight > e.clientHeight / 3);
+  }, [aVenir.length, demandes.length, p.propositions.length, etatRdv, annulerId, agenda, p.rdvUrl]);
+
   /* Le fil s'ouvre sur le plus récent, et y revient à chaque nouveau message. */
   useEffect(() => {
     const f = fil.current;
@@ -183,13 +219,32 @@ export default function Parler(p: Props) {
   }, [elements.length]);
 
   return (
-    <section className="ec-ecran ec-parler">
+    <section className="ec-ecran ec-parler" ref={ecran}>
       <EnTeteEcran titre="Parler à l'atelier" />
       {vision.rendu}
 
+      <div className="ec-parler-entete">
+        <span className="ec-parler-b" aria-hidden="true">
+          B
+        </span>
+        <span className="ec-parler-entete-textes">
+          <strong>L&apos;atelier</strong>
+          <span className="ec-note">{p.evenement}</span>
+        </span>
+      </div>
+
       <div className="ec-parler-corps">
         {aVenir.length > 0 || agenda || p.rdvUrl || etatRdv || demandes.length > 0 || p.propositions.length > 0 ? (
-        <aside className="ec-parler-bande" aria-label={v("Vos rendez-vous et vos demandes", "Tes rendez-vous et tes demandes")}>
+        <aside className="ec-parler-bande" data-trop={bandeTrop ? "oui" : undefined} data-ouverte={bandeOuverte ? "oui" : undefined} aria-label={v("Vos rendez-vous et vos demandes", "Tes rendez-vous et tes demandes")}>
+          {bandeTrop ? (
+            <button type="button" className="ec-parler-bande-bascule" aria-expanded={bandeOuverte} onClick={() => setBandeOuverte((x) => !x)}>
+              <span>{aVenir.length ? (aVenir.length > 1 ? "Prochains rendez-vous" : "Prochain rendez-vous") : demandes.length + p.propositions.length > 0 ? v("Vos demandes", "Tes demandes") : "Rendez-vous"}</span>
+              <span className="ec-parler-bande-chevron" aria-hidden="true">
+                ›
+              </span>
+            </button>
+          ) : null}
+          <div className="ec-parler-bande-contenu" ref={bande}>
           {/* Sans rendez-vous, sans agenda ni lien : rien d'utile, le volet n'existe pas. */}
           {aVenir.length > 0 || agenda || p.rdvUrl ? (
           <section className="ec-parler-bloc">
@@ -298,14 +353,39 @@ export default function Parler(p: Props) {
             )}
           </section>
           ) : null}
+          </div>
         </aside>
         ) : null}
         <div className="ec-parler-colonne">
           <div className="ec-parler-fil ec-defile" ref={fil} aria-live="polite">
             {elements.length === 0 ? (
-              <p className="ec-note ec-parler-vide">
-                {p.ecrire ? v("Aucun message pour l'instant. Une question ? Écrivez-nous ci-dessous.", "Aucun message pour l'instant. Une question ? Écris-nous ci-dessous.") : "Aucun message pour l'instant."}
-              </p>
+              <>
+                <p className={p.ecrire ? "ec-note ec-parler-vide ec-parler-vide--bureau" : "ec-note ec-parler-vide"}>
+                  {p.ecrire ? v("Aucun message pour l'instant. Une question ? Écrivez-nous ci-dessous.", "Aucun message pour l'instant. Une question ? Écris-nous ci-dessous.") : "Aucun message pour l'instant."}
+                </p>
+                {p.ecrire ? (
+                  <div className="ec-parler-amorce">
+                    <span className="ec-parler-amorce-titre">Une question ?</span>
+                    {peutReserver ? (
+                      <button type="button" className="ec-parler-geste" onClick={() => setChoisir({ deplace: null })}>
+                        Prendre rendez-vous
+                      </button>
+                    ) : !agenda && p.rdvUrl ? (
+                      <a className="ec-parler-geste" href={p.rdvUrl} target="_blank" rel="noopener noreferrer">
+                        Prendre rendez-vous
+                      </a>
+                    ) : null}
+                    {p.demandePossible ? (
+                      <button type="button" className="ec-parler-geste" onClick={() => setDemande(true)}>
+                        Demander une modification
+                      </button>
+                    ) : null}
+                    <button type="button" className="ec-parler-geste" onClick={() => ecrireRef.current?.joindre()}>
+                      Joindre un fichier
+                    </button>
+                  </div>
+                ) : null}
+              </>
             ) : (
               elements.map((el) =>
                 el.genre === "jour" ? (
@@ -325,6 +405,7 @@ export default function Parler(p: Props) {
           <p className="ec-note ec-parler-pied">{v("L'atelier vous répond ici.", "L'atelier te répond ici.")}</p>
           {p.ecrire ? (
             <Ecrire
+              api={ecrireRef}
               documents={p.documents}
               envois={p.envois}
               envoi={envoi}
@@ -418,7 +499,7 @@ function Bulle({ m, tu, ouvrir, repondre }: { m: Message; tu: boolean; ouvrir: (
   const demande = moi ? lireMessageDemande(m.texte) : null;
   if (demande) {
     return (
-      <div className="ec-parler-carte">
+      <div className="ec-parler-carte ec-parler-carte--moi">
         <span className="ec-parler-etiquette ec-parler-accent">Demande de modification</span>
         <span>
           <strong>{demande.motif}</strong>
@@ -497,7 +578,11 @@ function Bulle({ m, tu, ouvrir, repondre }: { m: Message; tu: boolean; ouvrir: (
 
 /* La zone d'écriture : le texte, le « + » (joindre un fichier, citer un
    document), Envoyer. Ce qui est joint ou cité s'affiche en étiquette au-dessus. */
+type EcrireApi = { joindre: () => void };
+
 function Ecrire(e: {
+  /** Le geste « Joindre un fichier », ouvert depuis l'amorce du fil vide. */
+  api?: Ref<EcrireApi>;
   documents: DocumentCite[];
   envois: EnvoiCite[];
   envoi: boolean;
@@ -537,6 +622,7 @@ function Ecrire(e: {
   const champFichier = useRef<HTMLInputElement>(null);
   const plus = useRef<HTMLButtonElement>(null);
   const pret = Boolean(texte.trim() || fichier);
+  useImperativeHandle(e.api, () => ({ joindre: () => champFichier.current?.click() }), []);
 
   async function soumettre(ev: React.FormEvent) {
     ev.preventDefault();
@@ -704,7 +790,7 @@ function Ecrire(e: {
           value={texte}
           maxLength={4000}
           onChange={(ev) => setTexte(ev.target.value)}
-          placeholder="Écrire à l'atelier…"
+          placeholder="Écrire à l'atelier"
           aria-label={v("Votre message", "Ton message")}
           onKeyDown={(ev) => {
             /* Entrée envoie, Maj + Entrée va à la ligne (Mathias, 14/10), mais
@@ -720,8 +806,12 @@ function Ecrire(e: {
         <button ref={plus} type="button" className="ec-bouton ec-bouton--clair ec-parler-plus" aria-haspopup="menu" aria-label="Joindre, citer ou demander" aria-expanded={menu} onClick={() => setMenu((x) => !x)}>
           +
         </button>
-        <button type="submit" className="ec-bouton" disabled={e.envoi || !pret}>
-          {e.envoi ? "Envoi…" : "Envoyer"}
+        <button type="submit" className="ec-bouton ec-parler-envoyer" disabled={e.envoi || !pret} aria-label="Envoyer">
+          <span className="ec-parler-envoyer-texte">{e.envoi ? "Envoi…" : "Envoyer"}</span>
+          <svg className="ec-parler-envoyer-fleche" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 19V5" />
+            <path d="m5 12 7-7 7 7" />
+          </svg>
         </button>
       </div>
       <input

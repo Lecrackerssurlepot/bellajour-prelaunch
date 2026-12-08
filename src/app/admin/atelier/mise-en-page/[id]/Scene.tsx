@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  actionsPlanche, aimanter, aplatsPlanche, lignesDeGrille, pagesPosees, apercuDepot, cadresPlanche, COTE_MIN, DEPLACEMENT, faitsDePage, fondsPlanche, lieuSur, lignesAimant, idsPlanche, LIBELLE, pageEntiere, REGLAGES_TEXTE_ECRAN, REPERE_GEANT, photosDe, rangCalque, reperesBibliotheque, resumeIssue,
+  actionsPlanche, aimanter, aplatsPlanche, lignesDeGrille, pagesPosees, apercuDepot, cadresPlanche, COTE_MIN, DEPLACEMENT, faitsDePage, fondsPlanche, reservesPlanche, lieuSur, lignesAimant, idsPlanche, LIBELLE, pageEntiere, REGLAGES_TEXTE_ECRAN, REPERE_GEANT, photosDe, rangCalque, reperesBibliotheque, resumeIssue,
   SEUIL_DPI, SEUIL_DPI_CONFORT, selectionOrdonnee, REGLAGES_HABILLAGE, type CadrePhoto, type CadrePlanche, type CadreTexte, type CibleDepot, type EtatEditeur, type Geste,
   type Guide, type Lignes, type SensCalque, type SourceGlisser,
 } from "@/lib/mise-en-page/editeur";
@@ -10,11 +10,12 @@ import { coteSeul, dispositionDe, type Magazine, type Planche } from "@/lib/mise
 import { choixDeLieux } from "@/lib/mise-en-page/lieux";
 import { cadrer, flouDe } from "@/lib/mise-en-page/recadrage";
 import { classeRole, texteTypo } from "@/lib/mise-en-page/style";
-import { cssDeCouleur, hexDeCouleur } from "@/lib/mise-en-page/couleursLibres";
+import { cssDeCouleur, hexDeCouleur, piecesDuFond } from "@/lib/mise-en-page/couleursLibres";
+import { piecesDeCoupe } from "@/lib/mise-en-page/fondsRegles";
 import { aplatsMotifsPlanche } from "@/lib/mise-en-page/motifsFond";
 import { luminance } from "@/lib/mise-en-page/nuancier";
 import { OMBRE_DOUCE } from "@/lib/mise-en-page/signatures";
-import { PAGE_H, PLANCHE_L, type Rect } from "@/lib/mise-en-page/geometrie";
+import { PAGE_H, PAGE_L, PLANCHE_L, type Rect } from "@/lib/mise-en-page/geometrie";
 import { cls, fermerTexteDom, formeCss, memeRef, pc, type Ui, useEd } from "./contexte";
 import { cibleSous, libelleApercu } from "./glisser";
 import { grandeDe, precharger, vignetteDe } from "./images";
@@ -23,6 +24,7 @@ import { useLieux } from "./lieuxClient";
 import { Chaleur } from "./Chaleur";
 import { Pastilles } from "./Gabarits";
 import { FondBord } from "./FondBord";
+import { FondMain, fondSousClic, type BandeProvisoire, type FondChoisi } from "./FondMain";
 import { BarreTexte } from "./BarreTexte";
 import { FormeTexteBarre, SEANCE_VIDE, type SeanceForme } from "./FormeTexteBarre";
 import { styleBoiteForme } from "./formeEcran";
@@ -58,6 +60,8 @@ export default function Scene() {
   const pl = m.planches[idx];
   /* la première planche est une page droite seule, la dernière (lot E) une page gauche seule : en face de la couverture intérieure */
   const seule = coteSeul(m, idx);
+  const [fondChoisi, setFondChoisi] = useState<FondChoisi | null>(null);
+  const [bandeTiree, setBandeTiree] = useState<BandeProvisoire | null>(null);
   const d = etat.glisser;
   const ss = ui.survolSel;
   const ap = apercuCourant(etat, ui);
@@ -101,11 +105,15 @@ export default function Scene() {
     const cle = c ? JSON.stringify(c) : null;
     if (cle !== (ss?.cle ?? null)) majUi({ survolSel: c && cle ? { cle, cible: c, source, apercu: apercuDepot(etat, c, source) } : null });
   };
-  const clicPlanche = (e: React.MouseEvent) => {
+  const clicPlanche = (e: React.MouseEvent<HTMLDivElement>) => {
     if (clicSupprime() || ro) return;
-    if ((e.target as HTMLElement).closest(".ed-pastille, .ed-rangee-gab, .ed-txt, .ed-cadre-barre, .ed-confirm, .ed-cs, button")) return;
+    if ((e.target as HTMLElement).closest(".ed-pastille, .ed-rangee-gab, .ed-txt, .ed-cadre-barre, .ed-confirm, .ed-cs, .ed-fondmain, button")) return;
     if (ss && ss.apercu && !ss.apercu.refus) { majUi({ survolSel: null }); envoyer({ type: "cliquerCible", cible: ss.cible }); flasher(ss.cible); return; }
-    if (!(e.target as HTMLElement).closest("[data-cadre]") && etat.cadreActif) envoyer({ type: "activerCadre", ref: null });
+    const surCadre = !!(e.target as HTMLElement).closest("[data-cadre]");
+    if (!surCadre && etat.cadreActif) envoyer({ type: "activerCadre", ref: null });
+    /* 07/12 : un clic sur le fond (couleur ou motif) hors de toute photo le prend en main */
+    const r = e.currentTarget.getBoundingClientRect();
+    setFondChoisi(surCadre || d ? null : fondSousClic(pl, seule ?? null, ((e.clientX - r.left) / r.width) * PLANCHE_L, ((e.clientY - r.top) / r.height) * PAGE_H));
   };
 
   /* les planches voisines en grand : la navigation est immédiate */
@@ -127,6 +135,12 @@ export default function Scene() {
   const bullePose = d && d.survol && d.apercu && !d.apercu.refus && ["page", "double", "cadre"].includes(d.survol.type) ? libelleApercu(d.source, d.survol, d.apercu) : null;
   const bulleSel = ss && ss.apercu && !ss.apercu.refus && !d ? libelleApercu(ss.source, ss.cible, ss.apercu) : null;
   const conf = etat.confirmation;
+  /* 07/12 : le fond pris en main (FondMain), et sa bande provisoire pendant qu'on tire un bord */
+  const fondPris = fondChoisi && fondChoisi.plancheId === pl.id && !ro && !d && !montrerApercu && !conf
+    && (fondChoisi.cible === "double" ? !!(pl.fond?.gauche || pl.motif?.gauche || pl.fond?.droite || pl.motif?.droite) : !!(pl.fond?.[fondChoisi.cible] || pl.motif?.[fondChoisi.cible])) ? fondChoisi : null;
+  const plV: Planche = bandeTiree && bandeTiree.plancheId === pl.id ? { ...pl, bande: bandeTiree.bande } : pl;
+  const fonds = plV === pl ? fondsPlanche(etat, pl.id) : [...piecesDuFond(plV.fond, seule ?? null, { perdu: false }, plV.bande), ...piecesDeCoupe(plV, seule ?? null, { perdu: false })];
+  const lignesPhotos = fondPris ? frames.filter((f) => f.role === "photo" && (fondPris.cible === "double" || f.ref.cible === fondPris.cible || f.ref.cible === "double")).flatMap((f) => [f.y, f.y + f.h]) : [];
 
   return (
     <div className="ed-scene" onPointerMove={survolSelection} onPointerLeave={() => { if (ss) majUi({ survolSel: null }); }}>
@@ -134,16 +148,25 @@ export default function Scene() {
       <button type="button" className="ed-nav ed-nav--d" aria-label="Double page suivante" disabled={idx >= m.planches.length - 1} onClick={() => envoyer({ type: "naviguer", sens: 1 })}>›</button>
       <div key={pl.id} className={cls("ed-planche", ui.dir === "d" && "ed-planche--d", ui.dir === "g" && "ed-planche--g")} aria-label={`Planche ${idx + 1}`} onClick={clicPlanche}>
         <div className="ed-feuille" />
+        {/* 07/12 : tout ce qui est dessiné (fond, coupe, motif, réserves, aplats) s'arrête au bord de la page coupée : le fond perdu
+            de 3 mm n'existe qu'à l'export, jamais à l'écran */}
+        <div className="ed-rogne" aria-hidden="true">
         {/* lot G : le fond de couleur de la page ou de la double, sous tout le reste (le pli reste visible par-dessus) */}
-        {fondsPlanche(etat, pl.id).map((f) => (
-          <div key={`f${f.cote}`} className="ed-fond" aria-hidden="true"
+        {fonds.map((f) => (
+          <div key={`f${f.cote}${f.nature ?? ""}`} className="ed-fond" aria-hidden="true"
             style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
         ))}
         {/* 04/12 : le motif de fond, sur le fond de couleur, sous le gabarit */}
-        {aplatsMotifsPlanche(pl.motif, seule ?? null).map((a, i) => (
+        {aplatsMotifsPlanche(plV.motif, seule ?? null, plV.bande).map((a, i) => (
           <div key={`m${i}`} className={cls("ed-aplat", "ed-motif", `ed-aplat--${a.teinte}`)} aria-hidden="true"
             style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a) }} />
         ))}
+        {/* 04/12 (CG-132) : la réserve unie sous un texte posé sur un motif */}
+        {reservesPlanche(etat, pl.id).map((f, i) => (
+          <div key={`r${i}`} className="ed-fond" aria-hidden="true"
+            style={{ left: pc(f.rect.x, PLANCHE_L), top: pc(f.rect.y, PAGE_H), width: pc(f.rect.l, PLANCHE_L), height: pc(f.rect.h, PAGE_H), background: cssDeCouleur(f.couleur) }} />
+        ))}
+        </div>
         {seule ? <div className={cls("ed-couv-int", seule === "gauche" && "ed-couv-int--d")} aria-hidden="true">{seule === "gauche" ? "Couverture intérieure arrière" : "Couverture intérieure"}</div> : null}
         {cotes.map((c) => {
           const vide = !(c === "double" ? pl.double : pl[c]);
@@ -154,10 +177,12 @@ export default function Scene() {
             </div>
           );
         })}
+        <div className="ed-rogne" aria-hidden="true">
         {aplatsPlanche(etat, pl.id).map((a, i) => (
           <div key={`a${i}`} className={cls("ed-aplat", `ed-aplat--${a.teinte}`)} aria-hidden="true"
             style={{ left: pc(a.x, PLANCHE_L), top: pc(a.y, PAGE_H), width: pc(a.l, PLANCHE_L), height: pc(a.h, PAGE_H), ...formeCss(a), ...(montrerApercu ? { opacity: 0 } : {}) }} />
         ))}
+        </div>
         {frames.map((f) => (
           <CadreVue key={`${f.ref.cible}${f.ref.index}${f.role}`} f={f} pl={pl} rep={rep} sous={montrerApercu} cibleCour={cibleCour} refus={refus} alerte={alertes.get(`${f.ref.cible}|${f.ref.index}`)} />
         ))}
@@ -185,6 +210,7 @@ export default function Scene() {
         )) : null}
         {!montrerApercu ? <Selections frames={frames} /> : null}
         {!d && !ro && !(ss && ss.apercu) && act ? <Pastilles pl={pl} act={act} /> : null}
+        {fondPris ? <FondMain pl={pl} choisi={fondPris} lignes={lignesPhotos} provisoire={bandeTiree} choisir={setFondChoisi} tirer={setBandeTiree} /> : null}
         {/* le fond de chaque page se règle sur son bord extérieur (aucun / couleur / inversé) */}
         {!d && !ro && !montrerApercu && !etat.recadrage && !conf
           ? (pl.mode === "double" ? (["gauche", "droite"] as const) : seule ? ([seule] as const) : (["gauche", "droite"] as const)).map((c) => (
@@ -212,6 +238,20 @@ export default function Scene() {
   );
 }
 
+/**
+ * 07/12 : une photo s'arrête au bord de SA page (une page gauche au pli, une page droite au pli, une double aux bords de la planche),
+ * jamais dans le fond perdu ni chez la voisine : la partie qui sort est rognée (`clip-path`), le cadre et son recadrage ne changent pas.
+ * Un cadre tourné garde son dessin (le rognage suivrait sa rotation).
+ */
+function rognageALaPage(f: { x: number; y: number; l: number; h: number; rotation?: number; ref: { cible: string } }): React.CSSProperties {
+  if (f.rotation || f.l <= 0 || f.h <= 0) return {};
+  const x0 = f.ref.cible === "droite" ? PAGE_L : 0, x1 = f.ref.cible === "gauche" ? PAGE_L : PLANCHE_L;
+  const g = Math.max(0, x0 - f.x), d = Math.max(0, f.x + f.l - x1), h = Math.max(0, -f.y), b = Math.max(0, f.y + f.h - PAGE_H);
+  if (g < 0.01 && d < 0.01 && h < 0.01 && b < 0.01) return {};
+  const p = (v: number, t: number) => `${((v / t) * 100).toFixed(3)}%`;
+  return { clipPath: `inset(${p(h, f.h)} ${p(d, f.l)} ${p(b, f.h)} ${p(g, f.l)})` };
+}
+
 /** Une longueur en mm, à l'échelle de la planche (la planche est un conteneur `inline-size`). */
 const mmEnCqw = (mm: number): string => `${(mm / PLANCHE_L) * 100}cqw`;
 
@@ -228,6 +268,7 @@ function CadreVue({ f, pl, rep, sous, fantome, nouv, cibleCour, refus, alerte }:
   const st: React.CSSProperties = {
     left: pc(f.x, PLANCHE_L), top: pc(f.y, PAGE_H), width: pc(f.l, PLANCHE_L), height: pc(f.h, PAGE_H),
     ...(f.rotation ? { transform: `rotate(${f.rotation}deg)` } : {}), ...(sous ? { opacity: 0 } : {}),
+    ...(f.role === "photo" ? rognageALaPage(f) : {}),
     ...(f.role === "photo" && f.rayon ? { borderRadius: mmEnCqw(f.rayon) } : {}),
     /* lot Signatures (R184) : l'ombre douce d'un tirage, les mêmes nombres que le PDF et l'IDML */
     ...(f.role === "photo" && f.ombre && !sous ? { boxShadow: `${mmEnCqw(OMBRE_DOUCE.dx)} ${mmEnCqw(OMBRE_DOUCE.dy)} ${mmEnCqw(OMBRE_DOUCE.flou)} rgba(0, 0, 0, ${OMBRE_DOUCE.opacite})` } : {}),

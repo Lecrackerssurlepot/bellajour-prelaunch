@@ -436,6 +436,17 @@ export type ReglagesV2 = {
    *  reposée en faisceau avec ses photos changées (vers la voisine, vers ou depuis la réserve, pleine page, deux pages en double) ; le reste
    *  du magazine ne bouge pas. Lu seulement avec `faisceau`. */
   reparationLocale?: boolean;
+  /* ── 06/12 (CG-144) : le mot-titre de couverture hors du détail qui se détache (la statue de Madère). ALLUMÉ SEULEMENT AU BANC
+     (`REGLAGES_TITRE_HORS_DU_DETAIL`, `scripts/magazine-a-z.ts --titre-hors-du-detail`) avant le oui de Mathias. ABSENT = à l'octet. ── */
+  /** CG-144 : posé sur une photo de couverture, le mot-titre ne couvre aucune case de la carte de chaleur qui se détache
+   *  (`COUV_DETAIL_MIN` au moins, `COUV_DETAIL_ECART` au-dessus de la moyenne sous lui) : une statue, un monument, un objet net dans un
+   *  ciel calme, que la lecture ne situe pas (sans boîte « à garder »). Lu avec `couverturesVariees`. */
+  titreHorsDuDetail?: boolean;
+  /** CG-145 (T-221, 07/12) : quand le mot-titre ne se lit pas où il est (visage, boîte « à garder », détail qui se détache, zone agitée,
+   *  contraste), il cherche d'abord sa PLACE sur la même photo pleine (à gauche, centré ou à droite ; plus haut ou plus bas par pas de
+   *  `COUV_PLACE_PAS` ; puis un cadre plus étroit, le corps jamais sous le minimum) ; l'autre bande et le papier ne viennent qu'ensuite.
+   *  Lu avec `couverturesLisibles`. ALLUMÉ SEULEMENT AU BANC avant le oui de Mathias. ABSENT = à l'octet. */
+  titreSeDeplace?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -495,10 +506,17 @@ export const REGLAGES_MOTEUR_REFAIT: ReglagesV2 = { ...REGLAGES_MOTEUR_A_Z, couv
  *  `scripts/magazine-a-z.ts --couvertures-variees`. Allumé dans l'éditeur le 05/12/2026, oui de Mathias sur la planche
  *  `couvertures-variees-2026-12-04/COUVERTURES-AVANT-APRES.pdf` (« Oui, allume-les »). */
 export const REGLAGES_COUVERTURES_VARIEES: ReglagesV2 = { ...REGLAGES_MOTEUR_REFAIT, couverturesVariees: true, policeTitreTient: true, uneFamilleEnsemble: true, unePoliceDeChapitre: true };
-export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_COUVERTURES_VARIEES;
+/** 06/12 (CG-144) : LE BANC du titre hors du détail, l'éditeur plus `titreHorsDuDetail`. Joué par
+ *  `scripts/magazine-a-z.ts --titre-hors-du-detail` ; allumé dans l'éditeur le 07/12/2026 avec CG-145. */
+export const REGLAGES_TITRE_HORS_DU_DETAIL: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIEES, titreHorsDuDetail: true };
+/** 07/12 (CG-145, T-221) : LE BANC du titre qui se déplace, le titre hors du détail plus `titreSeDeplace`. Joué par
+ *  `scripts/magazine-a-z.ts --titre-se-deplace`. Allumé dans l'éditeur le 07/12/2026, oui de Mathias sur la planche
+ *  `titre-se-deplace-2026-12-07/TITRE-SE-DEPLACE.pdf` (« Oui, allume-le »). L'éditeur d'avant = `REGLAGES_COUVERTURES_VARIEES`. */
+export const REGLAGES_TITRE_SE_DEPLACE: ReglagesV2 = { ...REGLAGES_TITRE_HORS_DU_DETAIL, titreSeDeplace: true };
+export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_TITRE_SE_DEPLACE;
 /** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
  *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
-export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIEES, lieuGpsEtVue: true };
+export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_EDITEUR, lieuGpsEtVue: true };
 /** 06/12 (lots F1 et F2, CG-132 à CG-136) : LE BANC du faisceau, l'éditeur plus `faisceau`. Joué par `scripts/magazine-a-z.ts --faisceau`.
  *  JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur les planches. */
 export const REGLAGES_FAISCEAU: ReglagesV2 = { ...REGLAGES_EDITEUR, faisceau: true };

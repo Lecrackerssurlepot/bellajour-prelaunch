@@ -1142,9 +1142,9 @@ function apresLaPose(e: EntreeCompo, pose: ResultatPose, style: StyleMagazine | 
       /* CG-112 (réglage `couverturesLisibles`, avec `couverturesV3`) : un mot-titre lisible : corps minimal, zone calme, contraste mesuré */
       /* CG-131 (sous `couverturesVariees`) : le titre ne couvre ni un visage ni une boîte « à garder » de la lecture */
       const photosSujet = variees ? new Map(e.photos.map((p) => [p.id, { l: p.l, h: p.h, palette: p.palette, nom: p.nom, chaleur: p.chaleur ?? null, zone: p.zone, visages: p.visages, garder: p.ia?.garder ? boitesQuiProtegent(p.ia.garder).map((g) => ({ boite: g.boite, rang: g.rang })) : null }])) : null;
-      const lis = v3 && v2.couverturesLisibles ? (photosSujet ? couvertureLisible(h1.couverture, photosSujet, e.luminances, style, papier, true) : couvertureLisible(h1.couverture, new Map(e.photos.map((p) => [p.id, { l: p.l, h: p.h, palette: p.palette, nom: p.nom, chaleur: p.chaleur ?? null }])), e.luminances, style, papier)) : null;
+      const lis = v3 && v2.couverturesLisibles ? (photosSujet ? couvertureLisible(h1.couverture, photosSujet, e.luminances, style, papier, true, !!v2.titreHorsDuDetail, !!v2.titreSeDeplace) : couvertureLisible(h1.couverture, new Map(e.photos.map((p) => [p.id, { l: p.l, h: p.h, palette: p.palette, nom: p.nom, chaleur: p.chaleur ?? null }])), e.luminances, style, papier)) : null;
       /* CG-125 (réglage `couverturesVariees`) : jamais deux propositions dans la même disposition */
-      const vari = lis && photosSujet ? couvertureVariee(h1.couverture, lis, prises, photosSujet, e.luminances, style, papier) : null;
+      const vari = lis && photosSujet ? couvertureVariee(h1.couverture, lis, prises, photosSujet, e.luminances, style, papier, !!v2.titreHorsDuDetail) : null;
       if (vari?.famille) prises.add(vari.famille);
       const h = vari ? { couverture: vari.couverture, phrases: [...h1.phrases, ...vari.phrases] } : lis ? { couverture: lis.couverture, phrases: [...h1.phrases, ...lis.phrases] } : h1;
       remplacer(c, h.couverture);

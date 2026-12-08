@@ -308,7 +308,8 @@ export async function chargerTableau(edition: EditionLigne, origine = ""): Promi
   /* Les dossiers : les sources qui ont reçu quelque chose (sources.ts, la même
      lecture que la colonne « Qui a déposé » de la page Photos), la plus
      fournie d'abord. */
-  const liens: LienContribution[] = provenances.map((p) => ({
+  /* Un lien supprimé (`retire_le`) ne reçoit plus rien : ni carte, ni QR code, ni compte (le QR du téléphone montre le DERNIER lien de cette liste). */
+  const liens: LienContribution[] = provenances.filter((p) => !p.retire_le).map((p) => ({
     id: p.id,
     libelle: p.libelle ?? "Lien de contribution",
     /* L'adresse courte `/l/<clé>` (28/10) : aucun token dans ce qui se partage. */

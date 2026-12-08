@@ -1,0 +1,35 @@
+// Ancien récapitulatif des goûts : huit lignes « Ton · Festif › » (EcranGouts.tsx, retiré le 06/12/2026).
+// Classes .ec-gt-liste, .ec-gt-lig, .ec-gt-val : voir README.
+
+/** Les huit lignes « Ton · Festif › ». `dire` absent (lecture) : des lignes à lire, rien ne s'ouvre. `ouvrir` : rouvre la question. */
+function Liste({ gouts, ouvrir }: { gouts: Gouts; ouvrir?: (cle: CleQuestion) => void }) {
+  return (
+    <ul className="ec-gt-liste">
+      {QUESTIONS_GOUTS.map((q) => {
+        const choix = libelleReponse(q.cle, gouts.duels[q.cle]);
+        const val = (
+          <span className={choix === null ? "ec-gt-val ec-gt-val--sans" : "ec-gt-val"}>
+            {choix ?? TEXTES_GOUTS.sansAvis}
+            {ouvrir ? " ›" : null}
+          </span>
+        );
+        return (
+          <li key={q.cle}>
+            {ouvrir ? (
+              <button type="button" className="ec-gt-lig" aria-label={`${q.nom} : ${choix ?? TEXTES_GOUTS.sansAvis}`} onClick={() => ouvrir(q.cle)}>
+                <span>{q.nom}</span>
+                {val}
+              </button>
+            ) : (
+              <div className="ec-gt-lig">
+                <span>{q.nom}</span>
+                {val}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+

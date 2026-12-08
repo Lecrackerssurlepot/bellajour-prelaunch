@@ -1,0 +1,31 @@
+/* Le QR code d'invitation du téléphone (`QrInviter.tsx`), tableau de bord et page Photos : il vit ici et non dans
+   `tableau.css`, que la page Photos ne charge pas. Tout sous `.ec-espace`. Un QR est un objet imprimé : modules foncés sur
+   fond clair, jamais inversé (le fond du composant `QrCode` est `--ec-page`). */
+.ec-espace .ec-qri {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--m-espace-3);
+  max-width: 100%;
+}
+.ec-espace .ec-qri-code {
+  padding: var(--m-espace-2);
+  border-radius: var(--m-rayon-bloc);
+  background: var(--ec-page);
+  border: 1px solid var(--ec-line);
+  line-height: 0;
+}
+.ec-espace .ec-qri-code .ec-qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+/* Sans lien : un cadre de la taille du QR, avec le seul geste qui en crée un (rien ne saute à l'écran). */
+.ec-espace .ec-qri-vide {
+  box-sizing: border-box;
+  max-width: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--m-rayon-bloc);
+  border: 1.5px dashed var(--ec-line-fort);
+}

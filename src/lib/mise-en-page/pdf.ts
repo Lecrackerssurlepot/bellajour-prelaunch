@@ -58,6 +58,7 @@ import { hexVersRgb } from "./nuancier";
 import { masquePose, type Detourage } from "./detourage";
 import { OMBRE_DOUCE } from "./signatures";
 import { hexDeCouleur, piecesDuFond, type CouleurLibre } from "./couleursLibres";
+import { piecesDeCoupe, reservesDuTexte } from "./fondsRegles";
 import { aplatsMotifsPlanche } from "./motifsFond";
 import { FINE } from "./francais";
 import { contenuForme, miseDuTexte, posesDesLignes, rotationTexte, texteStyleDuTexte, type MiseDuTexte } from "./formeTexte";
@@ -130,12 +131,15 @@ export function planPdf(magazine: Magazine): PagePdf[] {
     const seul = coteSeul(magazine, i);
     const parts = partsDe(p, seul);
     /* lot G : le fond de la planche d'abord (la page seule déborde aussi côté pli : ses quatre fonds perdus), puis les aplats du gabarit */
+    const aplatPdf = (a: Aplat): ObjetPdf => ({
+      type: "aplat", rect: a.chemin ? rectSeul(a) : a, teinte: a.teinte, ...(sty ? { couleur: sty.couleurs[roleDeTeinte(a.teinte)] } : {}), ...(a.chemin ? { chemin: a.chemin } : {}),
+    });
     const objets: ObjetPdf[] = [
-      ...piecesDuFond(p.fond, seul, { perdu: true, pliPerdu: true }).map((f): ObjetPdf => ({ type: "fond", rect: f.rect, couleur: hexDeCouleur(f.couleur, sty), teinte: f.couleur })),
-      /* 04/12 : le motif de fond, entre le fond de couleur et les aplats du gabarit */
-      ...[...aplatsMotifsPlanche(p.motif, seul), ...parts.flatMap(({ d, cible }) => decorDe(d, cible))].map((a): ObjetPdf => ({
-        type: "aplat", rect: a.chemin ? rectSeul(a) : a, teinte: a.teinte, ...(sty ? { couleur: sty.couleurs[roleDeTeinte(a.teinte)] } : {}), ...(a.chemin ? { chemin: a.chemin } : {}),
-      })),
+      ...[...piecesDuFond(p.fond, seul, { perdu: true, pliPerdu: true }, p.bande), ...piecesDeCoupe(p, seul, { perdu: true, pliPerdu: true })].map((f): ObjetPdf => ({ type: "fond", rect: f.rect, couleur: hexDeCouleur(f.couleur, sty), teinte: f.couleur })),
+      /* 04/12 : le motif de fond, entre le fond de couleur et les aplats du gabarit ; la réserve unie sous ses textes (CG-132) */
+      ...aplatsMotifsPlanche(p.motif, seul, p.bande).map(aplatPdf),
+      ...reservesDuTexte(p, seul).map((f): ObjetPdf => ({ type: "fond", rect: f.rect, couleur: hexDeCouleur(f.couleur, sty), teinte: f.couleur })),
+      ...parts.flatMap(({ d, cible }) => decorDe(d, cible)).map(aplatPdf),
     ];
     let n = 0;
     for (const { d, cible } of parts) {

@@ -95,6 +95,10 @@ type Props = {
   onCocherJour: ((jour: GroupeJour<Photo>, tout: boolean) => void) | null;
   /** Vignettes resserrées (le bouton de taille de la page) ; l'état vit dans `Collecte`, il n'est pas gardé. */
   serre?: boolean;
+  /** Peu de photos (04/12) : au téléphone, deux colonnes de grandes vignettes. L'ordinateur ne change pas. */
+  grand?: boolean;
+  /** Une case de plus à la fin de la dernière rangée (« Inviter · QR code »), jamais pour un jour qui n'est pas le dernier. */
+  caseFin?: React.ReactNode;
 };
 
 export default function Grille(g: Props) {
@@ -106,13 +110,21 @@ export default function Grille(g: Props) {
     appui.current = null;
   };
 
+  /* Peu de photos (04/12, vu à l'écran) : rangées par jour, cinq photos laissaient des demi-rangées vides.
+     Hors sélection, elles forment une seule grille pleine, sans intertitre de jour. */
+  const aPlat = Boolean(g.grand) && !g.cocher && g.groupes.length > 1;
+  const groupes: GroupeJour<Photo>[] = aPlat
+    ? [{ ...g.groupes[0], photos: g.groupes.flatMap((j) => j.photos), n: g.groupes.reduce((t, j) => t + j.n, 0), complet: g.groupes.every((j) => j.complet) }]
+    : g.groupes;
+
   return (
     <div className="ec-s-grille">
-      {g.groupes.map((jour) => {
+      {groupes.map((jour, rang) => {
         /* Le rond d'un jour n'est « plein » que pour un jour LU en entier dont toutes les photos sont prises : sinon on ne peut pas le dire. */
         const toutCoche = jour.complet && jour.photos.length > 0 && jour.photos.every((p) => g.estCochee(p.id));
         return (
-          <section key={`${jour.cle}-${jour.photos[0]?.id}`} className="ec-s-groupe" aria-label={jour.titre}>
+          <section key={`${jour.cle}-${jour.photos[0]?.id}`} className="ec-s-groupe" aria-label={aPlat ? "Les photos" : jour.titre}>
+            {aPlat ? null : (
             <div className="ec-s-jour">
               <h2 className="ec-s-jour-titre">
                 <span>{jour.titre}</span>
@@ -125,7 +137,8 @@ export default function Grille(g: Props) {
                 </button>
               ) : null}
             </div>
-            <div className={`ec-ph-g${g.cocher ? " ec-ph-g--cocher" : ""}${g.serre ? " ec-ph-g--serre" : ""}`}>
+            )}
+            <div className={`ec-ph-g${g.cocher ? " ec-ph-g--cocher" : ""}${g.serre ? " ec-ph-g--serre" : ""}${g.grand ? " ec-ph-g--grand" : ""}`}>
               {jour.photos.map((ph) => {
                 const cochee = g.estCochee(ph.id);
                 return (
@@ -195,6 +208,7 @@ export default function Grille(g: Props) {
                   </div>
                 );
               })}
+              {rang === groupes.length - 1 ? g.caseFin : null}
             </div>
           </section>
         );

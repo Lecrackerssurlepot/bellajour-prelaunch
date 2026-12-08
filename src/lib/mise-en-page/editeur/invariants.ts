@@ -347,12 +347,12 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
       if (contenuValide(mAvant) && !contenuValide(m2)) err.push("R1 reglerGabarit a écrit un magazine qui ne se relit pas");
       break;
     }
-    case "colorerFond": case "colorerTexte": case "colorerTextes": case "motifFond": {
+    case "colorerFond": case "colorerTexte": case "colorerTextes": case "motifFond": case "couperFond": case "borderFond": case "retirerFond": {
       /* lot G : une couleur ne touche ni une photo, ni un gabarit, ni un texte écrit, ni une autre planche ; ce qu'elle écrit se relit */
       if (plus.length || moins.length) err.push(`G1 ${op} a touché les photos (+${plus} −${moins})`);
       const id = a.plancheId ?? a.ref?.plancheId ?? a.refs?.[0]?.plancheId;
       for (const p of mAvant.planches) if (p.id !== id && plancheDe(m2, p.id) !== p) err.push(`G1 ${op} a touché une autre planche`);
-      if ((op === "colorerFond" || op === "motifFond") && m2.couverture !== mAvant.couverture) err.push("G1 colorerFond a touché la couverture");
+      if ((op === "colorerFond" || op === "motifFond" || op === "couperFond" || op === "borderFond" || op === "retirerFond") && m2.couverture !== mAvant.couverture) err.push("G1 colorerFond a touché la couverture");
       const pA = id ? plancheDe(mAvant, id) : null, pB = id ? plancheDe(m2, id) : null;
       if (pA && pB && (pA.mode !== pB.mode || !egal(photosDe(pA), photosDe(pB)))) err.push(`G1 ${op} a changé le mode ou les cadres`);
       if (contenuValide(mAvant) && !contenuValide(m2)) err.push(`G1 ${op} a écrit un magazine qui ne se relit pas`);
