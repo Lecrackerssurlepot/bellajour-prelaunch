@@ -654,6 +654,26 @@ function reparerLocalement<Tr extends Trame & { faits: string[] }>(trame0: Tr, p
         }
       }
     });
+    /* CG-115 (CG-114), le cas que `libre` écarte : une page d'ouverture sans photo qui ne porte qu'une date reçoit une photo du moment
+       (la réserve), comme `formeAvantFond` ; seul mouvement permis sur une ouverture */
+    ps.magazine.planches.forEach((pl, i) => {
+      const pt = tr.planches[i];
+      if (i === 0 || !pt || pt.type === "page1" || pt.type === "derniere" || pt.idee !== "ouverture") return;
+      if (!sousLePlafond(tr.planches, plafond)) return;
+      const photosIci = ps.planches[i]?.parties.flatMap((x) => x.photos) ?? [];
+      for (const cote of ["gauche", "droite"] as const) {
+        const avecPhoto = photosIci.some((b) => pageDuCadreLD(b.cadre) === cote || (pageDuCadreLD(b.cadre) === null && pl.mode === "double"));
+        if (avecPhoto) continue;
+        const ecrits = [pl.double, pl.gauche, pl.droite].flatMap((d) => d?.textes ?? []).map((x) => x.contenu.trim()).filter(Boolean);
+        if (ecrits.length && !ecrits.every(estUneDate)) continue;
+        for (const x of reserveDe(tr, i, () => true).slice(0, 2)) {
+          const t2 = clone();
+          ajouter(t2.planches[i], x.id, t2.planches[i].type === "double" ? null : cote);
+          versChoisies(t2, x.id, null);
+          out.push({ regle: "CG-115", debut: i, fin: i, t2, prise: x.id, recoit: i, journal: () => formes.push({ n: pt.n, i, cote, sorte: "ajout", photo: x.id, avant: null }) });
+        }
+      }
+    });
     /* CG-139 : puis les planches libres au coût local le plus haut, reposées avec leurs photos (le faisceau de la fenêtre, plus large) */
     const couts = ps.planches.map((pp, i) => ({ i, c: pp.parties.reduce((s, x) => s + x.score, 0) })).filter((x) => libre(tr.planches[x.i])).sort((a, b) => b.c - a.c || a.i - b.i);
     for (const { i } of couts.slice(0, 3)) out.push({ regle: "CG-139", debut: i, fin: i, t2: clone(), prise: null, recoit: null, journal: () => undefined });
