@@ -385,10 +385,10 @@ export function verifierMepGeneres(rapporter: (nom: string, reussi: boolean) => 
     /* la touche et la mémoire */
     const ed = lire(`${E}EditeurMagazine.tsx`), ctx = lire(`${E}contexte.ts`), barre = lire(`${E}Barre.tsx`);
     const liste = /!calque && !\[([^\]]*)\]\.includes\(k\)/.exec(ed)?.[1] ?? "";
-    rapporter("grille : la touche O (libre : planche M R X P T Z, tri X P F R U C Z N D G T 0 à 3, lecture L), jamais pendant une saisie, jamais avec ⌘ ou Ctrl ; menu « Grille » dans la barre (T-213), mémoire locale (bj-mep-grille, bj-mep-grille-trame), jamais d'exception",
+    rapporter("grille : la touche O (libre : planche M R X P T Z, tri X P F R U C Z N D G T 0 à 3, lecture L), jamais pendant une saisie, jamais avec ⌘ ou Ctrl ; menu « Grille » dans la barre (T-213), sous « ⋯ » depuis le 04/12, mémoire locale (bj-mep-grille, bj-mep-grille-trame), jamais d'exception",
       /e\.key === "o" \|\| e\.key === "O"\) && !e\.metaKey && !e\.ctrlKey && !e\.altKey/.test(ed) && !/"o"|"O"/.test(liste) && ed.indexOf("e.key === \"o\"") > ed.indexOf("pendant la saisie")
         && /CLE_GRILLE = "bj-mep-grille"/.test(ctx) && /grille: false/.test(ctx) && /localStorage\.getItem\(CLE_GRILLE\) === "1"/.test(ctx) && /catch \{ \/\* stockage refusé \*\/ \}/.test(ctx)
-        && /aria-label="Grille"/.test(barre) && /choisirGrille\(/.test(barre) && /basculerGrille\(ui, majUi\)/.test(ed) && /CLE_TRAME = "bj-mep-grille-trame"/.test(ctx)
+        && /aria-label="Affichage"/.test(barre) && /Grille · O/.test(barre) && /choisirGrille\(/.test(barre) && /basculerGrille\(ui, majUi\)/.test(ed) && /CLE_TRAME = "bj-mep-grille-trame"/.test(ctx)
         && !["m", "r", "x", "p", "t", "z", "l", "f", "u", "c", "n", "d", "g"].includes("o"));
   }
 

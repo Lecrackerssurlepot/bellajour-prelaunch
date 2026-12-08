@@ -50,7 +50,7 @@ function PanneauReplie() {
   const cible = etat.glisser?.survol?.type === "bibliotheque";
   return (
     <aside className={cls("ed-ph ed-ph--ferme", cible && "ed-ph--cible")} aria-label="Photos">
-      <button type="button" className="ed-ico" aria-label="Ouvrir les photos (P)" onClick={() => envoyer({ type: "panneau", ouvert: true })}>{Ico.panneau}</button>
+      <button type="button" className="ed-ico" aria-label="Ouvrir les photos (P)" title="Ouvrir les photos · P" onClick={() => envoyer({ type: "panneau", ouvert: true })}>{Ico.deplier}</button>
       <span className="ed-ph-vertical">Photos · {etat.catalogue.size.toLocaleString("fr-FR")}</span>
     </aside>
   );
@@ -403,29 +403,42 @@ function PanneauOuvert() {
         ) : <h2>Photos</h2>}
         {grand ? <><span className="ed-sep" aria-hidden="true" /><OngletsTri /></> : null}
         <span className="ed-esp" />
+        {/* refonte UX (04/12) : en tête, « + » (importer) et « ⋯ » ; premier jet, lecture, composition et taille des vignettes vivent dans « ⋯ ».
+            Le menu reste MONTÉ (caché) : les feuilles qu'ouvrent ces boutons gardent leur état quand il se ferme. Le tri plein écran ne change pas. */}
         {imp ? (
           <>
             <input ref={choix} type="file" accept="image/*" multiple hidden
               onChange={(e) => { const l = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ""; imp.importer(l); }} />
-            <button type="button" className="ed-bt" disabled={!!imp.enCours} onClick={() => choix.current?.click()}>
-              {imp.enCours ? `${imp.enCours.fait} / ${imp.enCours.total}` : "Importer"}
+            <button type="button" className={grand ? "ed-bt" : "ed-ico ed-ph-plus"} disabled={!!imp.enCours} title="Importer des photos" aria-label="Importer des photos" onClick={() => choix.current?.click()}>
+              {imp.enCours ? `${imp.enCours.fait} / ${imp.enCours.total}` : grand ? "Importer" : "+"}
             </button>
-            <BoutonPremierJet />
           </>
         ) : null}
-        {/* 17/11 : « Lire les photos » (création libre ; un dossier ou une édition le montre grisé : T-203) */}
-        <BoutonLireLesPhotos />
-        {/* 18/11 (C20) : « Composer le magazine » : les questions, l'analyse, la proposition ; « Lire les photos » en reste la première étape, seul */}
-        <BoutonComposer />
-        {grand ? <><PaletteTri /><JaugeTri /></> : (
-          <span className="ed-seg" role="group" aria-label="Taille des vignettes">
-            {(["S", "M", "L"] as const).map((t) => (
-              <button key={t} type="button" aria-pressed={f.taille === t} onClick={() => filtrer({ taille: t })}>{t}</button>
-            ))}
+        {grand ? (
+          <>
+            {imp ? <BoutonPremierJet /> : null}
+            <BoutonLireLesPhotos />
+            <BoutonComposer />
+            <PaletteTri /><JaugeTri />
+          </>
+        ) : (
+          <span className="ed-ancre">
+            <button type="button" className="ed-ico" aria-haspopup="menu" aria-expanded={menu === "ph-plus"} title="Premier jet, lecture, composition, taille" aria-label="Plus" onClick={ouvrirMenu("ph-plus")}>⋯</button>
+            <div className="ed-menu ed-ph-menu" role="menu" aria-label="Photos" hidden={menu !== "ph-plus"} onClick={(e) => e.stopPropagation()}>
+              {imp ? <BoutonPremierJet /> : null}
+              <BoutonLireLesPhotos />
+              <BoutonComposer />
+              <span className="ed-menu-t">Vignettes</span>
+              <span className="ed-seg" role="group" aria-label="Taille des vignettes">
+                {(["S", "M", "L"] as const).map((t) => (
+                  <button key={t} type="button" aria-pressed={f.taille === t} onClick={() => filtrer({ taille: t })}>{t}</button>
+                ))}
+              </span>
+            </div>
           </span>
         )}
         <BoutonsTri />
-        {grand ? null : <button type="button" className="ed-ico" aria-label="Replier les photos" title="Replier les photos" onClick={() => envoyer({ type: "panneau", ouvert: false })}>{Ico.panneau}</button>}
+        {grand ? null : <button type="button" className="ed-ico" aria-label="Replier les photos" title="Replier les photos · P" onClick={() => envoyer({ type: "panneau", ouvert: false })}>{Ico.replier}</button>}
       </div>
       {grand ? null : <VuesBarre />}
       {grand ? null : <div className="ed-ph-jauge"><JaugeTri /><span className="ed-ph-jauge-pied"><PaletteTri /></span></div>}

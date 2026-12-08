@@ -11,7 +11,7 @@
  */
 
 import { FOND_PERDU, PAGE_H, PAGE_L, PLANCHE_L } from "../geometrie";
-import { cadresPropres, coteSeul, dispositionDe, type ContourTexte, type Disposition, type Magazine, type Planche, type RefCadre, type TexteCadre } from "../magazine";
+import { cadresPropres, coteSeul, dispositionDe, type ContourTexte, type Disposition, type Magazine, type Planche, type RefCadre, type RegleBord, type TexteCadre } from "../magazine";
 import { CONTOUR_TEXTE_MAX_MM } from "../sauvegarde";
 import { FLOU_MAX_MM, FLOU_MIN_MM, cadrer, flouDe, quartDe, type Recadrage } from "../recadrage";
 import { couleurLibreValide, type CouleurLibre } from "../couleursLibres";
@@ -49,7 +49,15 @@ export const REGLAGES_HABILLAGE = {
 /** La couleur du bord proposée d'abord : le papier (le bord blanc d'avant). */
 export const COULEUR_BORD_DEFAUT: CouleurLibre = "papier";
 
-export type PorteeHabillage = "cadre" | "planche" | "magazine";
+/**
+ * Où va un réglage de bord (lot 3 UX, 03/12, « Appliquer à ») : la photo (`cadre`), sa PAGE (`page` : le côté du cadre ; sur une double,
+ * toute la double), sa planche (`planche`), tout le magazine (`magazine`), ou les photos SUPERPOSÉES de tout le magazine (`superposees` :
+ * celles qui chevauchent une autre photo de leur disposition, hors fenêtres d'un même groupe et hors doublon voulu, `photosSuperposees`).
+ */
+export type PorteeHabillage = "cadre" | "page" | "planche" | "magazine" | "superposees";
+export const PORTEES_HABILLAGE: readonly PorteeHabillage[] = ["cadre", "page", "planche", "magazine", "superposees"];
+/** Deux cadres se chevauchent quand leur intersection dépasse ce côté, en mm (un filet de contact n'est pas une superposition). */
+export const CHEVAUCHEMENT_MIN_MM = 0.5;
 /** Ce qu'un geste change au bord : une clé absente ne change pas ; `null` (ou 0, ou `false`) la retire. */
 export type ReglageBord = { bord?: number | null; couleurBord?: CouleurLibre | null; rayon?: number | null; ombre?: boolean };
 export type ActionImage = "pivoter" | "retourner" | "flou";
@@ -114,6 +122,23 @@ export function bordApplique(c: Cadre, r: ReglageBord): Cadre {
   return n;
 }
 
+/**
+ * Les numéros de photo d'une disposition qui en chevauchent une autre (rectangles, repère du gabarit), hors fenêtres d'un même groupe et hors
+ * doublon voulu (le fond flouté couvre tout par construction : il n'est pas « superposé »).
+ */
+export function photosSuperposees(d: Disposition, cible: RefCadre["cible"]): number[] {
+  const propres = cadresPropres(d, cible);
+  if (!propres) return [];
+  const photos = propres.filter((c) => c.role === "photo").map((c, k) => ({ c, k })).filter(({ k }) => d.photos[k]?.doublon !== true);
+  const sur = (a: Cadre, b: Cadre) => {
+    if (a.groupe && a.groupe === b.groupe) return false;
+    const l = Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x);
+    const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return l > CHEVAUCHEMENT_MIN_MM && h > CHEVAUCHEMENT_MIN_MM;
+  };
+  return photos.filter(({ c, k }) => photos.some((o) => o.k !== k && sur(c, o.c))).map(({ k }) => k);
+}
+
 /** Une disposition dont les cadres photo visés (`ks` : leurs numéros de photo, null = tous) prennent ce bord ; la même si rien ne change. */
 function habillerDisposition(d: Disposition, cible: RefCadre["cible"], ks: readonly number[] | null, r: ReglageBord): Disposition {
   const propres = cadresPropres(d, cible);
@@ -129,29 +154,94 @@ function habillerDisposition(d: Disposition, cible: RefCadre["cible"], ks: reado
 }
 
 /**
- * Le bord d'une photo : celle du cadre visé (`cadre`), toutes celles de sa planche (`planche`) ou de tout le magazine (`magazine`). La
+ * Le bord d'une photo : celle du cadre visé (`cadre`), toutes celles de sa page (`page`), de sa planche (`planche`), de tout le magazine
+ * (`magazine`), ou les photos superposées de tout le magazine (`superposees`). La
  * couverture n'est pas concernée (ses gabarits ont leurs bords). Une disposition qui change devient retouchée (ses cadres sont à elle,
  * comme après « Retoucher le cadre ») : un changement de gabarit lui rend ceux du gabarit.
  */
 export function habillerPhotos(m: Magazine, ref: RefCadre, portee: PorteeHabillage, r: ReglageBord): Issue {
   if (!ref || estCouverture(ref) || !CIBLES.includes(ref.cible)) return issue(m, "rien");
-  if (!["cadre", "planche", "magazine"].includes(portee)) return issue(m, "rien");
+  if (!PORTEES_HABILLAGE.includes(portee)) return issue(m, "rien");
   const i0 = indexPlanche(m, ref.plancheId);
   if (i0 < 0) return issue(m, "rien");
+  const toutes = portee === "magazine" || portee === "superposees";
   const planches: Planche[] = m.planches.map((p, i) => {
-    if (portee !== "magazine" && i !== i0) return p;
+    if (!toutes && i !== i0) return p;
     let q = p;
     for (const cible of CIBLES) {
       const d = dispositionDe(q, cible);
       if (!d || (p.mode === "double") !== (cible === "double")) continue;
-      if (portee === "cadre" && cible !== ref.cible) continue;
-      const n = habillerDisposition(d, cible, portee === "cadre" ? [ref.index] : null, r);
+      if ((portee === "cadre" || portee === "page") && cible !== ref.cible) continue;
+      const ks = portee === "cadre" ? [ref.index] : portee === "superposees" ? photosSuperposees(d, cible) : null;
+      if (ks && !ks.length) continue;
+      const n = habillerDisposition(d, cible, ks, r);
       if (n !== d) q = avecDispo(q, cible, n);
     }
     return q;
   });
   if (planches.every((p, i) => p === m.planches[i])) return issue(m, "rien");
   return issue({ ...m, planches }, null);
+}
+
+/* ─────────────────────────── la règle qui reste (lot 4 UX, 03/12) ─────────────────────────── */
+
+/** Le réglage qu'une règle pose : ses seules clés présentes (une règle « ombre » ne retire pas le bord d'une photo). */
+const reglageDeRegle = (r: RegleBord): ReglageBord => ({
+  ...(r.bord !== undefined ? { bord: r.bord } : {}), ...(r.couleurBord !== undefined ? { couleurBord: r.couleurBord } : {}),
+  ...(r.rayon !== undefined ? { rayon: r.rayon } : {}), ...(r.ombre ? { ombre: true } : {}),
+});
+
+/** Une règle tirée d'un réglage de bord (bornes tenues par `bordApplique`) ; null quand il ne reste rien à poser. */
+export function regleDuReglage(r: ReglageBord): RegleBord | null {
+  const c = bordApplique({ role: "photo", x: 0, y: 0, l: 10, h: 10 } as Cadre, r);
+  const regle: RegleBord = {
+    ...(c.bord ? { bord: c.bord } : {}), ...(c.bord && c.couleurBord ? { couleurBord: c.couleurBord } : {}),
+    ...(c.rayon ? { rayon: c.rayon } : {}), ...(c.ombre ? { ombre: true as const } : {}),
+  };
+  return Object.keys(regle).length ? regle : null;
+}
+
+/**
+ * La règle des photos superposées posée sur les planches `seules` (toutes sans liste) : chaque photo qui en chevauche une autre prend la
+ * règle (`photosSuperposees`). Sans règle, le magazine même (rien ne change, à l'octet).
+ */
+export function avecRegles(m: Magazine, seules?: ReadonlySet<string>): Magazine {
+  const r = m.regles?.superposees;
+  if (!r) return m;
+  const reglage = reglageDeRegle(r);
+  let change = false;
+  const planches = m.planches.map((p) => {
+    if (seules && !seules.has(p.id)) return p;
+    let q = p;
+    for (const cible of CIBLES) {
+      const d = dispositionDe(q, cible);
+      if (!d || (p.mode === "double") !== (cible === "double")) continue;
+      const ks = photosSuperposees(d, cible);
+      if (!ks.length) continue;
+      const n = habillerDisposition(d, cible, ks, reglage);
+      if (n !== d) q = avecDispo(q, cible, n);
+    }
+    if (q !== p) change = true;
+    return q;
+  });
+  return change ? { ...m, planches } : m;
+}
+
+/** Après un geste : la règle sur les seules planches que ce geste a changées (ce qui était déjà réglé ne bouge pas). */
+export function avecReglesApres(avant: Magazine, apres: Magazine): Magazine {
+  if (!apres.regles?.superposees || apres === avant) return apres;
+  const changees = new Set(apres.planches.filter((p) => plancheDe(avant, p.id) !== p).map((p) => p.id));
+  return changees.size ? avecRegles(apres, changees) : apres;
+}
+
+/** Poser (ou retirer, `null`) la règle des photos superposées : elle est écrite dans le magazine et posée tout de suite partout. */
+export function reglerRegle(m: Magazine, regle: RegleBord | null): Issue {
+  const { regles, ...reste } = m;
+  const autres = { ...(regles ?? {}) };
+  delete autres.superposees;
+  const suite: Magazine = regle ? { ...reste, regles: { ...autres, superposees: regle } } : Object.keys(autres).length ? { ...reste, regles: autres } : reste;
+  if (egal(suite.regles ?? null, m.regles ?? null)) return issue(m, "rien");
+  return issue(avecRegles(suite), null);
 }
 
 /* ─────────────────────────── l'image dans son cadre ─────────────────────────── */

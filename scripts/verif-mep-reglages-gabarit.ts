@@ -179,11 +179,11 @@ export async function verifierMepReglagesGabarit(ok: Ok, titre: (t: string) => v
   const code = encoderReglages(r1);
   ok(`encodage : « ${code} » se relit à l'identique et ne s'écrit que d'une façon`, code === "m.fga.fdi.t0s120bx-3y2v.t2n" && json(decoderReglages(code)) === json(reglagesPropres(r1)));
   ok("encodage : un code non canonique, inconnu ou hors bornes ne se relit pas (ordre, 100 %, déport nul, zéro en tête, taille 200)",
-    ["fdi.m", "t0s100", "t0x0", "t0s070", "t0s200", "t0s103", "q", "", "t0x11", "m.m"].every((c) => decoderReglages(c) === null));
+    ["fdi.m", "t0s100", "t0x0", "t0s070", "t0s200", "t0s103", "q", "", "t0x31", "m.m"].every((c) => decoderReglages(c) === null));
   const p = reglagesPropres({ textes: { 0: { taille: 200, decalage: { x: 40, y: -0.4 } }, 1: { taille: 12 }, 3: { taille: 103 }, 4: { taille: 100, decalage: { x: 0, y: 0 } } } });
-  ok("bornes : la taille va de 70 à 150 % au pas de 5, le déport à ± 10 mm au pas de 1, une valeur neutre disparaît",
-    json(p) === json({ textes: { 0: { taille: 150, decalage: { x: 10, y: 0 } }, 1: { taille: 70 }, 3: { taille: 105 } } })
-      && BORNES_REGLAGES.taille.min === 70 && BORNES_REGLAGES.taille.max === 150 && BORNES_REGLAGES.decalage.max === 10);
+  ok("bornes : la taille va de 70 à 150 % au pas de 5, le déport à ± 30 mm au pas de 1, une valeur neutre disparaît",
+    json(p) === json({ textes: { 0: { taille: 150, decalage: { x: 30, y: 0 } }, 1: { taille: 70 }, 3: { taille: 105 } } })
+      && BORNES_REGLAGES.taille.min === 70 && BORNES_REGLAGES.taille.max === 150 && BORNES_REGLAGES.decalage.max === 30);
   const b0 = ENTREES_BIBLIOTHEQUE[0].id;
   ok("ids : sans réglage, l'id de base ; un id réglé porte sa base et ses réglages ; une base inconnue, un code neutre ou illisible ne se relisent pas",
     idRegle(b0, {}) === b0 && idRegle(b0, null) === b0 && idRegle(`${b0}@R1.m`, { miroir: true }) === `${b0}@R1.m` && json(reglagesDeId(`${b0}@R1.m`)) === json({ miroir: true })

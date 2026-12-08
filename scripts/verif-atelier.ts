@@ -7293,7 +7293,7 @@ const verifierMepSauvegarde = () => {
       && !contenuValide({ ...vrai, tri: { choisies: ["a"], ecartees: ["a"], visees: null } }) && !contenuValide({ ...vrai, tri: { ...triOk, visees: 0 } }));
   ok("lot 0 : `style` (lot C, 12/11) est ACCEPTÉE avec un validateur strict (paire du catalogue, six couleurs #rrggbb) ; `couverture` (lot B) a le sien : vide, absente de valeur ou d'une autre forme, elle reste refusée, seule ou combinée",
     /* C22 (30/11) : `couverturesProposees` s'ajoute à la liste (son validateur ne refuse qu'une valeur qui n'est pas une liste) */
-    NOMS_CLES_FACULTATIVES.join() === "tri,style,couverture,couverturesProposees,derniere"
+    NOMS_CLES_FACULTATIVES.join() === "tri,style,couverture,couverturesProposees,derniere,regles"
       && contenuValide({ ...vrai, style: { paire: "T-01", couleurs: { papier: "#ffffff", encre: "#231f20", aplatClair: "#ebdace", aplatSourd: "#bc977d", accent: "#856045", nuit: "#231f20" } } })
       && !contenuValide({ ...vrai, style: {} }) && !contenuValide({ ...vrai, style: undefined }) && !contenuValide({ ...vrai, style: null })
       && !contenuValide({ ...vrai, style: { titre: "Playfair Display", texte: "DM Sans", legende: "DM Sans" } })

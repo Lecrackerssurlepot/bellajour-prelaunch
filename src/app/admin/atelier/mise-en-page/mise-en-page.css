@@ -656,7 +656,7 @@
   --bas-h: 128px;
   position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto 66px 62px;
+  grid-template-rows: minmax(0, 1fr) 66px auto; /* 04/12 : les volets Gabarits et Pourquoi sont dans la colonne */
   min-width: 0;
   min-height: 0;
   background: var(--m-couleur-papier-ligne);
@@ -2022,7 +2022,8 @@
 .mep-editeur .ed-nu-libre input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .mep-editeur .ed-nu-retirer { grid-column: 1 / -1; justify-self: start; padding: 0; }
 .mep-editeur .ed-nu-sep { flex: none; width: 1px; height: 16px; margin: 0 var(--m-espace-1); background: var(--m-couleur-papier-pointille); }
-.mep-editeur .ed-nuances--compact { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--m-espace-1); padding: var(--m-espace-1) var(--m-espace-2); border-radius: var(--m-rayon-pilule); }
+/* lot 1 UX (03/12) : la rangée passe à la ligne au lieu de sortir de la page (jusqu'à 17 pastilles) */
+.mep-editeur .ed-nuances--compact { display: flex; flex-wrap: wrap; max-width: 280px; align-items: center; gap: var(--m-espace-1); padding: var(--m-espace-1) var(--m-espace-2); border-radius: var(--m-rayon-pilule); }
 .mep-editeur .ed-nuances--compact .ed-nu-pt,
 .mep-editeur .ed-nuances--compact .ed-nu-outil { width: 20px; height: 20px; font-size: var(--m-taille-petit); }
 /* sous le texte qu'on écrit : la couleur, puis les lieux (qui ne sont plus placés à part) */
@@ -2309,7 +2310,7 @@
 }
 
 /* ── C22 (30/11) : les trois couvertures, une rangée sous la couverture ── */
-.mep-editeur .ed-centre--couv { grid-template-rows: minmax(0, 1fr) auto auto 66px 62px; }
+.mep-editeur .ed-centre--couv { grid-template-rows: minmax(0, 1fr) auto 66px auto; }
 .mep-editeur .ed-mc { display: flex; align-items: center; gap: var(--m-espace-3); min-width: 0; padding: var(--m-espace-2) var(--m-espace-3); border-top: 1px solid var(--m-couleur-papier-survol); background: var(--m-couleur-papier-fond); }
 .mep-editeur .ed-mc-liste { display: flex; flex: 0 1 auto; align-items: center; gap: var(--m-espace-2); min-width: 0; margin: 0; padding: var(--m-espace-2); list-style: none; overflow-x: auto; scrollbar-width: thin; }
 .mep-editeur .ed-mc-item { position: relative; flex: none; }
@@ -2467,6 +2468,13 @@
 .mep-editeur .ed-fondbord button { appearance: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--m-couleur-papier-texte-doux); cursor: pointer; }
 .mep-editeur .ed-fondbord button:hover { background: var(--m-couleur-papier-survol); color: var(--m-couleur-papier-texte); }
 .mep-editeur .ed-fondbord button[aria-pressed="true"] { background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); }
+/* lot 1 UX (03/12) : la pastille de la couleur du fond, et son sélecteur tourné vers la page (dehors, la scène le coupait) */
+.mep-editeur .ed-fondbord .ed-fondbord-teinte i { display: block; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18); }
+.mep-editeur .ed-fondbord-choix { position: absolute; top: 0; z-index: 40; }
+.mep-editeur .ed-fondbord--g .ed-fondbord-choix { left: calc(100% + 6px); }
+.mep-editeur .ed-fondbord--d .ed-fondbord-choix { right: calc(100% + 6px); }
+.mep-editeur .ed-fondbord-choix .ed-nuances--compact { width: 220px; background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-fondbord:has(.ed-fondbord-choix) { opacity: 1; }
 
 /* la barre du texte sélectionné, au-dessus de lui */
 .mep-editeur .ed-txt-reg {
@@ -2526,7 +2534,8 @@
 /* habillage (01/12 soir) : le volet du bord, de l'image et des doublons sous la barre du cadre ; le contour sous le texte qu'on écrit */
 .mep-editeur .ed-hab {
   position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 2px; min-width: 240px; max-width: min(340px, calc(100vw - 16px)); padding: var(--m-espace-1);
-  border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne), 0 6px 24px rgb(0 0 0 / 0.12);
+  border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne);
+  overflow-y: auto; overscroll-behavior: contain;
 }
 .mep-editeur .ed-hab-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .mep-editeur .ed-hab-ligne em { min-width: 52px; padding: 0 var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); font-style: normal; }
@@ -2584,6 +2593,207 @@
 .mep-editeur .ed-detour-dit { min-width: 150px; padding: 0 var(--m-espace-2); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
 .mep-editeur .ed-detour-barre .ed-detour-ok { background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); }
 
+/* ── Lots 2 et 3 de la refonte UX (03/12) : la colonne du réglage ──
+   À droite de la planche : en tête le réglage de la photo choisie (`BarrePhoto`, posé par portail dans `.ed-col-sel`), dessous la
+   palette. Largeur FIXE : choisir une photo ne fait pas sauter la planche. */
+.mep-editeur .ed-col { display: flex; flex-direction: column; width: 288px; min-height: 0; border-left: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-col > .ed-pal { flex: 1 1 auto; width: auto; border-left: 0; }
+.mep-editeur .ed-col-sel:empty { display: none; }
+.mep-editeur .ed-col-sel { flex: 0 1 auto; max-height: 64%; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-fond); scrollbar-width: thin; }
+.mep-editeur .ed-rp { display: flex; flex-direction: column; gap: var(--m-espace-3); padding: var(--m-espace-3); font-family: var(--m-police-texte-famille); }
+.mep-editeur .ed-rp-t { font-size: var(--m-taille-petit); font-weight: 600; }
+.mep-editeur .ed-rp-styles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--m-espace-1); }
+.mep-editeur .ed-rp-styles button { appearance: none; display: flex; flex-direction: column; align-items: center; gap: var(--m-espace-1); min-height: 44px; padding: var(--m-espace-1) 0; border: 0; border-radius: var(--m-rayon-champ); background: none; color: var(--m-couleur-papier-texte-doux); font-family: inherit; font-size: var(--m-taille-etiquette); cursor: pointer; }
+.mep-editeur .ed-rp-styles button:hover:not(:disabled) { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-rp-styles button[aria-pressed="true"] { color: var(--m-couleur-papier-texte); font-weight: 600; box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
+.mep-editeur .ed-rp-styles button:disabled { opacity: 0.35; cursor: default; }
+/* la vignette de chaque style : une photo stylisée, dessinée en CSS */
+.mep-editeur .ed-rp-st { display: block; width: 34px; height: 26px; background: linear-gradient(160deg, var(--m-couleur-papier-pointille), var(--m-couleur-papier-texte-doux)); }
+.mep-editeur .ed-rp-st--filet { outline: 1.5px solid var(--m-couleur-papier-texte); outline-offset: -1.5px; }
+.mep-editeur .ed-rp-st--cadre { outline: 4px solid var(--m-couleur-papier-fond); outline-offset: -4px; box-shadow: 0 0 0 1px var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-rp-st--arrondi { border-radius: 7px; }
+.mep-editeur .ed-rp-st--ombre { box-shadow: 0 4px 6px -2px rgba(0, 0, 0, 0.45); }
+.mep-editeur .ed-rp-sec { display: flex; flex-direction: column; gap: var(--m-espace-1); padding-top: var(--m-espace-3); border-top: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-rp .ed-nuances--compact { flex-wrap: wrap; max-width: 100%; border-radius: var(--m-rayon-champ); }
+.mep-editeur .ed-rp-portee { display: flex; align-items: center; gap: var(--m-espace-2); margin-top: var(--m-espace-1); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-rp-portee span { min-width: 52px; padding: 0 var(--m-espace-1); }
+.mep-editeur .ed-rp-portee select { flex: 1 1 auto; min-height: 32px; padding: 0 var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); font-family: inherit; font-size: var(--m-taille-etiquette); }
+
+/* ── Lot 4 de la refonte UX (03/12) : les accords (157, et les siens) dans le panneau Style ── */
+.mep-editeur .ed-acc { display: flex; flex-direction: column; gap: var(--m-espace-2); }
+.mep-editeur .ed-acc-t { display: flex; align-items: baseline; justify-content: space-between; font-size: var(--m-taille-petit); }
+.mep-editeur .ed-acc-t b { font-weight: 600; }
+.mep-editeur .ed-acc-t small { color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-acc-onglets { display: flex; flex-wrap: wrap; gap: var(--m-espace-1); }
+.mep-editeur .ed-acc-onglets button { appearance: none; min-height: 28px; padding: 0 var(--m-espace-2); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-pilule); background: none; color: var(--m-couleur-papier-texte-doux); font-family: var(--m-police-texte-famille); font-size: var(--m-taille-etiquette); cursor: pointer; }
+.mep-editeur .ed-acc-onglets button[aria-selected="true"] { border-color: var(--m-couleur-papier-texte); color: var(--m-couleur-papier-texte); font-weight: 600; }
+.mep-editeur .ed-acc-cherche, .mep-editeur .ed-acc-garder input { width: 100%; min-height: 32px; padding: 0 var(--m-espace-3); border: 1px solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); font-family: var(--m-police-texte-famille); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-acc-garder { display: flex; gap: var(--m-espace-2); }
+.mep-editeur .ed-acc-garder input { flex: 1 1 auto; min-width: 0; }
+.mep-editeur .ed-acc-liste { display: flex; flex-direction: column; gap: 1px; max-height: 240px; padding: var(--m-espace-1); border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-survol); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mep-editeur .ed-acc-l { display: flex; align-items: center; }
+.mep-editeur .ed-acc-ligne { appearance: none; display: flex; flex: 1 1 auto; align-items: center; gap: var(--m-espace-2); min-width: 0; min-height: 40px; padding: 0 var(--m-espace-2); border: 0; border-radius: var(--m-rayon-champ); background: none; color: var(--m-couleur-papier-texte); font-family: var(--m-police-texte-famille); font-size: var(--m-taille-etiquette); text-align: left; cursor: pointer; }
+.mep-editeur .ed-acc-ligne:hover:not(:disabled) { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-acc-ligne[aria-pressed="true"] { background: var(--m-couleur-papier-fond); box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
+.mep-editeur .ed-acc-ligne small { flex: none; color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-acc-nom { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mep-editeur .ed-acc-tri { display: inline-flex; flex: none; overflow: hidden; border-radius: var(--m-rayon-pilule); box-shadow: inset 0 0 0 1px var(--m-couleur-papier-pointille); }
+.mep-editeur .ed-acc-tri i { display: block; width: 14px; height: 22px; }
+.mep-editeur .ed-acc-x { appearance: none; flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--m-couleur-papier-texte-doux); font-size: 16px; cursor: pointer; }
+.mep-editeur .ed-acc-x:hover { background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-acc-note { margin: 0; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-pal-tt { display: flex; align-items: baseline; justify-content: space-between; gap: var(--m-espace-2); }
+.mep-editeur .ed-pal-tt .ed-lien { font-size: var(--m-taille-etiquette); }
+
+/* ── Refonte UX, l'écran entier (04/12) : la colonne montre toujours ce qui est choisi ──
+   Rien de choisi : la fiche du DOUBLE (`ColonneDouble`) ; un texte : sa fiche (`.ed-ct`, posée par la scène) ; une photo : `.ed-rp`.
+   Gabarits et Pourquoi sont les volets d'avant, montés dans la colonne (étroite : leurs @container les passent en une colonne). */
+.mep-editeur .ed-cd { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; max-height: 66%; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-fond); font-family: var(--m-police-texte-famille); scrollbar-width: thin; }
+.mep-editeur .ed-cd-t { display: flex; flex-direction: column; gap: 2px; padding: var(--m-espace-3) var(--m-espace-3) var(--m-espace-2); }
+.mep-editeur .ed-cd-t b { font-size: var(--m-taille-base); font-weight: 600; }
+.mep-editeur .ed-cd-t span, .mep-editeur .ed-ct-sous { color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-cd .ed-pq--ouvert .ed-pq-corps { max-height: 320px; }
+.mep-editeur .ed-cd .ed-gb-rail { flex-wrap: wrap; overflow-x: visible; }
+.mep-editeur .ed-cd .ed-gb-filtres { flex-wrap: wrap; overflow-x: visible; }
+.mep-editeur .ed-cd-l { display: flex; align-items: center; gap: var(--m-espace-2); min-height: 40px; padding: 0 var(--m-espace-3); border-top: 1px solid var(--m-couleur-papier-ligne); font-size: var(--m-taille-petit); }
+.mep-editeur .ed-cd-l em, .mep-editeur .ed-ct-l em, .mep-editeur .ed-ct-bloc > em { flex: none; min-width: 56px; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); font-style: normal; }
+.mep-editeur .ed-cd-pol { flex: 1 1 auto; display: inline-flex; align-items: baseline; gap: var(--m-espace-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mep-editeur .ed-cd-aa { font-family: var(--m-police-titre-famille, serif); font-size: 18px; font-style: normal; line-height: 1; }
+.mep-editeur .ed-cd-l .ed-lien { flex: none; font-size: var(--m-taille-etiquette); }
+/* la fiche d'un texte : les réglages de sa barre d'avant, sa couleur, son contour, sa place, sa forme ; rien ne flotte plus sur la page */
+.mep-editeur .ed-ct { gap: var(--m-espace-2); }
+.mep-editeur .ed-ct > .ed-rp-t { font-size: var(--m-taille-base); }
+.mep-editeur .ed-ct-sous { margin-top: -6px; }
+.mep-editeur .ed-ct-reg { display: flex; flex-direction: column; gap: var(--m-espace-1); padding-top: var(--m-espace-2); border-top: 1px solid var(--m-couleur-papier-ligne); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-ct-l { display: flex; flex-wrap: wrap; align-items: center; gap: var(--m-espace-1); min-height: 32px; }
+.mep-editeur .ed-ct-reg button { appearance: none; display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 var(--m-espace-2); border: 0; border-radius: var(--m-rayon-pilule); background: none; color: var(--m-couleur-papier-texte); font: inherit; cursor: pointer; }
+.mep-editeur .ed-ct-reg button:hover:not(:disabled) { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-ct-reg button:disabled { opacity: 0.35; cursor: default; }
+.mep-editeur .ed-ct-reg button[aria-pressed="true"] { box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-texte); font-weight: 600; }
+.mep-editeur .ed-ct-reg .ed-txt-reg-taille output { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-ct-fin { order: 9; padding-top: var(--m-espace-1); }
+.mep-editeur .ed-ct-fin button { padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.mep-editeur .ed-ct-bloc { display: flex; flex-direction: column; gap: var(--m-espace-1); padding-top: var(--m-espace-2); border-top: 1px solid var(--m-couleur-papier-ligne); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-ct .ed-nuances--compact { flex-wrap: wrap; max-width: 100%; border-radius: var(--m-rayon-champ); }
+.mep-editeur .ed-ct .ed-tforme { max-width: 100%; padding: 0; box-shadow: none; background: none; }
+.mep-editeur .ed-ct .ed-tforme-vig { width: 74px; }
+.mep-editeur .ed-ct .ed-tforme select { max-width: 100%; }
+.mep-editeur .ed-txt-reg--poignee { padding: 2px; }
+/* la barre du haut : « ⋯ » porte aimant, grille, polices et couleurs ; les intertitres des menus */
+.mep-editeur .ed-menu-t { padding: var(--m-espace-2) var(--m-espace-2) 2px; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.mep-editeur .ed-apercu-bt { min-height: 32px; }
+/* l'en-tête des photos : « + » et « ⋯ » ; le menu reste monté (caché) pour garder l'état des feuilles qu'il ouvre */
+.mep-editeur .ed-ph-plus { font-size: 20px; line-height: 1; }
+.mep-editeur .ed-ph-menu { min-width: 220px; align-items: stretch; }
+.mep-editeur .ed-ph-menu[hidden] { display: none; }
+.mep-editeur .ed-ph-menu > .ed-bt, .mep-editeur .ed-ph-menu > button { justify-content: flex-start; width: 100%; }
+.mep-editeur .ed-ph-menu .ed-seg { align-self: flex-start; }
+/* « Place » n'a de bouton que si un sujet détouré recoupe le texte : sinon la ligne se tait */
+.mep-editeur .ed-ct-bloc:has(> .ed-hab-sujet:empty) { display: none; }
+
+/* ── La BANDE du haut (refonte UX, 04/12 soir, maquettes design-explorations/ux-editeur-bande-2026-12-04) ──
+   Sous la barre, sur toute la largeur : elle change selon ce qu'on clique (photo, texte, rien : la double). Une ligne qui défile en
+   largeur si la fenêtre est étroite ; ses panneaux (couleurs, pourquoi, forme, « ⋯ ») s'ouvrent dessous en position FIXE (une bande
+   qui défile couperait un panneau absolu). La colonne de droite n'existe plus : la page prend la place, les gabarits passent dessous. */
+.mep-editeur .ed-ctx { display: flex; flex: none; align-items: stretch; min-width: 0; height: 56px; border-bottom: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-survol); font-family: var(--m-police-texte-famille); }
+.mep-editeur .ed-ctx-sel { display: contents; }
+.mep-editeur .ed-bh,
+.mep-editeur .ed-rp.ed-bh { display: flex; flex: 1 1 auto; flex-direction: row; align-items: center; gap: 0; min-width: 0; padding: 0 var(--m-espace-2) 0 var(--m-espace-4); overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: thin; }
+.mep-editeur .ed-bh-quoi { display: flex; flex: none; flex-direction: column; justify-content: center; max-width: 190px; padding-right: var(--m-espace-3); line-height: 1.25; }
+.mep-editeur .ed-bh-quoi b { font-size: var(--m-taille-base); font-weight: 600; }
+.mep-editeur .ed-bh-quoi small { overflow: hidden; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); text-overflow: ellipsis; }
+.mep-editeur .ed-bh-g { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 36px; padding: 0 var(--m-espace-2); border-left: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-bh-g:empty { display: none; }
+.mep-editeur .ed-bh .ed-hab-ligne { flex-wrap: nowrap; }
+.mep-editeur .ed-bh-g > em,
+.mep-editeur .ed-bh .ed-hab-ligne > em,
+.mep-editeur .ed-bh .ed-ct-l > em { min-width: 0; margin-right: var(--m-espace-1); padding: 0; color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); font-style: normal; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.mep-editeur .ed-bh .ed-hab-ligne button { font-size: var(--m-taille-petit); }
+.mep-editeur .ed-bh .ed-hab-ligne button:hover { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-bh .ed-hab-ligne button[aria-pressed="true"] { background: var(--m-couleur-papier-fond); }
+/* les styles de photo : cinq vignettes côte à côte */
+.mep-editeur .ed-bh .ed-rp-styles { display: inline-flex; grid-template-columns: none; gap: 2px; }
+.mep-editeur .ed-bh .ed-rp-styles button { min-height: 0; padding: 2px var(--m-espace-1); gap: 2px; }
+.mep-editeur .ed-bh .ed-rp-st { width: 30px; height: 20px; }
+/* « Appliquer à », au bout */
+.mep-editeur .ed-bh .ed-rp-portee { margin: 0; }
+.mep-editeur .ed-bh .ed-rp-portee select { flex: none; min-height: 30px; }
+/* les boutons de la bande */
+.mep-editeur .ed-bh-bt { appearance: none; display: inline-flex; flex: none; align-items: center; gap: var(--m-espace-2); height: 30px; padding: 0 var(--m-espace-3); border: 0; border-radius: var(--m-rayon-champ); background: none; color: var(--m-couleur-papier-texte); font-family: inherit; font-size: var(--m-taille-petit); white-space: nowrap; cursor: pointer; }
+.mep-editeur .ed-bh-bt:hover { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-bh-bt--on { background: var(--m-couleur-papier-fond); box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
+.mep-editeur .ed-bh-champ { border: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-bh-aa { font-family: var(--m-police-titre-famille, serif); font-size: 17px; font-style: normal; line-height: 1; }
+.mep-editeur .ed-bh-arc { display: block; width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(#e2534a, #e8b04a, #a7c95a, #4bb3a4, #4a7fd1, #9b6ad1, #e2534a); }
+.mep-editeur .ed-bh-pastille { display: block; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--m-couleur-papier-pointille); }
+.mep-editeur .ed-bh-a { display: inline-flex; flex-direction: column; align-items: center; font-size: 16px; font-weight: 700; line-height: 1; }
+.mep-editeur .ed-bh-a i { display: block; width: 18px; height: 4px; margin-top: 2px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--m-couleur-papier-pointille); }
+.mep-editeur .ed-bh-fin { display: flex; flex: none; align-items: center; padding: 0 var(--m-espace-3); border-left: 1px solid var(--m-couleur-papier-ligne); }
+/* le texte : les réglages de sa barre d'avant, en ligne */
+.mep-editeur .ed-bh .ed-ct-reg { flex-direction: row; align-items: center; gap: 0; padding: 0; border: 0; font-size: var(--m-taille-petit); }
+.mep-editeur .ed-bh .ed-ct-l { flex: none; flex-wrap: nowrap; height: 36px; min-height: 0; padding: 0 var(--m-espace-2); border-left: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-bh .ed-ct-reg button:hover:not(:disabled) { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-bh .ed-ct-fin { order: 0; display: inline-flex; align-items: center; height: 36px; padding: 0 var(--m-espace-2); border-left: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-bh .ed-ct-fin button { padding: 0 var(--m-espace-2); text-decoration: none; }
+.mep-editeur .ed-bh-place:empty { display: none; }
+/* les panneaux qui s'ouvrent sous la bande */
+.mep-editeur .ed-dr { display: inline-flex; }
+.mep-editeur .ed-dr-pop { position: fixed; z-index: 120; display: flex; flex-direction: column; gap: var(--m-espace-2); min-width: 0; max-width: min(300px, calc(100vw - 16px)); max-height: min(320px, 45vh); padding: var(--m-espace-2); overflow: auto; overscroll-behavior: contain; border-radius: var(--m-rayon-bloc); background: var(--m-couleur-papier-fond); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--m-couleur-papier-ligne); font-family: var(--m-police-texte-famille); white-space: normal; animation: ed-fondu 120ms; }
+.mep-editeur .ed-dr-pop--large { width: min(520px, calc(100vw - 16px)); max-width: none; }
+.mep-editeur .ed-dr-pop .ed-pal { width: auto; padding: 0; overflow: visible; border: 0; background: none; }
+.mep-editeur .ed-dr-pop .ed-pq { border-top: 0; background: none; }
+.mep-editeur .ed-dr-pop .ed-pq--ouvert .ed-pq-corps { max-height: none; }
+.mep-editeur .ed-dr-pop .ed-nuances { flex-wrap: wrap; max-width: 100%; }
+.mep-editeur .ed-dr-pop .ed-tforme { max-width: 100%; padding: 0; box-shadow: none; background: none; }
+.mep-editeur .ed-dr-liste { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.mep-editeur .ed-dr-liste em { min-width: 64px; }
+/* étroit (moitié d'écran) : les intitulés se taisent, les boutons restent */
+@media (max-width: 1280px) {
+  .mep-editeur .ed-bh-g > em, .mep-editeur .ed-bh .ed-hab-ligne > em, .mep-editeur .ed-bh .ed-ct-l > em { display: none; }
+  .mep-editeur .ed-bh-quoi small { display: none; }
+  .mep-editeur .ed-bh .ed-rp-styles button { font-size: 0; }
+}
+/* la page prend la largeur ; sous elle, les gabarits (en grand), la double, les pages */
+.mep-editeur .ed-centre { grid-template-rows: minmax(0, 1fr) auto 66px auto; }
+.mep-editeur .ed-centre > .ed-gbp { border-top: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-centre > .ed-gbp .ed-gb-rail { gap: var(--m-espace-3); padding: var(--m-espace-1) 0; }
+/* fenêtre basse (coupée à l'horizontale) : la page garde sa hauteur, les gabarits se font petits (filtres repliés, vignettes réduites) */
+@media (max-height: 800px) {
+  .mep-editeur .ed-centre > .ed-gbp .ed-gb-filtres { display: none; }
+  .mep-editeur .ed-centre > .ed-gbp .ed-gab-dessin { zoom: 0.55; }
+  .mep-editeur .ed-centre > .ed-gbp .ed-pq-tete { min-height: 30px; padding-block: 2px; }
+}
+.mep-editeur .ed-bh .ed-rp-portee select { min-width: 132px; }
+
+/* ─── 05/12, retour de Mathias sur la bande ─── */
+/* bord, coins, flou : de petits dessins, un mot au survol */
+.mep-editeur .ed-bh-ico button { appearance: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--m-rayon-champ); background: none; color: var(--m-couleur-papier-texte); cursor: pointer; }
+.mep-editeur .ed-bh-ico button:hover:not(:disabled) { background: var(--m-couleur-papier-fond); }
+.mep-editeur .ed-bh-ico button[aria-pressed="true"] { background: var(--m-couleur-papier-fond); box-shadow: inset 0 0 0 var(--m-trait-fin) var(--m-couleur-accent); }
+.mep-editeur .ed-bh-ico .ed-bh-bt { width: auto; padding: 0 var(--m-espace-2); }
+/* fermer la bande : toujours au bout, à droite */
+.mep-editeur .ed-bh-fin { position: sticky; right: calc(-1 * var(--m-espace-2)); z-index: 1; margin-left: auto; background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-bh-fermer { appearance: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--m-couleur-papier-texte-doux); cursor: pointer; }
+.mep-editeur .ed-bh-fermer:hover { background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-bh-astuce small { color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-petit); }
+/* les petits panneaux : une ligne de pastilles, jamais un tableau */
+.mep-editeur .ed-dr-pop .ed-nuances--compact { flex-wrap: wrap; gap: var(--m-espace-1); }
+/* le rail de droite : couleurs, motifs, pourquoi */
+.mep-editeur .ed-rail { display: flex; flex-direction: column; width: 200px; min-height: 0; border-left: 1px solid var(--m-couleur-papier-ligne); background: var(--m-couleur-papier-survol); font-family: var(--m-police-texte-famille); }
+.mep-editeur .ed-rail-tete { display: flex; flex: none; align-items: center; gap: 2px; padding: var(--m-espace-2) var(--m-espace-2) 0; border-bottom: 1px solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-rail-onglet { appearance: none; padding: var(--m-espace-2) var(--m-espace-2); border: 0; border-bottom: 2px solid transparent; background: none; color: var(--m-couleur-papier-texte-doux); font-family: inherit; font-size: var(--m-taille-petit); font-weight: 600; cursor: pointer; }
+.mep-editeur .ed-rail-onglet--on { border-bottom-color: var(--m-couleur-papier-texte); color: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-rail-replier { appearance: none; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: auto; padding: 0; border: 0; border-radius: var(--m-rayon-champ); background: none; color: var(--m-couleur-papier-texte-doux); cursor: pointer; }
+.mep-editeur .ed-rail-replier:hover { background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte); }
+.mep-editeur .ed-rail-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mep-editeur .ed-rail .ed-pal { width: auto; padding: var(--m-espace-3); overflow: visible; border: 0; background: none; }
+.mep-editeur .ed-rail .ed-pq { border-top: 0; background: none; }
+.mep-editeur .ed-rail .ed-pq--ouvert .ed-pq-corps { max-height: none; }
+.mep-editeur .ed-rail--replie { width: 36px; }
+.mep-editeur .ed-rail-ouvrir { appearance: none; display: flex; flex-direction: column; align-items: center; gap: var(--m-espace-2); width: 100%; padding: var(--m-espace-3) 0; border: 0; background: none; color: var(--m-couleur-papier-texte-doux); font-family: inherit; font-size: var(--m-taille-etiquette); cursor: pointer; }
+.mep-editeur .ed-rail-ouvrir span { writing-mode: vertical-rl; letter-spacing: 0.04em; }
+.mep-editeur .ed-rail-ouvrir:hover { color: var(--m-couleur-papier-texte); }
+@media (max-width: 1100px) { .mep-editeur .ed-rail { width: 168px; } }
 /* 07/12 : le fond pris en main (FondMain.tsx) : un cadre sur la bande, deux poignées à tirer (haut, bas), « Retirer le fond ».
    Le cadre laisse passer les clics ; seules les poignées et le bouton les prennent. */
 .mep-editeur .ed-fondmain { position: absolute; z-index: 6; outline: 2px solid var(--m-couleur-accent); outline-offset: -2px; pointer-events: none; }

@@ -24,6 +24,8 @@ export type Ui = {
   defilerVers: string | null;
   ressortId: string | null;
   exportOuvert: boolean;
+  /** 04/12 : la feuille d'export ouverte sur « Aperçu client » (bouton de la barre). */
+  exportApercu: boolean;
   /** Lot C : le panneau « Style » (paire de polices, nuancier) ouvert sous la barre. Écran seulement. */
   style: boolean;
   /** Le tri : la bande des photos agrandie en plein écran (grille), ou une photo, ou la comparaison. */
@@ -81,7 +83,7 @@ export type BandeauPremierJet =
   | { type: "refuse"; fichier: string; phrase: string };
 
 export const UI_NEUVE: Ui = {
-  menu: null, rangee: null, apercuGab: null, loupe: null, flash: null, survolSel: null, dir: null, defilerVers: null, ressortId: null, exportOuvert: false, style: false,
+  menu: null, rangee: null, apercuGab: null, loupe: null, flash: null, survolSel: null, dir: null, defilerVers: null, ressortId: null, exportOuvert: false, exportApercu: false, style: false,
   grand: false, vue: "grille", focus: null, zone: "planche", comparer: [], cmpIci: 0, loupeTri: false, lecture: false, tailleGrand: 200, bulle: null, doubles: false, doublesFlash: false, confronter: null, vueBarre: "toutes", vueTour: "ecarter",
   retouche: null, position: null, aimant: true, guides: [], grille: false, trame: TRAME_DEFAUT, premierJet: null, lectureIA: null, pourquoi: false, gabarits: false, texteSel: null,
 };
@@ -98,7 +100,7 @@ const lireTrame = (v: string | null): ChoixGrille => {
 };
 export function uiDeDepart(): Ui {
   try {
-    return { ...UI_NEUVE, aimant: window.localStorage.getItem(CLE_AIMANT) !== "0", grille: window.localStorage.getItem(CLE_GRILLE) === "1", trame: lireTrame(window.localStorage.getItem(CLE_TRAME)), pourquoi: window.localStorage.getItem("bj-mep-pourquoi") === "1", gabarits: window.localStorage.getItem("bj-mep-gabarits") === "1" };
+    return { ...UI_NEUVE, aimant: window.localStorage.getItem(CLE_AIMANT) !== "0", grille: window.localStorage.getItem(CLE_GRILLE) === "1", trame: lireTrame(window.localStorage.getItem(CLE_TRAME)), pourquoi: window.localStorage.getItem("bj-mep-pourquoi-col") !== "0", gabarits: window.localStorage.getItem("bj-mep-gabarits-col") !== "0" }; /* 04/12 : dans la colonne, ouverts par défaut */
   } catch { return UI_NEUVE; }
 }
 /** Allume ou éteint la grille (la touche O), sans changer laquelle, et s'en souvient ; le stockage refusé = l'état vaut pour la séance. */

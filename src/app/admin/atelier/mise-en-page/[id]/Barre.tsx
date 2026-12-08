@@ -26,7 +26,7 @@ const MOT_SOURCE = { particulier: "Particulier", edition: "Édition", libre: "Li
 const NOM_GRILLE: Record<string, string> = { "6": "6 × 6", "8": "8 × 8", artiste: "Artiste" };
 
 export function Barre({ projet, sv, reessayer, lien, selecteur, onExporter }: {
-  projet: Projet; sv: EtatSauvegarde; reessayer: () => void; lien: { href: string; libelle: string }; selecteur: React.ReactNode; onExporter: () => void;
+  projet: Projet; sv: EtatSauvegarde; reessayer: () => void; lien: { href: string; libelle: string }; selecteur: React.ReactNode; onExporter: (apercu: boolean) => void;
 }) {
   const { etat, envoyer, ui, majUi, lectureSeule: ro } = useEd();
   const pl = pagesLibelle(etat);
@@ -50,43 +50,33 @@ export function Barre({ projet, sv, reessayer, lien, selecteur, onExporter }: {
       <span className="ed-esp" />
       <span className={cls("ed-sauve", `ed-sauve--${sv.etat}`)} role="status"><i aria-hidden="true" />{MOT_SAUVEGARDE[sv.etat]}</span>
       {sv.etat === "erreur" || sv.etat === "hors_ligne" ? <button type="button" className="ed-lien" onClick={reessayer}>Réessayer</button> : null}
-      <span className="ed-sep" aria-hidden="true" />
-      <button type="button" className={cls("ed-ico", "ed-aimant", ui.aimant && "ed-aimant--on")} aria-pressed={ui.aimant}
-        title={ui.aimant ? "Aimant · ⌘ pendant le glisser pour le couper" : "Aimant coupé"} aria-label="Aimant" onClick={basculerAimant}>
-        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 3v7a5 5 0 0 0 10 0V3M5 6.5h3M12 6.5h3M8 3v7a2 2 0 0 0 4 0V3" />
-        </svg>
-      </button>
-      {/* T-213 : un menu court : la grille de mise en page (6 × 6 du moteur, 8 × 8), la grille d'artiste, ou aucune. O l'allume ou l'éteint. */}
-      <span className="ed-ancre">
-        <button type="button" className={cls("ed-ico", "ed-aimant", ui.grille && "ed-aimant--on")} aria-haspopup="menu" aria-expanded={ui.menu === "grille"}
-          title={ui.grille ? `Grille ${NOM_GRILLE[String(ui.trame)]} · O` : "Grille · O"} aria-label="Grille" onClick={() => majUi({ menu: ui.menu === "grille" ? null : "grille" })}>
-          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="14" height="14" rx="1.5" /><path d="M7.7 3v14M12.3 3v14M3 7.7h14M3 12.3h14" />
-          </svg>
-        </button>
-        {ui.menu === "grille" ? (
-          <div className="ed-menu ed-menu--droite ed-menu--grille" role="menu" aria-label="Grille">
-            <button type="button" role="menuitemradio" aria-checked={!ui.grille} onClick={() => choisirGrille(null, majUi)}>Aucune</button>
-            {CHOIX_GRILLE.map((c) => (
-              <button key={String(c)} type="button" role="menuitemradio" aria-checked={ui.grille && ui.trame === c} onClick={() => choisirGrille(c, majUi)}>{NOM_GRILLE[String(c)]}</button>
-            ))}
-          </div>
-        ) : null}
-      </span>
+      {/* refonte UX (04/12) : la barre ne garde que l'essentiel ; aimant, grille et style passent dans « ⋯ » (O, L et ⌘ restent) */}
+      <button type="button" className="ed-ico" disabled={!la || ro} title={la ?? "Rien à annuler"} aria-label={la ?? "Annuler"} onClick={() => envoyer({ type: "annuler" })}>{Ico.annuler}</button>
+      <button type="button" className="ed-ico" disabled={!lr || ro} title={lr ?? "Rien à rétablir"} aria-label={lr ?? "Rétablir"} onClick={() => envoyer({ type: "retablir" })}>{Ico.retablir}</button>
       <button type="button" className={cls("ed-ico", "ed-aimant", ui.lecture && "ed-aimant--on")} aria-pressed={ui.lecture}
         title={ui.lecture ? "Lecture affichée : chaleur, visages, zone protégée · L" : "Voir ce que la machine a lu · L"} aria-label="Lecture" onClick={() => majUi({ lecture: !ui.lecture })}>
         <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M1.5 10s3-5.5 8.5-5.5S18.5 10 18.5 10s-3 5.5-8.5 5.5S1.5 10 1.5 10z" /><circle cx="10" cy="10" r="2.6" />
         </svg>
       </button>
-      <button type="button" className={cls("ed-ico", "ed-aimant", (ui.style || etat.magazine.style) && "ed-aimant--on")} aria-pressed={ui.style}
-        title={etat.magazine.style ? "Style du magazine : polices et couleurs" : "Style : choisir les polices et les couleurs"} aria-label="Style" onClick={() => majUi({ style: !ui.style })}>
-        <span className="ed-ico-aa" aria-hidden="true">Aa</span>
-      </button>
-      <button type="button" className="ed-ico" disabled={!la || ro} title={la ?? "Rien à annuler"} aria-label={la ?? "Annuler"} onClick={() => envoyer({ type: "annuler" })}>{Ico.annuler}</button>
-      <button type="button" className="ed-ico" disabled={!lr || ro} title={lr ?? "Rien à rétablir"} aria-label={lr ?? "Rétablir"} onClick={() => envoyer({ type: "retablir" })}>{Ico.retablir}</button>
-      <button type="button" className="adm-btn ed-exporter" onClick={onExporter}>Exporter</button>
+      <span className="ed-ancre">
+        <button type="button" className={cls("ed-ico", (ui.aimant || ui.grille) && "ed-aimant--on")} aria-haspopup="menu" aria-expanded={ui.menu === "affichage"}
+          title="Aimant, grille, style" aria-label="Affichage" onClick={() => majUi({ menu: ui.menu === "affichage" ? null : "affichage" })}>⋯</button>
+        {ui.menu === "affichage" ? (
+          <div className="ed-menu ed-menu--droite ed-menu--grille" role="menu" aria-label="Affichage">
+            <button type="button" role="menuitemcheckbox" aria-checked={ui.aimant} onClick={basculerAimant}>Aimant</button>
+            <span className="ed-menu-t">Grille · O</span>
+            <button type="button" role="menuitemradio" aria-checked={!ui.grille} onClick={() => choisirGrille(null, majUi)}>Aucune</button>
+            {CHOIX_GRILLE.map((c) => (
+              <button key={String(c)} type="button" role="menuitemradio" aria-checked={ui.grille && ui.trame === c} onClick={() => choisirGrille(c, majUi)}>{NOM_GRILLE[String(c)]}</button>
+            ))}
+            <span className="ed-menu-t">Magazine</span>
+            <button type="button" role="menuitem" onClick={() => majUi({ menu: null, style: true })}>Polices et couleurs</button>
+          </div>
+        ) : null}
+      </span>
+      <button type="button" className="ed-bt ed-apercu-bt" onClick={() => onExporter(true)}>Aperçu client</button>
+      <button type="button" className="adm-btn ed-exporter" onClick={() => onExporter(false)}>Exporter</button>
     </div>
   );
 }

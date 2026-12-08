@@ -272,7 +272,7 @@ export async function verifierMepStyle(ok: Rapporter, titre: (t: string) => void
   const vrai = { version: 1, id: "m", titre: "t", creeLe: "2026-11-12T00:00:00Z", modifieLe: "2026-11-12T00:00:00Z", planches: [{ id: "pl-1", mode: "pages", double: null, gauche: null, droite: null }] };
   const triOk = { choisies: ["a"], ecartees: ["b"], visees: null };
   ok("contenuValide : `style` est ACCEPTÉE quand elle est valide (seule, avec `tri`, relue depuis JSON), refusée sinon : undefined, null, vide, T-04, clé en trop",
-    NOMS_CLES_FACULTATIVES.join() === "tri,style,couverture,couverturesProposees,derniere"
+    NOMS_CLES_FACULTATIVES.join() === "tri,style,couverture,couverturesProposees,derniere,regles"
       && contenuValide({ ...vrai, style: bon }) && contenuValide({ ...vrai, tri: triOk, style: bon }) && contenuValide(JSON.parse(JSON.stringify({ ...vrai, style: bon })))
       && !contenuValide({ ...vrai, style: undefined }) && !contenuValide({ ...vrai, style: null }) && !contenuValide({ ...vrai, style: {} })
       && !contenuValide({ ...vrai, style: { paire: "T-04", couleurs: COULEURS_ORIGINE } }) && !contenuValide({ ...vrai, style: { ...bon, pirate: 1 } })
@@ -623,8 +623,8 @@ export async function verifierMepStyle(ok: Rapporter, titre: (t: string) => void
     ok("panneau Style : la paire avec son humeur (dix-huit lignes du catalogue), six pastilles modifiables, le nuancier proposé (proposerNuancier) avec son accord et « Appliquer », « Retirer » ; tout passe par le geste styler",
       /PAIRES\.map/.test(pan) && /p\.humeur/.test(pan) && /ROLES_COULEUR\.map/.test(pan) && /type="color"/.test(pan) && /proposerNuancier\(/.test(pan) && /prop\.accord/.test(pan) && /Appliquer/.test(pan) && /Retirer/.test(pan)
         && (pan.match(/type: "styler"/g) ?? []).length >= 3 && !/localStorage|fetch\(/.test(pan));
-    ok("panneau Style : un bouton « Aa » de la barre l'ouvre (ui.style, écran seulement) ; le choix d'une couleur n'écrit qu'une fois la main posée (minuteur), pas à chaque pixel du sélecteur",
-      /majUi\(\{ style: !ui\.style \}\)/.test(barre) && /aria-label="Style"/.test(barre) && /setTimeout\(/.test(pan) && /450/.test(pan));
+    ok("panneau Style : « Polices et couleurs » du menu « ⋯ » de la barre l'ouvre (ui.style, écran seulement ; « Aa » jusqu'au 04/12) ; le choix d'une couleur n'écrit qu'une fois la main posée (minuteur), pas à chaque pixel du sélecteur",
+      /majUi\(\{ menu: null, style: true \}\)/.test(barre) && /aria-label="Affichage"/.test(barre) && /Polices et couleurs/.test(barre) && /setTimeout\(/.test(pan) && /450/.test(pan));
     ok("export PDF : les polices du plan sont lues dans /polices/ AVANT l'écriture, ecrirePdf reçoit leurs octets ; la feuille dit les polices embarquées et chaque alerte en rouge",
       /policesDuPlan\(pageCouverture \? \[\.\.\.pages, pageCouverture\] : pages\)/.test(exp) && /cheminPolice\(id, graisse\)/.test(exp) && /ecrirePdf\(pages, images, titre, polices(, masques)?\)/.test(exp) && /ecrirePdf\(\[pageCouverture\], images, `\$\{titre\} · couverture`, polices\)/.test(exp)
         && /etape\.r\.alertes\.map/.test(ex) && /ed-ex-rouge/.test(ex) && /Polices embarquées/.test(ex) && /polices: r\.polices, alertes: r\.alertes/.test(exp));

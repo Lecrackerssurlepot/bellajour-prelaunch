@@ -22,7 +22,7 @@ import { appliquerPremierJet } from "./premierJet";
 import { borderFond, colorerFond, colorerTexte, colorerTextes, couperFond, libelleBande, libelleCoupe, retirerFond, libelleFond, libelleMotif, libelleTexte, poserMotif } from "./couleurs";
 import { propositionRafale, rafaleDe } from "./lectureIA";
 import { ajouterTexte, type LecturePourTexte } from "./texteAjoute";
-import { bordDuDetourage, cadreLie, cibleDetourage, contourTexte, detourer, formerTexte, doublerPhoto, estFenetre, habillerPhotos, reglerImage, texteDerriereSujet, texteEtSujet } from "./habillage";
+import { bordDuDetourage, cadreLie, cibleDetourage, contourTexte, detourer, formerTexte, doublerPhoto, estFenetre, habillerPhotos, reglerImage, reglerRegle, avecReglesApres, texteDerriereSujet, texteEtSujet } from "./habillage";
 import { TRAMES, TRAME_DEFAUT } from "./grilleMiseEnPage";
 import { ID_COUVERTURE } from "../couverture";
 import type { ArgsPlan, CibleDepot, EtatEditeur, GesteModifiant, OpPlan, Plan, RefCadre, Refus, SourceGlisser } from "./types";
@@ -254,9 +254,17 @@ export const depuisBibliotheque = (g: GesteModifiant): boolean =>
 /** Le plan d'un geste modifiant. Une photo posée depuis la bibliothèque devient gardée (★), dans le MÊME plan,
  *  donc dans la même entrée d'historique (REGLES-TRI R22). */
 export function planifier(e: EtatEditeur, g: GesteModifiant): Plan | null {
-  const p = planifierBrut(e, g);
+  const p = avecLaRegle(e.magazine, planifierBrut(e, g));
   if (!p || p.issue.refus || !p.issue.posees.length || !depuisBibliotheque(g)) return p;
   return { ...p, issue: { ...p.issue, magazine: garderPosees(p.issue.magazine, p.issue.posees) } };
+}
+
+/** Lot 4 UX (03/12) : la règle des photos superposées suit chaque geste, DANS son plan (I19 : le plan rejoué = le magazine adopté), sur les
+ *  planches qu'il change ; un bord posé à la main (`habillerPhotos`) et la règle elle-même (`reglerRegle`) ne sont pas repris. */
+function avecLaRegle(m: Magazine, p: Plan | null): Plan | null {
+  if (!p || p.issue.refus || p.op === "habillerPhotos" || p.op === "reglerRegle" || !p.issue.magazine.regles) return p;
+  const suite = avecReglesApres(m, p.issue.magazine);
+  return suite === p.issue.magazine ? p : { ...p, issue: { ...p.issue, magazine: suite } };
 }
 
 function planifierBrut(e: EtatEditeur, g: GesteModifiant): Plan | null {
@@ -406,8 +414,13 @@ function planifierBrut(e: EtatEditeur, g: GesteModifiant): Plan | null {
     /* habillage (01/12 soir) : une entrée d'historique chacun ; la couverture n'en a pas */
     case "habillerPhotos": {
       if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);
-      const n = g.portee === "magazine" ? "toutes les photos" : g.portee === "planche" ? "la double" : "la photo";
-      return { op: "habillerPhotos", libelle: `Bord de ${n}`, plancheId: g.ref.plancheId, issue: habillerPhotos(m, g.ref, g.portee, g.reglage ?? {}), args: { ref: g.ref, plancheId: g.portee === "magazine" ? undefined : g.ref.plancheId } };
+      const n = g.portee === "magazine" ? "toutes les photos" : g.portee === "superposees" ? "toutes les photos superposées" : g.portee === "planche" ? "la double" : g.portee === "page" ? "la page" : "la photo";
+      const partout = g.portee === "magazine" || g.portee === "superposees";
+      return { op: "habillerPhotos", libelle: `Bord de ${n}`, plancheId: g.ref.plancheId, issue: habillerPhotos(m, g.ref, g.portee, g.reglage ?? {}), args: { ref: g.ref, plancheId: partout ? undefined : g.ref.plancheId } };
+    }
+    case "reglerRegle": {
+      const libelle = g.regle ? "Règle des photos superposées" : "Retirer la règle";
+      return { op: "reglerRegle", libelle, plancheId: e.plancheCourante, issue: reglerRegle(m, g.regle), args: {} };
     }
     case "reglerImage": {
       if (!g.ref || g.ref.plancheId === ID_COUVERTURE) return planRien(e);

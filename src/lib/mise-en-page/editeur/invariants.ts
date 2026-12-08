@@ -297,12 +297,12 @@ function verifierOperation(plan: Plan, mAvant: Magazine, cat: CatalogueRef, err:
       if (plus.length || !memes(moins, avant)) err.push(`I12 retirerCadres bilan faux (+${plus} −${moins})`);
       break;
     }
-    case "habillerPhotos": case "reglerImage": case "doublerPhoto": case "contourTexte": case "formerTexte": case "detourer": case "bordDetourage": case "texteDerriere": {
+    case "habillerPhotos": case "reglerImage": case "doublerPhoto": case "contourTexte": case "formerTexte": case "detourer": case "bordDetourage": case "texteDerriere": case "reglerRegle": {
       /* habillage (01/12 soir) : H1, aucun usage de photo ne change (un doublon n'en est pas un), les autres planches restent (sauf « tout le
          magazine » pour le bord), le mode et l'ordre des photos d'origine aussi ; ce qui est écrit se relit */
       if (plus.length || moins.length) err.push(`H1 ${op} a changé les photos posées (+${plus} −${moins})`);
       const id = a.ref?.plancheId;
-      if (!(op === "habillerPhotos" && !a.plancheId)) for (const p of mAvant.planches) if (p.id !== id && plancheDe(m2, p.id) !== p) err.push(`H1 ${op} a touché une autre planche`);
+      if (!((op === "habillerPhotos" || op === "reglerRegle") && !a.plancheId)) for (const p of mAvant.planches) if (p.id !== id && plancheDe(m2, p.id) !== p) err.push(`H1 ${op} a touché une autre planche`);
       for (const p of mAvant.planches) {
         const q = plancheDe(m2, p.id);
         if (!q || q.mode !== p.mode || !egal(idsPlanche(p), idsPlanche(q))) err.push(`H1 ${op} a changé le mode ou l'ordre des photos de ${p.id}`);

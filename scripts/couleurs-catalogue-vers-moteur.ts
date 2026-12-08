@@ -1,6 +1,6 @@
 /**
  * LE CATALOGUE DES ACCORDS DE COULEUR vers le moteur (03/12/2026, fiche C25) : lit `catalogue.json` de la conversation « couleurs »
- * (`design-explorations/couleurs-2026-12-02/`, hors git : nos règles, 111 accords nommés, aucune image de tiers) et écrit
+ * (`design-explorations/couleurs-2026-12-02/`, hors git : nos règles, 157 accords nommés au 04/12, aucune image de tiers) et écrit
  * `src/lib/mise-en-page/accordsCatalogue.ts` (DONNÉES versionnées, jamais éditées à la main). Rejouable à l'identique. Ni base, ni réseau.
  *
  *   npx tsx --tsconfig tsconfig.json scripts/couleurs-catalogue-vers-moteur.ts [<catalogue.json>]

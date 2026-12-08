@@ -23,7 +23,7 @@ import {
  * (R, V, pastilles), qui reste tel quel. Écran seulement : tout passe par les gestes `choisirGabarit` et `reglerGabarit`.
  */
 
-export const CLE_GABARITS = "bj-mep-gabarits";
+export const CLE_GABARITS = "bj-mep-gabarits-col";
 const PAS = 60;
 const NIVEAUX: readonly NiveauGraphique[] = [1, 2, 3];
 
@@ -42,7 +42,7 @@ function Vignette({ g, pose, double, apercuSur, onChoisir, nbRapports }: {
     <button type="button" className={cls("ed-gb-v", pose && "ed-gb-v--pose", n > 1 && "ed-gab--pile")} aria-pressed={pose} title={`${nomCourtBib(g.tete)} · ${codeCourt(g.tete.id)}${n > 1 ? ` · ${pluriel(n - 1, "variante")}` : ""}`}
       onMouseEnter={pose ? undefined : () => apercuSur(g.tete.id)} onFocus={pose ? undefined : () => apercuSur(g.tete.id)} onBlur={() => apercuSur(null)}
       onClick={() => onChoisir(g.tete.id)}>
-      <DessinGab t={t} l={double ? 84 : 42} />
+      <DessinGab t={t} l={double ? 116 : 58} />
       <span className="ed-gb-niv" aria-label={`Niveau ${g.tete.niveau}`}>{"•".repeat(g.tete.niveau)}</span>
       {n > 1 ? <b className="ed-gab-n" aria-hidden="true">{n}</b> : null}
     </button>
@@ -74,7 +74,7 @@ function Variantes({ id, rapports, onChoisir, apercuSur }: { id: string; rapport
           <button key={v} type="button" className={cls("ed-gb-v", "ed-gb-v--petit", pose && "ed-gb-v--pose", !ok && "ed-gb-v--non")} aria-pressed={pose}
             title={ok ? `Variante ${codeCourt(v)}` : `Variante ${codeCourt(v)} · photos à contre-sens`}
             onMouseEnter={pose ? undefined : () => apercuSur(v)} onBlur={() => apercuSur(null)} onClick={() => onChoisir(v)}>
-            <DessinGab t={t} l={t.portee === "double" ? 52 : 26} />
+            <DessinGab t={t} l={t.portee === "double" ? 64 : 32} />
           </button>
         );
       })}
@@ -186,9 +186,9 @@ export function GabaritsBibliotheque() {
   const titre = ip === 0 ? "Page 1" : estDerniere(m, ip) ? "Dernière page" : `Double ${ip}`;
   const basculer = () => {
     const gabarits = !ouvert;
-    /* un seul volet à la fois : deux ouverts écrasent la planche */
-    majUi(gabarits ? { gabarits, pourquoi: false } : { gabarits });
-    try { window.localStorage.setItem(CLE_GABARITS, gabarits ? "1" : "0"); if (gabarits) window.localStorage.setItem("bj-mep-pourquoi", "0"); } catch { /* stockage refusé */ }
+    /* 04/12 : dans la colonne, les deux volets peuvent être ouverts ensemble (sous la planche, ils l'écrasaient) */
+    majUi({ gabarits });
+    try { window.localStorage.setItem(CLE_GABARITS, gabarits ? "1" : "0"); } catch { /* stockage refusé */ }
   };
 
   return (
