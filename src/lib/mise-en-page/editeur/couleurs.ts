@@ -5,13 +5,14 @@
  */
 
 import { cadresDe, coteSeul, dispositionDe, type Cible, type Disposition, type Magazine, type Planche, type RefCadre, type TexteCadre } from "../magazine";
-import { couleurLibreValide, estRole, hexDeCouleur, nomDeCouleur, majuscule, type CoteFond, type CouleurLibre, type FondPlanche } from "../couleursLibres";
+import { bandeValide, couleurLibreValide, estRole, hexDeCouleur, nomDeCouleur, majuscule, type BandeFond, type BandesPlanche, type CoteFond, type CouleurLibre, type FondPlanche } from "../couleursLibres";
 import { NOM_ROLE, type StyleMagazine } from "../style";
-import { PAGE_L } from "../geometrie";
+import { PAGE_H, PAGE_L } from "../geometrie";
 import { COULEURS_ORIGINE, REGLAGES_NUANCIER, contraste, deltaE00, estHex, lchDeHex, type CouleursNuancier, type RoleCouleur } from "../nuancier";
 import type { Combo } from "../combos";
 import { couvertureDe, estCouverture, estEntier, indexPlanche } from "./outils";
 import { encreDuMotif, motifParId, type MotifsPlanche } from "../motifsFond";
+import { coupeValide, lirePage, rectCoupe, type CoupeFond, type CoupesPlanche } from "../fondsRegles";
 
 /** Le fond d'une planche, sans clé vide. */
 function avecFond(p: Planche, f: FondPlanche): Planche {
@@ -45,7 +46,80 @@ export function colorerFond(m: Magazine, plancheId: string, cible: Cible, couleu
   }
   if ((avant.gauche ?? null) === (apres.gauche ?? null) && (avant.droite ?? null) === (apres.droite ?? null)) return m;
   const planches = m.planches.slice();
-  planches[i] = motifsSuivantLeFond(avecFond(p, apres), m.style);
+  planches[i] = sansBandeOrpheline(motifsSuivantLeFond(avecFond(p, apres), m.style));
+  return { ...m, planches };
+}
+
+/** 07/12 : une hauteur réglée ne survit pas à ce qu'elle bornait : sans fond ni motif sur un côté, sa bande part avec. */
+function sansBandeOrpheline(p: Planche): Planche {
+  if (!p.bande) return p;
+  const bande: BandesPlanche = {};
+  for (const c of ["gauche", "droite"] as const) if (p.bande[c] && (p.fond?.[c] || p.motif?.[c])) bande[c] = p.bande[c];
+  const { bande: _b, ...reste } = p;
+  void _b;
+  return bande.gauche || bande.droite ? { ...reste, bande } : reste;
+}
+
+/** Les côtés qu'une cible vise sur la planche `i` (une page seule : toujours la sienne). */
+function cotesVises(m: Magazine, i: number, cible: Cible): ("gauche" | "droite")[] {
+  const seul = coteSeul(m, i);
+  return seul ? [seul] : cible === "double" ? ["gauche", "droite"] : cible === "gauche" || cible === "droite" ? [cible] : [];
+}
+
+/**
+ * 07/12 : la HAUTEUR du fond et du motif d'une page ou de la double (« à mi-hauteur sur les deux pages »), tirée à la main par ses
+ * bords ; `null` (ou la page entière) rend toute la page. Ne s'écrit que sur un côté qui a un fond ou un motif. Arrondie au
+ * dixième de millimètre. Rien ne change pour une bande illisible, trop mince, une planche inconnue ou une bande déjà posée.
+ */
+export function borderFond(m: Magazine, plancheId: string, cible: Cible, bande: BandeFond | null): Magazine {
+  const i = indexPlanche(m, plancheId);
+  if (i < 0) return m;
+  let b: BandeFond | null = null;
+  if (bande !== null) {
+    if (typeof bande !== "object" || typeof bande.y0 !== "number" || typeof bande.y1 !== "number") return m;
+    const r = (v: number) => Math.round(Math.min(PAGE_H, Math.max(0, v)) * 10) / 10;
+    const y0 = r(bande.y0), y1 = r(bande.y1);
+    if (!(y0 === 0 && y1 === PAGE_H)) {
+      if (!bandeValide({ y0, y1 })) return m;
+      b = { y0, y1 };
+    }
+  }
+  const p = m.planches[i];
+  const cotes = cotesVises(m, i, cible).filter((c) => p.fond?.[c] || p.motif?.[c]);
+  if (!cotes.length) return m;
+  const apres: BandesPlanche = { ...(p.bande ?? {}) };
+  for (const c of cotes) { if (b) apres[c] = b; else delete apres[c]; }
+  if (JSON.stringify(p.bande ?? {}) === JSON.stringify(apres)) return m;
+  const { bande: _b, ...reste } = p;
+  void _b;
+  const planches = m.planches.slice();
+  planches[i] = apres.gauche || apres.droite ? { ...reste, bande: apres } : reste;
+  return { ...m, planches };
+}
+
+export const libelleBande = (bande: BandeFond | null): string => (bande === null ? "Fond sur toute la page" : "Hauteur du fond");
+
+/**
+ * 07/12 : RETIRER d'un geste ce qui habille le fond d'une page ou de la double : sa couleur, son motif et sa hauteur (la couleur
+ * coupée, qui se règle à part, reste). Une seule entrée d'historique. Rien ne change s'il n'y a rien à retirer.
+ */
+export function retirerFond(m: Magazine, plancheId: string, cible: Cible): Magazine {
+  const i = indexPlanche(m, plancheId);
+  if (i < 0) return m;
+  const p = m.planches[i];
+  const cotes = cotesVises(m, i, cible).filter((c) => p.fond?.[c] || p.motif?.[c] || p.bande?.[c]);
+  if (!cotes.length) return m;
+  const fond: FondPlanche = { ...(p.fond ?? {}) }, motif: MotifsPlanche = { ...(p.motif ?? {}) }, bande: BandesPlanche = { ...(p.bande ?? {}) };
+  for (const c of cotes) { delete fond[c]; delete motif[c]; delete bande[c]; }
+  const { fond: _f, motif: _m, bande: _b, ...reste } = p;
+  void _f; void _m; void _b;
+  const planches = m.planches.slice();
+  planches[i] = {
+    ...reste,
+    ...(fond.gauche || fond.droite ? { fond } : {}),
+    ...(motif.gauche || motif.droite ? { motif } : {}),
+    ...(bande.gauche || bande.droite ? { bande } : {}),
+  };
   return { ...m, planches };
 }
 
@@ -91,9 +165,37 @@ export function poserMotif(m: Magazine, plancheId: string, cible: Cible, motif: 
   const { motif: _m, ...reste } = p;
   void _m;
   const planches = m.planches.slice();
-  planches[i] = apres.gauche || apres.droite ? { ...reste, motif: apres } : reste;
+  planches[i] = sansBandeOrpheline(apres.gauche || apres.droite ? { ...reste, motif: apres } : reste);
   return { ...m, planches };
 }
+
+/**
+ * 04/12 : la COULEUR COUPÉE sur le bord d'une photo (fondsRegles.ts) d'une page ; `null` la retire. Seule l'intention s'écrit ; une
+ * coupe que le gabarit du moment ne permet pas (`rectCoupe` null) ne se pose pas. Rien ne change pour une planche inconnue, une
+ * coupe illisible ou déjà posée.
+ */
+export function couperFond(m: Magazine, plancheId: string, cote: "gauche" | "droite", coupe: CoupeFond | null): Magazine {
+  if (cote !== "gauche" && cote !== "droite") return m;
+  if (coupe !== null && !coupeValide(coupe)) return m;
+  const i = indexPlanche(m, plancheId);
+  if (i < 0) return m;
+  const p = m.planches[i];
+  const seul = coteSeul(m, i);
+  if (seul && cote !== seul) return m;
+  if (coupe && !rectCoupe(lirePage(p, cote, seul), coupe)) return m;
+  const avant = p.coupe?.[cote] ?? null;
+  if (JSON.stringify(avant) === JSON.stringify(coupe)) return m;
+  const apres: CoupesPlanche = { ...(p.coupe ?? {}) };
+  if (coupe) apres[cote] = { couleur: coupe.couleur, photo: coupe.photo, ligne: coupe.ligne, vers: coupe.vers };
+  else delete apres[cote];
+  const { coupe: _c, ...reste } = p;
+  void _c;
+  const planches = m.planches.slice();
+  planches[i] = apres.gauche || apres.droite ? { ...reste, coupe: apres } : reste;
+  return { ...m, planches };
+}
+
+export const libelleCoupe = (coupe: CoupeFond | null): string => (coupe === null ? "Coupe retirée" : "Couleur coupée");
 
 export const libelleMotif = (motif: string | null): string => (motif === null ? "Motif retiré" : `Motif · ${motifParId(motif)?.nom ?? motif}`);
 

@@ -30,9 +30,10 @@ import { fondReleve, gabaritBibliotheque } from "./bibliotheque";
 import { SEPARATEUR_REGLAGES, decoderReglages, reglerGabarit } from "./reglagesGabarit";
 import { decorPourCote, miroirAplat, orientationCadre, orientationDe, type Aplat, type Cadre, type Orientation, type Portee, type RoleCadre, type Template } from "./types";
 import type { StyleMagazine } from "./style";
-import type { CouleurLibre, FondPlanche } from "./couleursLibres";
+import type { BandesPlanche, CouleurLibre, FondPlanche } from "./couleursLibres";
 import type { Couverture } from "./couverture";
 import type { MotifsPlanche } from "./motifsFond";
+import type { CoupesPlanche } from "./fondsRegles";
 import type { Detourage } from "./detourage";
 import type { FormeDuTexte, PoliceTexte } from "./formeTexte";
 
@@ -85,6 +86,12 @@ export type Planche = {
   /** 04/12 : le MOTIF de fond, un côté ou les deux (motifsFond.ts), posé au-dessus du fond de couleur et sous le gabarit ; il suit
    *  la planche comme le fond. Facultatif, écrit seulement quand il existe. */
   motif?: MotifsPlanche;
+  /** 04/12 : la COULEUR COUPÉE sur le bord d'une photo, un côté ou les deux (fondsRegles.ts) : l'intention seule (couleur, photo,
+   *  ligne, sens), le rectangle se recalcule sur le gabarit du moment. Facultative, écrite seulement quand elle existe. */
+  coupe?: CoupesPlanche;
+  /** 07/12 : la HAUTEUR du fond et du motif d'un côté (couleursLibres.ts `BandeFond`), tirée à la main ; absente : la page entière.
+   *  Elle suit la planche comme le fond. Facultative, écrite seulement quand elle existe. */
+  bande?: BandesPlanche;
 };
 
 /**
@@ -466,7 +473,7 @@ export function poser(m: Magazine, plancheId: string, cible: Cible, photos: Phot
   const { nonPosees } = retenir(portee, photos);
   const d = choisir(portee, photos);
   const magazine = avecPlanche(m, plancheId, (p) => {
-    const base = vraie !== "double" && p.mode === "double" ? { ...plancheVide(p.id, "pages"), ...(p.fond ? { fond: p.fond } : {}), ...(p.motif ? { motif: p.motif } : {}) } : p;
+    const base = vraie !== "double" && p.mode === "double" ? { ...plancheVide(p.id, "pages"), ...(p.fond ? { fond: p.fond } : {}), ...(p.motif ? { motif: p.motif } : {}), ...(p.coupe ? { coupe: p.coupe } : {}), ...(p.bande ? { bande: p.bande } : {}) } : p;
     return avecDisposition(base, vraie, d);
   });
   return { magazine, nonPosees };
@@ -512,11 +519,11 @@ export function basculer(m: Magazine, plancheId: string, photos: PhotoRef[]): Ma
     if (coteSeul(m, i)) return p;
     if (p.mode === "pages") {
       const refs = resoudre([...idsDe(p.gauche), ...idsDe(p.droite)], photos);
-      return { ...plancheVide(p.id, "double"), ...(p.fond ? { fond: p.fond } : {}), ...(p.motif ? { motif: p.motif } : {}), double: choisir("double", refs) };
+      return { ...plancheVide(p.id, "double"), ...(p.fond ? { fond: p.fond } : {}), ...(p.motif ? { motif: p.motif } : {}), ...(p.coupe ? { coupe: p.coupe } : {}), ...(p.bande ? { bande: p.bande } : {}), double: choisir("double", refs) };
     }
     const refs = resoudre(idsDe(p.double), photos).sort(comparerChrono);
     const g = Math.ceil(refs.length / 2);
-    return { ...plancheVide(p.id, "pages"), ...(p.fond ? { fond: p.fond } : {}), ...(p.motif ? { motif: p.motif } : {}), gauche: choisir("page", refs.slice(0, g)), droite: choisir("page", refs.slice(g)) };
+    return { ...plancheVide(p.id, "pages"), ...(p.fond ? { fond: p.fond } : {}), ...(p.motif ? { motif: p.motif } : {}), ...(p.coupe ? { coupe: p.coupe } : {}), ...(p.bande ? { bande: p.bande } : {}), gauche: choisir("page", refs.slice(0, g)), droite: choisir("page", refs.slice(g)) };
   });
 }
 

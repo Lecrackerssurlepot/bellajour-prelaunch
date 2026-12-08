@@ -1073,3 +1073,430 @@
     display: none;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────────────────
+   TÉLÉPHONE, planches du 04/12/2026 (« 1 · Tableau de bord », validées par Mathias)
+   Au-dessus de 860 px, rien ne change : `.ec-tdb-ordi` / `.ec-tdb-garde` n'ajoutent pas de boîte (`display: contents`), et
+   tout ce qui est propre au téléphone (`.ec-tdb-tel`, la ligne « À envoyer », la ligne d'état, la bulle) est éteint.
+   Dessous : l'ordre est l'en-tête, les photos, les goûts ou la proposition, « À envoyer », le message (un message de
+   l'atelier NON LU reste tout en haut, règle plus haut). Écrit en dernier : même spécificité que les règles de 1100 px.
+   ───────────────────────────────────────────────────────────────────────────────────────── */
+.ec-espace .ec-tdb-ordi,
+.ec-espace .ec-tdb-garde {
+  display: contents;
+}
+.ec-espace .ec-tdb-tel,
+.ec-espace .ec-tdb-ligne-tel,
+.ec-espace .ec-tdb-sous-tel {
+  display: none;
+}
+/* Une carte entière qui est un lien (goûts, proposition) : ni souligné, ni bleu, et un anneau au clavier. */
+.ec-espace .ec-tdb-lien {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ec-espace .ec-tdb-lien:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+/* « Vos goûts » et la proposition : une carte d'encre, un petit visuel à droite, des pastilles, une phrase d'état. */
+.ec-espace .ec-tdb-grille > .ec-tdb-lien {
+  padding: var(--m-espace-6);
+  gap: var(--m-espace-3);
+  justify-content: flex-start;
+  border-color: var(--ec-text);
+  background: var(--ec-text);
+  color: var(--ec-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  min-height: var(--m-cible-mini);
+}
+.ec-espace .ec-tdb-lien .ec-tdb-tel-titre {
+  color: var(--ec-bg);
+}
+.ec-espace .ec-tdb-lien .ec-note {
+  color: color-mix(in srgb, var(--ec-bg) 70%, transparent);
+}
+.ec-espace .ec-tdb-tel-rang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-4);
+}
+.ec-espace .ec-tdb-tel-texte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-1);
+  min-width: 0;
+}
+/* La mini double page : le dessin de `style/GoutsPages.tsx`, en lecture. */
+.ec-espace .ec-tdb-mini {
+  flex: none;
+  display: block;
+  width: 84px;
+}
+.ec-espace .ec-tdb-mini--couv {
+  width: 60px;
+}
+.ec-espace .ec-tdb-mini--couv img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--m-rayon-image);
+  box-shadow: var(--ec-ombre-couv);
+}
+.ec-espace .ec-tdb-tel-pastilles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-tdb-tel-pastille {
+  padding: var(--m-espace-1) var(--m-espace-3);
+  border-radius: var(--m-rayon-pilule);
+  background: color-mix(in srgb, var(--ec-bg) 16%, transparent);
+  color: var(--ec-bg);
+  font-size: var(--m-taille-petit);
+  white-space: nowrap;
+}
+.ec-espace .ec-tdb-tel-etat {
+  font-size: var(--m-taille-petit);
+  color: color-mix(in srgb, var(--ec-bg) 70%, transparent);
+}
+.ec-espace .ec-tdb-tel-etat--prete {
+  color: var(--ec-bg);
+  font-weight: 600;
+}
+.ec-espace .ec-tdb-lien .ec-gt-prog i {
+  background: color-mix(in srgb, var(--ec-bg) 28%, transparent);
+}
+.ec-espace .ec-tdb-lien .ec-gt-prog i.ec-gt-prog-on {
+  background: var(--ec-bg);
+}
+
+/* Les goûts et la proposition : UNE seule carte riche, du téléphone à l'ordinateur (07/12). L'ancienne présentation
+   (`.ec-tdb-ordi` de ces deux cartes) est dans archive/tableau-cartes-gouts-ordi-2026-12. */
+.ec-espace .ec-tdb-lien > .ec-tdb-ordi {
+  display: none;
+}
+.ec-espace .ec-tdb-lien > .ec-tdb-tel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--m-espace-4);
+  min-width: 0;
+}
+.ec-espace .ec-tdb-lien .ec-tdb-tel-titre {
+  margin: 0;
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(28px, 2.4vw, 36px);
+  line-height: 1.05;
+  letter-spacing: 0;
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
+}
+.ec-espace .ec-tdb-lien .ec-tdb-tel-rang {
+  flex: 1;
+  align-items: flex-start;
+}
+.ec-espace .ec-tdb-lien .ec-tdb-mini {
+  width: clamp(120px, 12vw, 190px);
+}
+.ec-espace .ec-tdb-lien .ec-tdb-mini--couv {
+  width: clamp(84px, 8vw, 120px);
+}
+.ec-espace .ec-tdb-lien .ec-tdb-tel-etat,
+.ec-espace .ec-tdb-lien .ec-tdb-tel-aucune {
+  margin-top: auto;
+}
+.ec-espace .ec-tdb-tel-aucune {
+  font-size: var(--m-taille-petit);
+  color: color-mix(in srgb, var(--ec-bg) 70%, transparent);
+}
+@media (max-width: 860px) {
+  .ec-espace .ec-tdb-grille > .ec-tdb-lien {
+    padding: var(--m-espace-4) var(--m-espace-5);
+  }
+  .ec-espace .ec-tdb-lien > .ec-tdb-tel {
+    gap: var(--m-espace-3);
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-titre {
+    font-size: 22px;
+    line-height: 1.1;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-rang {
+    flex: none;
+    align-items: center;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-mini {
+    width: 84px;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-mini--couv {
+    width: 60px;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-etat,
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-aucune {
+    margin-top: 0;
+  }
+}
+@media (max-width: 860px) {
+  .ec-espace .ec-tdb-ordi {
+    display: none;
+  }
+  .ec-espace .ec-tdb-tel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--m-espace-3);
+    min-width: 0;
+  }
+
+  /* L'en-tête : le titre, UNE ligne d'état dessous, et la bulle ronde de la messagerie à sa droite. */
+  .ec-espace .ec-tdb .ec-ecran-titres {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .ec-espace .ec-tdb .ec-ecran-actions:not(:has(> .ec-pastille-appareil)) {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .ec-espace .ec-tdb-sous-ordi,
+  .ec-espace .ec-tdb-pilule,
+  .ec-espace .ec-tdb-parler-mot {
+    display: none;
+  }
+  .ec-espace .ec-tdb-sous-tel {
+    display: inline;
+  }
+  /* Plus de bulle en haut : la carte de l'atelier, en bas (en tête si un message n'est pas lu), suffit. */
+  .ec-espace .ec-tdb-parler {
+    display: none;
+  }
+
+  /* L'ordre : les photos (sans `order`), puis le style, puis « À envoyer », puis le message. */
+  .ec-espace .ec-tdb-grille > .ec-tdb-style,
+  .ec-espace .ec-tdb-grille > .ec-tdb-gouts,
+  .ec-espace .ec-tdb-grille > .ec-tdb-prop {
+    order: 1;
+  }
+  .ec-espace .ec-tdb-grille > .ec-tdb-ligne {
+    order: 2;
+  }
+  .ec-espace .ec-tdb-grille > .ec-tdb-message {
+    order: 3;
+  }
+
+  /* La carte Photos. */
+  .ec-espace .ec-tdb-carte > .ec-tdb-tel {
+    gap: var(--m-espace-3);
+  }
+  .ec-espace .ec-tdb-tel-tete {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--m-espace-3);
+  }
+  /* Le compte est un lien vers Photos : le chevron à droite du nombre, 44 px de haut au toucher. */
+  .ec-espace .ec-tdb-tel-compte {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    min-height: var(--m-cible-mini);
+    color: inherit;
+    text-decoration: none;
+  }
+  .ec-espace .ec-tdb-tel-compte:focus-visible {
+    outline: 2px solid var(--ec-accent);
+    outline-offset: 2px;
+  }
+  .ec-espace .ec-tdb-tel-ligne {
+    display: flex;
+    align-items: center;
+    gap: var(--m-espace-2);
+  }
+  .ec-espace .ec-tdb-tel-chevron {
+    color: var(--ec-muted);
+    font-size: var(--m-taille-chapo);
+    line-height: 1;
+  }
+  /* « +N » sur la dernière vignette (même case que la dernière photo montrée). */
+  .ec-espace .ec-ph-mosaique--lien {
+    position: relative;
+  }
+  /* Absolu : il ne prend pas de case (le placement des vignettes ne bouge pas), la grille lui donne sa case comme repère. */
+  .ec-espace .ec-ph-mosaique-plus {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    grid-area: 2 / 4 / 3 / 5;
+    border-radius: var(--m-rayon-champ);
+    background: color-mix(in srgb, var(--ec-text) 55%, transparent);
+    color: var(--ec-bg);
+    font-weight: 600;
+    font-size: var(--m-taille-chapo);
+    font-variant-numeric: lining-nums;
+  }
+  .ec-espace .ec-ph-mosaique--lien[data-n="1"] .ec-ph-mosaique-plus {
+    grid-area: 1 / 1 / 3 / 5;
+  }
+  .ec-espace .ec-ph-mosaique--lien[data-n="2"] .ec-ph-mosaique-plus {
+    grid-area: 1 / 3 / 3 / 5;
+  }
+  .ec-espace .ec-ph-mosaique--lien[data-n="3"] .ec-ph-mosaique-plus,
+  .ec-espace .ec-ph-mosaique--lien[data-n="4"] .ec-ph-mosaique-plus {
+    grid-area: 2 / 3 / 3 / 5;
+  }
+  .ec-espace .ec-tdb-tel-titre {
+    margin: 0;
+    font-family: var(--m-police-titre-famille);
+    font-weight: 400;
+    font-style: normal;
+    font-size: 22px;
+    line-height: 1.1;
+    letter-spacing: 0;
+    color: var(--ec-titre);
+    font-variant-numeric: lining-nums;
+    font-feature-settings: "lnum" 1;
+  }
+  .ec-espace .ec-tdb-tel-titre--invite {
+    text-align: center;
+  }
+  .ec-espace .ec-tdb-plus {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--m-cible-mini);
+    height: var(--m-cible-mini);
+    padding: 0;
+    border-radius: var(--m-rayon-pilule);
+    border: 1px solid var(--ec-line);
+    background: var(--ec-creux);
+    color: var(--ec-text);
+    cursor: pointer;
+  }
+  /* La mosaïque est le lien vers Photos : ni souligné, ni coupée. */
+  .ec-espace .ec-ph-mosaique--lien {
+    color: inherit;
+    text-decoration: none;
+    flex: none;
+    overflow: hidden;
+    border-radius: var(--m-rayon-champ);
+  }
+  /* Les dossiers : UNE ligne qui défile, sans barre. */
+  .ec-espace .ec-ph-pastilles--ligne {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .ec-espace .ec-ph-pastilles--ligne::-webkit-scrollbar {
+    display: none;
+  }
+  .ec-espace .ec-ph-pastilles--ligne li {
+    flex: none;
+    max-width: 70%;
+  }
+  .ec-espace .ec-tdb-tel-gestes {
+    display: flex;
+    gap: var(--m-espace-3);
+  }
+  .ec-espace .ec-tdb-tel-gestes > * {
+    flex: 1 1 0;
+    min-width: 0;
+    align-self: stretch;
+  }
+  .ec-espace .ec-tdb-tel--invite {
+    align-items: center;
+  }
+  .ec-espace .ec-tdb-tel--invite .ec-tdb-tel-gestes {
+    align-self: stretch;
+  }
+  .ec-espace .ec-tdb-inviter-fenetre {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--m-espace-4);
+  }
+  .ec-espace .ec-tdb-inviter-fenetre .ec-tdb-tel-gestes {
+    align-self: stretch;
+  }
+  .ec-espace .ec-tdb-inviter-nom {
+    font-weight: 600;
+    text-align: center;
+  }
+
+  /* « À envoyer · 1 sur 4 » : UNE ligne qui ouvre la fenêtre des puces. */
+  .ec-espace .ec-tdb-ligne {
+    padding: var(--m-espace-2) var(--m-espace-5);
+  }
+  .ec-espace .ec-tdb-ligne > .ec-tdb-etiquette,
+  .ec-espace .ec-tdb-ligne > .ec-tdb-puces {
+    display: none;
+  }
+  .ec-espace .ec-tdb-ligne-tel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--m-espace-3);
+    flex: 1 1 100%;
+    min-height: var(--m-cible-mini);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ec-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ec-espace .ec-tdb-ligne-tel-texte {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  /* Les noms des demandes : une seule ligne, coupée par des points de suspension. */
+  .ec-espace .ec-tdb-ligne-tel-noms {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ec-espace .ec-tdb-ligne-tel-fin {
+    flex: none;
+    color: var(--ec-muted);
+    font-size: var(--m-taille-chapo);
+  }
+}
+/* Les puces dans la fenêtre « À envoyer » (téléphone) : l'une sous l'autre, pleine largeur. */
+.ec-espace .ec-tdb-puces--fenetre {
+  flex: none;
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+.ec-espace .ec-tdb-puces--fenetre .ec-tdb-puce {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: var(--m-cible-mini);
+}
+
+/* 07/12, Mathias sur ordinateur : « la double page doit être plus grande, centrée ». Au-dessus de 860 px, le titre reste en haut,
+   la double page prend le milieu de la carte, en grand ; les réponses et la phrase d'état restent en bas. Le téléphone ne change pas. */
+@media (min-width: 861px) {
+  .ec-espace .ec-tdb-lien .ec-tdb-tel-rang {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--m-espace-4);
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-mini {
+    width: min(100%, 400px);
+    align-self: center;
+    margin-block: auto;
+  }
+  .ec-espace .ec-tdb-lien .ec-tdb-mini--couv {
+    width: min(55%, 210px);
+  }
+}

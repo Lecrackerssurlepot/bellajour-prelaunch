@@ -341,6 +341,31 @@ export const GABARITS_COUVERTURE_LISIBLES: readonly GabaritCouvertureTeinte[] = 
     decor: [], dos: "blanc",
   },
 ];
+/**
+ * 04/12 (CG-130, réglage `couverturesVariees`) : les gabarits d'avant que CG-125 rouvre, avec un DOS PLEIN. Sur CV-05 à CV-08 le dos était
+ * vide (un aplat, un pied de page) ou un timbre perdu au milieu (`PETITE_4E`, 52 × 70 mm) ; les couvertures de Mathias ont toutes un dos
+ * plein : une photo pleine page à fond perdu, ou un grand tirage encadré (`TIRAGE_4E_V3`, celui des formes v3, centré). La 1re est celle du
+ * gabarit d'avant, cadre pour cadre ; le pied de la 4e (une ligne jamais écrite par le compositeur) n'y est plus. CV-05 à CV-08 ne changent
+ * pas (sortie sans la clé identique à l'octet). Hors du catalogue proposé, comme CV-12 à CV-28. Réglages de départ, à faire valider.
+ */
+const dosPlein = (base: string, n: number, nom: string, dos: "pleine" | "tirage"): GabaritCouvertureTeinte => {
+  const g = GABARITS_COUVERTURE.find((x) => x.id === base)!;
+  const premiere = g.cadres.filter((c) => c.face === "premiere");
+  const photo4e = dos === "pleine" ? photo("quatrieme", PLEINE_4E) : photo("quatrieme", TIRAGE_4E_V3, FILET_EPAIS);
+  /* l'aplat de la 4e reste sous un tirage (il l'encadre), disparaît sous une pleine page */
+  const decor = g.decor.filter((a) => a.face === "premiere" || dos === "tirage");
+  return { id: `CV-${n}`, nom, idees: [...g.idees, "COUV-N05"], cadres: [photo4e, ...premiere], decor, dos: g.dos, ...(dos === "tirage" ? { filetTeinte: true as const } : {}) };
+};
+export const GABARITS_COUVERTURE_DOS_PLEIN: readonly GabaritCouvertureTeinte[] = [
+  dosPlein("CV-06", 29, "Le passe-partout, photo pleine au dos", "pleine"),
+  dosPlein("CV-06", 30, "Le passe-partout, grand tirage au dos", "tirage"),
+  dosPlein("CV-07", 31, "L'encadrée sur aplat, photo pleine au dos", "pleine"),
+  dosPlein("CV-07", 32, "L'encadrée sur aplat, grand tirage au dos sur l'aplat", "tirage"),
+  dosPlein("CV-05", 33, "Le tirage et sa bande, photo pleine au dos", "pleine"),
+  dosPlein("CV-05", 34, "Le tirage et sa bande, grand tirage au dos", "tirage"),
+  dosPlein("CV-08", 35, "Le titre derrière la photo, photo pleine au dos", "pleine"),
+  dosPlein("CV-08", 36, "Le titre derrière la photo, grand tirage au dos sur l'aplat", "tirage"),
+];
 /** CG-112 : la forme au cadre de titre large d'une forme v3 (CV-17 → CV-22 … CV-21 → CV-26, CV-27 → CV-28), la teinte du filet gardée ;
  *  la même si elle l'est déjà ; null hors des formes v3. */
 export function couvertureTitreLong(id: string): string | null {
@@ -373,13 +398,14 @@ export function gabaritCouvertureV3(id: string): string | null {
   return m ? `CV-${Number(m[1]) + 15}${m[2] ?? ""}` : null;
 }
 
-const PAR_ID = new Map<string, GabaritCouvertureTeinte>([...GABARITS_COUVERTURE, ...GABARITS_COUVERTURE_APERCU, ...GABARITS_COUVERTURE_V3, ...GABARITS_COUVERTURE_LISIBLES].map((g) => [g.id, g]));
+const PAR_ID = new Map<string, GabaritCouvertureTeinte>([...GABARITS_COUVERTURE, ...GABARITS_COUVERTURE_APERCU, ...GABARITS_COUVERTURE_V3, ...GABARITS_COUVERTURE_LISIBLES, ...GABARITS_COUVERTURE_DOS_PLEIN].map((g) => [g.id, g]));
 /** CG-46 : l'id d'un gabarit à filet teinté porte la couleur du filet (`CV-12~8a4b2f`, six chiffres hexadécimaux minuscules). */
 const ID_TEINTE = /^(CV-\d+)~([0-9a-f]{6})$/;
 const TEINTES = new Map<string, GabaritCouverture>();
 export const gabaritCouverture = (id: string): GabaritCouverture | null => {
   const g = PAR_ID.get(id);
   if (g) return g;
+  if (id.includes("@")) return gabaritAvecPlace(id);
   const m = ID_TEINTE.exec(id);
   const base = m ? PAR_ID.get(m[1]) : undefined;
   if (!m || !base?.filetTeinte) return null;
@@ -390,6 +416,43 @@ export const gabaritCouverture = (id: string): GabaritCouverture | null => {
   TEINTES.set(id, t);
   return t;
 };
+/**
+ * T-221 (CG-145, réglage `titreSeDeplace`) : la PLACE du mot-titre sur la photo pleine d'une forme v3 (CV-17, CV-18, CV-20, CV-21), portée
+ * par l'id sans table, comme la teinte du filet : `<id>@<calage><capitale>[w<largeur>]`, calage `g` (à gauche), `c` (centré), `d` (à
+ * droite), la capitale en mm depuis le haut de la page (la ligne de l'année suit, 16,5 mm dessous), la largeur du cadre en mm (106 par
+ * défaut, celle de la v3). Le cadre reste dans la zone sûre (`ZONE_SURE_TITRE` du bord). Même ordre de cadres que la forme de base : une
+ * couverture passe de l'une à l'autre sans toucher ses affectations. Hors du catalogue proposé.
+ */
+export const ZONE_SURE_TITRE = 15;
+const ID_PLACE = /^(CV-(?:17|18|20|21)(?:~[0-9a-f]{6})?)@([gcd])(\d{2,3})(?:w(\d{2,3}))?$/;
+export type PlaceTitre = { calage: "g" | "c" | "d"; cap: number; largeur: number };
+const PLACES = new Map<string, GabaritCouverture | null>();
+/** La place du titre portée par un id `…@…`, ou null (id sans place, ou place hors de la zone sûre). */
+export function placeDuTitre(id: string): (PlaceTitre & { base: string }) | null {
+  const m = ID_PLACE.exec(id);
+  if (!m) return null;
+  const cap = Number(m[3]), largeur = m[4] ? Number(m[4]) : TITRE_V3_L;
+  if (largeur < 40 || largeur > PAGE_L - 2 * ZONE_SURE_TITRE || cap - 4 < ZONE_SURE_TITRE || cap + 16.5 + 10 > PAGE_H - ZONE_SURE_TITRE) return null;
+  return { base: m[1], calage: m[2] as PlaceTitre["calage"], cap, largeur };
+}
+/** L'id de la forme `base` (CV-17, 18, 20, 21, teintée ou non) avec le titre à la place `p` ; null hors de ces formes ou de la zone sûre. */
+export function couvertureAvecPlace(base: string, p: PlaceTitre): string | null {
+  const id = `${base}@${p.calage}${Math.round(p.cap)}${p.largeur === TITRE_V3_L ? "" : `w${Math.round(p.largeur)}`}`;
+  return placeDuTitre(id) ? id : null;
+}
+function gabaritAvecPlace(id: string): GabaritCouverture | null {
+  if (PLACES.has(id)) return PLACES.get(id)!;
+  const p = placeDuTitre(id), base = p ? gabaritCouverture(p.base) : null;
+  let g: GabaritCouverture | null = null;
+  if (p && base) {
+    const x = p.calage === "g" ? ZONE_SURE_TITRE : p.calage === "d" ? PAGE_L - ZONE_SURE_TITRE - p.largeur : (PAGE_L - p.largeur) / 2;
+    const iT = base.cadres.findIndex((c) => c.motTitre && c.face === "premiere");
+    const iA = base.cadres.findIndex((c, k) => k > iT && c.face === "premiere" && c.role === "legende");
+    if (iT >= 0 && iA >= 0) g = { ...base, id, cadres: base.cadres.map((c, k): CadreCouverture => (k === iT ? { ...c, x, y: p.cap - 4, l: p.largeur, h: 24 } : k === iA ? { ...c, x, y: p.cap + 16.5, l: p.largeur, h: 10 } : c)) };
+  }
+  PLACES.set(id, g);
+  return g;
+}
 /** CG-46 : l'id du gabarit `id` dont les filets prennent la couleur `hex` (#rrggbb) ; le même id si le gabarit n'a pas de filet teinté. */
 export function gabaritAvecFilet(id: string, hex: string): string {
   const base = PAR_ID.get(id.replace(/~[0-9a-f]{6}$/, ""));

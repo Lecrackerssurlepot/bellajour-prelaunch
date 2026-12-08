@@ -293,6 +293,12 @@
   color: var(--ec-on-accent);
   font-weight: 600;
 }
+/* Le nombre de photos d'un participant, à droite de son nom (feuille « Participants »). */
+.ec-espace .ec-s-choix-n {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
 .ec-espace .ec-s-choix:focus-visible {
   outline: 3px solid var(--ec-accent);
   outline-offset: 2px;
@@ -1047,5 +1053,153 @@
   .ec-espace .ec-ph-ligne .ec-ph-chiffres-fin {
     flex-direction: row;
     align-items: center;
+  }
+}
+
+/* ═════════ 04/12 : planches « 2 · Photos » (téléphone) ═════════
+   Jamais de vide (le QR code au centre), de grandes vignettes tant qu'il y a peu de photos, « Participants » dans la barre du bas. */
+.ec-espace .ec-ph-vide-gestes {
+  display: flex;
+  gap: var(--m-espace-3);
+  align-self: stretch;
+}
+.ec-espace .ec-ph-vide-gestes > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ec-espace .ec-ph-inviter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--m-espace-4);
+}
+.ec-espace .ec-ph-inviter-nom {
+  font-weight: 600;
+  text-align: center;
+}
+@media (max-width: 860px) {
+  /* L'écran vide : le QR, la phrase, deux gestes. */
+  .ec-espace .ec-ph-vide-qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--m-espace-3);
+    padding: var(--m-espace-6) var(--m-espace-5);
+    text-align: center;
+  }
+  .ec-espace .ec-ph-vide-titre {
+    font-family: var(--m-police-titre-famille);
+    font-weight: 400;
+    font-size: 22px;
+    line-height: 1.1;
+    color: var(--ec-titre);
+  }
+  /* Peu de photos : deux colonnes de grandes vignettes (le bouton de taille rend la grille serrée). */
+  .ec-espace .ec-ph-g--grand {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--m-espace-1);
+  }
+  .ec-espace .ec-ph-g--grand .ec-ph-t {
+    contain-intrinsic-size: auto 180px;
+  }
+  /* Quatre choix (anciennement Toutes, Favoris, Participants, Par lien ; Favoris est parti le 06/12) : des libellés un peu plus serrés pour que « Participants » tienne. */
+  .ec-espace .ec-s-onglets[data-n="4"] button {
+    padding: 0 2px;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  /* « Participants » : le point dit qu'au moins une personne est choisie. */
+  .ec-espace .ec-s-onglets button {
+    position: relative;
+  }
+  .ec-espace .ec-s-onglets button i {
+    position: absolute;
+    top: 8px;
+    left: calc(50% + 6px);
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ec-accent);
+    box-shadow: 0 0 0 2px var(--ec-glass);
+  }
+}
+
+/* ═════════ 06/12, retouches de Mathias (téléphone) : « QR code » en haut, cœur Favoris, un dossier ouvert sur UNE ligne ═════════ */
+@media (max-width: 860px) {
+  /* La pilule « QR code » à côté du « + » : l'icône et deux mots, 44 px de haut. Le titre de CETTE page (la seule exception à « un seul grand titre »,
+     voulue par Mathias le 06/12 : « réduis le titre ») se réduit pour que titre, pilule, « + » et « … » tiennent sur la ligne dès 360 px : environ 24 px à
+     375 px, mesuré sur Fraunces. S'il ne tenait quand même pas, les boutons passent SOUS le titre (l'en-tête se replie, rien ne se chevauche). */
+  .ec-espace .ec-s-qr {
+    flex: none;
+    gap: var(--m-espace-1);
+    padding: 0 var(--m-espace-3);
+    font-size: var(--m-taille-petit);
+  }
+  .ec-espace .ec-collecte.ec-collecte--qr .ec-ecran-titre {
+    font-size: min(26px, 6.4vw);
+  }
+
+  /* La ligne de chiffres : du texte, un espace net avant la grille ; la pastille « Favoris ✕ » n'apparaît que filtre actif (le filtre est dans le « ··· »). */
+  .ec-espace .ec-ph-mligne {
+    padding-bottom: var(--m-espace-3);
+  }
+  .ec-espace .ec-ph-mligne:has(> .ec-s-fav-puce) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--m-espace-3);
+  }
+
+  /* Un dossier ouvert : l'en-tête n'est plus qu'une ligne « ‹ Nom 12 » avec le « + » et le « … » à droite (le grand titre, la capsule « Par lien » et la
+     ligne de chiffres se taisent, comme pour la tuile d'un lien, mosaique.css). */
+  .ec-espace .ec-collecte.ec-collecte--dossier .ec-ecran-titres {
+    display: none;
+  }
+  .ec-espace .ec-collecte.ec-collecte--dossier .ec-ecran-tete {
+    min-height: 0;
+    padding: var(--m-espace-1) var(--m-espace-4) var(--m-espace-1) var(--m-espace-2);
+  }
+  .ec-espace .ec-collecte.ec-collecte--dossier .ec-ecran-actions {
+    flex: 1 1 100%;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--m-espace-2);
+  }
+  .ec-espace .ec-ecran-actions > .ec-s-retour.ec-s-retour--rond {
+    flex: none;
+    justify-content: center;
+    width: var(--m-cible-mini);
+    margin-right: 0;
+    padding: 0;
+  }
+  .ec-espace .ec-s-dossier {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: var(--m-espace-2);
+    text-align: left;
+  }
+  .ec-espace .ec-s-dossier-nom {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--m-police-titre-famille);
+    font-weight: 400;
+    font-size: 22px;
+    line-height: 1.1;
+    color: var(--ec-titre);
+  }
+  .ec-espace .ec-s-dossier-n {
+    flex: none;
+    font-size: var(--m-taille-petit);
+    font-variant-numeric: tabular-nums;
+    color: var(--ec-muted);
+  }
+  .ec-espace .ec-s-dossier .ec-ph-nom-champ {
+    width: 100%;
+    min-height: var(--m-cible-mini);
   }
 }

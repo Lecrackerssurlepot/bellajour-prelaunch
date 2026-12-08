@@ -277,8 +277,8 @@
   box-shadow: var(--ec-ombre-douce);
 }
 .ec-espace .ec-parler-ligne .ec-champ {
-  border: 0;
-  background: transparent;
+  border: 1px solid var(--ec-line-fort);
+  background: var(--ec-surface);
 }
 .ec-espace .ec-parler-zone {
   flex: 1;
@@ -599,45 +599,289 @@
   margin: 0;
 }
 
-/* ─────────────────────────────── téléphone ─────────────────────────────── */
+/* Pièces du téléphone, absentes de l'ordinateur. */
+.ec-espace .ec-parler-entete,
+.ec-espace .ec-parler-amorce,
+.ec-espace .ec-parler-bande-bascule,
+.ec-espace .ec-parler-envoyer-fleche {
+  display: none;
+}
+.ec-espace .ec-parler-bande-contenu {
+  display: contents;
+}
+
+/* ─────────────────────────────── téléphone ───────────────────────────────
+
+   Une messagerie (planche 4 du 04/12, validée) : l'écran a la hauteur de l'application moins la barre du haut ;
+   en-tête compact, fil qui défile seul, zone d'écriture collée en bas au-dessus de la zone sûre.
+   Cause du grand vide d'avant : `.ec-ecran` n'a pas de hauteur sur téléphone (`flex: none`, espace.css) et la coquille
+   a `min-height: var(--app-height)` : le contenu court laissait tout le reste de l'écran vide, et le défilement
+   `.ec-defile` y est coupé (`overflow: visible`). La hauteur est donc ÉCRITE ici. `--ec-vis-h` (posé par Parler.tsx
+   depuis `visualViewport`) suit le clavier. */
 
 @media (max-width: 860px) {
-  .ec-espace .ec-parler-corps {
-    grid-template-columns: minmax(0, 1fr);
+  .ec-espace .ec-parler {
+    height: calc(min(var(--app-height), var(--ec-vis-h, var(--app-height))) - var(--ec-barre-h) - var(--ec-barre-marge) - env(safe-area-inset-top, 0px));
+    overflow: hidden;
+  }
+  /* Le grand titre n'est plus montré (la barre du haut et l'en-tête de la messagerie le disent) ; il reste lu. */
+  .ec-espace .ec-parler > .ec-ecran-tete {
+    min-height: 0;
+    padding: 0;
+    gap: 0;
+  }
+  .ec-espace .ec-parler > .ec-ecran-tete .ec-ecran-titres {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ec-espace .ec-parler > .ec-ecran-tete .ec-ecran-actions:empty {
+    display: none;
+  }
+  .ec-espace .ec-parler-entete {
+    flex: none;
+    display: flex;
+    align-items: center;
     gap: var(--m-espace-3);
-    padding: 0 var(--m-espace-2);
+    padding: var(--m-espace-2) var(--m-espace-4);
+    border-bottom: 1px solid var(--ec-line);
   }
-  /* Le verre ne coupe rien : la zone d'écriture reste collée en bas (sticky). */
+  .ec-espace .ec-parler-b {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ec-text);
+    color: var(--ec-on-accent);
+    font-family: var(--m-police-titre-famille);
+    font-size: var(--m-taille-chapo);
+    line-height: 1;
+  }
+  .ec-espace .ec-parler-entete-textes {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+  .ec-espace .ec-parler-entete-textes .ec-note {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .ec-espace .ec-parler-corps {
+    max-width: none;
+    padding: 0;
+    gap: 0;
+  }
+  /* Plus de carte autour de l'ensemble : le fil et la zone d'écriture sont l'écran. */
   .ec-espace .ec-parler-colonne {
-    overflow: visible;
-    border-radius: var(--ec-r-carte);
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
-  .ec-espace .ec-parler-fil {
-    padding: var(--m-espace-4);
+  .ec-espace .ec-parler-fil.ec-defile {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: var(--m-espace-3);
+    padding: var(--m-espace-4) var(--m-espace-3);
   }
+  .ec-espace .ec-parler-jour {
+    font-size: var(--m-taille-etiquette);
+    color: var(--ec-muted);
+  }
+
+  /* Fil vide : une question et trois gestes qui existent déjà dans le « + ». */
+  .ec-espace .ec-parler-vide--bureau {
+    display: none;
+  }
+  .ec-espace .ec-parler-amorce {
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--m-espace-3);
+    text-align: center;
+  }
+  .ec-espace .ec-parler-amorce-titre {
+    margin-bottom: var(--m-espace-1);
+    font-family: var(--m-police-titre-famille);
+    font-size: var(--m-taille-h3);
+    line-height: 1.1;
+  }
+  .ec-espace .ec-parler-geste {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--m-cible-mini);
+    padding: 0 var(--m-espace-5);
+    box-sizing: border-box;
+    border: 1px solid var(--ec-line);
+    border-radius: var(--m-rayon-pilule);
+    background: var(--ec-surface);
+    color: var(--ec-text);
+    font: inherit;
+    font-size: var(--m-taille-petit);
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  /* Les bulles : l'atelier à gauche en gris, le responsable à droite en encre. */
   .ec-espace .ec-parler-bulle {
+    max-width: 80%;
+    padding: var(--m-espace-3) var(--m-espace-4);
+    border-radius: 18px;
+    background: var(--ec-surface);
+  }
+  .ec-espace .ec-parler-bulle--moi {
+    border-radius: 18px;
+    background: var(--ec-text);
+    color: var(--ec-on-accent);
+  }
+  .ec-espace .ec-parler-bulle--moi .ec-parler-qui,
+  .ec-espace .ec-parler-bulle--moi .ec-parler-repondre,
+  .ec-espace .ec-parler-bulle--moi .ec-parler-citation-texte {
+    color: color-mix(in srgb, var(--ec-on-accent) 72%, transparent);
+  }
+  .ec-espace .ec-parler-bulle--moi .ec-parler-citation {
+    border-left-color: var(--ec-on-accent);
+    background: color-mix(in srgb, var(--ec-on-accent) 14%, transparent);
+    color: var(--ec-on-accent);
+  }
+  .ec-espace .ec-parler-bulle--moi .ec-parler-citation-qui {
+    color: var(--ec-on-accent);
+  }
+  /* Les cartes du fil s'alignent comme des bulles : l'atelier à gauche, le responsable à droite. */
+  .ec-espace .ec-parler-carte {
+    align-self: flex-start;
+    max-width: 80%;
+    box-sizing: border-box;
+    border: 1px solid var(--ec-line);
+    border-radius: 18px;
+    background: var(--ec-bg);
+  }
+  .ec-espace .ec-parler-carte--moi {
+    align-self: flex-end;
+  }
+  .ec-espace .ec-parler-carte--proposition {
     max-width: 88%;
   }
-  /* La zone d'écriture reste sous le pouce, en bas de l'écran. */
+
+  /* La bande du haut : compacte, repliable quand elle dépasse un tiers de l'écran. */
+  .ec-espace .ec-parler-bande {
+    padding: var(--m-espace-2) var(--m-espace-4);
+    border: 0;
+    border-bottom: 1px solid var(--ec-line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .ec-espace .ec-parler-bande-contenu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--m-espace-2);
+  }
+  .ec-espace .ec-parler-bande[data-trop="oui"]:not([data-ouverte="oui"]) .ec-parler-bande-contenu {
+    display: none;
+  }
+  .ec-espace .ec-parler-bande[data-trop="oui"][data-ouverte="oui"] .ec-parler-bande-contenu {
+    max-height: calc(var(--app-height) / 3);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ec-espace .ec-parler-bande-bascule {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--m-cible-mini);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ec-text);
+    font: inherit;
+    font-size: var(--m-taille-petit);
+    cursor: pointer;
+  }
+  .ec-espace .ec-parler-bande-chevron {
+    transform: rotate(90deg);
+    color: var(--ec-muted);
+  }
+  .ec-espace .ec-parler-bande[data-ouverte="oui"] .ec-parler-bande-chevron {
+    transform: rotate(-90deg);
+  }
+
+  /* La zone d'écriture : collée en bas, au-dessus de la zone sûre. */
   .ec-espace .ec-parler-ecrire {
-    position: sticky;
-    bottom: 0;
-    z-index: var(--ec-z-collant);
-    padding: var(--m-espace-2) var(--m-espace-2) var(--m-espace-3);
+    position: relative;
+    padding: var(--m-espace-2) var(--m-espace-3) max(var(--m-espace-3), env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--ec-line);
+    background: var(--ec-bg);
+  }
+  .ec-espace .ec-parler-ligne {
+    gap: var(--m-espace-2);
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .ec-espace .ec-parler-ligne .ec-parler-zone {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: var(--m-cible-mini);
+    max-height: calc(5 * 1.4em + 2 * var(--m-espace-3) + 2px);
+    padding: var(--m-espace-3) var(--m-espace-4);
+    border: 1px solid var(--ec-line-fort);
+    border-radius: 22px;
+    background: var(--ec-surface);
+    line-height: 1.4;
+    font-size: var(--m-taille-base);
+  }
+  .ec-espace .ec-parler-plus,
+  .ec-espace .ec-parler-envoyer {
+    flex: none;
+    width: var(--m-cible-mini);
+    height: var(--m-cible-mini);
+    min-height: var(--m-cible-mini);
+    padding: 0;
+    border-radius: 50%;
+  }
+  .ec-espace .ec-parler-envoyer-texte {
+    display: none;
+  }
+  .ec-espace .ec-parler-envoyer-fleche {
+    display: block;
+  }
+  .ec-espace .ec-parler-envoyer:disabled {
+    opacity: 1;
+    border-color: var(--ec-line);
+    background: var(--ec-surface);
+    color: var(--ec-muted);
   }
   .ec-espace .ec-parler-menu {
-    left: 16px;
-    right: 16px;
+    left: var(--m-espace-3);
+    right: var(--m-espace-3);
     width: auto;
+    bottom: calc(100% - 4px);
+    max-height: calc(min(var(--app-height), var(--ec-vis-h, var(--app-height))) / 2);
+  }
+  .ec-espace .ec-parler-aide,
+  .ec-espace .ec-parler-pied {
+    display: none;
   }
   .ec-espace .ec-parler-lecture {
-    padding: var(--m-espace-4) var(--m-espace-4);
-  }
-  .ec-espace .ec-parler-bande {
-    padding: var(--m-espace-2) var(--m-espace-3);
-    border-radius: var(--ec-r-carte);
-  }
-  .ec-espace .ec-parler-pied {
-    padding: var(--m-espace-2) var(--m-espace-4) 0;
+    padding: var(--m-espace-3) var(--m-espace-4) max(var(--m-espace-3), env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--ec-line);
+    text-align: center;
   }
 }

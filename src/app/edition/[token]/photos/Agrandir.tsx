@@ -14,9 +14,15 @@
    arrivée : la VERSION MOYENNE (≈ 1 600 px, quelques centaines de Ko, adresse stable gardée en cache, 5A du 26/10) quand la photo en a
    une, l'original sinon (photo d'avant, plus petite, ou migration 20261026 pas passée). L'original ne sert plus qu'au téléchargement
    et à l'impression. Le choix est fait par le serveur (`tuile`, grillePhotos.ts) : `grande` est déjà la bonne adresse.
-   L'ancienne visionneuse (étoile, « Ne pas publier », doublon) est dans `archive/photos-simple-2026-10/Agrandir.tsx`. */
+   L'ancienne visionneuse (étoile, « Ne pas publier », doublon) est dans `archive/photos-simple-2026-10/Agrandir.tsx`.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+   04/12 (planche « Regarder une photo »), TÉLÉPHONE seulement : le changement de photo n'est plus sec. La photo SUIT LE DOIGT, la voisine arrive à côté (une piste de
+   trois photos, déplacée par `transform`), avec un retour élastique si le geste est trop court ; glisser vers le bas ferme en suivant le doigt ; pincer zoome,
+   un double toucher zoome ou dézoome (photo zoomée, le doigt la déplace au lieu de changer de photo) ; une bande de vignettes en bas, dont la courante est
+   plus large. Tout passe par les événements du pointeur (doigt et stylet : la souris garde ses flèches, son clavier et ses boutons), les `transform` sont posés
+   à la main pendant le geste (aucun rendu par pixel), et `prefers-reduced-motion` coupe les glissements animés (la photo suit toujours le doigt). */
+
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useEchap } from "@/components/couche/useEchap";
 import { useRetourFerme } from "@/components/couche/useRetourFerme";
@@ -26,6 +32,129 @@ import { arriveeLongue, jourCourt, jourLong } from "./filtres";
 import { ICONES, Trace, type Photo } from "./Grille";
 
 const rien = () => () => {};
+
+/** Le mouvement réduit demandé : les glissements animés deviennent immédiats (la photo suit toujours le doigt). */
+const mouvementReduit = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const BORNE = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const ZOOM_MAX = 4;
+const ZOOM_DOUBLE = 2.5;
+/** L'écart entre deux photos de la piste (le même que dans `photos.css`). */
+const ECART = 12;
+
+type Zoom = { s: number; x: number; y: number };
+type Geste = {
+  pts: Map<number, { x: number; y: number }>;
+  mode: "aucun" | "h" | "v" | "pan" | "pinch" | "fini";
+  x0: number;
+  y0: number;
+  t0: number;
+  z0: Zoom;
+  d0: number;
+  m0: { x: number; y: number };
+  cible: EventTarget | null;
+  bouge: boolean;
+  tapT: number;
+  tapX: number;
+  tapY: number;
+};
+
+/** Poser un `transform` AVEC une transition, puis rendre la main (`fin`) à la fin de celle-ci ; sans mouvement, ou si la transition ne vient pas (onglet caché), tout de suite. */
+function animer(el: HTMLElement | null, transform: string, fin?: () => void) {
+  if (!el) {
+    fin?.();
+    return;
+  }
+  if (mouvementReduit()) {
+    el.style.transition = "none";
+    el.style.transform = transform;
+    fin?.();
+    return;
+  }
+  el.style.transition = "transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1)";
+  el.style.transform = transform;
+  let fait = false;
+  const fini = () => {
+    if (fait) return;
+    fait = true;
+    el.removeEventListener("transitionend", surFin);
+    window.clearTimeout(garde);
+    fin?.();
+  };
+  const surFin = (e: TransitionEvent) => {
+    if (e.target === el) fini();
+  };
+  const garde = window.setTimeout(fini, 340);
+  el.addEventListener("transitionend", surFin);
+}
+
+/** Un cadre de photo : la vignette, et (la courante seulement) la grande image par-dessus dès qu'elle est arrivée. */
+function Cadre({
+  photo,
+  courante,
+  rapport,
+  grandeArrivee,
+  onRapport,
+  onGrande,
+}: {
+  photo: Photo;
+  courante: boolean;
+  rapport: number | undefined;
+  grandeArrivee: boolean;
+  onRapport: (id: string, r: number) => void;
+  onGrande: (id: string) => void;
+}) {
+  /* La grande image (moyenne, sinon original), seulement si elle n'est pas déjà la vignette (une photo sans vignette montre son original). */
+  const grande = courante && photo.grande && photo.grande !== photo.vignette ? photo.grande : null;
+  const unique = !photo.vignette && !courante ? photo.grande : null;
+  return (
+    <div className="ec-ag-cadre" style={{ "--ec-ag-r": String(rapport ?? 1.5) } as React.CSSProperties}>
+      {photo.vignette ? (
+        <img
+          key={`v-${photo.id}`}
+          className="ec-ag-img"
+          src={photo.vignette}
+          alt={grande || !courante ? "" : (photo.nom ?? "Photo")}
+          decoding="async"
+          draggable={false}
+          onLoad={(e) => {
+            const { naturalWidth: l, naturalHeight: h } = e.currentTarget;
+            if (l > 0 && h > 0 && !rapport) onRapport(photo.id, l / h);
+          }}
+        />
+      ) : unique ? (
+        <img
+          key={`u-${photo.id}`}
+          className="ec-ag-img"
+          src={unique}
+          alt=""
+          decoding="async"
+          draggable={false}
+          onLoad={(e) => {
+            const { naturalWidth: l, naturalHeight: h } = e.currentTarget;
+            if (l > 0 && h > 0 && !rapport) onRapport(photo.id, l / h);
+          }}
+        />
+      ) : grande ? null : (
+        <span className="ec-ag-sans">{photo.heic ? "HEIC · aperçu indisponible dans ce navigateur" : (photo.nom ?? "Photo")}</span>
+      )}
+      {grande ? (
+        <img
+          key={`g-${photo.id}`}
+          className={grandeArrivee ? "ec-ag-img ec-ag-img--grande ec-ag-img--la" : "ec-ag-img ec-ag-img--grande"}
+          src={grande}
+          alt={photo.nom ?? "Photo"}
+          decoding="async"
+          draggable={false}
+          onLoad={(e) => {
+            const { naturalWidth: l, naturalHeight: h } = e.currentTarget;
+            if (l > 0 && h > 0) onRapport(photo.id, l / h);
+            onGrande(photo.id);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 type Props = {
   photo: Photo;
@@ -40,7 +169,12 @@ type Props = {
   /** « Voir ses photos » : toutes les photos de cette personne dans la grille ; `null` quand ce n'est pas une personne (l'atelier). */
   voirSes: { libelle: string; faire: () => void } | null;
   ecrire: boolean;
-  voisines: string[];
+  /** Les photos voisines de la vue (déjà chargées) : la piste du balayage les montre à côté de la courante. */
+  precedente: Photo | null;
+  suivante: Photo | null;
+  /** La bande de vignettes (téléphone) : quelques photos autour de la courante, dans l'ordre de la vue, et le saut vers l'une d'elles. */
+  bande: Photo[];
+  onAller: (id: string) => void;
   onPrecedente: (() => void) | null;
   onSuivante: (() => void) | null;
   onFermer: () => void;
@@ -55,7 +189,12 @@ type Props = {
 export default function Agrandir(a: Props) {
   const client = useSyncExternalStore(rien, () => true, () => false);
   const boite = useRef<HTMLDivElement>(null);
-  const toucher = useRef<{ x: number; y: number } | null>(null);
+  /* La piste (les trois photos côte à côte, qu'on déplace), la photo courante et son zoom, la bande de vignettes. */
+  const piste = useRef<HTMLDivElement>(null);
+  const zoomEl = useRef<HTMLDivElement>(null);
+  const bande = useRef<HTMLDivElement>(null);
+  const zoom = useRef<Zoom>({ s: 1, x: 0, y: 0 });
+  const geste = useRef<Geste>({ pts: new Map(), mode: "fini", x0: 0, y0: 0, t0: 0, z0: { s: 1, x: 0, y: 0 }, d0: 1, m0: { x: 0, y: 0 }, cible: null, bouge: false, tapT: 0, tapX: 0, tapY: 0 });
   const [nu, setNu] = useState(false);
   /* Le rapport largeur / hauteur de chaque photo, lu à son chargement : le cadre prend la forme de la photo. */
   const [rapports, setRapports] = useState<Record<string, number>>({});
@@ -89,16 +228,225 @@ export default function Agrandir(a: Props) {
   }, []);
 
   /* Les deux voisines se chargent d'avance : passer est immédiat. */
+  const precedenteSrc = a.precedente ? (a.precedente.grande ?? a.precedente.vignette) : null;
+  const suivanteSrc = a.suivante ? (a.suivante.grande ?? a.suivante.vignette) : null;
   useEffect(() => {
-    for (const src of a.voisines) {
+    for (const src of [precedenteSrc, suivanteSrc]) {
+      if (!src) continue;
       const im = new Image();
       im.src = src;
     }
-  }, [a.voisines]);
+  }, [precedenteSrc, suivanteSrc]);
+
+  /* Une autre photo est arrivée : la piste, le zoom et le fond reprennent leur place AVANT la peinture (la voisine devenue courante est déjà là, sans saut). */
+  const idCourant = a.photo.id;
+  useLayoutEffect(() => {
+    const el = piste.current;
+    if (el) {
+      el.style.transition = "none";
+      el.style.transform = "";
+    }
+    if (boite.current) boite.current.style.opacity = "";
+    zoom.current = { s: 1, x: 0, y: 0 };
+    const z = zoomEl.current;
+    if (z) {
+      z.style.transition = "none";
+      z.style.transform = "";
+    }
+  }, [idCourant]);
+
+  /* La bande : la vignette courante au centre. */
+  useEffect(() => {
+    const b = bande.current;
+    const c = b?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!b || !c) return;
+    b.scrollTo({ left: c.offsetLeft - (b.clientWidth - c.offsetWidth) / 2, behavior: mouvementReduit() ? "auto" : "smooth" });
+  }, [idCourant]);
+
+  /* ── Les gestes du téléphone (doigt et stylet seulement) ── */
+  const largeur = () => piste.current?.parentElement?.clientWidth ?? window.innerWidth;
+  const hauteur = () => piste.current?.parentElement?.clientHeight ?? window.innerHeight;
+  /** Poser le zoom de la photo courante ; `libre` : pendant le pincement, sans borne de déplacement. */
+  function poser(z: Zoom, libre = false) {
+    const cadre = zoomEl.current?.firstElementChild as HTMLElement | null;
+    let { x, y } = z;
+    if (!libre && cadre) {
+      const mx = Math.max(0, (cadre.offsetWidth * z.s - largeur()) / 2);
+      const my = Math.max(0, (cadre.offsetHeight * z.s - hauteur()) / 2);
+      x = BORNE(x, -mx, mx);
+      y = BORNE(y, -my, my);
+    }
+    zoom.current = { s: z.s, x, y };
+    const el = zoomEl.current;
+    if (el) {
+      el.style.transition = "none";
+      el.style.transform = z.s === 1 && x === 0 && y === 0 ? "" : `translate3d(${x}px, ${y}px, 0) scale(${z.s})`;
+    }
+  }
+  /** Revenir à un zoom, en glissant. */
+  function zoomerVers(z: Zoom) {
+    const cadre = zoomEl.current?.firstElementChild as HTMLElement | null;
+    let { x, y } = z;
+    if (cadre) {
+      const mx = Math.max(0, (cadre.offsetWidth * z.s - largeur()) / 2);
+      const my = Math.max(0, (cadre.offsetHeight * z.s - hauteur()) / 2);
+      x = BORNE(x, -mx, mx);
+      y = BORNE(y, -my, my);
+    }
+    zoom.current = { s: z.s, x, y };
+    animer(zoomEl.current, z.s === 1 && x === 0 && y === 0 ? "" : `translate3d(${x}px, ${y}px, 0) scale(${z.s})`);
+  }
+  const dist = (p1: { x: number; y: number }, p2: { x: number; y: number }) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
+
+  function pointeurBas(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === "mouse") return;
+    if (e.target instanceof Element && e.target.closest("button")) return;
+    const s = geste.current;
+    s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (s.pts.size === 1) {
+      s.mode = "aucun";
+      s.x0 = e.clientX;
+      s.y0 = e.clientY;
+      s.t0 = performance.now();
+      s.z0 = { ...zoom.current };
+      s.cible = e.target;
+      s.bouge = false;
+      if (piste.current) piste.current.style.transition = "none";
+    } else if (s.pts.size === 2) {
+      const [p1, p2] = [...s.pts.values()];
+      s.mode = "pinch";
+      s.d0 = Math.max(1, dist(p1, p2));
+      s.m0 = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      s.z0 = { ...zoom.current };
+      s.bouge = true;
+      /* Le glissement d'une photo commencé est abandonné : le pincement prend la main. */
+      if (piste.current) piste.current.style.transform = "";
+    }
+  }
+  function pointeurBouge(e: React.PointerEvent<HTMLDivElement>) {
+    const s = geste.current;
+    if (!s.pts.has(e.pointerId)) return;
+    s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (s.mode === "pinch" && s.pts.size >= 2) {
+      const [p1, p2] = [...s.pts.values()];
+      const m = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      poser({ s: BORNE((s.z0.s * dist(p1, p2)) / s.d0, 0.8, ZOOM_MAX + 0.5), x: s.z0.x + (m.x - s.m0.x), y: s.z0.y + (m.y - s.m0.y) }, true);
+      return;
+    }
+    if (s.pts.size !== 1) return;
+    const dx = e.clientX - s.x0;
+    const dy = e.clientY - s.y0;
+    if (s.mode === "aucun") {
+      if (Math.hypot(dx, dy) < 8) return;
+      s.bouge = true;
+      s.mode = zoom.current.s > 1.02 ? "pan" : Math.abs(dx) > Math.abs(dy) ? "h" : "v";
+    }
+    if (s.mode === "pan") {
+      poser({ s: s.z0.s, x: s.z0.x + dx, y: s.z0.y + dy });
+    } else if (s.mode === "h") {
+      /* Pas de voisine de ce côté : la photo résiste (elle ne suit que le tiers du doigt). */
+      const sansVoisine = (dx > 0 && !a.precedente) || (dx < 0 && !a.suivante);
+      if (piste.current) piste.current.style.transform = `translate3d(${sansVoisine ? dx * 0.33 : dx}px, 0, 0)`;
+    } else if (s.mode === "v") {
+      const d = Math.max(0, dy);
+      if (piste.current) piste.current.style.transform = `translate3d(0, ${d}px, 0) scale(${1 - Math.min(d, 400) / 2400})`;
+      if (boite.current) boite.current.style.opacity = String(1 - Math.min(d, 400) / 800);
+    }
+  }
+  function pointeurHaut(e: React.PointerEvent<HTMLDivElement>, annule = false) {
+    const s = geste.current;
+    if (!s.pts.has(e.pointerId)) return;
+    const dx = e.clientX - s.x0;
+    const dy = e.clientY - s.y0;
+    s.pts.delete(e.pointerId);
+    if (s.mode === "pinch") {
+      if (s.pts.size < 2) {
+        const reste = [...s.pts.values()][0];
+        const z = zoom.current;
+        zoomerVers(z.s < 1.08 ? { s: 1, x: 0, y: 0 } : { s: Math.min(z.s, ZOOM_MAX), x: z.x, y: z.y });
+        if (reste) {
+          s.x0 = reste.x;
+          s.y0 = reste.y;
+          s.z0 = { ...zoom.current };
+          s.t0 = performance.now();
+          s.mode = "aucun";
+        } else s.mode = "fini";
+      }
+      return;
+    }
+    if (s.pts.size > 0) return;
+    const duree = Math.max(1, performance.now() - s.t0);
+    const mode = s.mode;
+    s.mode = "fini";
+    if (mode === "pan") {
+      zoomerVers({ ...zoom.current });
+      return;
+    }
+    if (mode === "h") {
+      const L = largeur();
+      const vite = Math.abs(dx) / duree > 0.4 && Math.abs(dx) > 40;
+      const assez = Math.abs(dx) > L * 0.2 || vite;
+      const versSuivante = dx < 0;
+      const voisine = versSuivante ? a.suivante : a.precedente;
+      const va = versSuivante ? a.onSuivante : a.onPrecedente;
+      if (!annule && assez && voisine && va) {
+        const avant = a.photo.id;
+        animer(piste.current, `translate3d(${versSuivante ? -(L + ECART) : L + ECART}px, 0, 0)`, () => {
+          fns.current[versSuivante ? "onSuivante" : "onPrecedente"]?.();
+          /* Si la photo n'a pas changé (une panne), la piste revient. */
+          window.setTimeout(() => {
+            if (fns.current.photo.id === avant) animer(piste.current, "");
+          }, 500);
+        });
+      } else {
+        /* Retour élastique. Une photo qu'il faut d'abord aller chercher (la page suivante) est demandée une fois la piste revenue. */
+        const chercher = !annule && assez && !voisine && va ? va : null;
+        animer(piste.current, "", () => chercher?.());
+      }
+      return;
+    }
+    if (mode === "v") {
+      const vite = dy / duree > 0.5 && dy > 50;
+      if (!annule && (dy > 110 || vite)) {
+        animer(piste.current, `translate3d(0, ${hauteur()}px, 0) scale(0.9)`, () => fns.current.onFermer());
+        if (boite.current) {
+          boite.current.style.transition = "opacity 260ms ease";
+          boite.current.style.opacity = "0";
+        }
+      } else {
+        animer(piste.current, "");
+        if (boite.current) boite.current.style.opacity = "";
+      }
+      return;
+    }
+    /* Un toucher. Le fond noir, hors photo, referme (ou dézoome) ; la photo masque ou montre les commandes ; deux touchers rapprochés zooment ou dézooment. */
+    if (annule || s.bouge) return;
+    const cible = s.cible instanceof Element ? s.cible : null;
+    if (!cible?.closest(".ec-ag-cadre, .ec-ag-fleche")) {
+      if (zoom.current.s > 1.02) zoomerVers({ s: 1, x: 0, y: 0 });
+      else a.onFermer();
+      return;
+    }
+    const maintenant = performance.now();
+    if (maintenant - s.tapT < 300 && Math.hypot(e.clientX - s.tapX, e.clientY - s.tapY) < 40) {
+      s.tapT = 0;
+      /* Le premier toucher avait basculé les commandes : on les remet comme elles étaient. */
+      setNu((x) => !x);
+      if (zoom.current.s > 1.02) zoomerVers({ s: 1, x: 0, y: 0 });
+      else {
+        const r = zoomEl.current?.getBoundingClientRect();
+        if (r) zoomerVers({ s: ZOOM_DOUBLE, x: (r.left + r.width / 2 - e.clientX) * (ZOOM_DOUBLE - 1), y: (r.top + r.height / 2 - e.clientY) * (ZOOM_DOUBLE - 1) });
+      }
+    } else {
+      s.tapT = maintenant;
+      s.tapX = e.clientX;
+      s.tapY = e.clientY;
+      setNu((x) => !x);
+    }
+  }
 
   const p = a.photo;
-  /* La grande image (moyenne, sinon original), seulement si elle n'est pas déjà la vignette (une photo sans vignette montre son original). */
-  const grande = p.grande && p.grande !== p.vignette ? p.grande : null;
   const datee = !p.jourCle.startsWith("~");
   const pos = a.total ? `${a.position} sur ${a.total.toLocaleString("fr-FR")}` : `${a.position}`;
   /* UNE ligne : qui, quel lien, quand (la photo sans date de prise de vue dit son jour d'arrivée). */
@@ -138,64 +486,29 @@ export default function Agrandir(a: Props) {
           </button>
         </div>
 
-        <div
-          className="ec-ag-photo"
-          onTouchStart={(e) => {
-            const t = e.touches[0];
-            toucher.current = t ? { x: t.clientX, y: t.clientY } : null;
-          }}
-          onTouchEnd={(e) => {
-            const d = toucher.current;
-            const t = e.changedTouches[0];
-            toucher.current = null;
-            if (!d || !t) return;
-            const dx = t.clientX - d.x;
-            const dy = t.clientY - d.y;
-            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-              if (dx < 0) a.onSuivante?.();
-              else a.onPrecedente?.();
-            } else if (dy > 80 && Math.abs(dy) > Math.abs(dx) * 1.4) {
-              /* Glisser vers le bas : on referme, comme une feuille. */
-              a.onFermer();
-            } else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
-              /* Le fond noir, hors photo, referme ; la photo elle-même masque ou montre les commandes. */
-              if (e.target instanceof Element && e.target.closest(".ec-ag-cadre, .ec-ag-fleche")) setNu((x) => !x);
-              else a.onFermer();
-            }
-          }}
-        >
-          <div className="ec-ag-cadre" style={{ "--ec-ag-r": String(rapports[p.id] ?? 1.5) } as React.CSSProperties}>
-            {p.vignette ? (
-              <img
-                key={`v-${p.id}`}
-                className="ec-ag-img"
-                src={p.vignette}
-                alt={grande ? "" : (p.nom ?? "Photo")}
-                decoding="async"
-                draggable={false}
-                onLoad={(e) => {
-                  const { naturalWidth: l, naturalHeight: h } = e.currentTarget;
-                  if (l > 0 && h > 0 && !rapports[p.id]) setRapports((x) => ({ ...x, [p.id]: l / h }));
-                }}
-              />
-            ) : grande ? null : (
-              <span className="ec-ag-sans">{p.heic ? "HEIC · aperçu indisponible dans ce navigateur" : (p.nom ?? "Photo")}</span>
+        <div className="ec-ag-photo" onPointerDown={pointeurBas} onPointerMove={pointeurBouge} onPointerUp={(e) => pointeurHaut(e)} onPointerCancel={(e) => pointeurHaut(e, true)}>
+          {/* La piste : la précédente, la courante, la suivante, côte à côte. Au téléphone elle suit le doigt ; à l'ordinateur seule la courante existe (les enveloppes n'ont pas de boîte). */}
+          <div className="ec-ag-piste" ref={piste}>
+            {[
+              { photo: a.precedente, pos: -1 },
+              { photo: p, pos: 0 },
+              { photo: a.suivante, pos: 1 },
+            ].map(({ photo, pos: place }) =>
+              photo ? (
+                <div key={photo.id} className={place === 0 ? "ec-ag-vol ec-ag-vol--cour" : "ec-ag-vol"} style={{ "--ec-ag-pos": place } as React.CSSProperties} aria-hidden={place === 0 ? undefined : true}>
+                  <div className="ec-ag-zoom" ref={place === 0 ? zoomEl : undefined}>
+                    <Cadre
+                      photo={photo}
+                      courante={place === 0}
+                      rapport={rapports[photo.id]}
+                      grandeArrivee={Boolean(grandes[photo.id])}
+                      onRapport={(id, r) => setRapports((x) => (x[id] === r ? x : { ...x, [id]: r }))}
+                      onGrande={(id) => setGrandes((x) => ({ ...x, [id]: true }))}
+                    />
+                  </div>
+                </div>
+              ) : null
             )}
-            {grande ? (
-              <img
-                key={`g-${p.id}`}
-                className={grandes[p.id] ? "ec-ag-img ec-ag-img--grande ec-ag-img--la" : "ec-ag-img ec-ag-img--grande"}
-                src={grande}
-                alt={p.nom ?? "Photo"}
-                decoding="async"
-                draggable={false}
-                onLoad={(e) => {
-                  const { naturalWidth: l, naturalHeight: h } = e.currentTarget;
-                  if (l > 0 && h > 0) setRapports((x) => ({ ...x, [p.id]: l / h }));
-                  setGrandes((x) => ({ ...x, [p.id]: true }));
-                }}
-              />
-            ) : null}
           </div>
           {a.onPrecedente ? (
             <button type="button" className="ec-ag-fleche ec-ag-fleche--g" aria-label="Photo précédente" onClick={a.onPrecedente}>
@@ -276,6 +589,15 @@ export default function Agrandir(a: Props) {
           <p className="ec-note">Lecture seule : le responsable choisit les photos.</p>
         )}
       </aside>
+
+      {/* Téléphone : la bande de vignettes (les voisines déjà chargées), la courante plus large. */}
+      <div className="ec-ag-bande" ref={bande} role="group" aria-label="Photos voisines">
+        {a.bande.map((x) => (
+          <button key={x.id} type="button" className={x.id === p.id ? "ec-ag-vign ec-ag-vign--cour" : "ec-ag-vign"} aria-current={x.id === p.id ? "true" : undefined} aria-label={x.id === p.id ? "Photo courante" : `Photo de ${x.qui}`} onClick={() => a.onAller(x.id)}>
+            {x.vignette ? <img src={x.vignette} alt="" loading="lazy" decoding="async" draggable={false} /> : null}
+          </button>
+        ))}
+      </div>
 
       {/* Téléphone : les deux gestes sous le pouce. */}
       {a.ecrire ? (

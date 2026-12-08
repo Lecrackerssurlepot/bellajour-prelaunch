@@ -1,0 +1,35 @@
+.ec-espace .ec-gt-liste {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ec-espace .ec-gt-liste > li + li {
+  border-top: 1px solid var(--ec-line);
+}
+.ec-espace .ec-gt-lig {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-3);
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 var(--m-espace-1);
+  border: 0;
+  background: none;
+  color: var(--ec-text);
+  font: inherit;
+  text-align: left;
+}
+.ec-espace button.ec-gt-lig {
+  cursor: pointer;
+}
+.ec-espace .ec-gt-val {
+  color: var(--ec-muted);
+  text-align: right;
+}
+.ec-espace .ec-gt-val--sans {
+  font-style: italic;
+}

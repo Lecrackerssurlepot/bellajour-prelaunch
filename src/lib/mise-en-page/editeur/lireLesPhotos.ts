@@ -34,6 +34,7 @@ import {
   type RolePlanche, type SujetIA, type VoyageIA,
   ACTIVITES_IA, CLES_V7, LUMIERES_IA, PORTEES_TEXTE_IA, QUOI_GARDER_IA, RANGS_GARDER_IA, ROLES_NARRATIFS_IA, TYPES_DEFAUT_IA, TYPES_ENDROIT_IA, lireChampsV7,
   type ActiviteIA, type DefautIA, type GarderIA, type LumiereIA, type RecadrageProposeIA, type RoleNarratifIA, type TexteLieuIA, type TypeEndroitIA,
+  PREUVES_LIEU_VU_IA, type LieuVuIA,
 } from "./lectureIA";
 
 /* ─────────────────────────── la version de la CONSIGNE ─────────────────────────── */
@@ -242,6 +243,8 @@ export type LuRegard = {
   couverture: boolean; type: TypeCouvertureRegard; lieu: string; plat: string; moment: string; idee: string; recadrage: string;
   /* consigne « v3-garder » (03/12) : facultatifs, absents d'un regard d'avant ; la règle qui les lit est dite sur `PhotoIA` */
   garder?: GarderIA[]; defauts?: DefautIA[]; recadrage_propose?: RecadrageProposeIA | null; taille_personne?: number | null; textes_lieu?: TexteLieuIA[];
+  /* 06/12 (CG-143, `consigneRegardLieu`) : le lieu VU confronté aux lieux connus proches du GPS ; absent d'un regard sans candidats */
+  lieu_vu?: LieuVuIA | null;
 };
 
 /* ─────────────────────────── les corps de requête (Responses API) ─────────────────────────── */
@@ -254,10 +257,10 @@ export type CorpsOpenAI = {
   model: ModeleLecture;
   reasoning: { effort: Effort };
   input: { role: "user"; content: ({ type: "input_text"; text: string } | { type: "input_image"; image_url: string; detail: "high" })[] }[];
-  text: { format: { type: "json_schema"; name: string; schema: typeof SCHEMA_B | typeof SCHEMA_C | typeof SCHEMA_C3; strict: true } };
+  text: { format: { type: "json_schema"; name: string; schema: typeof SCHEMA_B | typeof SCHEMA_C | typeof SCHEMA_C3 | typeof SCHEMA_C3L; strict: true } };
 };
 
-function corps(model: ModeleLecture, effort: Effort, consigne: string, image: string, schema: typeof SCHEMA_B | typeof SCHEMA_C | typeof SCHEMA_C3, name: string): CorpsOpenAI {
+function corps(model: ModeleLecture, effort: Effort, consigne: string, image: string, schema: typeof SCHEMA_B | typeof SCHEMA_C | typeof SCHEMA_C3 | typeof SCHEMA_C3L, name: string): CorpsOpenAI {
   return {
     model, reasoning: { effort },
     input: [{ role: "user", content: [{ type: "input_text", text: consigne }, { type: "input_image", image_url: image, detail: "high" }] }],
@@ -555,7 +558,7 @@ export function versLectureIA(avant: LectureIA | null, cat: Catalogue, r: Result
 
 /** Les champs v7 que porte la PLANCHE, et ceux que porte le REGARD (consigne « v3-garder »). */
 const V7_PLANCHE = ["role_narratif", "lumiere", "flore", "personnes_voyage", "de_dos", "type_endroit", "activite", "meme_endroit_que"] as const;
-const V7_REGARD = ["garder", "defauts", "recadrage_propose", "taille_personne", "textes_lieu"] as const;
+const V7_REGARD = ["garder", "defauts", "recadrage_propose", "taille_personne", "textes_lieu", "lieu_vu"] as const;
 /** Une photo RELUE perd les champs v7 de l'étape relue (une lecture neuve ne garde pas l'avis d'avant). Sans champ v7 (toute lecture
  *  d'avant le 03/12) : la photo telle quelle, le même objet. */
 function sansChampsV7(p: PhotoIA, etape: "planche" | "regard" | "tout"): PhotoIA {
@@ -569,6 +572,7 @@ function champsV7DuRegard(c: LuRegard): Partial<PhotoIA> {
     ...(c.garder ? { garder: c.garder } : {}), ...(c.defauts ? { defauts: c.defauts } : {}),
     ...(c.recadrage_propose !== undefined ? { recadrage_propose: c.recadrage_propose } : {}),
     ...(c.taille_personne !== undefined ? { taille_personne: c.taille_personne } : {}), ...(c.textes_lieu ? { textes_lieu: c.textes_lieu } : {}),
+    ...(c.lieu_vu !== undefined ? { lieu_vu: c.lieu_vu } : {}),
   };
 }
 
@@ -853,6 +857,68 @@ function lireReponseRegardV3(x: unknown): Relu<LuRegard> {
   const p = lireChampsV7(v3, "regard");
   if (typeof p === "string") return { ok: false, phrase: p };
   return { ok: true, valeur: { ...lu.valeur, ...(p as Pick<LuRegard, (typeof CLES_C3)[number]>) } };
+}
+
+/* ─────────────── C3L (06/12, CG-143) : le regard C3 PLUS les lieux connus proches du GPS, et le lieu VU confronté à eux ─────────────── */
+
+/** Au plus cinq lieux connus proches (la demande de Mathias du 06/12, `LIEUX_PROCHES_MAX` du compositeur : le harnais tient l'égalité). */
+export const CANDIDATS_LIEU_MAX = 5;
+/** Les candidats donnés à la consigne : nettoyés (une ligne, sans guillemets, 80 signes), sans doublon, `CANDIDATS_LIEU_MAX` au plus. */
+export function candidatsPropres(l: readonly string[] | null | undefined): string[] {
+  const out: string[] = [];
+  for (const x of l ?? []) {
+    const n = indicePropre(x).slice(0, 80).trim();
+    if (n && !out.some((y) => y.toLowerCase() === n.toLowerCase())) out.push(n);
+    if (out.length >= CANDIDATS_LIEU_MAX) break;
+  }
+  return out;
+}
+export const SCHEMA_C3L = {
+  type: "object", additionalProperties: false,
+  required: [...SCHEMA_C3.required, "lieu_vu"],
+  properties: {
+    ...SCHEMA_C3.properties,
+    lieu_vu: { anyOf: [
+      { type: "object", additionalProperties: false, required: ["nom", "parmi_candidats", "preuve", "confiance"], properties: {
+        nom: { type: "string" }, parmi_candidats: { type: "boolean" }, preuve: { type: "string", enum: [...PREUVES_LIEU_VU_IA] }, confiance: { type: "number" } } },
+      { type: "null" },
+    ] },
+  },
+} as const;
+/**
+ * CG-143 : la consigne C3 (« v3-garder »), la ligne `lieu_vu` en plus, AVANT l'interdit. Avec GPS, la liste courte des lieux CONNUS à moins
+ * de 300 m (Geoapify, déjà demandés par la route `lieux`) : l'IA dit si elle VOIT l'un d'eux, et comment. Sans GPS, la liste est vide et la
+ * consigne le dit : seul un lieu reconnaissable sans doute. Ce que la consigne d'avant demandait (lieu lu, textes de lieu) ne change pas.
+ * PAS BRANCHÉE à la route : seul le banc la joue (`design-explorations/lieu-gps-vue-2026-12-06/`), Mathias voit d'abord l'exemple.
+ */
+export function consigneRegardLieu(pourquoi: PourquoiRegard, indice: string, candidats: readonly string[]): string {
+  const c = candidatsPropres(candidats);
+  const liste = c.length
+    ? `Lieux CONNUS à moins de 300 m du GPS de la photo (la carte, pas la photo) : ${c.map((x) => `« ${x} »`).join(", ")}.`
+    : "Aucun lieu connu n'est donné : la photo n'a pas de GPS.";
+  const ligne = `- lieu_vu : ${liste} Le lieu que la photo MONTRE, ou null. nom : le nom du lieu, recopié tel quel de la liste s'il en est un ; parmi_candidats : vrai seulement si c'est l'un d'eux ; preuve : vue (l'endroit se reconnaît : bâtiment, site, paysage), panneau (seul un texte lisible le nomme), les_deux ; confiance de 0 à 1. Un nom écrit sur un carreau, une affiche, une carte, un objet, une enseigne ou un slogan ne dit pas où l'on est : s'il est seul, null.${c.length ? " Si la photo ne montre aucun de ces lieux, null." : " Sans liste, ne nomme qu'un lieu reconnaissable sans doute (un monument célèbre), sinon null."}
+`;
+  return consigneRegardV3(pourquoi, indice).replace("Interdit : identifier", `${ligne}Interdit : identifier`);
+}
+/** Le regard C3L (gpt-5.1, même effort, même nom que le regard fin). */
+export const corpsRegardLieu = (image: string, pourquoi: PourquoiRegard, indice: string, candidats: readonly string[], effort: Effort = "none"): CorpsOpenAI =>
+  corps(MODELE_REGARD, effort, consigneRegardLieu(pourquoi, indice, candidats), image, SCHEMA_C3L, "regard_fin");
+/**
+ * Le regard C3L relu : le C3 strict, plus `lieu_vu` (relu par `lireChampsV7`). RIEN N'EST CRU : `parmi_candidats` ne reste vrai que si le
+ * nom est vraiment l'un des candidats donnés (casse et espaces ignorés) ; sans candidats, il est toujours faux.
+ */
+export function lireReponseRegardLieu(x: unknown, candidats: readonly string[]): Relu<LuRegard> {
+  const r = json(x);
+  if (!estObjet(r) || !Object.hasOwn(r, "lieu_vu")) return { ok: false, phrase: "regard : il manque « lieu_vu »" };
+  const { lieu_vu, ...reste } = r;
+  const base = lireReponseRegardV3(reste);
+  if (!base.ok) return base;
+  const v = lireChampsV7({ lieu_vu }, "regard");
+  if (typeof v === "string") return { ok: false, phrase: v };
+  const lu = v.lieu_vu ?? null;
+  const cle = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  const c = candidatsPropres(candidats).map(cle);
+  return { ok: true, valeur: { ...base.valeur, lieu_vu: lu ? { ...lu, parmi_candidats: lu.parmi_candidats && c.includes(cle(lu.nom)) } : null } };
 }
 
 /**

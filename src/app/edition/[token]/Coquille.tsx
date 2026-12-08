@@ -31,7 +31,10 @@
      la coquille ordinaire.
    - Menu à deux largeurs sur ordinateur (30/11, « alléger le visuel ») : LARGE sur le tableau de bord, BANDE d'icônes
      (64 px, libellés en infobulle) ailleurs ; un bouton en tête l'ouvre ou le replie, et ce choix vaut jusqu'au
-     changement de page (comme le tiroir : mémorisé POUR un chemin). Rien ne change au téléphone ni au bon à tirer. */
+     changement de page (comme le tiroir : mémorisé POUR un chemin). Rien ne change au téléphone ni au bon à tirer.
+   - Le message d'invitation (06/12, D37) : la coquille pose `InvitationFournisseur` (le texte en mémoire, la feuille
+     « Réglages »). Pour le responsable qui peut le modifier, le bloc du nom en bas du menu devient un BOUTON qui ouvre
+     cette feuille (le tiroir se referme d'abord) ; pour l'équipe, il reste un repère. */
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -46,6 +49,8 @@ import { useSondage } from "../_composants/useSondage";
 import { useVerrouDefilement } from "../_composants/useVerrouDefilement";
 import RelireAuRetour from "../_composants/RelireAuRetour";
 import { BarreTitreContexte } from "../_composants/TitreEcran";
+import { InvitationFournisseur, useInvitation } from "../_composants/Invitation";
+import type { Registre } from "@/lib/collectif/types";
 import PartageEquipe from "./PartageEquipe";
 import "./menu-bande.css";
 
@@ -76,6 +81,8 @@ type Props = {
   appareil: { adresse: string } | null;
   /** T-187 : le lien d'équipe, pour « Partager avec mon équipe ». Null sauf pour le responsable (`voitLienEquipe`). */
   lienEquipe: string | null;
+  /** 06/12 (D37) : le message d'invitation, et qui peut le modifier (le responsable reconnu, tant que le dépôt sert). */
+  invitation: { texte: string | null; peutModifier: boolean; registre: Registre; cloture: string };
   children: React.ReactNode;
 };
 
@@ -268,6 +275,14 @@ export default function Coquille(props: Props) {
     });
 
   return (
+    <InvitationFournisseur
+      token={props.token}
+      initial={props.invitation.texte}
+      peutModifier={props.invitation.peutModifier}
+      registre={props.invitation.registre}
+      evenement={props.evenement}
+      cloture={props.invitation.cloture}
+    >
     <div className="ec-coquille" data-tiroir={ouvert ? "ouvert" : "ferme"} data-nonlus={nonLus > 0 ? "oui" : undefined} data-menu={large ? "large" : "bande"}>
       <RelireAuRetour actif={relireAuRetour(active)} />
       <header className="ec-barre-mobile" ref={setBarre} data-defile={defile ? "oui" : undefined}>
@@ -330,20 +345,7 @@ export default function Coquille(props: Props) {
         </nav>
         {/* T-187 : le lien d'équipe, au responsable seulement ; le tiroir se referme quand la fenêtre s'ouvre. */}
         {props.lienEquipe ? <PartageEquipe lien={props.lienEquipe} tu={props.tu} avantOuvrir={() => setOuvert(false)} /> : null}
-        <div className="ec-moi" data-l={`${props.nom}, ${props.libelleRole}`} data-lecture={props.lectureSeule ? "oui" : undefined}>
-          <span className="ec-avatar" aria-hidden="true">
-            {props.initiales}
-          </span>
-          <span className="ec-moi-texte">
-            <span className="ec-moi-nom">{props.nom}</span>
-            <span className="ec-moi-role">{props.libelleRole}</span>
-          </span>
-          {props.lectureSeule ? (
-            <span className="ec-moi-lecture" aria-hidden="true">
-              Lecture
-            </span>
-          ) : null}
-        </div>
+        <Moi props={props} avantOuvrir={() => setOuvert(false)} />
       </aside>
 
       {ouvert ? <button type="button" className="ec-voile" aria-label="Fermer le menu" onClick={() => setOuvert(false)} /> : null}
@@ -360,6 +362,50 @@ export default function Coquille(props: Props) {
           <HoteFenetreEnvoi />
         </div>
       </DepotFournisseur>
+    </div>
+    </InvitationFournisseur>
+  );
+}
+
+/** Le bloc du nom en bas du menu. Pour qui peut modifier le message d'invitation, il OUVRE la feuille « Réglages » (06/12, D37) ; sinon il reste un repère. */
+function Moi({ props, avantOuvrir }: { props: Props; avantOuvrir: () => void }) {
+  const { peutModifier, ouvrir } = useInvitation();
+  const contenu = (
+    <>
+      <span className="ec-avatar" aria-hidden="true">
+        {props.initiales}
+      </span>
+      <span className="ec-moi-texte">
+        <span className="ec-moi-nom">{props.nom}</span>
+        <span className="ec-moi-role">{props.libelleRole}</span>
+      </span>
+      {props.lectureSeule ? (
+        <span className="ec-moi-lecture" aria-hidden="true">
+          Lecture
+        </span>
+      ) : null}
+    </>
+  );
+  if (peutModifier && !props.lectureSeule) {
+    return (
+      <button
+        type="button"
+        className="ec-moi"
+        data-l={`${props.nom}, ${props.libelleRole}`}
+        aria-haspopup="dialog"
+        aria-label={`${props.nom}, ${props.libelleRole}. Réglages`}
+        onClick={() => {
+          avantOuvrir();
+          ouvrir();
+        }}
+      >
+        {contenu}
+      </button>
+    );
+  }
+  return (
+    <div className="ec-moi" data-l={`${props.nom}, ${props.libelleRole}`} data-lecture={props.lectureSeule ? "oui" : undefined}>
+      {contenu}
     </div>
   );
 }
