@@ -217,6 +217,9 @@ function Feuille({ fermer }: { fermer: () => void }) {
     return devinerFiche(entreeDepuisEditeur({ catalogue: e.catalogue, lecture: e.lecture, lectureIA: e.lectureIA, ecarteesAtelier: new Set(), fiche: {}, titre: "", quand: "" }).photos,
       null);
   }, [etat]);
+  /* 08/12 (réglages du projet, lot 1) : les photos du catalogue, réduites à ce que la fiche du projet lit (déposant, appareil) */
+  const catalogue = etat.catalogue;
+  const photosProjet = useMemo(() => [...catalogue.values()].map((x) => ({ id: x.id, personne: x.personne, lien: x.lien, appareil: x.appareil })), [catalogue]);
   const vaut = <K extends keyof Fiche>(k: K): Fiche[K] => (saisie[k] !== undefined ? saisie[k] : devinee[k]);
   const poser = (p: Partial<Fiche>) => setSaisie((s) => ({ ...s, ...p }));
 
@@ -619,7 +622,8 @@ function Feuille({ fermer }: { fermer: () => void }) {
             <VueAnalyse r={vue.issue.r} entree={vue.entree} iaLue={vue.iaLue} saisie={saisie} poser={poser} devinee={devinee} lu={lu}
               lieuxTexte={lieuxTexte} setLieuxTexte={setLieuxTexte} corrections={corrections} corriger={corriger} lieux={repLieux} setLieux={setLieux}
               dossier={etat.projet?.dossier ?? null} pagesCommandees={etat.projet?.nbPagesCible ?? null} adresses={adresses}
-              mesures={etat.lecture.mesures ?? {}} lecon={lecon} ro={ro} goutsClient={etat.projet?.goutsClient} />
+              mesures={etat.lecture.mesures ?? {}} lecon={lecon} ro={ro} goutsClient={etat.projet?.goutsClient}
+              projet={etat.projet ?? null} photosProjet={photosProjet} />
           ) : (
             <div className="ed-ana-vide">
               <p className="ed-compo-texte ed-lire-err" role="status">{vue.issue.phrase}</p>

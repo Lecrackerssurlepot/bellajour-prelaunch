@@ -2803,3 +2803,10 @@
 .mep-editeur .ed-fondmain-poignee i { width: 44px; height: 8px; border-radius: 4px; background: var(--m-couleur-accent); box-shadow: 0 0 0 2px var(--m-couleur-papier-fond); }
 .mep-editeur .ed-fondmain-poignee:hover i { width: 56px; }
 .mep-editeur .ed-fondmain-retirer { position: absolute; top: 14px; right: 10px; pointer-events: auto; }
+/* 08/12 (réglages du projet, lot 1) : la fiche du projet dans l'Analyse, lecture seule */
+.mep-editeur .ed-ana-mot--lu { cursor: default; }
+.mep-editeur .ed-ana-source { color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-ana-reglages { width: 100%; border-collapse: collapse; font-size: var(--m-taille-petit); font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-ana-reglages th, .mep-editeur .ed-ana-reglages td { padding: var(--m-espace-1) var(--m-espace-2); text-align: right; border-bottom: 1px solid var(--m-couleur-papier-survol); font-weight: 400; }
+.mep-editeur .ed-ana-reglages th[scope="row"], .mep-editeur .ed-ana-reglages thead th:first-child { text-align: left; color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-ana-reglages .ed-ana-reglages--choisie { font-weight: 600; color: var(--m-couleur-papier-texte); }
