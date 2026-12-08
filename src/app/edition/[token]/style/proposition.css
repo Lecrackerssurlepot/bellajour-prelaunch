@@ -710,3 +710,14 @@
     display: inline;
   }
 }
+
+/* L'atelier connecté regarde : pas de « Valider », une pastille qui le dit (07/12). */
+.ec-espace .ec-pr-apercu {
+  flex: none;
+  padding: var(--m-espace-2) var(--m-espace-4);
+  border: 1px solid var(--ec-line);
+  border-radius: 999px;
+  color: var(--ec-muted);
+  font-size: var(--m-taille-note);
+  white-space: nowrap;
+}

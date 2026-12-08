@@ -7,6 +7,7 @@
    le client ne doit pas perdre ce que l'atelier lui a remis. */
 
 import { notFound } from 'next/navigation'
+import { quiEstConnecte } from '@/lib/admin-session'
 import { briefModifiable } from '@/lib/collectif/brief'
 import { peut } from '@/lib/collectif/droits'
 import { etatEffectif } from '@/lib/collectif/etats'
@@ -48,6 +49,9 @@ export default async function PageStyle({
   }
   /* Le client seul agit sur la proposition (droit `valider_proposition_style`) ; le lien d'équipe et l'appareil inconnu la lisent. */
   const peutValider = peut(role, 'valider_proposition_style') && !acces.appareilInconnu
+  /* L'atelier connecté lit l'espace en APERÇU : la route refuse ses gestes (403 `atelier_pas_client`). L'écran le dit
+     à la place du bouton « Valider », pour qu'on ne valide pas dans le vide (07/12). */
+  const apercuAtelier = peutValider && Boolean(await quiEstConnecte())
   const publiees = (propositions?.magazines ?? []).filter((m) => estPubliee(m.etat) && m.proposition)
   if (ouvert || publiees.length > 0) {
     const photos = await chargerVignettesGouts(edition.id)
@@ -70,7 +74,7 @@ export default async function PageStyle({
                 libelle: libelleMagazine(m.rang, m.nom),
                 /* La clé suit la version et l'état : après `router.refresh()` (l'atelier a repris la main, la proposition a bougé),
                    l'écran repart de ce que le serveur dit. */
-                noeud: <VueProposition key={`${m.magazine_id}:${m.proposition?.version}:${m.etat}`} token={token} magazine={m} avecNom={plusieurs} modifiable={peutValider} />,
+                noeud: <VueProposition key={`${m.magazine_id}:${m.proposition?.version}:${m.etat}`} token={token} magazine={m} avecNom={plusieurs} modifiable={peutValider} apercuAtelier={apercuAtelier} />,
               }))
             : null
         }
