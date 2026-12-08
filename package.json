@@ -11,6 +11,7 @@
     "lint": "eslint",
     "verif": "tsc --noEmit && eslint",
     "verif:atelier": "tsx --tsconfig tsconfig.json scripts/verif-atelier.ts",
+    "verif:collectif": "tsx --tsconfig tsconfig.json scripts/verif-collectif.ts",
     "verif:tout": "npm run verif && npm run verif:atelier && next build",
     "garde:ecran": "node brand/scripts/phase5/garde-ecran.mjs"
   },

@@ -2,10 +2,15 @@
 #
 # Il ne fait PAS `next build` : Vercel construit déjà chaque envoi, et
 # dupliquer trois minutes de compilation ne dirait rien de neuf. Ce workflow
-# couvre exactement ce que Vercel ne regarde pas — les types, le lint, et le
-# harnais de logique pure de l'atelier (transitions, urgence, mails, prix).
+# couvre exactement ce que Vercel ne regarde pas — les types, le lint, le
+# harnais de logique pure de l'atelier (transitions, urgence, mails, prix) et
+# celui de l'Édition collective (droits, états, routes et écrans relus).
 #
-# Aucune variable d'environnement n'est nécessaire : les trois vérifications
+# Le harnais collectif est branché depuis le 04/12/2026 : resté hors de ce
+# contrôle, il avait dérivé de 29 épreuves au passage à la charte V2 sans que
+# personne le voie.
+#
+# Aucune variable d'environnement n'est nécessaire : les quatre vérifications
 # tournent sans base, sans réseau et sans secret. C'est ce qui les rend
 # utilisables sur une pull request venue de n'importe où.
 
@@ -37,3 +42,6 @@ jobs:
 
       - name: Harnais de l'atelier
         run: npm run verif:atelier
+
+      - name: Harnais de l'Édition collective
+        run: npm run verif:collectif
