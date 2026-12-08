@@ -379,6 +379,28 @@ export const REGLES_MAGAZINE_AZ = {
 } as const satisfies Table;
 export const REGLAGES_MAGAZINE_AZ = valeurs(REGLES_MAGAZINE_AZ);
 
+/* ─────────────────────────── la pose en faisceau (06/12, lots F1 à F3, réglages `faisceau` et `reparationLocale`) ─────────────────────────── */
+
+export const REGLES_FAISCEAU = {
+  K: r(6, "CG-132", "réglage de départ, à faire valider par Mathias : six formes essayées par planche (jusqu'à trois doubles entières et trois paires gauche × droite)", "2026-12-06"),
+  B: r(4, "CG-132", "réglage de départ, à faire valider par Mathias : quatre suites de doubles gardées à chaque planche", "2026-12-06"),
+  W_DUR: r(1000, "CG-133", "une faute dure pèse mille points : aucune somme de notes ne l'achète", "2026-12-06"),
+  W_BLANC_MORT: r(250, "CG-133", "CG-16 : une page en blanc mort compte un quart de faute dure, comme à la pose", "2026-12-06"),
+  W_UNIE: r(500, "CG-133", "réglage de départ, à faire valider par Mathias : une page que M-07 habillerait d'un fond (imprimée sous OCCUPATION_MIN, sans texte) pèse une demi-faute dure : plus que toute note (le glouton de CG-71 compte les pages unies avant la note ; au banc du 06/12, une note de 223 points séparait deux formes), moins qu'une faute", "2026-12-06"),
+  W_PLACE: r(0.5, "CG-133", "CG-30, CG-31 : une photo mal placée pèse le `POIDS_PLACE` de la pose", "2026-12-06"),
+  W_ROLE: r(1, "CG-133", "réglage de départ, à faire valider par Mathias : un rôle de la trame non tenu (CG-72) pèse un point", "2026-12-06"),
+  W_VOISINE: r(1000, "CG-134", "N-11 bis : le même gabarit sur la planche voisine pèse une faute dure (hors série, N-17)", "2026-12-06"),
+  W_FOND_VOISIN: r(2, "CG-135", "réglage de départ, à faire valider par Mathias : une page unie à côté d'une double qui en a déjà une, ou d'une ouverture (B-VOISIN), pèse deux points", "2026-12-06"),
+  W_FOND_FORTE: r(1, "CG-135", "réglage de départ, à faire valider par Mathias : une page unie juste après une double forte (B-FORTE) pèse un point", "2026-12-06"),
+  W_PROFOND_QUOTA: r(2, "CG-135", "réglage de départ, à faire valider par Mathias : chaque page unie au-delà du quota de profonds (CG-74, une double sur `PROFOND_UNE_SUR`) pèse deux points", "2026-12-06"),
+  W_SEULE: r(2, "CG-136", "réglage de départ, à faire valider par Mathias : deux doubles d'une seule photo de suite (CG-78) pèsent deux points", "2026-12-06"),
+  EVALUATIONS_MAX_POSE: r(3000, "CG-132", "borne de calcul, en appels à `construire` (jamais en millisecondes) : au-delà, dans une pose, le faisceau ne suit plus que la suite gloutonne", "2026-12-06"),
+  K_FENETRE: r(10, "CG-137", "réglage de départ, à faire valider par Mathias : une fenêtre réparée essaie dix formes par planche", "2026-12-06"),
+  MOUVEMENTS_MAX: r(24, "CG-138", "borne de calcul : vingt-quatre mouvements essayés au plus par la réparation locale", "2026-12-06"),
+  EVALUATIONS_MAX_REPARATION: r(4000, "CG-138", "borne de calcul, en appels à `construire` : la réparation s'arrête au-delà", "2026-12-06"),
+} as const satisfies Table;
+export const REGLAGES_FAISCEAU_POSE = valeurs(REGLES_FAISCEAU);
+
 /** DA-21 (01/12) : le gabarit d'une horizontale en dernière page : la grille de secours « Grille 1 · bandeau » (175 × 128,5 mm, rapport
  *  1,36 : une photo 4:3 n'y perd que 2 % de sa hauteur), du blanc autour. Un gabarit qui EXISTE (`grilles.ts`), aucun dessiné neuf. */
 export const GABARIT_DERNIERE_BANDEAU = "G-P1-b";

@@ -426,6 +426,16 @@ export type ReglagesV2 = {
    *  s'accordent : avec GPS, un lieu connu proche ET la vue (lieu vu parmi les candidats, type d'endroit compatible, ou texte « ici » qui
    *  le nomme) ; sans GPS, une vue sans ambiguïté (confiance haute, vue ou panneau ET vue). Un mot lu seul ne suffit jamais. */
   lieuGpsEtVue?: boolean;
+  /* ── 06/12 (lots F1 à F3, CG-132 à CG-139) : LA POSE EN FAISCEAU. ALLUMÉE SEULEMENT AU BANC (`REGLAGES_FAISCEAU`,
+     `scripts/magazine-a-z.ts --faisceau`), PAS dans l'éditeur : Mathias regarde d'abord les planches. ABSENT = à l'octet. ── */
+  /** CG-132 à CG-136 : la pose garde `B` suites de doubles et essaie `K` formes par planche ; la suite au coût total le plus bas gagne,
+   *  la suite gloutonne est toujours gardée (le coût retenu n'est jamais plus haut que le sien). `{ K: 1, B: 1 }` = le glouton, à l'octet.
+   *  `true` = K et B de `REGLAGES_FAISCEAU_POSE`. */
+  faisceau?: boolean | { K?: number; B?: number };
+  /** CG-137 à CG-139 : LA RÉPARATION LOCALE, à la place de CG-27, CG-36, CG-35 et CG-115 : une fenêtre de une ou deux doubles est
+   *  reposée en faisceau avec ses photos changées (vers la voisine, vers ou depuis la réserve, pleine page, deux pages en double) ; le reste
+   *  du magazine ne bouge pas. Lu seulement avec `faisceau`. */
+  reparationLocale?: boolean;
   /* ── 06/12 (CG-144) : le mot-titre de couverture hors du détail qui se détache (la statue de Madère). ALLUMÉ SEULEMENT AU BANC
      (`REGLAGES_TITRE_HORS_DU_DETAIL`, `scripts/magazine-a-z.ts --titre-hors-du-detail`) avant le oui de Mathias. ABSENT = à l'octet. ── */
   /** CG-144 : posé sur une photo de couverture, le mot-titre ne couvre aucune case de la carte de chaleur qui se détache
@@ -507,6 +517,11 @@ export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_TITRE_SE_DEPLACE;
 /** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
  *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
 export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_EDITEUR, lieuGpsEtVue: true };
+/** 06/12 (lots F1 et F2, CG-132 à CG-136) : LE BANC du faisceau, l'éditeur plus `faisceau`. Joué par `scripts/magazine-a-z.ts --faisceau`.
+ *  JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur les planches. */
+export const REGLAGES_FAISCEAU: ReglagesV2 = { ...REGLAGES_EDITEUR, faisceau: true };
+/** 06/12 (lot F3, CG-137 à CG-139) : le banc du faisceau plus la réparation locale (`--faisceau --reparation`). Même réserve. */
+export const REGLAGES_FAISCEAU_REPARATION: ReglagesV2 = { ...REGLAGES_FAISCEAU, reparationLocale: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

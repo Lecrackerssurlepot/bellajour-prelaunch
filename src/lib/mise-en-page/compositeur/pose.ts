@@ -47,6 +47,8 @@ import { signatureHorsProposition } from "../signatures";
 import { bibliothequePour, entreeBibliotheque, estIdBibliotheque, photosVontAuGabarit } from "../bibliotheque";
 import type { Luminance } from "./types";
 import { MOT_ROLE_FOND, roleDeFond, type AccordDuMagazine } from "./budgetCouleur";
+import { ECHELLE_COUT, coutDePassage, coutLocal, couleurApres, type EtatCouleur, type InfoPassage } from "./faisceau";
+import { REGLAGES_FAISCEAU_POSE } from "./reglagesCompositeur";
 
 /** Le moteur de l'éditeur, par ses modules purs (le poseur du banc les recevait par chemin ; ici par import, rien n'est copié). */
 const MOTEUR = {
@@ -148,6 +150,10 @@ export type Trame = {
   formeAvantFond?: boolean;
   /** 03/12 nuit (CG-72, réglage `heros`) : les formes qui tiennent les rôles passent devant ; « dernier recours » dit seulement s'il a joué. */
   heros?: boolean;
+  /** 06/12 (CG-132 à CG-136, réglage `faisceau`) : la pose garde B suites et essaie K formes par planche (`poserEnFaisceau`). Absent = le glouton. */
+  faisceau?: { K: number; B: number };
+  /** 06/12 (CG-137 à CG-139, réglage `reparationLocale`, avec `faisceau`) : la réparation locale remplace CG-27, CG-36, CG-35 et CG-115. */
+  reparationLocale?: true;
   /** 03/12 nuit (CG-73 à CG-77, réglage `couleurUnique`) : les fonds de la pose sont des RÔLES de l'accord retenu ; `budget` : le budget
    *  de couleur tranche ensuite (CG-26 décrit sans poser). */
   couleurUnique?: { budget: boolean };
@@ -391,9 +397,28 @@ const geantPermis = (t: { role: string; contenu: string }): boolean => t.role ==
  *  (retour de sélection, reprise, forme avant fond, CG-120) repose le magazine entier ; le recadrage d'une photo dans un cadre ne dépend que
  *  de la photo telle que la pose la lit (sa signature), du cadre et de ce qui l'entoure (pli, textes, photos dessus) : il se lit ici au
  *  lieu de se recalculer. Sortie identique à l'octet (harnais). */
-export type MemoPose = { signatures: Map<string, number>; recadrages: Map<string, { cout: number; bilan: ReturnType<Poseur["evaluer"]>["bilan"]; editeur: Recadrage }> };
-export const memoPose = (): MemoPose => ({ signatures: new Map(), recadrages: new Map() });
+export type MemoPose = { signatures: Map<string, number>; recadrages: Map<string, { cout: number; bilan: ReturnType<Poseur["evaluer"]>["bilan"]; editeur: Recadrage }>;
+  /** 06/12 (CG-132, CG-138) : les appels à `construire` de toutes les poses de la composition (le budget de calcul du faisceau et de la
+   *  réparation se compte ici, jamais en millisecondes). N'entre jamais dans la sortie. */
+  evaluations?: number };
+export const memoPose = (): MemoPose => ({ signatures: new Map(), recadrages: new Map(), evaluations: 0 });
 const cleRect = (r: Rect): string => `${r.x},${r.y},${r.l},${r.h}`;
+
+/* CG-132 à CG-137 (06/12) : les formes de la pose en faisceau */
+type Compteurs = { usages: Map<string, number[]>; usagesTypes: Map<string, number[]>; gaucheIci: { index: number; type: string } | null; reconnaissables: Map<string, number>; total: number };
+/** ce qu'une planche posée a ajouté aux compteurs (rejoué sur un autre Poseur par la fenêtre réparée, CG-137) */
+type DeltaCompteurs = { usages: [string, number[]][]; usagesTypes: [string, number[]][]; reconnaissables: [string, number][]; total: number; gaucheIci: { index: number; type: string } | null };
+/** l'état d'une suite : ce que la planche suivante lit (compteurs, gabarits précédents, CG-19, couleur, la planche d'avant) */
+type EtatPose = { compteurs: Compteurs; prec: { double: string | null; gauche: string | null; droite: string | null }; ouvertureForcee: boolean; couleur: EtatCouleur; derniere: InfoPassage | null };
+/** une planche posée par une suite, avec ses coûts */
+type PlancheFaite = { planche: Planche; pose: PosePlanche; eclairer: { planche: string; cible: Cible; a: Ajoute }[]; globaux: string[]; local: number; passage: number; fautes: number; delta: DeltaCompteurs; ouvertureForcee: boolean; info: InfoPassage };
+type Noeud = { parent: Noeud | null; faite: PlancheFaite };
+type Suite = { etat: EtatPose; cout: number; glouton: boolean; noeud: Noeud | null };
+/** CG-137 : l'enregistrement brut d'une pose en faisceau (avant `finirLaPose`), à part de la sortie : la fenêtre réparée en reprend les
+ *  planches hors fenêtre à l'octet. Gardé seulement sous `reparationLocale`. */
+const ENREGISTREMENTS = new WeakMap<Resultat, { faites: PlancheFaite[]; cout: number }>();
+/** CG-138 : le coût total d'une pose en faisceau (somme des coûts locaux et de passage), ou null sans enregistrement. */
+export const coutDeLaPose = (r: Resultat): number | null => ENREGISTREMENTS.get(r)?.cout ?? null;
 
 export class Poseur {
   private readonly M: Moteur;
@@ -1145,7 +1170,23 @@ export class Poseur {
     });
   }
 
-  private premierTour(partie: Partie, g: InfoGabarit, precedent: string | null): { perm: number[]; note: number; s1: number; raisons: string[]; pagesS1: number } {
+  /** 06/12 (CG-132, réglage `faisceau` seulement) : le premier tour est pur (partie, gabarit, précédent) : les suites du faisceau se le
+   *  partagent. Copie rendue (les appelants allongent `raisons`). Sans le réglage, le calcul d'avant tel quel. */
+  private readonly memoTour = new Map<string, ReturnType<Poseur["premierTourCalcule"]>>();
+  private readonly clesParties = new WeakMap<Partie, string>();
+  private clePartie(p: Partie): string {
+    let k = this.clesParties.get(p);
+    if (k === undefined) { k = JSON.stringify(p); this.clesParties.set(p, k); }
+    return k;
+  }
+  private premierTour(partie: Partie, g: InfoGabarit, precedent: string | null): ReturnType<Poseur["premierTourCalcule"]> {
+    if (!this.trame.faisceau) return this.premierTourCalcule(partie, g, precedent);
+    const cle = `${this.clePartie(partie)}|${g.t.id}|${g.cible}|${precedent ?? ""}|${g.cale ? JSON.stringify(g.photos) : ""}`;
+    let r = this.memoTour.get(cle);
+    if (!r) { r = this.premierTourCalcule(partie, g, precedent); this.memoTour.set(cle, r); }
+    return { ...r, perm: [...r.perm], raisons: [...r.raisons] };
+  }
+  private premierTourCalcule(partie: Partie, g: InfoGabarit, precedent: string | null): { perm: number[]; note: number; s1: number; raisons: string[]; pagesS1: number } {
     const n = partie.photos.length;
     const infos = partie.photos.map((p) => this.infos.get(p.id)!);
     const C: number[][] = [], E: number[][] = [];
@@ -1457,7 +1498,23 @@ export class Poseur {
 
   /* ───── le second tour : la disposition entière ───── */
 
+  /** 06/12 (CG-132) : les formes construites, comptées (le budget du faisceau et de la réparation). Sous `faisceau`, une forme déjà
+   *  construite pour la même partie, le même gabarit, la même affectation et le même premier tour se relit (copie profonde : la fin de
+   *  `poserPartie` retouche la forme retenue). Sans le réglage, le calcul d'avant tel quel. */
+  private evaluations = 0;
+  private readonly memoConstruit = new Map<string, Construit>();
   private construire(partie: Partie, cand: Candidat): Construit {
+    if (!this.trame.faisceau) { this.compterEvaluation(); return this.construireCalcule(partie, cand); }
+    const cle = `${this.clePartie(partie)}|${cand.g.t.id}|${cand.g.cible}|${cand.perm.join(",")}|${cand.aplat ? `${cand.aplat.role}:${cand.aplat.base.id}` : ""}|${cand.s1}|${cand.pagesS1 ?? ""}`;
+    const deja = this.memoConstruit.get(cle);
+    if (deja) return structuredClone(deja);
+    this.compterEvaluation();
+    const k = this.construireCalcule(partie, cand);
+    this.memoConstruit.set(cle, structuredClone(k));
+    return k;
+  }
+  private compterEvaluation(): void { this.evaluations++; if (this.memo) this.memo.evaluations = (this.memo.evaluations ?? 0) + 1; }
+  private construireCalcule(partie: Partie, cand: Candidat): Construit {
     const { aplat } = cand;
     const n = partie.photos.length;
     const infos = partie.photos.map((p) => this.infos.get(p.id)!);
@@ -2676,7 +2733,10 @@ export class Poseur {
   /** `opts.essai` (CG-71) : la partie est posée sans rien écrire dans les compteurs (usages, familles, reconnaissables) ; ils s'écrivent par
    *  `compter()` si elle est retenue. `opts.mesurer` : les fautes dures de la forme posée (`fautes`), comptées comme le banc A/B. Sans
    *  `opts`, la pose d'avant, à l'octet. */
-  poserPartie(partie: Partie, precedent: string | null, opts?: { essai?: boolean; mesurer?: boolean }): { disposition: Disposition | null; pages?: { gauche: Disposition; droite: Disposition }; pose: PosePartie | null; ajoutes: Ajoute[]; compter?: () => void; fautes?: string[] } {
+  /** `opts.classement` (CG-132, réglage `faisceau`) : en plus de la forme retenue (la même qu'avant), les `classement − 1` meilleures autres
+   *  formes DÉJÀ construites (rangées par la même comparaison `mieux`, un gabarit une fois), chacune finie comme la retenue, dans `options`
+   *  (la retenue en tête). Toujours avec `essai` : rien n'est compté avant `compter()`. */
+  poserPartie(partie: Partie, precedent: string | null, opts?: { essai?: boolean; mesurer?: boolean; classement?: number }): PartiePosee {
     const vides = { disposition: null, pose: null, ajoutes: [] };
     const ecarts: string[] = [];
     const max = partie.portee === "page" ? 6 : 12;
@@ -2767,6 +2827,8 @@ export class Poseur {
     }
 
     /* second tour */
+    /* CG-132 : les écarts dits avant le second tour (ceux d'après nomment la forme retenue) : la base des écarts d'une autre option */
+    const ecartsAvantTour = ecarts.length;
     let meilleur: { c: Candidat; k: Construit } | null = null;
     const construits = new Map<Candidat, Construit>();
     /* v2.1 (M-07 dure, N-59) : une page imprimée sous 30 % sans texte écrit est une faute DURE au contrôle : la pose la traite comme un
@@ -2977,7 +3039,8 @@ export class Poseur {
       }
       if (meilleur.c !== avant) ecarts.push(`un paysage en plan large était dans le plus petit cadre : ${meilleur.c.g.t.id} lui donne un cadre plus grand (CG-30)`);
     }
-    const { c, k } = meilleur!;
+    /* CG-132 (06/12) : la fin de la pose d'une forme, déplacée telle quelle dans `finir` pour servir aussi aux autres options du faisceau */
+    const finir = (c: Candidat, k: Construit, ecarts: string[]): PartiePosee => {
     if (this.trame.heros && rouvertes13.has(c)) ecarts.push("dernier recours (CG-13) : aucune forme ne tenait toutes les règles du choix, la moins fautive est posée (CG-72 : elle vient des formes rouvertes)");
     /* M-31 (N-60) : si AUCUNE forme ne garde une personne entière, le cadre se plie à la photo (dans sa case, centré) : un peu de blanc,
        jamais une personne coupée (« dans le doute, on ne coupe pas ») */
@@ -3094,6 +3157,24 @@ export class Poseur {
          visage ou un corps dans le pli passait pour « 0 faute » contre deux pages saines (révélé par `texteHorsDuPli`, fusion de main) */
       ...(opts?.mesurer ? { fautes: [...this.fautesDuresDe(p2, k), ...fautesDuPli(k.photos)] } : {}),
     };
+    };
+    const retenue = meilleur!;
+    const ecartsBase = ecarts.slice(0, ecartsAvantTour);
+    const principal = finir(retenue.c, retenue.k, ecarts);
+    const kMax = opts?.classement ?? 1;
+    if (kMax <= 1) return principal;
+    /* CG-132 : les autres options, rangées par la comparaison même de la pose ; à égalité, l'ordre où elles ont été construites */
+    const ordre = [...construits.entries()].map(([c2, k2], rang) => ({ c2, k2, rang })).filter((x) => x.c2 !== retenue.c && x.c2.g.t.id !== retenue.c.g.t.id);
+    ordre.sort((a, b) => (mieux(a.k2, b.k2) ? -1 : mieux(b.k2, a.k2) ? 1 : a.rang - b.rang));
+    const prisIds = new Set<string>([retenue.c.g.t.id]);
+    const options: PartiePosee[] = [principal];
+    for (const x of ordre) {
+      if (options.length >= kMax) break;
+      if (prisIds.has(x.c2.g.t.id)) continue;
+      prisIds.add(x.c2.g.t.id);
+      options.push(finir(x.c2, x.k2, [...ecartsBase]));
+    }
+    return { ...principal, options };
   }
 
   /** CG-71 : les pages de cette pose que M-07 habillerait d'un fond : imprimées sous `OCCUPATION_MIN` sans texte écrit (une page sans
@@ -3141,6 +3222,310 @@ export class Poseur {
     this.gaucheIci = x.gaucheIci;
     this.usagesReconnaissables.clear(); for (const [k, v] of x.reconnaissables) this.usagesReconnaissables.set(k, v);
     this.totalReconnaissables = x.total;
+  }
+
+  /* ───── la pose en faisceau (06/12, CG-132 à CG-139) ───── */
+
+  /** CG-132 : ce que les compteurs ont gagné entre deux instantanés (une planche posée), pour les rejouer sur un autre Poseur (CG-137). */
+  private static deltaCompteurs(avant: Compteurs, apres: Compteurs): DeltaCompteurs {
+    const suffixes = (a: Map<string, number[]>, b: Map<string, number[]>): [string, number[]][] =>
+      [...b].map(([k, v]): [string, number[]] => [k, v.slice(a.get(k)?.length ?? 0)]).filter(([, v]) => v.length > 0);
+    return {
+      usages: suffixes(avant.usages, apres.usages), usagesTypes: suffixes(avant.usagesTypes, apres.usagesTypes),
+      reconnaissables: [...apres.reconnaissables].map(([k, v]): [string, number] => [k, v - (avant.reconnaissables.get(k) ?? 0)]).filter(([, v]) => v !== 0),
+      total: apres.total - avant.total, gaucheIci: apres.gaucheIci,
+    };
+  }
+  private appliquerDelta(d: DeltaCompteurs, gaucheIci = true): void {
+    for (const [k, v] of d.usages) this.usages.set(k, [...(this.usages.get(k) ?? []), ...v]);
+    for (const [k, v] of d.usagesTypes) this.usagesTypes.set(k, [...(this.usagesTypes.get(k) ?? []), ...v]);
+    for (const [k, v] of d.reconnaissables) this.usagesReconnaissables.set(k, (this.usagesReconnaissables.get(k) ?? 0) + v);
+    this.totalReconnaissables += d.total;
+    if (gaucheIci) this.gaucheIci = d.gaucheIci;
+  }
+
+  /** CG-135 : le quota de profonds de M-07 (le `profondsM07Max` de `finirLaPose`). */
+  private get profondsMax(): number { return Math.max(1, Math.floor(Math.max(0, this.nbPlanches - 2) / REGLAGES_MAGAZINE_AZ.PROFOND_UNE_SUR)); }
+
+  /**
+   * CG-132 : les formes d'UNE planche depuis l'état d'une suite : la première est celle du glouton depuis cet état (le corps de la boucle de
+   * `poser`, recopié règle pour règle) ; les suivantes sont les autres options (`classement`), au plus `k`. Une planche « pages » : jusqu'à
+   * trois doubles entières (CG-71) et des paires gauche × droite. Chaque option est copiée en entier (rien n'est partagé entre deux suites).
+   */
+  private optionsDePlanche(pt: PlancheTrame, i: number, planchesT: readonly PlancheTrame[], aDerniere: boolean, etat: EtatPose, k: number): { faite: PlancheFaite; etat: EtatPose; passage: number }[] {
+    this.restaurerCompteurs(etat.compteurs);
+    const globaux: string[] = [];
+    const premiere = i === 0, derniere = aDerniere && i === planchesT.length - 1;
+    let force = pt.gabarit ?? null;
+    let ouvertureForcee = etat.ouvertureForcee;
+    if (force && !signatureHorsProposition(force) && goutAllume(this.trame, "CG-19")) {
+      if (ouvertureForcee) { globaux.push(`CG-19 : planche ${i + 1}, la forme d'ouverture ${force} ne s'impose pas deux ouvertures de suite`); force = null; ouvertureForcee = false; }
+      else ouvertureForcee = true;
+    }
+    const id = premiere ? "pl-1" : derniere ? "pl-fin" : `pl-${i + 1}`;
+    const ecarts0: string[] = [];
+    const couleur = typeof pt.couleur === "string" ? pt.couleur : pt.couleur?.role ?? null;
+    if (couleur && !(this.M.nuancier.ROLES_COULEUR as readonly string[]).includes(couleur)) ecarts0.push(`couleur « ${couleur} » : pas un rôle du nuancier`);
+    const couleurOk = couleur && (this.M.nuancier.ROLES_COULEUR as readonly string[]).includes(couleur) ? couleur : null;
+    const textesDe = (c?: CoteTrame | null): TexteTrame[] => (c?.textes ?? []).filter((t) => t && typeof t.contenu === "string" && t.contenu.trim());
+    const rupture = pt.rupture as { type?: string } | null | undefined;
+    const estSerie = (ps: PhotoPlanche[]) => rupture?.type === "serie"
+      || (ps.length >= 4 && ps.every((p) => !["heros", "pleine", "double"].includes(p.role)) && Math.max(...ps.map((p) => this.poidsDe(p))) - Math.min(...ps.map((p) => this.poidsDe(p))) < 0.01);
+    const partie = (cible: Cible, photos: PhotoPlanche[], textes: TexteTrame[]): Partie => ({
+      n: pt.n, index: i, cible, portee: cible === "double" ? "double" : "page", photos, textes, couleur: couleurOk, repetitionVoulue: !!pt.repetition_voulue, serie: estSerie(photos) || !!pt.serie, force, respiration: !!pt.respiration,
+    });
+    const ex = (c: CoteTrame | null | undefined) => c ?? { photos: [], textes: [] };
+    const poser = (p: Partie, kk: number): PartiePosee[] => {
+      const r = this.poserPartie(p, etat.prec[p.cible], { essai: true, mesurer: true, classement: kk });
+      return r.options ?? [r];
+    };
+    type Variante = { parts: [Cible | "auto", PartiePosee][]; ecarts: string[]; dit: { texte: string; sur: number } | null; doubleGagnee: boolean };
+    const variantes: Variante[] = [];
+    /* les paires gauche × droite : la droite se pose après la gauche comptée (CG-64 lit la gauche déjà posée) */
+    const paires = (gauche: () => PartiePosee[], droite: () => PartiePosee[], max: number): [PartiePosee, PartiePosee][] => {
+      const out: [PartiePosee, PartiePosee][] = [];
+      for (const g of gauche()) {
+        this.restaurerCompteurs(etat.compteurs);
+        g.compter?.();
+        for (const d of droite()) out.push([g, d]);
+      }
+      return out.slice(0, max);
+    };
+    const kG = k > 1 ? 2 : 1, kD = k > 1 ? 2 : 1;
+    if (premiere) {
+      const cote = pt.droite ?? { photos: pt.photos, textes: pt.textes };
+      if (pt.type === "page1" && pt.gauche) ecarts0.push("page 1 : une page gauche est donnée, ignorée (la page 1 est une page droite seule)");
+      for (const r of poser(partie("droite", ex(cote).photos ?? [], textesDe(cote)), k)) variantes.push({ parts: [["droite", r]], ecarts: [], dit: null, doubleGagnee: false });
+    } else if (derniere) {
+      if (pt.droite) ecarts0.push("dernière page : une page droite est donnée, ignorée (la dernière est une page gauche seule)");
+      const cote = pt.gauche ?? { photos: pt.photos, textes: pt.textes };
+      for (const r of poser(partie("gauche", ex(cote).photos ?? [], textesDe(cote)), k)) variantes.push({ parts: [["gauche", r]], ecarts: [], dit: null, doubleGagnee: false });
+    } else if (pt.type === "double") {
+      const densite = typeof pt.densite === "number" && pt.densite !== (pt.photos ?? []).length ? [`densité ${pt.densite} annoncée, ${(pt.photos ?? []).length} photo(s) données : posées telles quelles`] : [];
+      for (const r of poser(partie("double", pt.photos ?? [], (pt.textes ?? []).filter((t) => t && t.contenu?.trim())), k)) variantes.push({ parts: [["auto", r]], ecarts: densite, dit: null, doubleGagnee: false });
+    } else if (this.trame.doubleEntiere && pt.type === "pages" && (ex(pt.gauche).photos ?? []).length + (ex(pt.droite).photos ?? []).length > 0) {
+      if (couleurOk) ecarts0.push(`couleur ${couleurOk} sur deux pages : aucun gabarit de page n'a d'aplat, non posée`);
+      const photosD = [...(ex(pt.gauche).photos ?? []), ...(ex(pt.droite).photos ?? [])];
+      const textesD = [...textesDe(pt.gauche), ...textesDe(pt.droite)];
+      const xs = poser({ ...partie("double", photosD, textesD), couleur: null }, k > 1 ? Math.ceil(k / 2) : 1);
+      const ps = paires(() => poser(partie("gauche", ex(pt.gauche).photos ?? [], textesDe(pt.gauche)), kG), () => poser(partie("droite", ex(pt.droite).photos ?? [], textesDe(pt.droite)), kD), k);
+      /* CG-71 : la comparaison même du glouton (fautes dures, puis pages unies, puis note) */
+      const mesure = (rX: PartiePosee, rG: PartiePosee, rD: PartiePosee) => {
+        const uP = this.pagesUnies(rG.pose, ["gauche"]) + this.pagesUnies(rD.pose, ["droite"]);
+        const uX = rX.pose ? this.pagesUnies(rX.pose, ["gauche", "droite"]) : 2;
+        const fP = (rG.fautes?.length ?? 0) + (rD.fautes?.length ?? 0), fX = rX.fautes?.length ?? Infinity;
+        const sP = (rG.pose?.score ?? 0) + (rD.pose?.score ?? 0), sX = rX.pose?.score ?? Infinity;
+        const double = !!rX.pose && !!(rX.disposition || rX.pages) && (fX < fP || (fX === fP && (uX < uP || (uX === uP && sX < sP - 1e-9))));
+        return { double, uP, bilan: `fautes dures ${fX} contre ${fP}, pages unies ${uX} contre ${uP}, note ${Number.isFinite(sX) ? sX.toFixed(2) : "—"} contre ${sP.toFixed(2)}` };
+      };
+      const [g0, d0] = ps[0];
+      const m0 = mesure(xs[0], g0, d0);
+      const varX = (x: PartiePosee, glouton: boolean): Variante => {
+        const m = mesure(x, g0, d0);
+        const texte = glouton ? `double entière préférée à « ${m.uP ? "photo + page unie" : "deux pages"} » : ${m.bilan} (CG-71)` : `double entière retenue par le faisceau (CG-132) : ${m.bilan}`;
+        return { parts: [["auto", x]], ecarts: [texte], dit: { texte, sur: 0 }, doubleGagnee: true };
+      };
+      const varP = ([g, d]: [PartiePosee, PartiePosee], glouton: boolean): Variante => {
+        const m = mesure(xs[0], g, d);
+        const texte = glouton ? `CG-71 : deux pages gardées, la double entière ne fait pas mieux (${m.bilan})` : `CG-132 : deux pages retenues par le faisceau (${m.bilan})`;
+        return { parts: [["gauche", g], ["droite", d]], ecarts: [texte], dit: { texte, sur: g.pose ? 0 : 1 }, doubleGagnee: false };
+      };
+      if (m0.double) { variantes.push(varX(xs[0], true)); ps.forEach((p) => variantes.push(varP(p, false))); xs.slice(1).forEach((x) => variantes.push(varX(x, false))); }
+      else { variantes.push(varP(ps[0], true)); xs.forEach((x) => variantes.push(varX(x, false))); ps.slice(1).forEach((p) => variantes.push(varP(p, false))); }
+    } else {
+      if (pt.type !== "pages") ecarts0.push(`type « ${pt.type} » inconnu au milieu du magazine : posé en deux pages`);
+      if (couleurOk) ecarts0.push(`couleur ${couleurOk} sur deux pages : aucun gabarit de page n'a d'aplat, non posée`);
+      for (const [g, d] of paires(() => poser(partie("gauche", ex(pt.gauche).photos ?? [], textesDe(pt.gauche)), kG), () => poser(partie("droite", ex(pt.droite).photos ?? [], textesDe(pt.droite)), kD), k)) variantes.push({ parts: [["gauche", g], ["droite", d]], ecarts: [], dit: null, doubleGagnee: false });
+    }
+
+    const ouvertureApres = String(planchesT[i + 1]?.idee ?? "") === "ouverture";
+    return variantes.slice(0, Math.max(1, k)).map((v) => {
+      /* les compteurs de cette option : ceux de la suite, puis ceux de ses parties, dans l'ordre */
+      this.restaurerCompteurs(etat.compteurs);
+      for (const [, r] of v.parts) r.compter?.();
+      const compteurs = this.instantaneCompteurs();
+      const fautes = v.parts.flatMap(([, r]) => r.fautes ?? []);
+      /* une copie profonde de l'option : rien n'est partagé avec une autre suite (les ajoutés gardent leur lien à leur disposition) */
+      const parts = structuredClone(v.parts.map(([cible, r]) => ({ cible, disposition: r.disposition, pages: r.pages ?? null, pose: r.pose, ajoutes: r.ajoutes })));
+      const nouvelle: Planche = { id, mode: "pages", double: null, gauche: null, droite: null };
+      const parties: PosePartie[] = [];
+      const eclairer: { planche: string; cible: Cible; a: Ajoute }[] = [];
+      const ecartsP = [...ecarts0];
+      if (v.dit) { const p = parts[v.dit.sur]?.pose; if (p) p.ecarts.push(v.dit.texte); }
+      for (const x of parts) {
+        if (x.cible === "auto") {
+          if (x.pages) { nouvelle.mode = "pages"; nouvelle.gauche = x.pages.gauche; nouvelle.droite = x.pages.droite; }
+          else { nouvelle.mode = "double"; nouvelle.double = x.disposition; }
+          eclairer.push(...x.ajoutes.filter((a) => a.surPhoto).map((a) => ({ planche: id, cible: (a.cote ?? "double") as Cible, a })));
+        } else {
+          nouvelle[x.cible as "gauche" | "droite"] = x.disposition;
+          eclairer.push(...x.ajoutes.filter((a) => a.surPhoto).map((a) => ({ planche: id, cible: x.cible as Cible, a })));
+        }
+        if (x.pose) parties.push(x.pose);
+      }
+      ecartsP.push(...v.ecarts);
+      const prec = {
+        double: nouvelle.mode === "double" ? nouvelle.double?.templateId ?? null : null,
+        gauche: nouvelle.mode === "pages" ? nouvelle.gauche?.templateId ?? null : null,
+        droite: nouvelle.mode === "pages" ? nouvelle.droite?.templateId ?? null : null,
+      };
+      if (pt.fond && v.doubleGagnee) ecartsP.push("fond de la trame non posé : la double entière n'a plus de page vide (CG-71)");
+      if (pt.fond && !v.doubleGagnee) {
+        const roles = this.M.nuancier.ROLES_COULEUR as readonly string[];
+        const f: { gauche?: string; droite?: string } = {};
+        for (const c of ["gauche", "droite"] as const) {
+          const val = pt.fond[c];
+          if (!val) continue;
+          if ((premiere && c === "gauche") || (derniere && c === "droite")) continue;
+          if (roles.includes(val) || /^#[0-9a-f]{6}$/.test(val)) f[c] = val; else ecartsP.push(`fond « ${val} » : pas un rôle du nuancier`);
+        }
+        if (Object.keys(f).length) nouvelle.fond = f as NonNullable<Planche["fond"]>;
+      }
+      /* CG-133 : le coût local ; les pages unies se lisent sur les côtés que la planche porte */
+      const cotes = (x: { cible: string; pages: unknown }): ("gauche" | "droite")[] => (x.cible === "auto" ? ["gauche", "droite"] : [x.cible as "gauche" | "droite"]);
+      const unies = parts.reduce((s, x) => s + this.pagesUnies(x.pose, cotes(x)), 0);
+      const photosP = parties.flatMap((x) => x.photos);
+      const local = coutLocal({
+        fautes, score: parties.reduce((s, x) => s + x.score, 0), unies,
+        malPlacees: photosP.filter((b) => b.en_pied_coupe || b.paysage_en_detail || b.cadre_petit).length,
+        rolesNonTenus: parties.reduce((s, x) => s + x.ecarts.filter((e) => e.startsWith("rôle non tenu")).length, 0),
+      });
+      const info: InfoPassage = {
+        gabarits: [nouvelle.double, nouvelle.gauche, nouvelle.droite].map((d) => d?.templateId).filter((t): t is string => !!t && t !== TEMPLATE_LIBRE),
+        repetitionVoulue: !!pt.repetition_voulue || !!pt.serie || rupture?.type === "serie", unies,
+        forte: String(pt.idee ?? "") === "ouverture" || parties.some((x) => (x.pages_imprimees ?? []).some((p) => p.part >= 0.9)),
+        ouverture: String(pt.idee ?? "") === "ouverture", interieure: !premiere && !derniere, photos: photosP.length,
+      };
+      const passage = coutDePassage(etat.derniere, info, etat.couleur, ouvertureApres, this.profondsMax);
+      const faite: PlancheFaite = { planche: nouvelle, pose: { n: pt.n, id, type: pt.type, idee: pt.idee, parties, ecarts: ecartsP }, eclairer, globaux, local, passage, fautes: fautes.length,
+        delta: Poseur.deltaCompteurs(etat.compteurs, compteurs), ouvertureForcee, info };
+      return { faite, passage, etat: { compteurs, prec, ouvertureForcee, couleur: couleurApres(etat.couleur, info), derniere: info } };
+    });
+  }
+
+  /** CG-132 : la clé d'un état de suite : deux suites au même état ont le même avenir, la moins chère reste. */
+  private static cleEtat(e: EtatPose): string {
+    const c = e.compteurs;
+    return JSON.stringify([[...c.usages], [...c.usagesTypes], c.gaucheIci, [...c.reconnaissables], c.total, e.prec, e.ouvertureForcee, e.couleur, e.derniere]);
+  }
+
+  /**
+   * CG-132 : le faisceau sur les planches `debut` à `fin` (incluses), depuis `depart` : à chaque planche, chaque suite essaie `K` formes
+   * (`optionsDePlanche`), les suites au même état fusionnent (la moins chère reste, elle hérite du rôle de suite gloutonne), les `B`
+   * moins chères restent (à coût égal, la clé), et la suite GLOUTONNE est toujours gardée : le coût retenu n'est jamais plus haut que le
+   * sien. Au-delà de `EVALUATIONS_MAX_POSE` appels à `construire`, seule la suite gloutonne avance. `apres` : la planche qui suit la fin
+   * (fenêtre réparée, CG-137), dont le coût de passage entre dans le total. Rend la suite retenue et la suite gloutonne.
+   */
+  private faisceau(planchesT: readonly PlancheTrame[], aDerniere: boolean, debut: number, fin: number, depart: EtatPose, K: number, B: number, apres: InfoPassage | null = null): { retenue: Suite; gloutonne: Suite } {
+    let suites: Suite[] = [{ etat: depart, cout: 0, glouton: true, noeud: null }];
+    const ev0 = this.evaluations;
+    for (let i = debut; i <= fin; i++) {
+      if (this.surPlanche) { try { this.surPlanche(i + 1, planchesT.length); } catch { /* la progression n'arrête jamais la pose */ } }
+      const borne = this.evaluations - ev0 >= REGLAGES_FAISCEAU_POSE.EVALUATIONS_MAX_POSE;
+      const filles: (Suite & { cle: string })[] = [];
+      for (const s of suites) {
+        if (borne && !s.glouton) continue;
+        this.optionsDePlanche(planchesT[i], i, planchesT, aDerniere, s.etat, borne ? 1 : K).forEach((o, rang) => {
+          filles.push({ etat: o.etat, cout: s.cout + o.faite.local + o.passage, glouton: s.glouton && rang === 0, noeud: { parent: s.noeud, faite: o.faite }, cle: Poseur.cleEtat(o.etat) });
+        });
+      }
+      const parCle = new Map<string, Suite & { cle: string }>();
+      for (const f of filles) {
+        const d = parCle.get(f.cle);
+        if (!d) { parCle.set(f.cle, f); continue; }
+        const garde = f.cout < d.cout ? f : d;
+        garde.glouton = d.glouton || f.glouton;
+        parCle.set(f.cle, garde);
+      }
+      const rangees = [...parCle.values()].sort((a, b) => a.cout - b.cout || (a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0));
+      const gardees = rangees.slice(0, B);
+      if (!gardees.some((s) => s.glouton)) { const g = rangees.find((s) => s.glouton); if (g) gardees[gardees.length - 1] = g; }
+      suites = gardees;
+    }
+    if (apres) for (const s of suites) s.cout += coutDePassage(s.etat.derniere, apres, s.etat.couleur, false, this.profondsMax);
+    const retenue = [...suites].sort((a, b) => a.cout - b.cout || Number(b.glouton) - Number(a.glouton))[0];
+    const gloutonne = suites.find((s) => s.glouton) ?? retenue;
+    return { retenue, gloutonne };
+  }
+
+  /** CG-132 : les planches d'une suite, dans l'ordre. */
+  private static faitesDe(s: Suite): PlancheFaite[] {
+    const out: PlancheFaite[] = [];
+    for (let n = s.noeud; n; n = n.parent) out.push(n.faite);
+    return out.reverse();
+  }
+
+  /** Le début commun à `poser` et au faisceau : la trame triée, la dernière page, le nombre de planches. */
+  private ouvrirLaPose(): { planchesT: PlancheTrame[]; aDerniere: boolean } {
+    const T = this.trame;
+    const planchesT = [...(T.planches ?? [])].sort((a, b) => a.n - b.n);
+    if (!planchesT.length) throw new ImpasseComposition("Aucune page à poser.", "La trame ne contient aucune planche : une erreur de l'outil, rien n'a été changé.", "Relance ; si ça recommence, dis-le.", "trame sans planche");
+    if (planchesT[0].type !== "page1") this.ecartsGlobaux.push(`la planche 0 est « ${planchesT[0].type} », pas « page1 » : posée en page 1 (page droite seule)`);
+    const derniereT = planchesT[planchesT.length - 1];
+    const aDerniere = derniereT.type === "derniere" && planchesT.length >= 2;
+    if (!aDerniere) this.ecartsGlobaux.push("la trame n'a pas de dernière page : une dernière page VIDE est ajoutée (l'éditeur l'exige)");
+    this.nbPlanches = planchesT.length + (aDerniere ? 0 : 1);
+    return { planchesT, aDerniere };
+  }
+
+  /** CG-132 : les planches faites deviennent la pose (écarts globaux, textes à éclairer), puis `finirLaPose` ; l'enregistrement brut est
+   *  gardé à part (CG-137) quand la réparation locale est demandée. */
+  private assembler(planchesT: PlancheTrame[], aDerniere: boolean, faites0: PlancheFaite[], dit: string | null): Resultat {
+    const brut = this.trame.reparationLocale ? structuredClone(faites0) : null;
+    const faites = faites0;
+    for (const f of faites) { this.ecartsGlobaux.push(...f.globaux); this.aEclairer.push(...f.eclairer); }
+    if (dit) this.ecartsGlobaux.push(dit);
+    const r = this.finirLaPose(planchesT, aDerniere, faites.map((f) => f.planche), faites.map((f) => f.pose));
+    if (brut) ENREGISTREMENTS.set(r, { faites: brut, cout: faites0.reduce((s, f) => s + f.local + f.passage, 0) });
+    return r;
+  }
+
+  /** CG-132 à CG-136 : LA POSE EN FAISCEAU (`trame.faisceau`). `{ K: 1, B: 1 }` rend le glouton à l'octet (harnais). */
+  private poserEnFaisceau(): Resultat {
+    const { planchesT, aDerniere } = this.ouvrirLaPose();
+    const { K, B } = this.trame.faisceau!;
+    const depart: EtatPose = { compteurs: this.instantaneCompteurs(), prec: { double: null, gauche: null, droite: null }, ouvertureForcee: false, couleur: { unies: 0 }, derniere: null };
+    const { retenue, gloutonne } = this.faisceau(planchesT, aDerniere, 0, planchesT.length - 1, depart, K, B);
+    this.restaurerCompteurs(retenue.etat.compteurs);
+    const faites = Poseur.faitesDe(retenue);
+    let dit: string | null = null;
+    if (K * B > 1) {
+      const g = Poseur.faitesDe(gloutonne);
+      const changees = faites.filter((f, j) => JSON.stringify([f.planche.double?.templateId, f.planche.gauche?.templateId, f.planche.droite?.templateId]) !== JSON.stringify([g[j]?.planche.double?.templateId, g[j]?.planche.gauche?.templateId, g[j]?.planche.droite?.templateId])).length;
+      dit = `CG-132 : pose en faisceau (K ${K}, B ${B}) : coût ${(retenue.cout / ECHELLE_COUT).toFixed(2)} contre ${(gloutonne.cout / ECHELLE_COUT).toFixed(2)} pour la suite gloutonne, ${changees} planche(s) posée(s) autrement`;
+    }
+    return this.assembler(planchesT, aDerniere, faites, dit);
+  }
+
+  /**
+   * CG-137 : LA FENÊTRE RÉPARÉE. Les planches `debut` à `fin` de cette trame (photos changées par la réparation locale) sont reposées en
+   * faisceau, `K_FENETRE` formes par planche ; toutes les autres sont reprises À L'OCTET de la pose `ancienne` (son enregistrement brut),
+   * leurs compteurs posés AVANT la fenêtre, avant comme après elle (la répétition est symétrique : la fenêtre respecte ses deux bords).
+   * Null si la pose ancienne n'a pas d'enregistrement (sans `reparationLocale`) ou si le nombre de planches a changé.
+   */
+  poserFenetre(ancienne: Resultat, debut: number, fin: number): Resultat | null {
+    const enr = ENREGISTREMENTS.get(ancienne);
+    if (!enr || !this.trame.faisceau) return null;
+    const { planchesT, aDerniere } = this.ouvrirLaPose();
+    if (planchesT.length !== enr.faites.length || debut < 1 || fin >= planchesT.length || debut > fin) return null;
+    const vieilles = structuredClone(enr.faites);
+    for (let j = 0; j < vieilles.length; j++) if (j < debut || j > fin) this.appliquerDelta(vieilles[j].delta, false);
+    const av = vieilles[debut - 1];
+    this.gaucheIci = av.delta.gaucheIci;
+    const prec = {
+      double: av.planche.mode === "double" ? av.planche.double?.templateId ?? null : null,
+      gauche: av.planche.mode === "pages" ? av.planche.gauche?.templateId ?? null : null,
+      droite: av.planche.mode === "pages" ? av.planche.droite?.templateId ?? null : null,
+    };
+    const unies = vieilles.slice(0, debut).reduce((s, f) => s + (f.info.interieure ? f.info.unies : 0), 0);
+    const depart: EtatPose = { compteurs: this.instantaneCompteurs(), prec, ouvertureForcee: av.ouvertureForcee, couleur: { unies }, derniere: av.info };
+    const { retenue } = this.faisceau(planchesT, aDerniere, debut, fin, depart, REGLAGES_FAISCEAU_POSE.K_FENETRE, this.trame.faisceau.B, vieilles[fin + 1]?.info ?? null);
+    const neuves = Poseur.faitesDe(retenue);
+    /* la planche qui suit la fenêtre garde sa forme ; son coût de passage est recompté depuis la fenêtre */
+    const suivante = vieilles[fin + 1];
+    if (suivante) suivante.passage = coutDePassage(retenue.etat.derniere, suivante.info, retenue.etat.couleur, String(planchesT[fin + 2]?.idee ?? "") === "ouverture", this.profondsMax);
+    const faites = [...vieilles.slice(0, debut), ...neuves, ...vieilles.slice(fin + 1)];
+    return this.assembler(planchesT, aDerniere, faites, null);
   }
 
   /* ───── la couverture (P-18) ───── */
@@ -3382,6 +3767,8 @@ export class Poseur {
   /* ───── le magazine ───── */
 
   poser(): Resultat {
+    /* CG-132 (réglage `faisceau`) : la pose en faisceau ; sans le réglage, le glouton d'avant tel quel */
+    if (this.trame.faisceau) return this.poserEnFaisceau();
     const T = this.trame;
     const planchesT = [...(T.planches ?? [])].sort((a, b) => a.n - b.n);
     if (!planchesT.length) throw new ImpasseComposition("Aucune page à poser.", "La trame ne contient aucune planche : une erreur de l'outil, rien n'a été changé.", "Relance ; si ça recommence, dis-le.", "trame sans planche");
@@ -3509,6 +3896,13 @@ export class Poseur {
       planches.push(nouvelle);
       poses.push({ n: pt.n, id, type: pt.type, idee: pt.idee, parties, ecarts: ecartsP });
     });
+    return this.finirLaPose(planchesT, aDerniere, planches, poses);
+  }
+
+  /** CG-132 (06/12) : ce qui suit la pose des planches (dernière page ajoutée, M-07, fonds des accords, couvertures, tri, raisons),
+   *  déplacé tel quel de `poser` pour servir aussi au faisceau (`poserEnFaisceau`) et à la fenêtre réparée (`poserFenetre`). */
+  private finirLaPose(planchesT: PlancheTrame[], aDerniere: boolean, planches: Planche[], poses: PosePlanche[]): Resultat {
+    const T = this.trame;
     if (!aDerniere) {
       planches.push({ id: "pl-fin", mode: "pages", double: null, gauche: null, droite: null });
       poses.push({ n: planchesT.length, id: "pl-fin", type: "derniere", parties: [], ecarts: ["ajoutée vide par le poseur"] });
@@ -3675,6 +4069,9 @@ export class Poseur {
 }
 
 export type { CadreCouverture };
+
+/** Ce que rend `poserPartie` (CG-132 : `options` sous `classement`, la retenue en tête). */
+export type PartiePosee = { disposition: Disposition | null; pages?: { gauche: Disposition; droite: Disposition }; pose: PosePartie | null; ajoutes: Ajoute[]; compter?: () => void; fautes?: string[]; options?: PartiePosee[] };
 
 /** CG-121 (04/12) : les fautes du PLI d'une forme posée, celles que le contrôle compte dures (P-15 visage dans le pli, DA-3 corps sur le pli).
  *  Lues par la mesure de CG-71 seulement (`poserPartie(…, { mesurer: true })`). */

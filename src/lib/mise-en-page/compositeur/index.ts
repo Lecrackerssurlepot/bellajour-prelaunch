@@ -14,7 +14,8 @@ import { styleValide, type StyleMagazine } from "../style";
 import { FORMAT_PREMIER_JET, VERSION_PREMIER_JET, lirePremierJet, type PremierJet } from "../editeur/premierJet";
 import { controler } from "./controle";
 import { PAIRE_DU_PROFIL, chapitrer, devinerFiche, ficheEffective, lieuDuVoyage, profilDe, sobreDe, tailleACompose } from "./fiche";
-import { Poseur, memoPose, type MemoPose, type Resultat as ResultatPose, type Trame } from "./pose";
+import { Poseur, coutDeLaPose, memoPose, type MemoPose, type Resultat as ResultatPose, type Trame } from "./pose";
+import { REGLAGES_FAISCEAU_POSE } from "./reglagesCompositeur";
 import { candidatDuCatalogue, nuancierDeLAccord, proposerAccords, type CandidatAccord, type NiveauAccord } from "../accordsCouleurs";
 import { REGLAGES_ACCORDS } from "./accords";
 import type { ChoixDeTitreCompo, Controle, ResultatAccords } from "./types";
@@ -504,6 +505,190 @@ function deplacerLesVues<Tr extends Trame & { faits: string[] }>(trame0: Tr, pos
   return { trame, pose, controle, deplacees, essais };
 }
 
+/**
+ * CG-137 à CG-139 (06/12, lot F3, réglage `reparationLocale`, avec `faisceau`) : LA RÉPARATION LOCALE, à la place des quatre passes qui
+ * reposaient le magazine ENTIER à chaque essai (CG-27 `retourSelection`, CG-36 `deplacerLesVues`, CG-35 `repriseDeLaReserve`, CG-115
+ * `formeAvantFond`, gardées telles quelles et jouées sans la clé). Les mêmes déclencheurs, puis les doubles au coût local le plus haut ;
+ * chaque mouvement change les photos d'une FENÊTRE de une à deux planches libres du même chapitre (ni page 1, ni dernière, ni ouverture, ni
+ * itinéraire), et seule cette fenêtre est reposée en faisceau (`poserFenetre`, `K_FENETRE` formes par planche) : le reste du magazine est
+ * repris à l'octet. Un mouvement est gardé s'il baisse les fautes dures du CONTRÔLE (`controler`), ou, à fautes égales, le coût global de
+ * la pose (`coutDeLaPose`) ; la photo du plus grand cadre d'une planche qui reçoit y reste la plus grande (`herosGarde`), CG-119 et CG-124
+ * tiennent, une photo n'est reprise qu'une fois. Arrêt : un tour complet sans gain, `MOUVEMENTS_MAX` mouvements essayés, ou
+ * `EVALUATIONS_MAX_REPARATION` appels à `construire`. Les journaux gardent la forme de ceux des quatre passes. Pur, déterministe.
+ */
+type MouvementLocal = {
+  regle: "CG-27" | "CG-36" | "CG-35" | "CG-115" | "CG-139"; debut: number; fin: number; t2: Trame & { faits: string[] }; prise: string | null; recoit: number | null;
+  journal: (avant: Controle, apres: Controle) => void;
+};
+function reparerLocalement<Tr extends Trame & { faits: string[] }>(trame0: Tr, pose0: ResultatPose, controle0: Controle, poserFenetre: (t: Trame, ancienne: ResultatPose, debut: number, fin: number) => ResultatPose | null, P: ReadonlyMap<string, Ph>, plafond: number | null, compteur: () => number) {
+  const RF = REGLAGES_FAISCEAU_POSE;
+  let trame: Tr = trame0, pose = pose0, controle = controle0;
+  const retours: NonNullable<ResultatAccords["retours"]> = [];
+  const deplacees: { photo: string; de: number; vers: number }[] = [];
+  const reprises: { photo: string; vers: number; n: number; page: "gauche" | "droite"; bande: number }[] = [];
+  const formes: { n: number; i: number; cote: "gauche" | "droite"; sorte: "ajout" | "remplacement" | "double" | "voisine"; photo: string | null; avant: string | null; de?: number }[] = [];
+  const restes: { n: number; cote: string; raison: string }[] = [];
+  const mouvements: { regle: string; debut: number; fin: number; garde: boolean; fautes: [number, number] }[] = [];
+  const prises = new Set<string>();
+  const ev0 = compteur();
+  let essais = 0;
+  const idsDe = (pl: Tr["planches"][number]) => [...(pl.photos ?? []), ...(pl.gauche?.photos ?? []), ...(pl.droite?.photos ?? [])].map((p) => p.id);
+  const libre = (pl: Tr["planches"][number] | undefined) => !!pl && pl.type !== "page1" && pl.type !== "derniere" && !["ouverture", "itineraire"].includes(String(pl.idee ?? ""));
+  const accueille = (tr: Tr, j: number) => !tr.formeAvantFond || !IDEES_SANS_PLACE.has(String(tr.planches[j].idee ?? ""));
+  const sans = <X extends { id: string }>(l: X[] | null | undefined, id: string): X[] | undefined => l?.filter((p) => p.id !== id);
+  const retirer = (q: Tr["planches"][number], id: string) => { q.photos = sans(q.photos, id); if (q.gauche) q.gauche = { ...q.gauche, photos: sans(q.gauche.photos, id) }; if (q.droite) q.droite = { ...q.droite, photos: sans(q.droite.photos, id) }; };
+  const ajouter = (q: Tr["planches"][number], id: string, cote: "gauche" | "droite" | null, enTete = false) => {
+    const ajout = { id, role: "satellite", poids: 0.35 };
+    if (q.type === "double" || (!q.gauche && !q.droite)) { q.photos = enTete ? [ajout, ...(q.photos ?? [])] : [...(q.photos ?? []), ajout]; return; }
+    const c = cote ?? ((q.gauche?.photos?.length ?? 0) <= (q.droite?.photos?.length ?? 0) ? "gauche" : "droite");
+    q[c] = { ...(q[c] ?? {}), photos: enTete ? [ajout, ...(q[c]?.photos ?? [])] : [...(q[c]?.photos ?? []), ajout] };
+  };
+  const versChoisies = (t2: Tr, entre: string | null, sort: string | null) => {
+    if (!t2.tri) return;
+    t2.tri.choisies = [...new Set([...(t2.tri.choisies ?? []).filter((id) => id !== sort), ...(entre ? [entre] : [])])].sort();
+    t2.tri.reserve = [...new Set([...(t2.tri.reserve ?? []).filter((id) => id !== entre), ...(sort ? [sort] : [])])].sort();
+  };
+  const voisinesDe = (tr: Tr, i: number, recevoir: boolean) => [i - 1, i + 1].filter((j) => libre(tr.planches[j]) && tr.planches[j].chapitre === tr.planches[i].chapitre
+    && (!recevoir || (idsDe(tr.planches[j]).length < REGLAGES_V2.PHOTOS_MAX_DOUBLE && accueille(tr, j))));
+  const reserveDe = (tr: Tr, i: number, filtre: (x: Ph) => boolean): Ph[] => {
+    const tous = idsDe(tr.planches[i]);
+    const moments = new Set(tous.map((id) => P.get(id)?.moment).filter((m): m is string => !!m));
+    const jours = new Set(tous.map((id) => P.get(id)?.date?.slice(0, 10)).filter((j): j is string => !!j));
+    const chap = P.get(tous[0] ?? "")?.chap ?? null;
+    const posees = new Set(tr.planches.flatMap(idsDe));
+    return [...P.values()].filter((x) => !!x.reserve && !x.ecart && !x.tropPetite && !x.msg && x.s >= REGLAGES_COMPO.PLANCHER && !posees.has(x.id) && !prises.has(x.id) && !!tr.photos[x.id]
+      && x.chap === chap && ((!!x.moment && moments.has(x.moment)) || (!!x.date && jours.has(x.date.slice(0, 10)))) && filtre(x))
+      .sort((a, b) => Number(!!b.moment && moments.has(b.moment)) - Number(!!a.moment && moments.has(a.moment)) || b.s - a.s || (a.id < b.id ? -1 : 1));
+  };
+
+  /** les mouvements du tour, déclencheur par déclencheur, dans l'ordre des quatre passes qu'ils remplacent */
+  const mouvementsDu = (tr: Tr, ps: ResultatPose, ct: Controle): MouvementLocal[] => {
+    const out: MouvementLocal[] = [];
+    const clone = () => structuredClone(tr) as Tr;
+    /* CG-27 : une double qui garde une faute de `FAUTES_RETOUR` cède une photo à sa voisine, sinon à la réserve */
+    for (const f of ct.fautes.filter((x) => FAUTES_RETOUR.has(x.faute))) {
+      const i = Number(/^double (\d+)$/.exec(f.ou)?.[1] ?? NaN);
+      if (!Number.isInteger(i) || !libre(tr.planches[i])) continue;
+      const ids = idsDe(tr.planches[i]);
+      if (ids.length < 2) continue;
+      const notes = tr.choix?.notes ?? {};
+      const photo = ids.find((id) => f.detail.includes(tr.photos[id]?.fichier ?? "\u0000")) ?? [...ids].sort((a, b) => (notes[a] ?? 0) - (notes[b] ?? 0) || (a < b ? -1 : 1))[0];
+      for (const vers of [...voisinesDe(tr, i, true), "réserve" as const]) {
+        const t2 = clone();
+        retirer(t2.planches[i], photo);
+        if (vers === "réserve") { if (!t2.tri) continue; versChoisies(t2, null, photo); }
+        else ajouter(t2.planches[vers], photo, null);
+        out.push({ regle: "CG-27", debut: vers === "réserve" ? i : Math.min(i, vers), fin: vers === "réserve" ? i : Math.max(i, vers), t2, prise: null, recoit: vers === "réserve" ? null : vers,
+          journal: (a, b) => retours.push({ photo, de: tr.planches[i].n, vers: vers === "réserve" ? "réserve" : tr.planches[vers].n, faute: `${f.faute} (${f.detail})`, fautesAvant: a.fautes.length, fautesApres: b.fautes.length }) });
+      }
+    }
+    /* CG-36 : une vue ouverte en bande résiduelle part sur la double voisine du même chapitre */
+    ps.planches.forEach((pp, i) => {
+      const bs = pp.parties.flatMap((x) => x.photos);
+      for (const k of bandesResiduelles(bs.map((b) => b.cadre))) {
+        const id = bs[k].id;
+        if (!tr.photos[id]?.large || !libre(tr.planches[i]) || idsDe(tr.planches[i]).length < 3) continue;
+        for (const vers of voisinesDe(tr, i, true)) {
+          const t2 = clone();
+          retirer(t2.planches[i], id);
+          ajouter(t2.planches[vers], id, vers < i ? "droite" : "gauche", vers > i);
+          out.push({ regle: "CG-36", debut: Math.min(i, vers), fin: Math.max(i, vers), t2, prise: null, recoit: vers, journal: () => deplacees.push({ photo: id, de: i, vers }) });
+        }
+      }
+    });
+    /* CG-35 : une bande vide en pied de page reçoit une photo couchée de la réserve, du même moment et du même chapitre */
+    ps.planches.forEach((pp, i) => {
+      for (const bd of pp.parties.flatMap((x) => x.bande_pied ?? [])) {
+        if (!libre(tr.planches[i]) || !sousLePlafond(tr.planches, plafond)) continue;
+        const x = reserveDe(tr, i, (y) => tientUneBande({ l: y.l, h: y.h }) && !!y.moment)[0];
+        if (!x) continue;
+        const t2 = clone();
+        ajouter(t2.planches[i], x.id, t2.planches[i].type === "double" ? null : bd.page);
+        if (t2.tri) { t2.tri.reserve = (t2.tri.reserve ?? []).filter((id) => id !== x.id); t2.tri.choisies = [...new Set([...(t2.tri.choisies ?? []), x.id])].sort(); }
+        out.push({ regle: "CG-35", debut: i, fin: i, t2, prise: x.id, recoit: i, journal: () => reprises.push({ photo: x.id, vers: i, n: tr.planches[i].n, page: bd.page, bande: bd.h }) });
+      }
+    });
+    /* CG-115 (CG-114) : un fond plein derrière une petite photo, ou une page d'ouverture qui ne porte qu'une date : la réserve du moment, une
+       pleine page à la place, les deux pages en double, une photo du même jour d'une voisine */
+    ps.magazine.planches.forEach((pl, i) => {
+      const pt = tr.planches[i];
+      if (!libre(pt)) return;
+      const photosIci = ps.planches[i]?.parties.flatMap((x) => x.photos) ?? [];
+      for (const cote of ["gauche", "droite"] as const) {
+        const avecPhoto = photosIci.some((b) => pageDuCadreLD(b.cadre) === cote || (pageDuCadreLD(b.cadre) === null && pl.mode === "double"));
+        if (!(pl.fond?.[cote] && !pt.fond?.[cote] && avecPhoto)) continue;
+        const ici = (pt.type === "double" ? pt.photos ?? [] : pt[cote]?.photos ?? []).map((p) => p.id);
+        const cand = reserveDe(tr, i, () => true);
+        if (sousLePlafond(tr.planches, plafond)) for (const x of cand.slice(0, 2)) {
+          const t2 = clone();
+          ajouter(t2.planches[i], x.id, t2.planches[i].type === "double" ? null : cote);
+          versChoisies(t2, x.id, null);
+          out.push({ regle: "CG-115", debut: i, fin: i, t2, prise: x.id, recoit: i, journal: () => formes.push({ n: pt.n, i, cote, sorte: "ajout", photo: x.id, avant: null }) });
+        }
+        const pleine = cand.find((x) => pleinDef(x));
+        if (ici.length === 1 && pleine) {
+          const t2 = clone();
+          const q = t2.planches[i];
+          const rempl = <X extends { id: string; role: string }>(l?: X[] | null): X[] | undefined => l?.map((p) => (p.id === ici[0] ? { ...p, id: pleine.id, role: q.type !== "double" ? "pleine" : p.role } : p));
+          q.photos = rempl(q.photos); if (q.gauche) q.gauche = { ...q.gauche, photos: rempl(q.gauche.photos) }; if (q.droite) q.droite = { ...q.droite, photos: rempl(q.droite.photos) };
+          versChoisies(t2, pleine.id, ici[0]);
+          out.push({ regle: "CG-115", debut: i, fin: i, t2, prise: pleine.id, recoit: null, journal: () => formes.push({ n: pt.n, i, cote, sorte: "remplacement", photo: pleine.id, avant: ici[0] }) });
+        }
+        if (pt.type === "pages" && (pt.gauche?.photos?.length ?? 0) > 0 && (pt.droite?.photos?.length ?? 0) > 0) {
+          const t2 = clone();
+          const q = t2.planches[i];
+          q.type = "double"; q.gabarit = null;
+          q.photos = [...(q.gauche?.photos ?? []), ...(q.droite?.photos ?? [])];
+          q.textes = [...(q.gauche?.textes ?? []), ...(q.droite?.textes ?? [])];
+          q.gauche = null; q.droite = null;
+          out.push({ regle: "CG-115", debut: i, fin: i, t2, prise: null, recoit: null, journal: () => formes.push({ n: pt.n, i, cote, sorte: "double", photo: null, avant: null }) });
+        }
+        const jours = new Set(idsDe(pt).map((id) => P.get(id)?.date?.slice(0, 10)).filter((j): j is string => !!j));
+        for (const j of voisinesDe(tr, i, false).filter((j) => idsDe(tr.planches[j]).length >= 3)) {
+          const x = idsDe(tr.planches[j]).map((id) => P.get(id)).filter((y): y is Ph => !!y && !!y.date && jours.has(y.date.slice(0, 10)) && !prises.has(y.id)).sort((a, b) => a.s - b.s || (a.id < b.id ? -1 : 1))[0];
+          if (!x) continue;
+          const t2 = clone();
+          retirer(t2.planches[j], x.id);
+          ajouter(t2.planches[i], x.id, t2.planches[i].type === "double" ? null : cote);
+          out.push({ regle: "CG-115", debut: Math.min(i, j), fin: Math.max(i, j), t2, prise: x.id, recoit: i, journal: () => formes.push({ n: pt.n, i, cote, sorte: "voisine", photo: x.id, avant: null, de: tr.planches[j].n }) });
+        }
+      }
+    });
+    /* CG-139 : puis les planches libres au coût local le plus haut, reposées avec leurs photos (le faisceau de la fenêtre, plus large) */
+    const couts = ps.planches.map((pp, i) => ({ i, c: pp.parties.reduce((s, x) => s + x.score, 0) })).filter((x) => libre(tr.planches[x.i])).sort((a, b) => b.c - a.c || a.i - b.i);
+    for (const { i } of couts.slice(0, 3)) out.push({ regle: "CG-139", debut: i, fin: i, t2: clone(), prise: null, recoit: null, journal: () => undefined });
+    return out;
+  };
+
+  const vus = new Set<string>();
+  let gain = true;
+  while (gain) {
+    gain = false;
+    for (const mv of mouvementsDu(trame, pose, controle)) {
+      if (essais >= RF.MOUVEMENTS_MAX || compteur() - ev0 >= RF.EVALUATIONS_MAX_REPARATION) break;
+      if (mv.prise && prises.has(mv.prise)) continue;
+      const cle = `${mv.regle}|${mv.debut}|${mv.fin}|${JSON.stringify(mv.t2.planches.slice(mv.debut, mv.fin + 1))}`;
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+      essais++;
+      const r2 = poserFenetre(mv.t2, pose, mv.debut, mv.fin);
+      if (!r2) continue;
+      const c2 = controler(mv.t2, r2, r2.magazine);
+      const avant = coutDeLaPose(pose) ?? Infinity, apres = coutDeLaPose(r2) ?? Infinity;
+      const mieux = c2.fautes.length < controle.fautes.length || (c2.fautes.length === controle.fautes.length && apres < avant);
+      const garde = mieux && (mv.recoit === null || herosGarde(pose, r2, mv.recoit));
+      mouvements.push({ regle: mv.regle, debut: mv.debut, fin: mv.fin, garde, fautes: [controle.fautes.length, c2.fautes.length] });
+      if (!garde) continue;
+      mv.journal(controle, c2);
+      if (mv.prise) prises.add(mv.prise);
+      trame = mv.t2 as Tr; pose = r2; controle = c2; gain = true;
+      break;
+    }
+    if (essais >= RF.MOUVEMENTS_MAX || compteur() - ev0 >= RF.EVALUATIONS_MAX_REPARATION) break;
+  }
+  return { trame, pose, controle, retours, deplacees, reprises, formes, restes, mouvements, essais };
+}
+
 /** M-14 : le compositeur ne jette JAMAIS à l'écran : une issue, ou une phrase qui dit la cause et le geste. */
 export function composerSur(e: EntreeCompo, o: OptionsCompo = {}): IssueCompo {
   try {
@@ -725,10 +910,24 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
   /* 04/12 (temps de l'éditeur) : une mémoire des recadrages pour toutes les poses de cette composition, CG-120 compris (`MemoPose`, sortie identique) */
   const poserTrame = (tr: Trame): ResultatPose => { const r = new Poseur(tr, e.luminances, e.quand, memo, nouvellePasse ? nouvellePasse() : null).poser(); sansCadreVidePage1(r.magazine); return r; };
   let pose = poserTrame(t.trame);
+  /* CG-137 à CG-139 (réglage `reparationLocale`, avec `faisceau`) : la réparation locale, À LA PLACE des quatre passes ci-dessous (CG-27,
+     CG-36, CG-35, CG-115) ; leurs journaux sont écrits comme avant, depuis les mouvements gardés */
+  const poserFenetre = (tr: Trame, ancienne: ResultatPose, debut: number, fin: number): ResultatPose | null => {
+    const r = new Poseur(tr, e.luminances, e.quand, memo, nouvellePasse ? nouvellePasse() : null).poserFenetre(ancienne, debut, fin);
+    if (r) sansCadreVidePage1(r.magazine);
+    return r;
+  };
+  const rep = t.trame.reparationLocale && t.trame.faisceau
+    ? reparerLocalement(t.trame, pose, controler(t.trame, pose, pose.magazine), poserFenetre, P, e.v2?.formeAvantFond ? PARAMETRES_PROFIL[profil].plafond : null, () => memo.evaluations ?? 0)
+    : null;
+  if (rep) {
+    const gardes = rep.mouvements.filter((m) => m.garde);
+    journal.push({ quoi: "réparation", ou: "magazine", detail: `réparation locale : ${rep.essais} mouvement(s) essayé(s), ${gardes.length} gardé(s)${gardes.length ? ` (${gardes.map((m) => `${m.regle} planches ${m.debut}${m.fin !== m.debut ? `-${m.fin}` : ""}, fautes ${m.fautes[0]} → ${m.fautes[1]}`).join(" ; ")})` : ""} (CG-137)`, regles: ["CG-137", "CG-138", ...new Set(gardes.map((m) => m.regle))] });
+  }
   /* CG-27 (C25, réglage `accords.retour`) : une double qui garde une faute dure cède une photo, si le magazine y gagne */
   let retours: NonNullable<ResultatAccords["retours"]> | null = null;
   if (e.v2?.niveauGraphique && e.v2.accords?.retour) {
-    const r = retourSelection(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame);
+    const r = rep ? { trame: rep.trame, pose: rep.pose, retours: rep.retours, essais: rep.mouvements.filter((m) => m.regle === "CG-27").length } : retourSelection(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame);
     retours = r.retours;
     if (r.retours.length) {
       t.trame = r.trame; pose = r.pose;
@@ -747,7 +946,7 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
   }
   /* CG-36 (réglage `geometrie`) : une vue ouverte en bande résiduelle part sur la double voisine, si le magazine y gagne */
   if (t.trame.geometrie) {
-    const r = deplacerLesVues(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame);
+    const r = rep ? { trame: rep.trame, pose: rep.pose, deplacees: rep.deplacees, essais: rep.mouvements.filter((m) => m.regle === "CG-36").length } : deplacerLesVues(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame);
     for (const m of r.deplacees) {
       const x = P.get(m.photo);
       const pv = r.trame.planches[m.vers], pd = r.trame.planches[m.de];
@@ -762,7 +961,7 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
   }
   /* CG-35 (réglage `geometrie`) : une bande vide qu'aucun cadre n'a prise reçoit une photo de la réserve, si le magazine y gagne */
   if (t.trame.geometrie) {
-    const r = repriseDeLaReserve(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, e.v2?.formeAvantFond ? PARAMETRES_PROFIL[profil].plafond : null);
+    const r = rep ? { trame: rep.trame, pose: rep.pose, reprises: rep.reprises, essais: rep.mouvements.filter((m) => m.regle === "CG-35").length } : repriseDeLaReserve(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, e.v2?.formeAvantFond ? PARAMETRES_PROFIL[profil].plafond : null);
     for (const m of r.reprises) {
       const x = P.get(m.photo);
       const pv = r.trame.planches[m.vers];
@@ -778,7 +977,7 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
   }
   /* CG-115 (réglage `formeAvantFond`) : une page à fond plein derrière une petite photo cherche d'abord une autre forme */
   if (e.v2?.formeAvantFond) {
-    const r = formeAvantFond(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, PARAMETRES_PROFIL[profil].plafond);
+    const r = rep ? { trame: rep.trame, pose: rep.pose, formes: rep.formes, restes: rep.restes } : formeAvantFond(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, PARAMETRES_PROFIL[profil].plafond);
     for (const m of r.formes) {
       const x = m.photo ? P.get(m.photo) : null;
       const pv = r.trame.planches[m.i];
@@ -795,6 +994,8 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
     for (const x of r.restes) journal.push({ quoi: `planche ${x.n}`, ou: "fond", detail: `page ${x.cote} : le fond reste derrière une petite photo : ${x.raison} (CG-115, dernier recours)`, regles: ["CG-115"] });
     if (r.formes.length) { t.trame = r.trame; pose = r.pose; }
   }
+  /* CG-137 : la trame et la pose réparées, quels que soient les mouvements gardés (CG-139 compris) */
+  if (rep) { t.trame = rep.trame; pose = rep.pose; }
   /* M-13 : les marques de l'atelier restent dans le tri du magazine proposé : ses coups de cœur restent des coups de cœur, ses gardées
      restent gardées (même hors des pages), aucune ne passe en réserve */
   if (e.marques && pose.magazine.tri) {

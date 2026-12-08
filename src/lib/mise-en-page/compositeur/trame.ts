@@ -28,6 +28,7 @@ import { MOT_HUMEUR, groupeDuVoyage, horsDuCorps, troisCouvertures } from "./cou
 import { GABARIT_DEUX_PLEINES_TIRAGE, gesteDOuverture, gesteDansLeBudget, pliLibre, tientLaPleine, type GesteOuverture, type PhotoGeste } from "./gestes";
 import { GABARIT_NOM_AU_PLI, cleDeTitre, nomDeLieuPropre, titreDeLieux, titreDOuverture } from "./titres";
 import { coutDeRythme, picDuChapitre, varierLesDoubles, type DoubleAVarier } from "./rythme";
+import { faisceauDe } from "./faisceau";
 
 /** Le banc du tunnel donne deux photos à la 4e d'une couverture (CV-01, CV-03 et CV-04 en ont deux cadres). */
 const QUATRIEME_DU_BANC = 2;
@@ -1974,6 +1975,9 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     ...(V2?.reglages.agrandirAvantFond ? { agrandirAvantFond: true as const } : {}),
     ...(V2?.reglages.formeAvantFond ? { formeAvantFond: true as const } : {}),
     ...(V2?.reglages.heros ? { heros: true as const } : {}),
+    /* CG-132 (06/12, lots F1 à F3) : la pose en faisceau et la réparation locale, chacune sous son réglage */
+    ...(V2?.reglages.faisceau ? { faisceau: faisceauDe(V2.reglages.faisceau) } : {}),
+    ...(V2?.reglages.faisceau && V2.reglages.reparationLocale ? { reparationLocale: true as const } : {}),
     ...(couleurUniqueV2 ? { couleurUnique: { budget: !!V2!.reglages.budgetCouleur } } : {}),
     ...(V2 && modeRec !== "aucun" ? { recadrage: { mode: modeRec, toutLeCadre: tous_.filter((x) => x.v2?.zone21?.toutLeCadre).map((x) => x.id).sort(), air: Object.fromEntries(tous_.filter((x) => x.v2?.zone21).map((x) => [x.id, x.v2!.zone21!.zone])) } } : {}),
   };
