@@ -435,6 +435,12 @@ export type ReglagesV2 = {
    *  de l'atelier quand un autre titre est posé, posé seulement quand la double n'en a aucun ; jamais deux fois le même lieu (même nom,
    *  ou un nom déjà posé ailleurs). Lu seulement avec `lieuGpsEtVue`. ALLUMÉ SEULEMENT AU BANC avant le oui de Mathias. ABSENT = à l'octet. */
   panneauEnTitre?: boolean;
+  /** 08/12 (CG-147 à CG-150, retour de Mathias du 08/12 : « soit le titre est complémentaire, soit il n'y en a pas ») : DES TITRES EN
+   *  CONTEXTE. Un nom déjà écrit dans une photo de la double (panneau, enseigne : `lieuLu`, `textesLieu`) n'en devient jamais le titre ni
+   *  la légende (CG-147) ; une double dont même la page la moins chargée porte plus de `TITRE_PHOTOS_MAX_CONTEXTE` photos n'a pas de titre (CG-148) ; le panneau de rue n'est
+   *  jamais posé par défaut, seulement offert parmi les choix (CG-149) ; une légende ne répète pas le titre de sa double et tient en
+   *  `LEGENDE_MOTS_MAX` mots (CG-150). ALLUMÉ SEULEMENT AU BANC avant le oui de Mathias. ABSENT = à l'octet. */
+  titresEnContexte?: boolean;
   /* ── 06/12 (CG-144) : le mot-titre de couverture hors du détail qui se détache (la statue de Madère). ALLUMÉ SEULEMENT AU BANC
      (`REGLAGES_TITRE_HORS_DU_DETAIL`, `scripts/magazine-a-z.ts --titre-hors-du-detail`) avant le oui de Mathias. ABSENT = à l'octet. ── */
   /** CG-144 : posé sur une photo de couverture, le mot-titre ne couvre aucune case de la carte de chaleur qui se détache
@@ -519,6 +525,8 @@ export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_EDITEUR, lieuGpsE
 /** 08/12 (CG-146) : LE BANC du panneau de rue en titre, le lieu par le GPS et la vue plus `panneauEnTitre`. Joué par
  *  `scripts/magazine-a-z.ts --lieu-gps-vue --panneau-en-titre` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur un rendu. */
 export const REGLAGES_PANNEAU_EN_TITRE: ReglagesV2 = { ...REGLAGES_LIEU_GPS_VUE, panneauEnTitre: true };
+/** 08/12 (CG-147 à CG-150) : les titres en contexte, au banc seulement (`magazine-a-z.ts --lieu-gps-vue --titres-en-contexte`). */
+export const REGLAGES_TITRES_EN_CONTEXTE: ReglagesV2 = { ...REGLAGES_PANNEAU_EN_TITRE, titresEnContexte: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

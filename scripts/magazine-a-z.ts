@@ -24,7 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { composerAvecTrame, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
-import { REGLAGES_COUVERTURES_VARIEES, REGLAGES_EDITEUR, REGLAGES_LIEU_GPS_VUE, REGLAGES_PANNEAU_EN_TITRE, REGLAGES_MOTEUR_A_Z, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, REGLAGES_MOTEUR_REFAIT, type LieuVuCompo, type PhotoCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_COUVERTURES_VARIEES, REGLAGES_EDITEUR, REGLAGES_LIEU_GPS_VUE, REGLAGES_PANNEAU_EN_TITRE, REGLAGES_TITRES_EN_CONTEXTE, REGLAGES_MOTEUR_A_Z, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, REGLAGES_MOTEUR_REFAIT, type LieuVuCompo, type PhotoCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
 import { ficheAvecDossier, lireDossierClient } from "@/lib/mise-en-page/compositeur/dossierClient";
 import type { PlancheTrame, PhotoPlanche, TexteTrame } from "@/lib/mise-en-page/compositeur/pose";
 import { avecLieuxParDefaut, pagesDe } from "@/lib/mise-en-page/editeur";
@@ -96,7 +96,11 @@ const REGLAGES_AVANT_PANNEAU: ReglagesV2 = !TITRE_SE_DEPLACE ? REGLAGES_AVANT_PL
 /** `--panneau-en-titre` (08/12, CG-146) : avec `--lieu-gps-vue`, ajoute `panneauEnTitre` (avec `--editeur` : `REGLAGES_PANNEAU_EN_TITRE`).
  *  La surcouche `--lieux-lus` peut porter `ruesProches` (les rues au point GPS). JAMAIS dans l'éditeur avant le oui de Mathias sur un rendu. */
 const PANNEAU_EN_TITRE = LIEU_GPS_VUE && process.argv.includes("--panneau-en-titre");
-const REGLAGES: ReglagesV2 = !PANNEAU_EN_TITRE ? REGLAGES_AVANT_PANNEAU : REGLAGES_AVANT_PANNEAU === REGLAGES_LIEU_GPS_VUE ? REGLAGES_PANNEAU_EN_TITRE : { ...REGLAGES_AVANT_PANNEAU, panneauEnTitre: true };
+const REGLAGES_AVANT_CONTEXTE: ReglagesV2 = !PANNEAU_EN_TITRE ? REGLAGES_AVANT_PANNEAU : REGLAGES_AVANT_PANNEAU === REGLAGES_LIEU_GPS_VUE ? REGLAGES_PANNEAU_EN_TITRE : { ...REGLAGES_AVANT_PANNEAU, panneauEnTitre: true };
+/** `--titres-en-contexte` (08/12, CG-147 à CG-150) : avec `--lieu-gps-vue`, ajoute `titresEnContexte` (et `panneauEnTitre`).
+ *  JAMAIS dans l'éditeur avant le oui de Mathias sur un rendu. */
+const TITRES_EN_CONTEXTE = LIEU_GPS_VUE && process.argv.includes("--titres-en-contexte");
+const REGLAGES: ReglagesV2 = !TITRES_EN_CONTEXTE ? REGLAGES_AVANT_CONTEXTE : REGLAGES_AVANT_CONTEXTE === REGLAGES_LIEU_GPS_VUE || REGLAGES_AVANT_CONTEXTE === REGLAGES_PANNEAU_EN_TITRE ? REGLAGES_TITRES_EN_CONTEXTE : { ...REGLAGES_AVANT_CONTEXTE, panneauEnTitre: true, titresEnContexte: true };
 const LIEUX_LUS = option("--lieux-lus");
 
 /** `--lieux-lus` : la surcouche d'une relecture, posée photo par photo (l'id « 031 » ou le nom de fichier « IMG_1593.jpeg »). */

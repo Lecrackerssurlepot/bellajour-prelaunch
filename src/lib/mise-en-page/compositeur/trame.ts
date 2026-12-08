@@ -1640,28 +1640,40 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
   /* CG-88 à CG-93 : le titre d'une double du corps : le nom LU (TI-02, CG-49) ; sinon le lieu qui porte les deux tiers des photos, jamais
      une commune sur la nature, « De A à B » pour deux lieux du même jour (TI-03, TI-06) ; sinon la date d'un jour fort (N-53) ; jamais
      deux fois le même titre (TI-05), jamais sur une photo seule ni sur deux doubles de suite (TI-10). Chaque titre posé a ses choix (CG-92). */
-  const titrerLaDouble = (g: Ph[], c: number, n: number, textes: { role: string; contenu: string; lie_a: string | null; source: string; facultatif: boolean }[], regles: string[]): void => {
+  const titrerLaDouble = (g: Ph[], c: number, n: number, textes: { role: string; contenu: string; lie_a: string | null; source: string; facultatif: boolean }[], regles: string[], pageLaMoinsChargee: number = g.length): void => {
     const V2r = V2!.reglages;
     const j = g[0].date?.slice(0, 10) ?? null;
     let pose: (ChoixTitre & { source: string }) | null = null;
-    if (titresVrais && g.length <= 5 && V2r.lieux !== "chapitres" && titreAvant && g.some((x) => x.lieuSur)) journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `le nom lu sur ${g.find((x) => x.lieuSur)!.nom} n'est pas posé : la double d'avant porte déjà un titre, une respiration entre deux (CG-93, TI-10)`, regles: ["CG-93"] });
-    else if (titresVrais && g.length <= 5 && V2r.lieux !== "chapitres") {
+    /* CG-147 et CG-148 (réglage `titresEnContexte`) : un nom déjà écrit dans une photo de la double ne la titre pas (la photo le dit),
+       et une double dont même la page la moins chargée porte plus de `TITRE_PHOTOS_MAX_CONTEXTE` photos reste sans titre (une page pleine
+       à côté d'une photo seule garde son titre, sur la photo seule). Sans le réglage : cinq photos, comme avant. */
+    const ctx = !!V2r.titresEnContexte;
+    const pleine = ctx && pageLaMoinsChargee > REGLAGES_MAGAZINE_AZ.TITRE_PHOTOS_MAX_CONTEXTE;
+    const maxPh = pleine ? 0 : 5;
+    const ecritSur = (t: string): Ph | undefined => ctx ? g.find((x) => (x.textesVus ?? []).some((v) => memeLieu(v, t) || (t.startsWith("De ") && t.slice(3).split(" à ").some((m) => memeLieu(v, m))))) : undefined;
+    if (pleine && g.length <= 5) journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `${pageLaMoinsChargee} photos sur la page la moins chargée : la double est déjà pleine, pas de titre (CG-148)`, regles: ["CG-148"] });
+    if (titresVrais && g.length <= maxPh && V2r.lieux !== "chapitres" && titreAvant && g.some((x) => x.lieuSur)) journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `le nom lu sur ${g.find((x) => x.lieuSur)!.nom} n'est pas posé : la double d'avant porte déjà un titre, une respiration entre deux (CG-93, TI-10)`, regles: ["CG-93"] });
+    else if (titresVrais && g.length <= maxPh && V2r.lieux !== "chapitres") {
       for (const x of g) {
         if (!x.lieuSur) continue;
         const r = nomDeLieuPropre(x.lieuSur, x.v2?.ia);
+        const dit = r.nom ? ecritSur(r.nom) : undefined;
+        if (dit) { journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `« ${r.nom} » non posé : ${dit.nom} l'écrit déjà, la photo se suffit (CG-147)`, regles: ["CG-147"] }); continue; }
         if (r.nom && !lieuxVus.has(r.nom) && !titresPoses.has(cleDeTitre(r.nom))) { lieuxVus.add(r.nom); pose = { texte: r.nom, sorte: "lieu", raison: "lu sur place", source: "lieu-lu" }; regles.push("CG-49", "CG-50"); journal.push({ quoi: `planche ${n}`, ou: "titre vrai", detail: `${r.raison} ; posé sur la double de ${x.nom} (CG-49, TI-02)`, regles: ["CG-49", "CG-50"] }); break; }
         if (!r.nom) journal.push({ quoi: `planche ${n}`, ou: "titre vrai", detail: `${r.raison} : pas de titre lu (CG-50)`, regles: ["CG-50"] });
       }
     }
     const ps = g.filter((x) => !trajetsRecit.has(x.id) && !(x.ville && trajet(x.ville)));
     const tl = titreDeLieux(ps.map(versRecit));
-    if (!pose && lieuNouveau && g.length <= 5 && tl.texte && tl.ville !== villeAvant) {
-      if (titreAvant) journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `« ${tl.texte} » non posé : la double d'avant porte déjà un titre, une respiration entre deux (CG-93, TI-10)`, regles: ["CG-93"] });
+    const tlDit = tl.texte ? ecritSur(tl.texte) : undefined;
+    if (!pose && lieuNouveau && g.length <= maxPh && tl.texte && tl.ville !== villeAvant) {
+      if (tlDit) journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `« ${tl.texte} » non posé : ${tlDit.nom} l'écrit déjà, la photo se suffit (CG-147)`, regles: ["CG-147"] });
+      else if (titreAvant) journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `« ${tl.texte} » non posé : la double d'avant porte déjà un titre, une respiration entre deux (CG-93, TI-10)`, regles: ["CG-93"] });
       else if (titresPoses.has(cleDeTitre(tl.texte))) journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `« ${tl.texte} » est déjà posé ailleurs : jamais deux fois le même titre (CG-90, TI-05)`, regles: ["CG-90"] });
       else { pose = { texte: tl.texte, sorte: "lieu", raison: tl.raison, source: "gps" }; regles.push("DA-15", "CG-89"); }
     } else if (!pose && lieuNouveau && tl.refuse && tl.ville !== villeAvant) journal.push({ quoi: `planche ${n}`, ou: "titre", detail: `${tl.raison} (CG-88)`, regles: ["CG-88"] });
     if (tl.ville) villeAvant = tl.ville;
-    if (!pose && g.length <= 5 && j && (parJour.get(j) ?? 0) >= seuilJourFort && !joursTitres.has(j)) {
+    if (!pose && g.length <= maxPh && j && (parJour.get(j) ?? 0) >= seuilJourFort && !joursTitres.has(j)) {
       const t = dateFr(T(`${j}T12:00:00`));
       const dc = datesDuChap(c);
       const chapDitLeJour = (dc.length > 0 && dc.every((d) => d.toISOString().slice(0, 10) === j)) || cleDeTitre(titreDuChap(c)).includes(cleDeTitre(jourFr(j)));
@@ -1680,6 +1692,7 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
     else if (panNom && pose && memeLieu(pose.texte, panNom)) journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » : le titre posé dit déjà ce lieu (CG-146)`, regles: ["CG-146"] });
     else if (panNom && pose) { panChoix = true; journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » (panneau de ${panX!.nom}, GPS confirmé) : offert parmi les choix, « ${pose.texte} » reste posé (CG-146)`, regles: ["CG-146"] }); }
     else if (panNom && (titreAvant || g.length > 5)) journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » (panneau de ${panX!.nom}) non posé : ${titreAvant ? "la double d'avant porte déjà un titre, une respiration entre deux (CG-93, TI-10)" : "trop de photos sur la double pour un titre"} (CG-146)`, regles: ["CG-146", "CG-93"] });
+    else if (panNom && ctx) journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » (panneau de ${panX!.nom}) non posé : jamais par défaut, la photo le dit déjà (CG-149)`, regles: ["CG-149"] });
     else if (panNom) { lieuxVus.add(panNom); pose = { texte: panNom, sorte: "lieu", raison: "un panneau de rue, le GPS confirme qu'on y était (CG-146)", source: "panneau" }; regles.push("CG-146"); journal.push({ quoi: `planche ${n}`, ou: "titre de panneau", detail: `« ${panNom} » (panneau de ${panX!.nom}, GPS confirmé) posé : la double n'avait aucun autre titre (CG-146)`, regles: ["CG-146"] }); }
     titreAvant = !!pose;
     if (!pose) return;
@@ -1805,6 +1818,13 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
             && y.chap === c && y !== x && y.lieuSur !== titreDe.get(c));
           /* CG-50 (réglage `titresVrais`) : un nom de lieu brut se nettoie, ou ne passe pas */
           const nomHit = hit ? (titresVrais ? nomDeLieuPropre(hit.lieuSur, hit.v2?.ia).nom : hit.lieuSur) : null;
+          /* CG-147, CG-150 (réglage `titresEnContexte`) : une légende n'écrit pas ce qu'une photo de la double écrit déjà, et tient en
+             `LEGENDE_MOTS_MAX` mots */
+          if (hit && nomHit && V2?.reglages.titresEnContexte) {
+            const dit = g.find((y) => (y.textesVus ?? []).some((v) => memeLieu(v, nomHit)));
+            const mots = nomHit.split(/\s+/).filter(Boolean).length;
+            if (dit || mots > REGLAGES_MAGAZINE_AZ.LEGENDE_MOTS_MAX) { journal.push({ quoi: `planche ${numero}`, ou: "légende", detail: dit ? `« ${nomHit} » non posé : ${dit.nom} l'écrit déjà (CG-147)` : `« ${nomHit} » non posé : ${mots} mots, une légende en tient ${REGLAGES_MAGAZINE_AZ.LEGENDE_MOTS_MAX} (CG-150)`, regles: [dit ? "CG-147" : "CG-150"] }); continue; }
+          }
           if (hit && nomHit) { textes.push({ role: "legende", contenu: nomHit, lie_a: x.id, source: "ia-lieux", facultatif: true }); faits.add(nomHit); break; }
         }
       }
@@ -1813,7 +1833,16 @@ export function construireTrame(ctx: Contexte, journal: Decision[]): ResultatTra
         /* décision 9 : un titre pour un LIEU NOUVEAU (lu sûr) ou une JOURNÉE ÉVÉNEMENT (jour fort), avec « lieux partout » ; jamais sur une
            double dense (V2-TXT-02 : pas de titre dans une grille), jamais deux titres sur une double */
         /* CG-88 à CG-93 (réglage `titresJustes`) : les titres justes de la double ; sans le réglage, la règle d'avant, à l'identique */
-        if (titresJustes) titrerLaDouble(g, c, numero, textes, pl.regles!);
+        if (titresJustes) {
+          titrerLaDouble(g, c, numero, textes, pl.regles!, spec.type === "pages" ? Math.min(spec.gauche?.photos?.length ?? 0, spec.droite?.photos?.length ?? 0) : Math.ceil(g.length / 2));
+          /* CG-148 : une double d'un seul gabarit ne dit pas sa répartition par page avant la pose : la moitié de ses photos, arrondie au-dessus */
+          /* CG-150 (réglage `titresEnContexte`) : une légende ne répète pas le titre de sa double */
+          if (titresJustes && V2.reglages.titresEnContexte) {
+            const titre = textes.find((t) => t.role === "titre")?.contenu;
+            const k = titre ? textes.findIndex((t) => t.role === "legende" && memeLieu(t.contenu, titre)) : -1;
+            if (k >= 0) { journal.push({ quoi: `planche ${numero}`, ou: "légende", detail: `« ${textes[k].contenu} » retirée : le titre de la double le dit déjà (CG-150)`, regles: ["CG-150"] }); textes.splice(k, 1); }
+          }
+        }
         else {
           /* DA-15 : la ville du GPS qui change est le titre de la double (un fait, D30), avant le lieu lu et le jour fort */
           const ville = lieuNouveau ? villeDe(g) : null;

@@ -23,6 +23,9 @@ export type Ph = {
   lieuLu: string | null; lieuSur: string | null; couvIa: boolean;
   /** CG-146 (réglage `panneauEnTitre`) : le nom de rue d'un panneau que le GPS confirme ; écrit seulement sous le réglage. */
   panneau?: string;
+  /** CG-147 (réglage `titresEnContexte`) : les textes ÉCRITS dans la photo (le lieu lu, les textes de lieu, quelle que soit leur portée) ;
+   *  écrit seulement sous le réglage. */
+  textesVus?: string[];
   visages: Boite4[]; zone: Boite4 | null; corps: Boite4[];
   calme: string | null; net: number; moment: string | null; palette: string[];
   chap: number | null; chapSource: string;
@@ -154,6 +157,7 @@ export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe
       lieuSur: retenu ? (retenu.nom && (retenu.gps || sorte !== "enseigne") ? casseTitre(retenu.nom) : null) : lieu && sorte !== "enseigne" ? casseTitre(lieu) : null,
       couvIa: !!ia?.couverture,
       ...(e.v2?.lieuGpsEtVue && e.v2.panneauEnTitre ? (() => { const pr = panneauDeRue(p); return pr.nom ? { panneau: pr.nom } : {}; })() : {}),
+      ...(e.v2?.titresEnContexte ? (() => { const v = [ia?.lieuLu ?? "", ...(ia?.textesLieu ?? []).map((t) => t.texte)].map((t) => t.trim()).filter(Boolean); return v.length ? { textesVus: v } : {}; })() : {}),
       visages, zone: p.zone ? [p.zone.x, p.zone.y, p.zone.l, p.zone.h] : null, corps: [],
       calme: p.calme, net: p.netteteRel, moment: p.moment, palette: p.palette,
       chap: chapitreDe.get(p.id) ?? null, chapSource: !p.date ? "IA (couche 7)" : "date de prise",

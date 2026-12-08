@@ -324,6 +324,8 @@ export const REGLES_MAGAZINE_AZ = {
   TITRE_PART_LIEU: r(0.67, "CG-89", "réglage de départ du DA (TI-06) : un lieu qui porte les deux tiers des photos d'une double (ou d'un chapitre) donne son nom seul ; à faire valider par Mathias", "2026-12-03"),
   TITRE_MOTS_MAX: r(2, "CG-89", "réglage de départ du DA (TI-06) : « De A à B » seulement si chaque nom a deux mots au plus ; à faire valider par Mathias", "2026-12-03"),
   TITRE_CHOIX_MAX: r(4, "CG-92", "réglage de départ du DA (CH-01) : jamais plus de quatre choix par titre, plus « aucun » ; à faire valider par Mathias", "2026-12-03"),
+  TITRE_PHOTOS_MAX_CONTEXTE: r(3, "CG-148", "proposition du 08/12 (T4) : au-delà de trois photos sur sa page la moins chargée, une double est déjà pleine, un titre l'encombre ; non mesuré, à essayer au banc et à faire valider par Mathias", "2026-12-08"),
+  LEGENDE_MOTS_MAX: r(4, "CG-150", "proposition du 08/12 (L2) : une légende dit le lieu en deux à quatre mots, jamais une phrase ; à faire valider par Mathias", "2026-12-08"),
   /* refonte lot C (03/12 nuit) : des notes justes (réglage `notesJustes`, N1 à N8 de l'iconographe) ; tous des réglages de départ */
   NOTES_FLOU_SUJET_REL: r(0.2, "CG-94", "réglage de départ (le `flou_relatif` de l'éditeur, R73) : une photo n'est floue que si son SUJET passe sous 20 % de la médiane des sujets du lot ; un ciel lisse ne compte plus ; à faire valider par Mathias", "2026-12-03"),
   NOTES_DIXIEME_CASES: r(8, "CG-94", "réglage de départ de l'iconographe (N1) : sans boîte à garder, la netteté du sujet se lit sur le meilleur dixième des cases 8 × 8 de la vignette ; à faire valider par Mathias", "2026-12-03"),

@@ -42,7 +42,7 @@ import { type PhotoCouvertureVariee, CAPITALES_QUI_TIENNENT, ESSAIS_DISPOSITION,
 import { unePoliceDeChapitre } from "@/lib/mise-en-page/compositeur/gestes";
 import { largeurEmPolice } from "@/lib/mise-en-page/style";
 import { boitesQuiProtegent, texteGene, textesSurLeSujet, type PhotoSousTexte } from "@/lib/mise-en-page/compositeur/coupesSures";
-import { REGLAGES_LIEU_GPS_VUE, REGLAGES_PANNEAU_EN_TITRE, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
+import { REGLAGES_LIEU_GPS_VUE, REGLAGES_PANNEAU_EN_TITRE, REGLAGES_TITRES_EN_CONTEXTE, REGLAGES_TITRE_HORS_DU_DETAIL, REGLAGES_TITRE_SE_DEPLACE, type LieuVuCompo, type TexteLieuCompo } from "@/lib/mise-en-page/compositeur/types";
 import { estNomDeRue, lieuRetenu, memeLieu, nomLuDe, panneauDeRue, texteQuiNommeIci, typeCompatible, type PhotoLieuVu } from "@/lib/mise-en-page/compositeur/titres";
 import { charger } from "@/lib/mise-en-page/compositeur/selection";
 import { CANDIDATS_LIEU_MAX, SCHEMA_C3, SCHEMA_C3L, candidatsPropres, consigneRegardLieu, consigneRegardV3, corpsRegardLieu, lireReponseRegardLieu } from "@/lib/mise-en-page/editeur/lireLesPhotos";
@@ -992,6 +992,19 @@ async function verifierLieuGpsEtVue(ok: Ok, titre: (t: string) => void, photosC:
   ok(`CG-146 : le lot fabriqué avec deux photos du même panneau confirmé : posé ${posesP} fois, offert sur ${offertsP} double(s) ; ${jP.length} décision(s) au journal (${jP.map((d) => d.detail.slice(0, 60)).join(" | ")}) ; ${rP.controle.fautes.length} faute(s) dure(s)`,
     posesP <= 1 && posesP + offertsP >= 1 && jP.some((d) => d.ou === "panneau de rue" && /^titre possible/.test(d.detail)) && jP.some((d) => d.ou === "titre de panneau")
       && rP.controle.fautes.length <= composer(entree(lotP, REGLAGES_LIEU_GPS_VUE)).controle.fautes.length && pagesSansRien(rP.jet.magazine).length === 0);
+
+  /* CG-147 à CG-150 (réglage `titresEnContexte`, retour de Mathias du 08/12) : un titre complémentaire ou aucun */
+  ok("CG-147 à CG-150 : au registre, codées, avec leur contrôle ; le réglage n'est allumé que dans `REGLAGES_TITRES_EN_CONTEXTE`, absent de l'éditeur ; à false : le banc du panneau à l'octet",
+    ["CG-147", "CG-148", "CG-149", "CG-150"].every((id) => { const x = regleParId(id); return !!x && x.statut === "codee" && !!x.controle; })
+      && REGLAGES_TITRES_EN_CONTEXTE.titresEnContexte === true && REGLAGES_EDITEUR.titresEnContexte === undefined && REGLAGES_PANNEAU_EN_TITRE.titresEnContexte === undefined
+      && jsonDe(composer(entree(lotP, REGLAGES_PANNEAU_EN_TITRE))) === jsonDe(composer(entree(lotP, { ...REGLAGES_PANNEAU_EN_TITRE, titresEnContexte: false }))));
+  const rC = composer(entree(lotP, REGLAGES_TITRES_EN_CONTEXTE));
+  const textesC = rC.jet.magazine.planches.flatMap((pl) => [pl.double, pl.gauche, pl.droite]).flatMap((d) => d?.textes ?? []);
+  const posesC = textesC.filter((t) => cleDeTitre(t.contenu) === cleDeTitre("Vereda da Laura")).length;
+  const jC = rC.decisions.filter((d) => /Vereda da Laura/i.test(d.detail) && (d.regles ?? []).some((q) => ["CG-146", "CG-147", "CG-149"].includes(q)));
+  ok(`CG-147 à CG-150 : le lot aux deux panneaux confirmés : « Vereda da Laura » écrit ${posesC} fois (la photo le dit déjà) ; ${jC.length} décision(s) au journal (${jC.map((d) => d.detail.slice(0, 70)).join(" | ")}) ; ${rC.controle.fautes.length} faute(s) dure(s), aucune page sans rien`,
+    posesC === 0 && jC.length >= 1 && jC.every((d) => !/ posé :/.test(d.detail))
+      && rC.controle.fautes.length <= rP.controle.fautes.length && pagesSansRien(rC.jet.magazine).length === 0);
 
   /* le banc de Madère (hors git), en mode éditeur avec le réglage et sans relecture : aucune photo n'a de lieux connus proches */
   if (maz.bancMadereLa()) {
