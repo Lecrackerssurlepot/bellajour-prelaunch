@@ -19,6 +19,9 @@ const SOURCE_REFONTE = "audits de l'architecte et du coloriste du 03/12 (refonte
 const SOURCE_LOT_B = "audits du DA et du coloriste du 03/12 (refonte du moteur, lot B : L4, L5, L9 ; GEO-01 à GEO-06, TI-01 à TI-12, CH-01, CH-02 ; coloriste c : une page sans photo n'existe que si elle porte un vrai texte) ; constat du 03/12 : photos seules face à une page vide, photo du retour restée en réserve, commune en titre sur la nature, titre de lieu posé sur la photo d'un autre lieu";
 const SOURCE_LOT_C = "audit de l'iconographe du 03/12 (refonte du moteur, lot C : N1 à N8, R-C1 à R-C5 ; lecture v7 « v3-garder » : boîtes à garder, défauts, rôle, personnes du voyage) ; audits du coloriste (règle c : agrandir avant de colorer) et de l'architecte (seule la couverture retenue sort ses photos du corps) ; constat du 03/12 : un ciel lisse noté flou, une photo sale notée forte, une fleur pénalisée comme un objet, une date posée en blanc sur la fleur, un fond sur toute une double derrière de petites photos";
 const SOURCE_LOT_D = "constat du 03/12 sur le banc Martinique (refonte du moteur, lot D) : titre posé sur une photo agitée sans contraste, la même date dite deux fois, une page qui ne porte qu'une date, un fond plein derrière une petite photo, un titre de chapitre au corps d'un texte, un titre de couverture sur un ciel chargé ; WCAG 2.x : 4,5:1 pour un texte, 3:1 pour un grand texte";
+const SOURCE_LOT_COUV = "constat du 04/12 sur le banc Martinique (famille, 40 photos, sans GPS) et sur les planches du lot (dos vides ou en timbre, mot-titre posé sur une statue) : trois couvertures de la même forme (un mot-titre long en Gravitas One jamais posé sur la photo), deux polices pour les titres de chapitre, une personne seule en couverture d'une famille, la dernière page sur une plage vide ; oui de Mathias du 04/12 pour le lot « couvertures »";
+const SOURCE_LIEU_GPS_VUE = "demande de Mathias du 06/12 (« un rapprochement entre le GPS et le lieu : est-ce que voit l'IA ? ») ; constat du 06/12 : les lieux connus proches du GPS ne sont jamais donnés à la lecture, un nom de chemin lu seul devient un titre, le nom d'un carreau n'est refusé que par son premier mot ; revue des photos du 01/12 (« le lieu sûr vient du texte d'un tableau, pas de l'endroit »)";
+const J6 = "2026-12-06";
 const SOURCE_V3 = "jugement de Mathias sur la v2 du 03/12 (« simples, souvent la même chose, souvent que 2 photos, pas de prise de risque, pas de photos bien mises en avant ») ; ses couvertures et ses doubles de Madère (Porto Moniz, Monte Palace) ; fiche du DA du 02/12 (DA-N01 à DA-N04)";
 
 export const MAGAZINE_AZ_03_12: readonly Regle[] = [
@@ -780,5 +783,124 @@ export const MAGAZINE_AZ_03_12: readonly Regle[] = [
     profils: "tous", donnees: ["profil", "taille", "réserve"],
     statut: "codee", source: SOURCE_ALLUMAGE, depuis: J4,
     controle: "compositeur/index.ts#sousLePlafond",
+  },
+  /* ───────── lot « couvertures » (04/12, CG-125 à CG-129), allumé au banc seulement (`REGLAGES_COUVERTURES_VARIEES`) ───────── */
+  {
+    id: "CG-125", domaine: "couverture", famille: "preference", poids: 1,
+    enonce: "Les trois couvertures proposées ont trois dispositions de texte différentes.",
+    quand: "le réglage `couverturesVariees` est présent, avec `couverturesV3` et `couverturesLisibles`",
+    alors: "chaque proposition, l'active d'abord, garde sa disposition (titre sur la photo, sur le papier avec un tirage, sur une bande ou un aplat, passe-partout, derrière la photo, tenaille ou photos entre les mots, « Nous tous ») si aucune autre ne l'a prise et qu'elle se lit ; sinon le papier avec tirage s'il est libre, puis les gabarits d'avant CV-06, CV-05, CV-07, CV-03, CV-09, CV-08, CV-10, chacun jugé avec la même lisibilité que CG-112 (zone calme, contraste mesuré, aucun visage, corps minimal), photos recadrées sur leur zone sans visage coupé ; aucune libre ne se lit : la couverture reste et le journal le dit ; le titre derrière le sujet (détourage) reste à l'éditeur",
+    profils: "tous", donnees: ["couvertures", "luminance", "carte de chaleur", "visages"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#couvertureVariee",
+  },
+  {
+    id: "CG-126", domaine: "typo", famille: "preference", poids: 1,
+    enonce: "La police du mot-titre tient le titre.",
+    quand: "le réglage `policeTitreTient` est présent, avec `couverturesV3`",
+    alors: "le mot-titre reste en Gravitas One s'il s'imprime au corps minimal sur deux lignes dans le cadre large ; sinon la capitale display de la paire si elle est parmi les plus étroites du catalogue (Archivo Black, Inter Tight ExtraBold, Anton), sinon la première de cette liste qui tient ; les gestes forts suivent la même capitale ; aucune police ajoutée",
+    profils: "tous", donnees: ["titre", "polices du catalogue"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#policeDuMotTitre",
+  },
+  {
+    id: "CG-127", domaine: "couverture", famille: "interdit",
+    enonce: "Une famille n'a jamais une personne seule en couverture.",
+    quand: "le réglage `uneFamilleEnsemble` est présent et le groupe du voyage dépasse deux (le groupe connu, sinon le nombre de personnes le plus fréquent sur les photos)",
+    alors: "aucune proposition ne met une personne seule en photo principale ou au dos ; la troisième proposition devient « le groupe et un coucher » et prend la photo qui montre le plus de membres du groupe ; sans photo d'au moins deux personnes, elle est sautée et dite",
+    profils: "tous", donnees: ["personnes lues"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#groupeDuVoyage",
+  },
+  {
+    id: "CG-128", domaine: "structure", famille: "preference", poids: 1,
+    enonce: "La dernière page d'une famille montre les gens du voyage ensemble.",
+    quand: "le réglage `uneFamilleEnsemble` est présent et le groupe du voyage dépasse deux",
+    alors: "la dernière page prend une photo d'au moins deux personnes des deux derniers jours, qui tient la pleine page sous `formeAvantFond` (jamais un bandeau à deux bandes vides, CG-116 ; 05/12), tout le groupe d'abord, puis une verticale qui tient la page, puis le dernier jour, puis la note ; la photo du dernier moment reste au corps (CG-82) ; sans une telle photo, la règle du dernier moment (DA-17, CG-116) garde la page et le journal le dit ; la raison affichée de la dernière page nomme la règle qui l'a vraiment prise",
+    profils: "tous", donnees: ["personnes lues", "dates", "format des photos"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/trame.ts#construireTrame",
+  },
+  {
+    id: "CG-129", domaine: "typo", famille: "interdit",
+    enonce: "Tous les titres de chapitre d'un magazine ont la même police et la même graisse.",
+    quand: "le réglage `unePoliceDeChapitre` est présent",
+    alors: "quand une ouverture en geste fort porte la capitale du mot-titre, tous les titres d'ouverture la prennent s'ils y tiennent dans leur cadre au corps d'un titre de chapitre ; sinon la police de titre de la paire partout, gestes compris ; un titre que la pose a remis dans un cadre ajouté compte aussi",
+    profils: "tous", donnees: ["titres", "police"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/gestes.ts#unePoliceDeChapitre",
+  },
+  {
+    id: "CG-130", domaine: "couverture", famille: "interdit",
+    enonce: "Le dos d'une couverture proposée n'est jamais vide ni un timbre perdu.",
+    quand: "le réglage `couverturesVariees` rouvre un gabarit d'avant (CG-125)",
+    alors: "la 4e porte au moins `COUV_DOS_PHOTO_MIN` de sa surface en photo : CV-05 à CV-08 ne sortent que par leur forme à dos plein (CV-29 à CV-36), la photo du dos en pleine page à fond perdu si elle tient la définition d'une pleine page et sa zone importante, sinon en grand tirage encadré centré ; la photo du dos est celle que la proposition a choisie (CG-44, CG-47)",
+    profils: "tous", donnees: ["couvertures", "dimensions", "zone importante"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#partPhotoDuDos",
+  },
+  {
+    id: "CG-131", domaine: "couverture", famille: "interdit",
+    enonce: "Le mot-titre d'une couverture ne couvre jamais le sujet de sa photo, personne ou objet.",
+    quand: "le réglage `couverturesVariees` est présent",
+    alors: "CG-112 et CG-125 refusent une place de titre qui couvre un visage, une boîte « principal » de la lecture (une statue, un monument), ou plus de `COUPE_TEXTE_SECONDAIRE` d'une boîte « secondaire » (`texteGene`, CG-106) ; sans boîte lue, seule la chaleur dit le sujet : une photo dont la lecture nomme un objet sans le situer n'est pas protégée, et le rapport le dit",
+    profils: "tous", donnees: ["visages", "boîtes à garder (lecture v7)", "carte de chaleur"],
+    statut: "codee", source: SOURCE_LOT_COUV, depuis: J4,
+    controle: "compositeur/couvertures.ts#couvertureLisible",
+  },
+  /* ───────── le lieu par le GPS et la vue (06/12, CG-140 à CG-143), allumé au banc seulement (`REGLAGES_LIEU_GPS_VUE`) ───────── */
+  {
+    id: "CG-140", domaine: "texte", famille: "interdit",
+    enonce: "Avec GPS, un nom de lieu n'est imprimé que si un lieu connu proche du GPS et la vue de la photo s'accordent.",
+    quand: "le réglage `lieuGpsEtVue` est présent et la photo a un GPS",
+    alors: "le nom retenu est celui d'un lieu connu à moins de `RAYON_PRECIS_M` du GPS (Geoapify, `LIEUX_PROCHES_MAX` au plus) que la vue confirme : l'IA le voit parmi les candidats (preuve vue ou vue et panneau, confiance ≥ `LIEU_VU_CONFIANCE_MIN`), ou la photo montre le type d'endroit que son nom annonce (type d'endroit, motif ou sujet), ou un texte lu ici nomme ce même lieu ; un lieu connu dont le nom annonce ce que la photo ne montre pas est écarté ; sans lieux connus demandés, aucun nom ; il sert seul aux titres, légendes et noms au pli, et le journal dit pourquoi",
+    profils: "tous", donnees: ["GPS", "lieux connus proches (Geoapify)", "lieu vu (lecture)", "type d'endroit", "nom lu"],
+    statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
+    controle: "compositeur/titres.ts#lieuAvecGps",
+  },
+  {
+    id: "CG-141", domaine: "texte", famille: "interdit",
+    enonce: "Sans GPS, seul un lieu que la vue reconnaît sans ambiguïté est imprimé ; sinon la date.",
+    quand: "le réglage `lieuGpsEtVue` est présent et la photo n'a pas de GPS",
+    alors: "le lieu vu par l'IA ne passe qu'avec une confiance ≥ `LIEU_VU_CONFIANCE_SANS_GPS`, une preuve « vue » (un monument reconnaissable) ou « panneau et vue », et un type d'endroit qui ne le dément pas ; un panneau seul ou un nom lu seul ne donne rien, la date décide (TI-07)",
+    profils: "tous", donnees: ["lieu vu (lecture)", "type d'endroit", "nom lu"],
+    statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
+    controle: "compositeur/titres.ts#lieuSansGps",
+  },
+  {
+    id: "CG-142", domaine: "texte", famille: "interdit",
+    enonce: "Un mot lu seul, sur un carreau, une affiche, une enseigne ou un slogan, ne fait jamais un titre de lieu.",
+    quand: "le réglage `lieuGpsEtVue` est présent et un nom est lu sur la photo",
+    alors: "un texte dont la portée lue est « represente » ou « ailleurs », ou qui annonce un endroit que la photo ne montre pas, n'est jamais une preuve ; un texte lu ici n'est qu'une preuve, qui ne vaut qu'avec le GPS (CG-140) ou la vue (CG-141)",
+    profils: "tous", donnees: ["nom lu", "textes de lieu et leur portée (lecture)", "type d'endroit"],
+    statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
+    controle: "compositeur/titres.ts#texteQuiNommeIci",
+  },
+  {
+    id: "CG-143", domaine: "analyse", famille: "interdit",
+    enonce: "La lecture fine reçoit la courte liste des lieux connus proches du GPS et dit lequel elle voit, et comment.",
+    quand: "la consigne de regard avec lieux est demandée (banc ; pas encore la route)",
+    alors: "la consigne donne `LIEUX_PROCHES_MAX` lieux connus au plus (à moins de 300 m, nettoyés, sans doublon) et demande `lieu_vu` : nom, parmi les candidats, preuve (vue, panneau, les deux), confiance ; sans GPS, la liste est vide et la consigne le dit ; la relecture ne croit pas l'IA : « parmi les candidats » n'est vrai que si le nom est vraiment l'un d'eux",
+    profils: "tous", donnees: ["GPS", "lieux connus proches (Geoapify)", "photo"],
+    statut: "codee", source: SOURCE_LIEU_GPS_VUE, depuis: J6,
+    controle: "editeur/lireLesPhotos.ts#consigneRegardLieu",
+  },
+  {
+    id: "CG-144", domaine: "couverture", famille: "interdit",
+    enonce: "Le mot-titre d'une couverture ne couvre jamais un détail qui se détache de la photo (une statue, un monument), même quand la lecture ne le situe pas.",
+    quand: "le mot-titre est posé sur une photo de couverture et le réglage `titreHorsDuDetail` est allumé (banc seulement)",
+    alors: "sur la carte de chaleur 16 × 16, aucune case que le titre couvre au moins à `COUV_DETAIL_PART` ne vaut `COUV_DETAIL_MIN` ou plus en dépassant de `COUV_DETAIL_ECART` la chaleur moyenne sous lui ; sinon le titre essaie l'autre bande, puis le papier avec la photo en tirage (CG-112), puis une autre disposition (CG-125) ; un ciel uniformément nuageux ne compte pas",
+    profils: "tous", donnees: ["carte de chaleur", "recadrage de la couverture"],
+    statut: "codee", source: "retour de Mathias sur les planches du 04/12 (la statue de Madère sous le titre) ; constat du 06/12 : la lecture de la photo ne porte aucune boîte « à garder » et la chaleur moyenne sous le titre vaut 1,8 sur 9, sous le seuil de CG-112, alors que la statue vaut 3 et 4", depuis: J6,
+    controle: "compositeur/couvertures.ts#detailSousLeTitre",
+  },
+  {
+    id: "CG-145", domaine: "couverture", famille: "preference", poids: 1,
+    enonce: "Quand le mot-titre ne se lit pas où il est posé sur la photo pleine, il cherche d'abord une autre place sur la même photo avant de la quitter.",
+    quand: "une couverture v3 à photo pleine devant (titre dans le ciel ou au pied) dont le titre couvre un visage, une boîte « à garder », un détail qui se détache, une zone agitée ou manque de contraste, et le réglage `titreSeDeplace` est allumé (banc seulement)",
+    alors: "à sa largeur : à gauche ou à droite à sa hauteur, puis plus haut ou plus bas par pas de `COUV_PLACE_PAS` (au plus `COUV_PLACE_PAS_MAX`), dans la zone sûre ; puis la photo de devant reprise entière (le ciel au-dessus du sujet revient) et les mêmes places ; puis le cadre resserré de `COUV_PLACE_RETRAIT` jusqu'à `COUV_PLACE_LARGEUR_MIN`, le corps jamais sous `COUV_TITRE_CORPS_MIN` ; l'autre bande et le papier ne viennent qu'après. La place est portée par l'id du gabarit (`CV-20~rrggbb@g24w89`), sans table",
+    profils: "tous", donnees: ["carte de chaleur", "visages", "boîtes à garder", "luminance", "recadrage de la couverture"],
+    statut: "codee", source: "Mathias, 07/12 (T-221) : « cacher la statue, non, c'est pas possible. Tu vois, par exemple, si la statue était tout petit peu décalée à droite, ça veut dire que Madère, peut-être, il aurait fallu le mettre à gauche » ; sa couverture de Madère à la main garde la photo pleine et pose le titre dans le ciel au-dessus de la statue", depuis: "2026-12-07",
+    controle: "compositeur/couvertures.ts#placesAEssayer",
   },
 ];

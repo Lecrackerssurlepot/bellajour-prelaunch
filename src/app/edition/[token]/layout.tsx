@@ -13,7 +13,8 @@ import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { peut } from '@/lib/collectif/droits'
-import { etatEffectif } from '@/lib/collectif/etats'
+import { etatEffectif, invitationModifiable } from '@/lib/collectif/etats'
+import { formaterJour } from '@/lib/atelier/dates'
 import { initiales, libelleRole, voitLienEquipe } from '@/lib/collectif/espace'
 import { liensEdition, origineDepuis } from '@/lib/collectif/liens'
 import { MIGRATION_COLLECTIF } from '@/lib/collectif/migration'
@@ -105,6 +106,13 @@ export default async function EspaceLayout({
       peutDeposer={peut(role, 'deposer_photos')}
       coupees={coupees}
       tu={edition.registre === 'ecole_tu'}
+      invitation={{
+        texte: edition.invitation_texte,
+        /* 06/12 (D37) : le responsable reconnu (jamais l'équipe ni un appareil inconnu, qui ont le rôle `equipe`), tant que le dépôt sert. */
+        peutModifier: peut(role, 'modifier_invitation') && invitationModifiable(etat),
+        registre: edition.registre,
+        cloture: edition.cloture_le ? formaterJour(edition.cloture_le) : '',
+      }}
     >
       {children}
     </Coquille>

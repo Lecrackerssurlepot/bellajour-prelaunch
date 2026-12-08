@@ -86,7 +86,21 @@ export type IAPhoto = {
   flore?: boolean | null;
   /** L'activité lue (baignade, repas, randonnée…). */
   activite?: string | null;
+  /* ── 06/12 (CG-140 à CG-143, réglage `lieuGpsEtVue`) : lus SEULEMENT sous ce réglage. Absent = pas lu. ── */
+  /** Les textes lisibles qui nomment un lieu et leur portée (lecture v7, `textes_lieu`) : CG-142, un texte « represente » ou « ailleurs »
+   *  ne dit jamais où la photo est prise. */
+  textesLieu?: TexteLieuCompo[] | null;
+  /** Le lieu que l'IA VOIT, confronté aux lieux connus proches du GPS qu'on lui a donnés (`lieu_vu`) ; null = lu, aucun lieu vu. */
+  lieuVu?: LieuVuCompo | null;
 };
+
+/** 06/12 (CG-142) : un texte lu qui nomme un lieu, et sa portée : ici (l'endroit où l'on est), represente (une image : azulejo, affiche,
+ *  carte), ailleurs (un autre endroit). */
+export type TexteLieuCompo = { texte: string; portee: "ici" | "represente" | "ailleurs" };
+/** 06/12 (CG-140, CG-141) : ce que l'IA voit comme lieu. `parmiCandidats` : le nom est l'un des lieux connus proches du GPS donnés à la
+ *  consigne (relu : vrai seulement si le nom y est vraiment) ; `preuve` : vue (l'endroit se reconnaît), panneau (seul un texte le nomme),
+ *  les_deux ; `confiance` de 0 à 1. */
+export type LieuVuCompo = { nom: string; parmiCandidats: boolean; preuve: "vue" | "panneau" | "les_deux"; confiance: number };
 
 /** 03/12 nuit (lecture v7) : une boîte « à garder ». */
 export type BoiteAGarder = { quoi: string; boite: [number, number, number, number]; rang: "principal" | "secondaire" };
@@ -134,6 +148,9 @@ export type PhotoCompo = {
   ville?: string | null;
   /** 03/12 nuit (GEO-01, GEO-02) : les coordonnées GPS de la photo ; absentes = inconnues. Lues seulement sous le réglage `recit`. */
   gps?: { lat: number; lon: number } | null;
+  /** 06/12 (CG-140, réglage `lieuGpsEtVue`) : les lieux CONNUS à moins de `RAYON_PRECIS_M` du GPS de la photo (Geoapify, `lieux.ts`,
+   *  `LIEUX_PROCHES_MAX` au plus, du plus proche au plus loin) ; [] = demandés, aucun ; absent = pas demandés (aucune seconde preuve). */
+  lieuxProches?: string[] | null;
   /** 03/12 nuit (GEO-01) : le décalage horaire de l'appareil (« -04:00 ») ; absent = inconnu. Lu seulement sous `recit`. */
   decalage?: string | null;
   /** 03/12 nuit (N1, réglage `notesJustes`) : la netteté BRUTE du sujet (variance du laplacien dans le visage ou la zone de l'éditeur, sinon
@@ -388,6 +405,38 @@ export type ReglagesV2 = {
    *  suffi) cherche d'abord une autre forme : une photo du même moment en plus, une autre photo du moment à la place, ou la planche en
    *  une double ; dernière page comprise. ABSENT = à l'octet. */
   formeAvantFond?: boolean;
+  /* ── 04/12 (lot « couvertures », CG-125 à CG-129) : les défauts vus sur le banc Martinique. ALLUMÉS SEULEMENT AU BANC
+     (`REGLAGES_COUVERTURES_VARIEES`, `scripts/magazine-a-z.ts --couvertures-variees`), PAS dans l'éditeur : Mathias regarde d'abord
+     les planches. ABSENT = à l'octet. ── */
+  /** CG-125 : les trois couvertures proposées ont trois DISPOSITIONS de texte différentes (titre sur la photo, sur le papier avec un
+   *  tirage, sur une bande ou un aplat, passe-partout, derrière la photo, tenaille ou photos entre les mots, « Nous tous ») ; une
+   *  disposition déjà prise fait essayer les libres qui se lisent (gabarits CV-03 à CV-10 compris). Lu avec `couverturesLisibles`. */
+  couverturesVariees?: boolean;
+  /** CG-126 : la police du mot-titre TIENT le titre : quand la capitale de la v3 (Gravitas One) ne l'imprime pas à
+   *  `COUV_TITRE_CORPS_MIN` sur deux lignes, une capitale display plus étroite du catalogue (celle de la paire d'abord). Lu avec `couverturesV3`. */
+  policeTitreTient?: boolean;
+  /** CG-127, CG-128 : UNE FAMILLE ENSEMBLE : un groupe de plus de deux n'a jamais une personne seule en couverture, la proposition 3
+   *  montre le plus de membres du groupe, et la dernière page montre les gens du voyage ensemble, des deux derniers jours. */
+  uneFamilleEnsemble?: boolean;
+  /** CG-129 : UNE POLICE DE CHAPITRE : tous les titres d'ouverture d'un magazine ont la même police et la même graisse. */
+  unePoliceDeChapitre?: boolean;
+  /* ── 06/12 (CG-140 à CG-143) : le lieu par le GPS ET la vue. ALLUMÉ SEULEMENT AU BANC (`REGLAGES_LIEU_GPS_VUE`,
+     `scripts/magazine-a-z.ts --lieu-gps-vue`), PAS dans l'éditeur : Mathias voit d'abord l'exemple. ABSENT = à l'octet. ── */
+  /** CG-140 à CG-142 : un nom de lieu (lu sur la photo ou vu par l'IA) ne sert de titre, de légende ou de nom au pli que si deux preuves
+   *  s'accordent : avec GPS, un lieu connu proche ET la vue (lieu vu parmi les candidats, type d'endroit compatible, ou texte « ici » qui
+   *  le nomme) ; sans GPS, une vue sans ambiguïté (confiance haute, vue ou panneau ET vue). Un mot lu seul ne suffit jamais. */
+  lieuGpsEtVue?: boolean;
+  /* ── 06/12 (CG-144) : le mot-titre de couverture hors du détail qui se détache (la statue de Madère). ALLUMÉ SEULEMENT AU BANC
+     (`REGLAGES_TITRE_HORS_DU_DETAIL`, `scripts/magazine-a-z.ts --titre-hors-du-detail`) avant le oui de Mathias. ABSENT = à l'octet. ── */
+  /** CG-144 : posé sur une photo de couverture, le mot-titre ne couvre aucune case de la carte de chaleur qui se détache
+   *  (`COUV_DETAIL_MIN` au moins, `COUV_DETAIL_ECART` au-dessus de la moyenne sous lui) : une statue, un monument, un objet net dans un
+   *  ciel calme, que la lecture ne situe pas (sans boîte « à garder »). Lu avec `couverturesVariees`. */
+  titreHorsDuDetail?: boolean;
+  /** CG-145 (T-221, 07/12) : quand le mot-titre ne se lit pas où il est (visage, boîte « à garder », détail qui se détache, zone agitée,
+   *  contraste), il cherche d'abord sa PLACE sur la même photo pleine (à gauche, centré ou à droite ; plus haut ou plus bas par pas de
+   *  `COUV_PLACE_PAS` ; puis un cadre plus étroit, le corps jamais sous le minimum) ; l'autre bande et le papier ne viennent qu'ensuite.
+   *  Lu avec `couverturesLisibles`. ALLUMÉ SEULEMENT AU BANC avant le oui de Mathias. ABSENT = à l'octet. */
+  titreSeDeplace?: boolean;
 };
 
 /** Les accords photos ↔ gabarits (fiche C25). Chaque clé est un interrupteur ; absente = éteinte. */
@@ -440,10 +489,24 @@ export const REGLAGES_MOTEUR_REFAIT: ReglagesV2 = { ...REGLAGES_MOTEUR_A_Z, couv
   notesJustes: true, coupesSures: true, couvertureRetenueSeule: true, agrandirAvantFond: true,
   /* refonte lot D : CG-109 à CG-115 */
   textesLisibles: true, couverturesLisibles: true, uneInfoUneFois: true, formeAvantFond: true };
-/** Ce que l'ÉDITEUR compose par défaut : depuis le 04/12/2026, LE MOTEUR REFAIT (allumé dans l'éditeur le 04/12/2026, oui de Mathias sur
+/** Ce que l'ÉDITEUR compose par défaut : depuis le 05/12/2026, LE MOTEUR REFAIT PLUS LE LOT COUVERTURES ; depuis le 04/12/2026, le moteur refait (allumé dans l'éditeur le 04/12/2026, oui de Mathias sur
  *  les planches `madere-lotD` et `martinique-lotD` : « Oui, allume-les »). Ce que l'éditeur n'a pas (la lecture v7, le décalage horaire,
  *  la netteté du sujet hors visage et zone) prend le repli de chaque clé, dit au journal. Avant : `REGLAGES_EDITEUR_AVANT`. */
-export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_MOTEUR_REFAIT;
+/** 04/12 (lot « couvertures », CG-125 à CG-129) : LE BANC du lot, le moteur refait plus ses quatre clés. Joué par
+ *  `scripts/magazine-a-z.ts --couvertures-variees`. Allumé dans l'éditeur le 05/12/2026, oui de Mathias sur la planche
+ *  `couvertures-variees-2026-12-04/COUVERTURES-AVANT-APRES.pdf` (« Oui, allume-les »). */
+export const REGLAGES_COUVERTURES_VARIEES: ReglagesV2 = { ...REGLAGES_MOTEUR_REFAIT, couverturesVariees: true, policeTitreTient: true, uneFamilleEnsemble: true, unePoliceDeChapitre: true };
+/** 06/12 (CG-144) : LE BANC du titre hors du détail, l'éditeur plus `titreHorsDuDetail`. Joué par
+ *  `scripts/magazine-a-z.ts --titre-hors-du-detail` ; allumé dans l'éditeur le 07/12/2026 avec CG-145. */
+export const REGLAGES_TITRE_HORS_DU_DETAIL: ReglagesV2 = { ...REGLAGES_COUVERTURES_VARIEES, titreHorsDuDetail: true };
+/** 07/12 (CG-145, T-221) : LE BANC du titre qui se déplace, le titre hors du détail plus `titreSeDeplace`. Joué par
+ *  `scripts/magazine-a-z.ts --titre-se-deplace`. Allumé dans l'éditeur le 07/12/2026, oui de Mathias sur la planche
+ *  `titre-se-deplace-2026-12-07/TITRE-SE-DEPLACE.pdf` (« Oui, allume-le »). L'éditeur d'avant = `REGLAGES_COUVERTURES_VARIEES`. */
+export const REGLAGES_TITRE_SE_DEPLACE: ReglagesV2 = { ...REGLAGES_TITRE_HORS_DU_DETAIL, titreSeDeplace: true };
+export const REGLAGES_EDITEUR: ReglagesV2 = REGLAGES_TITRE_SE_DEPLACE;
+/** 06/12 (CG-140 à CG-143) : LE BANC du lieu par le GPS et la vue, l'éditeur plus `lieuGpsEtVue`. Joué par
+ *  `scripts/magazine-a-z.ts --lieu-gps-vue` ; JAMAIS dans `REGLAGES_EDITEUR` avant le oui de Mathias sur l'exemple. */
+export const REGLAGES_LIEU_GPS_VUE: ReglagesV2 = { ...REGLAGES_EDITEUR, lieuGpsEtVue: true };
 
 /** Les corrections de l'atelier (décision 12, V2-ANA-01) : tags corrigés, marques, réponses. Elles priment TOUJOURS et survivent à une
  *  nouvelle analyse (elles ne sont jamais écrites dans la lecture). */

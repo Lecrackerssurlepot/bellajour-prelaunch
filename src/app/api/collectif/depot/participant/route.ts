@@ -6,7 +6,7 @@ import { VERSION_ACCORD } from "@/lib/collectif/accord";
 import { appareilDeRequete, COOKIE_APPAREIL, lireLienDeDepot, nouvelAppareil, placeDuParticipant, type LienDeDepot } from "@/lib/collectif/collecte";
 import { estCleProvenance, peut } from "@/lib/collectif/droits";
 import { collecteOuverte } from "@/lib/collectif/etats";
-import { cleFreinDepot, FREIN_LARGE, FREINS_DEPOT } from "@/lib/collectif/freins";
+import { cleFreinDepot, FENETRE_HEURE_MS, FREIN_LARGE, FREIN_LARGE_PRESENTER_HEURE, FREIN_PRESENTER_HEURE, FREINS_DEPOT } from "@/lib/collectif/freins";
 import { collectifOuvert } from "@/lib/collectif/interrupteur";
 import { ERREUR_PERSONNES_ABSENTE, MESSAGE_PERSONNES_ABSENTE } from "@/lib/collectif/migration";
 import { depotOuvert, ERREUR_PAS_OUVERT, messagePasOuvert } from "@/lib/collectif/ouverture";
@@ -39,9 +39,10 @@ import { lireCorps, refusAcces, refusDroit } from "@/lib/collectif/reponses";
  *
  * Le frein (S3, `freins.ts`) ne compte QUE `presenter` (`qui` et `oublier` ne
  * disent rien d'une autre adresse) : par adresse du client ET par lien, assez
- * haut pour une classe entière derrière le Wi-Fi du campus ; plus un frein
- * large par l'adresse qui se connecte à Vercel. Une `Map` par instance : il
- * freine un script, il n'arrête pas une attaque.
+ * haut pour 500 personnes derrière le Wi-Fi du lieu (04/12), avec un seuil par
+ * HEURE qui arrête qui insiste ; plus un frein large par l'adresse qui se
+ * connecte à Vercel. Une `Map` par instance : il freine un script, il n'arrête
+ * pas une attaque.
  *
  * Sans la migration : `presenter` et `oublier` répondent 503
  * `migration_personnes_absente` (rien n'est écrit) ; `qui` répond `aucun`.
@@ -52,6 +53,16 @@ export const dynamic = "force-dynamic";
 
 const freinPresenter = creerFrein(FREINS_DEPOT.presenter);
 const freinLarge = creerFrein(FREIN_LARGE);
+/* Le seuil long (04/12) : la rafale d'une salle passe, un script qui insiste bute sur l'heure. */
+const freinPresenterHeure = creerFrein(FREIN_PRESENTER_HEURE, FENETRE_HEURE_MS);
+const freinLargeHeure = creerFrein(FREIN_LARGE_PRESENTER_HEURE, FENETRE_HEURE_MS);
+
+/** Les quatre freins d'une présentation : par adresse du client et par lien (minute, heure), par adresse de connexion (minute, heure). */
+function presentationFreinee(request: Request, token: unknown): boolean {
+  const cle = cleFreinDepot(ipDuClient(request), token);
+  const connexion = ipDeConnexion(request);
+  return freinPresenter(cle) || freinLarge(connexion) || freinPresenterHeure(cle) || freinLargeHeure(connexion);
+}
 
 export async function POST(request: Request) {
   if (!collectifOuvert()) return new NextResponse(null, { status: 404 });
@@ -59,7 +70,7 @@ export async function POST(request: Request) {
   if (!corps) return NextResponse.json({ error: "corps_illisible" }, { status: 400 });
   const action = corps.action;
   /* Seule une présentation compte : c'est elle qui interroge une adresse. */
-  if (action === "presenter" && (freinPresenter(cleFreinDepot(ipDuClient(request), corps.token)) || freinLarge(ipDeConnexion(request)))) {
+  if (action === "presenter" && presentationFreinee(request, corps.token)) {
     return NextResponse.json({ error: "trop_de_demandes" }, { status: 429 });
   }
 

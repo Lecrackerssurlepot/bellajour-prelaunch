@@ -619,7 +619,7 @@ function Feuille({ fermer }: { fermer: () => void }) {
             <VueAnalyse r={vue.issue.r} entree={vue.entree} iaLue={vue.iaLue} saisie={saisie} poser={poser} devinee={devinee} lu={lu}
               lieuxTexte={lieuxTexte} setLieuxTexte={setLieuxTexte} corrections={corrections} corriger={corriger} lieux={repLieux} setLieux={setLieux}
               dossier={etat.projet?.dossier ?? null} pagesCommandees={etat.projet?.nbPagesCible ?? null} adresses={adresses}
-              mesures={etat.lecture.mesures ?? {}} lecon={lecon} ro={ro} />
+              mesures={etat.lecture.mesures ?? {}} lecon={lecon} ro={ro} goutsClient={etat.projet?.goutsClient} />
           ) : (
             <div className="ed-ana-vide">
               <p className="ed-compo-texte ed-lire-err" role="status">{vue.issue.phrase}</p>

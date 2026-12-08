@@ -113,4 +113,9 @@ export type ReponsePhotosEditionMep = {
   edition: EditionMep;
   magazines: MagazineEditionMep[];
   photos: PhotoEditionMep[];
+  /** 04/12 (D36) : les goûts du client, normalisés par la route (`lireGouts`) ; à relire côté écran (jamais crus) ; null si illisibles ou
+   *  colonne absente ; absent d'une ancienne route. */
+  gouts?: unknown;
+  /** 04/12 : vrai quand la colonne `gouts` manque (migration 20261201 non appliquée). */
+  goutsAbsents?: boolean;
 };

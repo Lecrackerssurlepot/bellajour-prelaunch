@@ -7,6 +7,7 @@
 import { RECADRAGE_NEUTRE, cadrer } from "../recadrage";
 import { REGLAGES_COMPO } from "./reglagesCompositeur";
 import { defautsNonEnlevables, estFlore, personnesDuVoyage } from "./notesJustes";
+import { lieuRetenu } from "./titres";
 import type { CauseEcart, CinqNotes, Decision, EntreeCompo, Forme, IAPhoto, LieuxChapitres, PhotoCompo } from "./types";
 
 export type Boite4 = [number, number, number, number];
@@ -136,6 +137,9 @@ export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe
     const nbPers = passants ? 0 : nbLu;
     const lieu = (ia?.lieuLu ?? "").trim();
     const sorte = lieu && lieux ? lieux.sorte[lieu.toUpperCase()] : undefined;
+    /* CG-140 à CG-142 (réglage `lieuGpsEtVue`) : le lieu SÛR est celui que le GPS ET la vue prouvent ensemble (le nom connu), jamais un mot
+       lu seul ; un lieu connu prouvé par le GPS n'est pas une enseigne (M-05 garde les noms sans GPS). Sans le réglage : à l'identique. */
+    const retenu = e.v2?.lieuGpsEtVue ? lieuRetenu(p) : null;
     const visages: Boite4[] = p.visages.map((v) => [rond(v.x, 4), rond(v.y, 4), rond(v.l, 4), rond(v.h, 4)]);
     const x: Ph = {
       id: p.id, nom: p.nom, ordre, l: p.l, h: p.h, r, forme, couchee: r >= 1.15,
@@ -145,7 +149,7 @@ export function charger(e: EntreeCompo, lieux: LieuxChapitres | null, chapitreDe
       interet: ia ? ia.interet : R.INTERET_SANS_IA, roleIa: ia?.role ?? null, sujet: ia?.sujet ?? null, plan: ia?.plan ?? null, nbPers,
       lieuLu: lieu || null,
       /* M-05 / M-01 : une enseigne n'est jamais un lieu (un nom non classé reste un lieu lu) */
-      lieuSur: lieu && sorte !== "enseigne" ? casseTitre(lieu) : null,
+      lieuSur: retenu ? (retenu.nom && (retenu.gps || sorte !== "enseigne") ? casseTitre(retenu.nom) : null) : lieu && sorte !== "enseigne" ? casseTitre(lieu) : null,
       couvIa: !!ia?.couverture,
       visages, zone: p.zone ? [p.zone.x, p.zone.y, p.zone.l, p.zone.h] : null, corps: [],
       calme: p.calme, net: p.netteteRel, moment: p.moment, palette: p.palette,

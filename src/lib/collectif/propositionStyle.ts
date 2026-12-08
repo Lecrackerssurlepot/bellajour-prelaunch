@@ -133,7 +133,9 @@ export const TEXTES_PROPOSITION = {
   refusConflit: "La proposition a changé. Rechargez.",
   refusNonPubliee: "L'atelier la reprend. Rechargez.",
   refusDejaValidee: "Déjà validée.",
-  refusAtelier: "Réservé au client.",
+  refusAtelier: "Aperçu atelier. Le client valide.",
+  /** À la place de « Valider », quand l'atelier connecté regarde l'espace du client. */
+  apercuAtelier: "Aperçu atelier",
   /* ── Côté atelier : la carte « Proposition de style » de la fiche ── */
   carteTitre: "Proposition de style",
   ambiancePremiere: "L'ambiance montrée en premier",

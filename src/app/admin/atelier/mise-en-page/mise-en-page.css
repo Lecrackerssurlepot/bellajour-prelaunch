@@ -1196,7 +1196,7 @@
 .mep-editeur .ed-cf-menu-bt[aria-expanded="true"] { display: grid; }
 .mep-editeur .ed-cf-plus { appearance: none; flex: none; height: 44px; padding: 0 var(--m-espace-3); border: 1px dashed var(--m-couleur-papier-champ-bord); border-radius: var(--m-rayon-champ); background: none; color: var(--m-couleur-papier-texte-doux); font-family: var(--m-police-texte-famille); font-size: var(--m-taille-etiquette); white-space: nowrap; cursor: pointer; }
 .mep-editeur .ed-cf-plus:hover { background: var(--m-couleur-papier-survol); color: var(--m-couleur-papier-texte); }
-.mep-editeur .ed-mini { position: relative; display: block; aspect-ratio: 420 / 297; background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 1px var(--m-couleur-papier-pointille); }
+.mep-editeur .ed-mini { position: relative; display: block; overflow: hidden; aspect-ratio: 420 / 297; background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 1px var(--m-couleur-papier-pointille); }
 .mep-editeur .ed-mini i { position: absolute; overflow: hidden; background: var(--m-couleur-papier-ligne); }
 .mep-editeur .ed-mini i img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .mep-editeur .ed-mini .ed-mini-t { background: var(--m-couleur-papier-survol); }
@@ -1964,6 +1964,9 @@
    par-dessus), le sélecteur (`.ed-nuances` : le combo appliqué en tête, les photos, la pipette, le libre), sa forme d'une ligne sous un
    texte qu'on écrit (`.ed-txt-outils`), le bouton « Fond » du tiroir et les combos du panneau Style. */
 .mep-editeur .ed-fond { position: absolute; z-index: 1; pointer-events: none; }
+/* 07/12 : ce qui est dessiné s'arrête au bord de la page coupée (le fond perdu n'existe qu'à l'export) ; sans z-index, les calques gardent leur ordre */
+.mep-editeur .ed-rogne { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mep-editeur .ed-fond--apercu { overflow: hidden; }
 .mep-editeur .ed-nuances {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -2580,3 +2583,13 @@
 .mep-editeur .ed-detour-barre { flex: 0 0 auto; padding: var(--m-espace-2) var(--m-espace-3); border-radius: var(--m-rayon-pilule); background: var(--m-couleur-papier-fond); }
 .mep-editeur .ed-detour-dit { min-width: 150px; padding: 0 var(--m-espace-2); color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }
 .mep-editeur .ed-detour-barre .ed-detour-ok { background: var(--m-couleur-accent); color: var(--m-couleur-papier-fond); }
+
+/* 07/12 : le fond pris en main (FondMain.tsx) : un cadre sur la bande, deux poignées à tirer (haut, bas), « Retirer le fond ».
+   Le cadre laisse passer les clics ; seules les poignées et le bouton les prennent. */
+.mep-editeur .ed-fondmain { position: absolute; z-index: 6; outline: 2px solid var(--m-couleur-accent); outline-offset: -2px; pointer-events: none; }
+.mep-editeur .ed-fondmain-poignee { position: absolute; left: 0; right: 0; height: 14px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; pointer-events: auto; touch-action: none; }
+.mep-editeur .ed-fondmain-poignee--haut { top: -7px; }
+.mep-editeur .ed-fondmain-poignee--bas { bottom: -7px; }
+.mep-editeur .ed-fondmain-poignee i { width: 44px; height: 8px; border-radius: 4px; background: var(--m-couleur-accent); box-shadow: 0 0 0 2px var(--m-couleur-papier-fond); }
+.mep-editeur .ed-fondmain-poignee:hover i { width: 56px; }
+.mep-editeur .ed-fondmain-retirer { position: absolute; top: 14px; right: 10px; pointer-events: auto; }

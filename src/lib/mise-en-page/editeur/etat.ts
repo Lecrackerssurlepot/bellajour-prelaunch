@@ -280,7 +280,7 @@ export const MODIFIANTS: ReadonlySet<string> = new Set(["deposer", "retirer", "r
   /* C22 : les couvertures proposées */
   "choisirCouvertureProposee", "retirerCouvertureProposee", "proposerCouvertures",
   /* lot G : les couleurs libres */
-  "colorerFond", "colorerTexte", "colorerTextes", "motifFond",
+  "colorerFond", "colorerTexte", "colorerTextes", "motifFond", "couperFond", "borderFond", "retirerFond",
   /* T-212 : un texte ajouté proprement */
   "ajouterTexte",
   /* habillage (01/12 soir) */

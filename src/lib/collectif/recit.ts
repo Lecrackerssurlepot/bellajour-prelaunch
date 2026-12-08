@@ -72,6 +72,9 @@ export function phraseEvenement(type: string, payload: Record<string, unknown>):
       return `Message du client (${par}).`;
     case "message_atelier":
       return `Message de l'atelier, par ${par}.`;
+    case "invitation_modifiee":
+      /* 06/12 (D37) : sobre, le texte n'est jamais recopié (il est dans l'édition). */
+      return payload.vide === true ? `Message d'invitation retiré par ${par}.` : `Message d'invitation modifié par ${par}.`;
     case "plafond_client":
       return `Photos par participant réglées à ${String(payload.valeur)} par ${par}.`;
     case "document_pose":

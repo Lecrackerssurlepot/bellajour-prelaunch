@@ -181,13 +181,15 @@ function FeuilleTexte({
   );
 }
 
-export function VueProposition({ token, magazine, avecNom, modifiable }: { token: string; magazine: MagazineProposition; avecNom: boolean; modifiable: boolean }) {
+type Props = { token: string; magazine: MagazineProposition; avecNom: boolean; modifiable: boolean; /** L'atelier connecté regarde : « Aperçu atelier » tient la place de « Valider » (la route refuse ses gestes). */ apercuAtelier?: boolean };
+
+export function VueProposition({ token, magazine, avecNom, modifiable, apercuAtelier }: Props) {
   const p = magazine.proposition;
   if (!p) return null;
-  return <Proposition token={token} magazine={magazine} p={p} avecNom={avecNom} modifiable={modifiable} />;
+  return <Proposition token={token} magazine={magazine} p={p} avecNom={avecNom} modifiable={modifiable} apercuAtelier={apercuAtelier} />;
 }
 
-function Proposition({ token, magazine, p, avecNom, modifiable }: { token: string; magazine: MagazineProposition; p: PropositionClient; avecNom: boolean; modifiable: boolean }) {
+function Proposition({ token, magazine, p, avecNom, modifiable, apercuAtelier }: Props & { p: PropositionClient }) {
   const router = useRouter();
   const uid = useId();
   const contenu = useMemo(() => contenuDe(p), [p]);
@@ -630,9 +632,13 @@ function Proposition({ token, magazine, p, avecNom, modifiable }: { token: strin
                   {ambiance ? ` · ${ambiance.nom}` : ""}
                 </span>
               </span>
-              <button type="button" className="ec-bouton ec-bouton--plein" onClick={demanderValider}>
-                {TEXTES_PROPOSITION.valider}
-              </button>
+              {apercuAtelier ? (
+                <span className="ec-pr-apercu">{TEXTES_PROPOSITION.apercuAtelier}</span>
+              ) : (
+                <button type="button" className="ec-bouton ec-bouton--plein" onClick={demanderValider}>
+                  {TEXTES_PROPOSITION.valider}
+                </button>
+              )}
             </div>
           )}
         </div>

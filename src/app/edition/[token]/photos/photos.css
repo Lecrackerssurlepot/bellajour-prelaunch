@@ -882,6 +882,16 @@
   padding: 0 var(--m-espace-9) var(--m-espace-4);
   container-type: size;
 }
+/* La piste du balayage (04/12) : à l'ordinateur, ces enveloppes n'ont pas de boîte et seule la photo courante existe ; le téléphone les dessine (plus bas). */
+.ec-espace .ec-ag-piste,
+.ec-espace .ec-ag-vol--cour,
+.ec-espace .ec-ag-zoom {
+  display: contents;
+}
+.ec-espace .ec-ag-vol:not(.ec-ag-vol--cour),
+.ec-espace .ec-ag-bande {
+  display: none;
+}
 /* Le cadre prend la forme de la photo et la plus grande taille qui tient. */
 .ec-espace .ec-ag-cadre {
   position: relative;
@@ -1588,7 +1598,84 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    touch-action: pinch-zoom;
+    overflow: hidden;
+    /* La photo suit le doigt, se pince et se déplace elle-même (`Agrandir.tsx`) : le navigateur ne défile ni ne zoome ici. */
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* La piste : trois photos côte à côte (12 px entre elles), déplacée par `transform` pendant le geste. */
+  .ec-espace .ec-ag-piste {
+    position: absolute;
+    inset: 0;
+    display: block;
+    will-change: transform;
+  }
+  .ec-espace .ec-ag-vol,
+  .ec-espace .ec-ag-vol:not(.ec-ag-vol--cour),
+  .ec-espace .ec-ag-vol--cour {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    transform: translate3d(calc(var(--ec-ag-pos, 0) * (100% + 12px)), 0, 0);
+  }
+  .ec-espace .ec-ag-zoom {
+    display: grid;
+    place-items: center;
+    will-change: transform;
+  }
+  /* La bande de vignettes : les voisines déjà chargées, la courante plus large. Chaque vignette fait 44 px de haut (la cible du doigt). */
+  .ec-espace .ec-ag-bande {
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--m-espace-1);
+    padding: var(--m-espace-1) var(--m-espace-3);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    z-index: calc(var(--ec-z-photo) + 2);
+  }
+  .ec-espace .ec-ag-bande::-webkit-scrollbar {
+    display: none;
+  }
+  .ec-espace .ec-ag-bande:last-child {
+    padding-bottom: calc(var(--m-espace-1) + env(safe-area-inset-bottom, 0px));
+  }
+  .ec-espace .ec-ag-vign {
+    flex: none;
+    width: 36px;
+    height: var(--m-cible-mini);
+    padding: 0;
+    border: 0;
+    border-radius: var(--m-rayon-champ);
+    overflow: hidden;
+    background: var(--ec-creux);
+    opacity: 0.6;
+    cursor: pointer;
+    transition: width 160ms ease, opacity 160ms ease;
+  }
+  .ec-espace .ec-ag-vign:first-child {
+    margin-left: auto;
+  }
+  .ec-espace .ec-ag-vign:last-child {
+    margin-right: auto;
+  }
+  .ec-espace .ec-ag-vign--cour {
+    width: 48px;
+    opacity: 1;
+  }
+  .ec-espace .ec-ag-vign img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .ec-espace .ec-ag-vign:focus-visible {
+    outline: 2px solid var(--ec-accent);
+    outline-offset: 1px;
   }
   .ec-espace .ec-ag-cadre {
     width: min(100cqw, 100cqh * var(--ec-ag-r, 1.5));
@@ -1604,6 +1691,7 @@
   }
   /* Toucher la photo masque les barres, pour la voir seule. */
   .ec-espace .ec-ag--nu .ec-ag-haut,
+  .ec-espace .ec-ag--nu .ec-ag-bande,
   .ec-espace .ec-ag--nu .ec-s-ag-bas {
     visibility: hidden;
   }
@@ -1711,7 +1799,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ec-espace .ec-ph-t-case,
-  .ec-espace .ec-ag-img--grande {
+  .ec-espace .ec-ag-img--grande,
+  .ec-espace .ec-ag-vign {
     transition: none;
   }
 }
