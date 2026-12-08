@@ -22,4 +22,8 @@ Trois temps, dans cet ordre. Rien n'est codé avant que le premier soit tranché
 2. **Le niveau artistique (plus tard).** Définir, à partir de toutes les couvertures de Mathias, ce qui rend une couverture plus ou moins artistique, en sachant que ce niveau est indépendant de celui du magazine.
 3. **« Compléter votre série » (long terme, information seulement).** Un client qui a déjà fait un magazine se voit proposer par défaut la même disposition de couverture pour le suivant, comme dans une collection d'albums. Le nom de l'offre reste à trouver.
 
+## Décisions de Mathias
+- **08/12, police du mot-titre : question CLOSE.** Pas de police unique à choisir entre Archivo Black, Inter Tight et Anton : « on en a plein, ça dépendra du projet ». La police du mot-titre viendra du combo typographique choisi pour le projet (`accordsTypo.ts`, `choisirCombo`, PR #437, pas encore fusionnée ni branchée). D'ici là, le moteur garde ce qu'il fait aujourd'hui (CG-126, `policeDuMotTitre`).
+- **07/12 :** le titre se déplace sur la photo au lieu de cacher une zone chaude (T-221, CG-144 et CG-145, en production depuis la PR #439).
+
 ## Ce qui a été fait
