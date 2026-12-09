@@ -90,6 +90,8 @@ export function liensParticuliers(demo: boolean): LienBarre[] {
     { href: "/admin/atelier/mise-en-page", libelle: "Mise en page" },
     /* Les visuels du site, datés et validés par Mathias (26/11, charte V2). */
     { href: "/admin/atelier/site/visuels", libelle: "Site" },
+    /* La bibliothèque de polices et les combos TC-xx (09/12, atelier de style, temps 2). */
+    { href: "/admin/atelier/polices", libelle: "Polices" },
     { href: "/admin/atelier/metriques", libelle: "Métriques" },
     { href: "/admin/atelier/cockpit", libelle: "Cockpit" },
     { href: "/admin/atelier/sante", libelle: "Santé" },
