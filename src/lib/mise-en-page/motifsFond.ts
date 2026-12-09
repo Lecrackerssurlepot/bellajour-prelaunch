@@ -18,7 +18,7 @@
 import { FOND_PERDU, PAGE_H, PAGE_L, type Rect } from "./geometrie";
 import type { Aplat } from "./types";
 import type { CoteSeul } from "./magazine";
-import { hauteurDeBande, type BandeFond, type BandesPlanche, type CoteFond } from "./couleursLibres";
+import { bordsDeBande, hauteurDeBande, type BandeFond, type BandesPlanche, type CoteFond } from "./couleursLibres";
 import { ROLES_COULEUR, contraste, estHex, type CouleursNuancier, type RoleCouleur } from "./nuancier";
 import { KAPPA, couperParRect, demiDisque, losange, miroirChemin, ovale, polygone, vague, type Chemin, type PointForme } from "./formes";
 
@@ -104,7 +104,11 @@ export function aplatsDuMotif(pose: MotifPose, cote: CoteFond, bande?: BandeFond
   if (!m) return [];
   /* 07/12 : la hauteur réglée à la main (`Planche.bande`) borne le motif comme le fond ; fond perdu seulement au bord de la page */
   const { y: zy, h: zh } = hauteurDeBande(bande, FP);
-  const zone: Rect = cote === "gauche" ? R(-FP, zy, PAGE_L + FP, zh) : R(0, zy, PAGE_L + FP, zh);
+  /* 08/12 : la largeur aussi (repère de la page) ; fond perdu au seul bord extérieur, jamais au pli */
+  const bx = bordsDeBande(bande);
+  const za = cote === "gauche" ? (bx.x0 <= 0 ? -FP : bx.x0) : bx.x0;
+  const zb = cote === "gauche" ? bx.x1 : (bx.x1 >= PAGE_L ? PAGE_L + FP : bx.x1);
+  const zone: Rect = R(za, zy, zb - za, zh);
   const dx = cote === "gauche" ? 0 : PAGE_L;
   const e = 1e-6;
   const out: Aplat[] = [];

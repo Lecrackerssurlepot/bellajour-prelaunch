@@ -5,9 +5,9 @@
  */
 
 import { cadresDe, coteSeul, dispositionDe, type Cible, type Disposition, type Magazine, type Planche, type RefCadre, type TexteCadre } from "../magazine";
-import { bandeValide, couleurLibreValide, estRole, hexDeCouleur, nomDeCouleur, majuscule, type BandeFond, type BandesPlanche, type CoteFond, type CouleurLibre, type FondPlanche } from "../couleursLibres";
+import { couleurLibreValide, decouperBande, estRole, hexDeCouleur, nomDeCouleur, majuscule, type BandeFond, type BandesPlanche, type CoteFond, type CouleurLibre, type FondPlanche } from "../couleursLibres";
 import { NOM_ROLE, type StyleMagazine } from "../style";
-import { PAGE_H, PAGE_L } from "../geometrie";
+import { PAGE_L } from "../geometrie";
 import { COULEURS_ORIGINE, REGLAGES_NUANCIER, contraste, deltaE00, estHex, lchDeHex, type CouleursNuancier, type RoleCouleur } from "../nuancier";
 import type { Combo } from "../combos";
 import { couvertureDe, estCouverture, estEntier, indexPlanche } from "./outils";
@@ -67,28 +67,29 @@ function cotesVises(m: Magazine, i: number, cible: Cible): ("gauche" | "droite")
 }
 
 /**
- * 07/12 : la HAUTEUR du fond et du motif d'une page ou de la double (« à mi-hauteur sur les deux pages »), tirée à la main par ses
- * bords ; `null` (ou la page entière) rend toute la page. Ne s'écrit que sur un côté qui a un fond ou un motif. Arrondie au
- * dixième de millimètre. Rien ne change pour une bande illisible, trop mince, une planche inconnue ou une bande déjà posée.
+ * 07/12 : la TAILLE du fond et du motif d'une page ou de la double (« à mi-hauteur sur les deux pages »), tirée à la main par ses
+ * bords ; 08/12 : en largeur aussi. `bande` est le cadre dans le repère de la CIBLE (la page, ou la planche pour la double, cf.
+ * `decouperBande`) ; `null` (ou la page entière) rend toute la page. Ne s'écrit que sur un côté qui a un fond ou un motif. Arrondie
+ * au dixième de millimètre. Rien ne change pour un cadre illisible, trop mince, une planche inconnue ou une bande déjà posée.
  */
 export function borderFond(m: Magazine, plancheId: string, cible: Cible, bande: BandeFond | null): Magazine {
   const i = indexPlanche(m, plancheId);
   if (i < 0) return m;
-  let b: BandeFond | null = null;
-  if (bande !== null) {
-    if (typeof bande !== "object" || typeof bande.y0 !== "number" || typeof bande.y1 !== "number") return m;
-    const r = (v: number) => Math.round(Math.min(PAGE_H, Math.max(0, v)) * 10) / 10;
-    const y0 = r(bande.y0), y1 = r(bande.y1);
-    if (!(y0 === 0 && y1 === PAGE_H)) {
-      if (!bandeValide({ y0, y1 })) return m;
-      b = { y0, y1 };
-    }
+  const seul = coteSeul(m, i);
+  const c0 = seul ?? (cible === "double" || cible === "gauche" || cible === "droite" ? cible : null);
+  if (!c0) return m;
+  let parCote: Partial<Record<CoteFond, BandeFond | null>>;
+  if (bande === null) parCote = c0 === "double" ? { gauche: null, droite: null } : { [c0]: null };
+  else {
+    const d = decouperBande(c0, bande);
+    if (d === false) return m;
+    parCote = d;
   }
   const p = m.planches[i];
-  const cotes = cotesVises(m, i, cible).filter((c) => p.fond?.[c] || p.motif?.[c]);
+  const cotes = (Object.keys(parCote) as CoteFond[]).filter((c) => p.fond?.[c] || p.motif?.[c]);
   if (!cotes.length) return m;
   const apres: BandesPlanche = { ...(p.bande ?? {}) };
-  for (const c of cotes) { if (b) apres[c] = b; else delete apres[c]; }
+  for (const c of cotes) { const b = parCote[c]; if (b) apres[c] = b; else delete apres[c]; }
   if (JSON.stringify(p.bande ?? {}) === JSON.stringify(apres)) return m;
   const { bande: _b, ...reste } = p;
   void _b;
@@ -97,7 +98,7 @@ export function borderFond(m: Magazine, plancheId: string, cible: Cible, bande: 
   return { ...m, planches };
 }
 
-export const libelleBande = (bande: BandeFond | null): string => (bande === null ? "Fond sur toute la page" : "Hauteur du fond");
+export const libelleBande = (bande: BandeFond | null): string => (bande === null ? "Fond sur toute la page" : "Taille du fond");
 
 /**
  * 07/12 : RETIRER d'un geste ce qui habille le fond d'une page ou de la double : sa couleur, son motif et sa hauteur (la couleur
