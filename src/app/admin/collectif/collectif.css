@@ -2679,6 +2679,11 @@
   width: 100%;
   border: 0;
 }
+/* L'aperçu du mail dans l'onglet « Réglages et liens » (09/12) : dans la carte, pas collé en haut de l'écran. */
+.eca-root .eca-mail--fiche {
+  position: static;
+  max-width: 640px;
+}
 
 @media (max-width: 720px) {
   .eca-root .eca-form-grille {

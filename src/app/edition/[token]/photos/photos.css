@@ -909,7 +909,8 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* ENTIÈRE, jamais recadrée (09/12) : « contain » dans le cadre, qui a la forme de la photo ; si le rapport lu est faux (vignette rognée), des bandes neutres, pas une coupe. */
+  object-fit: contain;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -1005,6 +1006,16 @@
   color: var(--ec-accent-texte);
   font-size: var(--m-taille-etiquette);
   font-weight: 600;
+}
+/* Une photo de l'atelier : le rond porte l'icône du site (la même que dans « Parler à l'atelier »). */
+.ec-espace .ec-ag-avatar--atelier {
+  overflow: hidden;
+}
+.ec-espace .ec-ag-avatar--atelier > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .ec-espace .ec-ag-dl {
   display: grid;
@@ -1802,5 +1813,12 @@
   .ec-espace .ec-ag-img--grande,
   .ec-espace .ec-ag-vign {
     transition: none;
+  }
+}
+
+/* 09/12 : la taille des photos vit à côté de « Favoris » (ordinateur) ; le téléphone garde ses gestes. */
+@media (max-width: 860px) {
+  .ec-espace .ec-ph-outils .ec-ph-zoom {
+    display: none;
   }
 }

@@ -9,6 +9,10 @@
      une mosaïque, et les gestes.
    Le lien d'équipe voit les compteurs, sans aucun geste.
 
+   09/12 (retour de Mathias, ordinateur : « encore beaucoup de boutons ») : avec des photos, la carte est la MÊME sur ordinateur et téléphone
+   (`.ec-tdb-tel--photos`) ; l'ancienne mise en page de l'ordinateur (pastilles de liens, encart « Terminer la collecte », trois boutons) est dans
+   archive/carte-photos-ordi-2026-12. « Terminer la collecte » est dans le « ··· » de la carte.
+
    TÉLÉPHONE (planches du 04/12/2026, « 1 · Tableau de bord ») : la carte a une seconde mise en page (`.ec-tdb-tel`), l'ordinateur garde la sienne
    (`.ec-tdb-ordi`, `display: contents` au-dessus de 860 px, masquée dessous). Avec des photos : « N photos · P participants » et un « ··· » qui porte
    « Terminer la collecte » (la même fenêtre), la mosaïque qui est un lien vers Photos (le bouton « Voir les photos » n'existe plus au téléphone),
@@ -20,15 +24,16 @@ import { useState } from "react";
 import { ligneOubli, pastilleCollecteTerminee } from "@/lib/collectif/finCollecte";
 import { corpsSondagePhotos, lireEtatSondage, SONDAGE_TABLEAU_MS } from "@/lib/collectif/arrivees";
 import { useSondage } from "../_composants/useSondage";
-import FenetreLien, { CarteLien } from "../_composants/LienContribution";
+import FenetreLien, { CarteLien, donneesDePartage, useTelephonePartageur } from "../_composants/LienContribution";
 import { useFenetreEnvoi } from "../_composants/depot/DepotContexte";
 import ZoneDepot from "../_composants/depot/ZoneDepot";
 import Fenetre from "../_composants/Fenetre";
 import { FenetreTerminerCollecte } from "../_composants/FinCollecte";
+import { partagerSurLeTelephone } from "@/lib/collectif/photosSimples";
 import { BoutonPartager, CadreQr, useQrDuLien } from "../_composants/QrInviter";
 import { ModifierLeMessage, useInvitation } from "../_composants/Invitation";
 import type { DossierPhotos, LienContribution } from "./donnees";
-import { ICONES } from "./photos/Grille";
+import { ICONES, Trace } from "./photos/Grille";
 import { MenuLien, useMenuLien } from "./photos/MenuLien";
 /* Le grand QR du téléphone (`FeuilleQr`, ouvert par la pilule « QR code » de `BoutonsPartage`) est une feuille `ec-s-*` : sa feuille de style n'était chargée que par Photos. */
 import "./photos/simple.css";
@@ -61,8 +66,6 @@ type Props = {
   effacees: string | null;
 };
 
-/* Les pastilles de dossiers : au-delà, une pastille « +N » mène à la page Photos. */
-const PASTILLES_MAX = 5;
 /* La mosaïque : une grande photo et quatre petites. */
 const MOSAIQUE_MAX = 5;
 
@@ -77,6 +80,18 @@ export default function CartePhotos(p: Props) {
   const contexte = { organisation: p.organisation, evenement: p.evenement, cloture: p.cloture, tu: p.tu, invitation };
   const dernier = p.liens[p.liens.length - 1] ?? null;
   const router = useRouter();
+  const peutPartager = useTelephonePartageur();
+  /* « Inviter » (09/12, retour de Mathias : moins de gestes) : au téléphone qui sait partager, la feuille de partage s'ouvre D'UN TOUCHER sur le lien le plus récent,
+     avec son message. Plusieurs liens : le plus récent d'abord ; un autre lien, ou le QR, passe par la pilule « QR code » (la fenêtre : « Tous les liens »).
+     Sans lien, ou sans partage natif, ou si la feuille échoue : la fenêtre « Inviter ». L'appel part TOUJOURS du toucher (Safari refuse `navigator.share` hors d'un geste). */
+  async function inviterDirect() {
+    if (!dernier || !peutPartager) {
+      setInviter(true);
+      return;
+    }
+    const issue = await partagerSurLeTelephone(navigator, true, donneesDePartage(dernier, contexte));
+    if (issue === "repli") setInviter(true);
+  }
   /* Le QR du lien le plus récent, ou le seul geste qui en crée un (téléphone). La page se relit une fois le lien écrit. */
   const qr = useQrDuLien({
     token: p.token,
@@ -145,27 +160,6 @@ export default function CartePhotos(p: Props) {
       </Link>
     </div>
   ) : null;
-  /* Les pastilles de dossiers : en grille sur l'ordinateur, sur UNE ligne qui défile au téléphone. */
-  const pastilles = (classe: string) =>
-    p.dossiers.length ? (
-      <ul className={classe} aria-label="Les dossiers de photos">
-        {p.dossiers.slice(0, PASTILLES_MAX).map((d) => (
-          <li key={d.cle}>
-            <Link className="ec-ph-pastille" href={`${p.lienPhotos}?dossier=${encodeURIComponent(d.cle)}`} prefetch={false} title={`${d.libelle} · ${d.detail}`}>
-              <span className="ec-ph-pastille-nom">{d.libelle}</span>
-              <span className="ec-ph-pastille-n">{d.n.toLocaleString("fr-FR")}</span>
-            </Link>
-          </li>
-        ))}
-        {p.dossiers.length > PASTILLES_MAX ? (
-          <li>
-            <Link className="ec-ph-pastille ec-ph-pastille--plus" href={p.lienPhotos} prefetch={false} title={`${p.dossiers.length - PASTILLES_MAX} autres dossiers`}>
-              +{p.dossiers.length - PASTILLES_MAX}
-            </Link>
-          </li>
-        ) : null}
-      </ul>
-    ) : null;
   /* Au téléphone, une mise en page à part : avec des photos, ou sans photo pour qui peut inviter. Sinon (équipe, collecte terminée sans photo), la carte d'avant sert aux deux. */
   const telPhotos = etat === "photos";
   const telInvite = etat !== "photos" && p.ecrire && ouverte;
@@ -176,73 +170,14 @@ export default function CartePhotos(p: Props) {
 
   return (
     <section className="ec-carte ec-tdb-carte" aria-labelledby="ec-carte-photos">
+      {!telPhotos ? (
       <div className={aTel ? "ec-tdb-ordi" : "ec-tdb-garde"}>
       <div className="ec-tdb-carte-tete">
-        {etat === "photos" ? (
-          <span className="ec-ph-total" id="ec-carte-photos">
-            <span className="ec-tdb-rang">2 · </span>
-            <strong>
-              {photos.toLocaleString("fr-FR")} photo{photos > 1 ? "s" : ""}
-            </strong>
-            {participants ? ` · ${participants} participant${participants > 1 ? "s" : ""}` : ""}
-          </span>
-        ) : (
-          <span className="ec-tdb-etiquette" id="ec-carte-photos"><span className="ec-tdb-rang">2 · </span>Les photos</span>
-        )}
+        <span className="ec-tdb-etiquette" id="ec-carte-photos"><span className="ec-tdb-rang">2 · </span>Les photos</span>
         <span className="ec-note">{etatCourt}</span>
       </div>
 
-      {etat === "photos" ? (
-        <>
-          {annonce}
-          {p.effacees ? (
-            /* T-159 : l'édition effacée le DIT ; ni pastilles, ni mosaïque sans image. */
-            <p className="ec-texte ec-tdb-effacees">{p.effacees}.</p>
-          ) : (
-            <>
-              {p.mosaique.length ? (
-                <div className="ec-ph-mosaique" data-n={Math.min(p.mosaique.length, MOSAIQUE_MAX)} aria-hidden="true">
-                  {p.mosaique.slice(0, MOSAIQUE_MAX).map((u, i) => (
-                    <img key={i} src={u} alt="" loading="lazy" decoding="async" />
-                  ))}
-                </div>
-              ) : null}
-              {pastilles("ec-ph-pastilles")}
-            </>
-          )}
-          {ligneFin}
-          {p.terminer && ouverte ? (
-            <div className="ec-tdb-fin">
-              <span className="ec-tdb-fin-texte">
-                <strong className="ec-tdb-fin-titre">Toutes les photos sont là ?</strong>
-                <span className="ec-note">
-                  L&apos;atelier peut commencer.
-                </span>
-              </span>
-              <button type="button" className="ec-bouton ec-bouton--petit" onClick={() => setFin("confirmer")}>
-                Terminer la collecte
-              </button>
-            </div>
-          ) : null}
-          <div className="ec-tdb-gestes">
-            <Link href={p.lienPhotos} prefetch={false} className="ec-bouton">
-              Voir les photos
-            </Link>
-            {p.ecrire && ouverte ? (
-              <>
-                {envoi.ouvrir ? (
-                  <button type="button" className="ec-bouton ec-bouton--clair" onClick={() => envoi.ouvrir?.()}>
-                    Déposer
-                  </button>
-                ) : null}
-                <Link href={`${p.lienPhotos}?dossier=liens`} prefetch={false} className="ec-bouton ec-bouton--clair">
-                  Inviter quelqu&apos;un
-                </Link>
-              </>
-            ) : null}
-          </div>
-        </>
-      ) : !p.ecrire || !ouverte ? (
+      {!p.ecrire || !ouverte ? (
         <div className="ec-tdb-vide">
           <p className="ec-texte">{ouverte ? "Aucune photo pour l'instant." : "Aucune photo n'a été reçue."}</p>
           {ligneFin}
@@ -289,14 +224,15 @@ export default function CartePhotos(p: Props) {
       )}
 
       </div>
+      ) : null}
 
       {telPhotos ? (
-        <div className="ec-tdb-tel">
+        <div className="ec-tdb-tel ec-tdb-tel--photos">
           <div className="ec-tdb-tel-tete">
             {/* Le même lien que la mosaïque : le chevron dit qu'on peut toucher. */}
             <Link href={p.lienPhotos} prefetch={false} className="ec-tdb-tel-compte" aria-label={`Voir les ${photos.toLocaleString("fr-FR")} photos`}>
               <span className="ec-tdb-tel-ligne">
-                <strong className="ec-tdb-tel-titre">
+                <strong className="ec-tdb-tel-titre" id="ec-carte-photos">
                   {photos.toLocaleString("fr-FR")} photo{photos > 1 ? "s" : ""}
                 </strong>
                 <span className="ec-tdb-tel-chevron" aria-hidden="true">
@@ -309,6 +245,12 @@ export default function CartePhotos(p: Props) {
                 </span>
               ) : null}
             </Link>
+            <div className="ec-tdb-tel-outils">
+            {p.ecrire && ouverte ? (
+              <button type="button" className="ec-tdb-plus" aria-label="QR code" onClick={() => setInviter(true)}>
+                <Trace d={ICONES.qr} taille={22} epais={1.8} />
+              </button>
+            ) : null}
             {actionsPlus.length ? (
               <>
                 <button
@@ -328,6 +270,7 @@ export default function CartePhotos(p: Props) {
                 {menuPlus.menu ? <MenuLien nom="" etiquette="Plus d'options" iconeADroite ouvert={menuPlus.menu} actions={actionsPlus} declencheur={menuPlus.declencheur} onFermer={menuPlus.fermer} /> : null}
               </>
             ) : null}
+            </div>
           </div>
           {annonce}
           {p.effacees ? (
@@ -351,7 +294,6 @@ export default function CartePhotos(p: Props) {
                   Voir les photos
                 </Link>
               )}
-              {pastilles("ec-ph-pastilles ec-ph-pastilles--ligne")}
             </>
           )}
           {!ouverte ? <p className="ec-note">{etatCourt}</p> : null}
@@ -363,7 +305,7 @@ export default function CartePhotos(p: Props) {
                   Déposer
                 </button>
               ) : null}
-              <button type="button" className="ec-bouton ec-bouton--clair" onClick={() => setInviter(true)}>
+              <button type="button" className="ec-bouton ec-bouton--clair" onClick={() => void inviterDirect()}>
                 Inviter
               </button>
             </div>
@@ -399,6 +341,10 @@ export default function CartePhotos(p: Props) {
             {qr.lien ? (
               <div className="ec-tdb-tel-gestes">
                 <BoutonPartager lien={qr.lien} contexte={contexte} />
+              </div>
+            ) : null}
+            {qr.lien ? (
+              <div className="ec-tdb-tel-gestes">
                 <button type="button" className="ec-bouton ec-bouton--clair" onClick={() => { setInviter(false); setFenetre(true); }}>
                   Nouveau lien
                 </button>

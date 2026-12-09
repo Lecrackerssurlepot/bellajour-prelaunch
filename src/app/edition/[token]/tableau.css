@@ -143,11 +143,6 @@
 .ec-espace .ec-tdb-rang {
   display: none;
 }
-/* « Parler à l'atelier » : à droite du titre, à côté de la pilule d'échéance. */
-.ec-espace .ec-tdb-parler {
-  align-self: center;
-  white-space: nowrap;
-}
 
 /* ── le style : une tuile par magazine, puis « Modifier » ── */
 /* Plus petit que la maquette (Mathias, 15/10 : « que ça prenne un peu moins de place »). */
@@ -581,10 +576,15 @@
   width: 38px;
   height: 38px;
   border-radius: var(--m-rayon-pilule);
-  background: var(--ec-text);
-  color: var(--ec-bg);
-  font-family: var(--m-police-titre-famille);
-  font-size: var(--m-taille-chapo);
+  overflow: hidden;
+  background: var(--ec-panel);
+  box-shadow: inset 0 0 0 1px var(--ec-line);
+}
+.ec-espace .ec-tdb-message-avatar > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .ec-espace .ec-tdb-message-texte {
   flex: 1;
@@ -1263,18 +1263,12 @@
     flex-wrap: nowrap;
   }
   .ec-espace .ec-tdb-sous-ordi,
-  .ec-espace .ec-tdb-pilule,
-  .ec-espace .ec-tdb-parler-mot {
+  .ec-espace .ec-tdb-pilule {
     display: none;
   }
   .ec-espace .ec-tdb-sous-tel {
     display: inline;
   }
-  /* Plus de bulle en haut : la carte de l'atelier, en bas (en tête si un message n'est pas lu), suffit. */
-  .ec-espace .ec-tdb-parler {
-    display: none;
-  }
-
   /* L'ordre : les photos (sans `order`), puis le style, puis « À envoyer », puis le message. */
   .ec-espace .ec-tdb-grille > .ec-tdb-style,
   .ec-espace .ec-tdb-grille > .ec-tdb-gouts,
@@ -1287,148 +1281,187 @@
   .ec-espace .ec-tdb-grille > .ec-tdb-message {
     order: 3;
   }
+}
 
-  /* La carte Photos. */
-  .ec-espace .ec-tdb-carte > .ec-tdb-tel {
-    gap: var(--m-espace-3);
-  }
-  .ec-espace .ec-tdb-tel-tete {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--m-espace-3);
-  }
-  /* Le compte est un lien vers Photos : le chevron à droite du nombre, 44 px de haut au toucher. */
-  .ec-espace .ec-tdb-tel-compte {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 0;
-    min-height: var(--m-cible-mini);
-    color: inherit;
-    text-decoration: none;
-  }
-  .ec-espace .ec-tdb-tel-compte:focus-visible {
-    outline: 2px solid var(--ec-accent);
-    outline-offset: 2px;
-  }
-  .ec-espace .ec-tdb-tel-ligne {
-    display: flex;
-    align-items: center;
-    gap: var(--m-espace-2);
-  }
-  .ec-espace .ec-tdb-tel-chevron {
-    color: var(--ec-muted);
-    font-size: var(--m-taille-chapo);
-    line-height: 1;
-  }
-  /* « +N » sur la dernière vignette (même case que la dernière photo montrée). */
+/* La carte Photos et la fenêtre « Inviter » : la MÊME sur ordinateur et téléphone (09/12, retour de Mathias : « encore beaucoup de boutons »).
+   Avant, ces règles n'existaient que sous 860 px ; l'ancienne carte de l'ordinateur est dans archive/carte-photos-ordi-2026-12. */
+.ec-espace .ec-tdb-carte > .ec-tdb-tel--photos {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: var(--m-espace-3);
+}
+/* La carte Photos. */
+.ec-espace .ec-tdb-carte > .ec-tdb-tel {
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-tdb-tel-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-3);
+}
+/* Le compte est un lien vers Photos : le chevron à droite du nombre, 44 px de haut au toucher. */
+.ec-espace .ec-tdb-tel-compte {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--m-cible-mini);
+  color: inherit;
+  text-decoration: none;
+}
+.ec-espace .ec-tdb-tel-compte:focus-visible {
+  outline: 2px solid var(--ec-accent);
+  outline-offset: 2px;
+}
+.ec-espace .ec-tdb-tel-ligne {
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-tdb-tel-chevron {
+  color: var(--ec-muted);
+  font-size: var(--m-taille-chapo);
+  line-height: 1;
+}
+/* « +N » sur la dernière vignette (même case que la dernière photo montrée). */
+.ec-espace .ec-ph-mosaique--lien {
+  position: relative;
+}
+/* Absolu : il ne prend pas de case (le placement des vignettes ne bouge pas), la grille lui donne sa case comme repère. */
+.ec-espace .ec-ph-mosaique-plus {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  grid-area: 2 / 4 / 3 / 5;
+  border-radius: var(--m-rayon-champ);
+  background: color-mix(in srgb, var(--ec-text) 55%, transparent);
+  color: var(--ec-bg);
+  font-weight: 600;
+  font-size: var(--m-taille-chapo);
+  font-variant-numeric: lining-nums;
+}
+.ec-espace .ec-ph-mosaique--lien[data-n="1"] .ec-ph-mosaique-plus {
+  grid-area: 1 / 1 / 3 / 5;
+}
+.ec-espace .ec-ph-mosaique--lien[data-n="2"] .ec-ph-mosaique-plus {
+  grid-area: 1 / 3 / 3 / 5;
+}
+.ec-espace .ec-ph-mosaique--lien[data-n="3"] .ec-ph-mosaique-plus,
+.ec-espace .ec-ph-mosaique--lien[data-n="4"] .ec-ph-mosaique-plus {
+  grid-area: 2 / 3 / 3 / 5;
+}
+.ec-espace .ec-tdb-tel-titre {
+  margin: 0;
+  font-family: var(--m-police-titre-famille);
+  font-weight: 400;
+  font-style: normal;
+  font-size: 22px;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--ec-titre);
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
+}
+.ec-espace .ec-tdb-tel-titre--invite {
+  text-align: center;
+}
+/* « QR code » et « ··· » côte à côte, à droite du compte (09/12). */
+.ec-espace .ec-tdb-tel-outils {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-tdb-plus {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--m-cible-mini);
+  height: var(--m-cible-mini);
+  padding: 0;
+  border-radius: var(--m-rayon-pilule);
+  border: 1px solid var(--ec-line);
+  background: var(--ec-creux);
+  color: var(--ec-text);
+  cursor: pointer;
+}
+/* La mosaïque est le lien vers Photos : ni souligné, ni coupée. */
+.ec-espace .ec-ph-mosaique--lien {
+  color: inherit;
+  text-decoration: none;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--m-rayon-champ);
+}
+/* Les dossiers : UNE ligne qui défile, sans barre. */
+.ec-espace .ec-ph-pastilles--ligne {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ec-espace .ec-ph-pastilles--ligne::-webkit-scrollbar {
+  display: none;
+}
+.ec-espace .ec-ph-pastilles--ligne li {
+  flex: none;
+  max-width: 70%;
+}
+.ec-espace .ec-tdb-tel-gestes {
+  display: flex;
+  gap: var(--m-espace-3);
+}
+.ec-espace .ec-tdb-tel-gestes > * {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+}
+.ec-espace .ec-tdb-tel--invite {
+  align-items: center;
+}
+.ec-espace .ec-tdb-tel--invite .ec-tdb-tel-gestes {
+  align-self: stretch;
+}
+.ec-espace .ec-tdb-inviter-fenetre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--m-espace-4);
+}
+.ec-espace .ec-tdb-inviter-fenetre .ec-tdb-tel-gestes {
+  align-self: stretch;
+}
+.ec-espace .ec-tdb-inviter-nom {
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Ordinateur : la mosaïque prend la hauteur libre de la carte (elle ne la prend pas sous 1100 px : carte sans hauteur fixe, proportions 2 / 1). */
+@media (min-width: 1101px) {
   .ec-espace .ec-ph-mosaique--lien {
-    position: relative;
-  }
-  /* Absolu : il ne prend pas de case (le placement des vignettes ne bouge pas), la grille lui donne sa case comme repère. */
-  .ec-espace .ec-ph-mosaique-plus {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    grid-area: 2 / 4 / 3 / 5;
-    border-radius: var(--m-rayon-champ);
-    background: color-mix(in srgb, var(--ec-text) 55%, transparent);
-    color: var(--ec-bg);
-    font-weight: 600;
-    font-size: var(--m-taille-chapo);
-    font-variant-numeric: lining-nums;
-  }
-  .ec-espace .ec-ph-mosaique--lien[data-n="1"] .ec-ph-mosaique-plus {
-    grid-area: 1 / 1 / 3 / 5;
-  }
-  .ec-espace .ec-ph-mosaique--lien[data-n="2"] .ec-ph-mosaique-plus {
-    grid-area: 1 / 3 / 3 / 5;
-  }
-  .ec-espace .ec-ph-mosaique--lien[data-n="3"] .ec-ph-mosaique-plus,
-  .ec-espace .ec-ph-mosaique--lien[data-n="4"] .ec-ph-mosaique-plus {
-    grid-area: 2 / 3 / 3 / 5;
-  }
-  .ec-espace .ec-tdb-tel-titre {
-    margin: 0;
-    font-family: var(--m-police-titre-famille);
-    font-weight: 400;
-    font-style: normal;
-    font-size: 22px;
-    line-height: 1.1;
-    letter-spacing: 0;
-    color: var(--ec-titre);
-    font-variant-numeric: lining-nums;
-    font-feature-settings: "lnum" 1;
-  }
-  .ec-espace .ec-tdb-tel-titre--invite {
-    text-align: center;
-  }
-  .ec-espace .ec-tdb-plus {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: var(--m-cible-mini);
-    height: var(--m-cible-mini);
-    padding: 0;
-    border-radius: var(--m-rayon-pilule);
-    border: 1px solid var(--ec-line);
-    background: var(--ec-creux);
-    color: var(--ec-text);
-    cursor: pointer;
-  }
-  /* La mosaïque est le lien vers Photos : ni souligné, ni coupée. */
-  .ec-espace .ec-ph-mosaique--lien {
-    color: inherit;
-    text-decoration: none;
-    flex: none;
-    overflow: hidden;
-    border-radius: var(--m-rayon-champ);
-  }
-  /* Les dossiers : UNE ligne qui défile, sans barre. */
-  .ec-espace .ec-ph-pastilles--ligne {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-  .ec-espace .ec-ph-pastilles--ligne::-webkit-scrollbar {
-    display: none;
-  }
-  .ec-espace .ec-ph-pastilles--ligne li {
-    flex: none;
-    max-width: 70%;
-  }
-  .ec-espace .ec-tdb-tel-gestes {
-    display: flex;
-    gap: var(--m-espace-3);
-  }
-  .ec-espace .ec-tdb-tel-gestes > * {
     flex: 1 1 0;
-    min-width: 0;
-    align-self: stretch;
+    min-height: 160px;
+    aspect-ratio: auto;
   }
-  .ec-espace .ec-tdb-tel--invite {
-    align-items: center;
+}
+/* Ordinateur : un titre un peu plus grand, des boutons qui ne s'étirent pas sur toute la carte. */
+@media (min-width: 861px) {
+  .ec-espace .ec-tdb-tel--photos .ec-tdb-tel-titre {
+    font-size: 28px;
   }
-  .ec-espace .ec-tdb-tel--invite .ec-tdb-tel-gestes {
-    align-self: stretch;
+  .ec-espace .ec-tdb-tel--photos .ec-tdb-tel-gestes {
+    justify-content: flex-start;
   }
-  .ec-espace .ec-tdb-inviter-fenetre {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--m-espace-4);
+  .ec-espace .ec-tdb-tel--photos .ec-tdb-tel-gestes > * {
+    flex: 0 1 220px;
   }
-  .ec-espace .ec-tdb-inviter-fenetre .ec-tdb-tel-gestes {
-    align-self: stretch;
-  }
-  .ec-espace .ec-tdb-inviter-nom {
-    font-weight: 600;
-    text-align: center;
-  }
+}
 
+@media (max-width: 860px) {
   /* « À envoyer · 1 sur 4 » : UNE ligne qui ouvre la fenêtre des puces. */
   .ec-espace .ec-tdb-ligne {
     padding: var(--m-espace-2) var(--m-espace-5);
@@ -1514,4 +1547,22 @@
   .ec-espace .ec-tdb-lien .ec-tdb-mini--couv {
     width: min(55%, 210px);
   }
+}
+
+/* La pastille « documents attendus » sur la carte « À envoyer » (09/12) : le nombre de contenus que l'atelier attend encore. */
+.ec-espace .ec-tdb-attendus {
+  display: inline-block;
+  min-width: 20px;
+  height: 20px;
+  margin-left: var(--m-espace-2);
+  padding: 0 var(--m-espace-2);
+  box-sizing: border-box;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-accent);
+  color: var(--ec-on-accent);
+  font-size: var(--m-taille-etiquette);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  vertical-align: middle;
 }

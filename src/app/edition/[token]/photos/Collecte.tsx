@@ -60,7 +60,7 @@ import Fenetre from "../../_composants/Fenetre";
 import { ActionsFinCollecte, ChoixFinCollecte, ID_LIGNE_FIN, LigneFinCollecte, terminerLaCollecte, type FinDeCollecte } from "../../_composants/FinCollecte";
 import { ModifierLeMessage, useInvitation } from "../../_composants/Invitation";
 import { copierLeMessage, donneesDePartage, FenetreCreerLien, FenetrePartage, FenetreQr, FeuilleQr, useTelephonePartageur, type ContexteMessage, type LienCree, type LienPartage } from "../../_composants/LienContribution";
-import { BoutonImprimerQr, BoutonPartager, CadreQr, useQrDuLien } from "../../_composants/QrInviter";
+import { BoutonPartager, CadreQr, useQrDuLien } from "../../_composants/QrInviter";
 import { useSondage } from "../../_composants/useSondage";
 import Agrandir from "./Agrandir";
 import Corbeille, { BASE_PAS_A_JOUR, type PhotoCorbeille } from "./Corbeille";
@@ -278,6 +278,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const [serre, setSerre] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
   const zone = useRef<HTMLDivElement>(null);
+  /* La colonne de filtres de l'ordinateur : sa hauteur suit la place visible (jamais un fond hors de l'écran). */
+  const colonneFiltres = useRef<HTMLElement>(null);
   const version = useRef(0);
   /* Le nombre de photos de la dernière lecture de la page 0 : le sondage relit la grille quand le serveur n'en compte plus autant. */
   const photosDeLaGrille = useRef<number | null>(null);
@@ -1237,15 +1239,15 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       nomPersonne={nomPersonne}
       corbeille={stats?.corbeille ?? null}
       voirCorbeille={p.ecrire}
-      voirFavoris={voirFavoris}
+      total={total}
       basculerPersonne={(cle) => appliquer({ ...avecPersonne(f, cle), mode: "tout", lien: null, dossier: null })}
       personnesDuLien={lienDePastilles ? personnesDuLien : null}
       choisiesDuLien={nomsChoisis}
       basculerDuLien={basculerPastille}
       toutLeMondeDuLien={() => setChoixPastilles({ lien: f.lien, cles: new Set() })}
       dossiers={glisser}
-      fin={!vide && !albums && !f.corbeille ? boutonTaille("ec-bouton ec-bouton--clair ec-ph-zoom") : null}
-      dessous={actifsOrdi}
+      fin={null}
+      dessous={null}
     />
   );
   /** Cocher, ou décocher, la pastille d'une personne d'un lien (la grille se filtre dans le navigateur). */
@@ -1406,7 +1408,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
             {qr.lien ? (
               <div className="ec-ph-vide-gestes">
                 <BoutonPartager lien={qr.lien} contexte={contexte} />
-                <BoutonImprimerQr lien={qr.lien} contexte={contexte} />
               </div>
             ) : null}
             {qr.lien ? (
@@ -1799,7 +1800,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       ) : null}
 
       <div className={`ec-ph-panneau${p.ecrire && nbCoches > 0 ? " ec-ph-panneau--barre" : ""}`}>
-        <aside className="ec-ph-filtres ec-ph-ordi" aria-label="Regarder les photos">
+        <aside ref={colonneFiltres} className="ec-ph-filtres ec-ph-ordi" aria-label="Regarder les photos">
           {arbre && !vide ? listes() : null}
         </aside>
 
@@ -1849,8 +1850,24 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     ) : note ? (
                       <span className="ec-note">{note}</span>
                     ) : null}
+                    {/* Les filtres actifs (09/12) : sous le titre, au-dessus des photos, plus en bas de la colonne. Ordinateur seulement. */}
+                    {actifsOrdi}
                   </div>
                   <div className="ec-ph-outils">
+                    {/* La taille des photos (09/12) : à gauche de « Favoris », plus en pied de colonne où on ne la trouvait pas. Ordinateur seulement (photos.css). */}
+                    {!vide && !albums && !f.corbeille ? boutonTaille("ec-bouton ec-bouton--clair ec-ph-zoom") : null}
+                    {/* « Favoris » (09/12) : à droite, à la hauteur du titre, seulement s'il y a un favori (ou si on y est déjà). Plus dans la colonne. */}
+                    {voirFavoris && !prefereesActif ? (
+                      <button
+                        type="button"
+                        className={favorisActif ? "ec-ph-pilule ec-ph-pilule--on" : "ec-ph-pilule"}
+                        aria-pressed={favorisActif}
+                        onClick={() => appliquer(favorisActif ? { ...f, favoris: false } : { ...FILTRES_VIDES, favoris: true })}
+                      >
+                        <Trace d={ICONES.coeur} taille={15} epais={1.7} />
+                        Favoris
+                      </button>
+                    ) : null}
                     {/* Partager : DEUX gestes à l'ordinateur, « Copier le message » et « QR code » (plus de fenêtre à retoucher, ni WhatsApp ni Mail). */}
                     {partageable && !prefereesActif ? (
                       <>
@@ -1978,7 +1995,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   </>
                 ) : null}
 
-                {/* Téléphone, aucune photo (04/12, planche « Jamais de vide ») : le QR code au centre, « Partager » et « Imprimer » ; l'ordinateur et la lecture seule gardent l'accueil d'avant. */}
+                {/* Téléphone, aucune photo (04/12, planche « Jamais de vide ») : le QR code au centre et « Partager » ; l'ordinateur et la lecture seule gardent l'accueil d'avant. */}
                 {videQr ? (
                   <div className="ec-ph-vide-qr ec-ph-tel">
                     <CadreQr qr={qr} taille={200} />
@@ -1987,8 +2004,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     {qr.lien ? (
                       <div className="ec-ph-vide-gestes">
                         <BoutonPartager lien={qr.lien} contexte={contexte} />
-                        <BoutonImprimerQr lien={qr.lien} contexte={contexte} />
-                      </div>
+                              </div>
                     ) : null}
                   </div>
                 ) : null}
@@ -2176,6 +2192,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
           contexte={f.mode === "liens" && ouvertNoeud ? nomOuvert : titre}
           qui={quiDe(photoAgrandie)}
           initiales={initialesDe(photoAgrandie.qui)}
+          deLAtelier={photoAgrandie.role === "atelier"}
           lien={lienDeLaPhoto(arbre, photoAgrandie, ouvertNoeud)}
           voirSes={(() => {
             const cle = cleQui(photoAgrandie);

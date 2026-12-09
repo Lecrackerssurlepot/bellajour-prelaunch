@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { contenuClient, QUESTIONS_MOT } from "@/lib/collectif/contenus";
 import { accepteDe, lireFichierDemande, type VueDemande } from "@/lib/collectif/demandes";
 import Fenetre from "../_composants/Fenetre";
+import { EVENEMENT_ATTENDUS } from "./Coquille";
 import { useVisionneuse } from "../_composants/Visionneuse";
 import type { EnvoiClient } from "./donnees";
 
@@ -41,6 +42,12 @@ export default function LigneContenus(p: Props) {
   const envois = courantsAffiches(p.envois, ajoutes, retires, p.demandes);
   const [liste, setListe] = useState(false);
   const contenus = p.demandes;
+  /* La pastille de « Documents » dans le menu suit ce qui reste à envoyer (le layout ne se relit pas en navigation). */
+  const restants = p.ecrire ? contenus.filter((c) => !envois.some((e) => e.type === c.cle)).length : 0;
+  useEffect(() => {
+    if (!p.ecrire) return;
+    window.dispatchEvent(new CustomEvent<number>(EVENEMENT_ATTENDUS, { detail: restants }));
+  }, [p.ecrire, restants]);
   if (!contenus.length) return null;
   /* TÉLÉPHONE (planche du 04/12, « À envoyer · 1 sur 4 ») : UNE ligne qui ouvre une fenêtre portant les mêmes puces. L'ordinateur garde sa ligne de puces. */
   const recus = contenus.filter((c) => envois.some((e) => e.type === c.cle)).length;
@@ -82,6 +89,11 @@ export default function LigneContenus(p: Props) {
     <section className={longue ? "ec-tdb-ligne ec-tdb-ligne--longue" : "ec-tdb-ligne"} aria-labelledby="ec-tdb-contenus">
       <span className="ec-tdb-etiquette ec-tdb-etiquette--sourde" id="ec-tdb-contenus">
         <span className="ec-tdb-rang">3 · </span>À envoyer
+        {restants > 0 ? (
+          <span className="ec-tdb-attendus" aria-label={`${restants} document${restants > 1 ? "s" : ""} attendu${restants > 1 ? "s" : ""}`}>
+            {restants}
+          </span>
+        ) : null}
       </span>
       <div className="ec-tdb-puces">{puces}</div>
       <button type="button" className="ec-tdb-ligne-tel" aria-haspopup="dialog" onClick={() => setListe(true)}>

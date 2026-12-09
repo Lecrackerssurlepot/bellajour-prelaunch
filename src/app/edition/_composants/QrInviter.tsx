@@ -10,10 +10,8 @@
    refusé, et sa phrase s'affiche ici telle quelle). */
 
 import { useState } from "react";
-import { imprimerPage } from "@/lib/collectif/imprimer";
-import { pageQrImprimable } from "@/lib/collectif/qr";
 import { partagerSurLeTelephone } from "@/lib/collectif/photosSimples";
-import { copierLeMessage, detailsDuQr, donneesDePartage, type ContexteMessage, type LienPartage } from "./LienContribution";
+import { copierLeMessage, donneesDePartage, useTelephonePartageur, type ContexteMessage, type LienPartage } from "./LienContribution";
 import QrCode from "./QrCode";
 import "./qr-inviter.css";
 
@@ -53,33 +51,28 @@ export function useQrDuLien(o: { token: string; max: number; evenement: string; 
 
 export type QrDuLien = ReturnType<typeof useQrDuLien>;
 
-/** « Partager » : la feuille de l'iPhone d'un toucher ; si elle ne s'ouvre pas, le message est copié. */
+/** « Partager » : au téléphone, la feuille de l'iPhone d'un toucher (si elle ne s'ouvre pas, le message est copié). À l'ordinateur (09/12, retour de Mathias),
+    le bouton principal est « Copier le message » : le texte écrit pour ce groupe, adresse comprise, puis « Copié ». */
 export function BoutonPartager({ lien, contexte, clair }: { lien: LienPartage; contexte: ContexteMessage; clair?: boolean }) {
   const [copie, setCopie] = useState<"" | "ok" | "non">("");
-  async function partager() {
-    const issue = await partagerSurLeTelephone(typeof navigator === "undefined" ? undefined : navigator, true, donneesDePartage(lien, contexte));
-    if (issue === "repli") {
-      const ok = await copierLeMessage(lien, contexte);
-      setCopie(ok ? "ok" : "non");
-      if (ok) setTimeout(() => setCopie(""), 2000);
-    }
+  const telephone = useTelephonePartageur();
+  async function copier() {
+    const ok = await copierLeMessage(lien, contexte);
+    setCopie(ok ? "ok" : "non");
+    if (ok) setTimeout(() => setCopie(""), 2000);
   }
+  async function partager() {
+    if (!telephone) {
+      await copier();
+      return;
+    }
+    const issue = await partagerSurLeTelephone(typeof navigator === "undefined" ? undefined : navigator, true, donneesDePartage(lien, contexte));
+    if (issue === "repli") await copier();
+  }
+  const libelle = telephone ? "Partager" : "Copier le message";
   return (
     <button type="button" className={clair ? "ec-bouton ec-bouton--clair" : "ec-bouton"} onClick={() => void partager()}>
-      {copie === "ok" ? "Message copié" : copie === "non" ? "Copie impossible" : "Partager"}
-    </button>
-  );
-}
-
-/** « Imprimer » : la feuille A4 existante (le nom, le QR, la consigne), jamais le reste de l'écran. */
-export function BoutonImprimerQr({ lien, contexte }: { lien: LienPartage; contexte: ContexteMessage }) {
-  return (
-    <button
-      type="button"
-      className="ec-bouton ec-bouton--clair"
-      onClick={() => imprimerPage(pageQrImprimable({ nom: lien.libelle, url: lien.url, consigne: "Scanner pour déposer ses photos.", details: detailsDuQr(lien, contexte) }))}
-    >
-      Imprimer
+      {copie === "ok" ? (telephone ? "Message copié" : "Copié") : copie === "non" ? "Copie impossible" : libelle}
     </button>
   );
 }

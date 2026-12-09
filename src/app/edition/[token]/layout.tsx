@@ -23,10 +23,12 @@ import { adresseMasquee } from '@/lib/collectif/appareil'
 import { COOKIE_APPAREIL, estAppareil } from '@/lib/collectif/collecte'
 import { photosCoupeesDeLAppareil } from '@/lib/collectif/participantConnu'
 import { teteObjet } from '@/lib/collectif/rattrapageCoffre'
+import { quiEstConnecte } from '@/lib/admin-session'
 import { makeSupabase } from '@/lib/supabase'
 import { metaDeLEdition, metaNeutre } from '@/lib/collectif/partageMeta'
 import Porte from '../_composants/Porte'
 import { chargerEspace, compterNonLus } from './donnees'
+import { compterAttendus } from './attendus'
 import Coquille from './Coquille'
 import './espace.css'
 
@@ -74,9 +76,13 @@ export default async function EspaceLayout({
      dans la pastille d'envoi. Une lecture courte (des têtes au coffre seulement s'il y a des lignes
      en attente), en même temps que les non-lus. */
   const appareil = role === 'responsable' && peut(role, 'deposer_photos') ? (await cookies()).get(COOKIE_APPAREIL)?.value : undefined
-  const [nonLus, coupees] = await Promise.all([
+  const [nonLus, coupees, attendus, vueAtelier] = await Promise.all([
     responsableIci ? compterNonLus(edition.id) : Promise.resolve(0),
     estAppareil(appareil) ? photosCoupeesDeLAppareil(makeSupabase(), edition.id, appareil, 'responsable', teteObjet) : Promise.resolve(0),
+    /* Les contenus attendus : seulement pour qui peut les envoyer (le responsable reconnu). */
+    role === 'responsable' && !appareilInconnu && peut(role, 'envoyer_contenu') ? compterAttendus(edition) : Promise.resolve(0),
+    /* « Vue atelier » : l'atelier connecté qui ouvre le lien du responsable (il voit tout, sans prendre sa place). Lecture seule du cookie admin. */
+    role === 'responsable' && !appareilInconnu ? quiEstConnecte().then((q) => Boolean(q)).catch(() => false) : Promise.resolve(false),
   ])
   /* Le curseur du suivi des messages (Coquille) : posé APRÈS le compte, pour ne pas compter deux fois un message arrivé entre les deux. */
   const depuis = new Date().toISOString()
@@ -101,6 +107,8 @@ export default async function EspaceLayout({
       lienEquipe={lienEquipe}
       verrous={verrousPour(etat)}
       nonLus={nonLus}
+      attendus={attendus}
+      vueAtelier={vueAtelier}
       suivreMessages={responsableIci}
       depuis={depuis}
       peutDeposer={peut(role, 'deposer_photos')}

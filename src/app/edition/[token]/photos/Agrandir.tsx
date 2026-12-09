@@ -165,6 +165,8 @@ type Props = {
   contexte: string;
   qui: string;
   initiales: string;
+  /** La photo vient de l'atelier : son rond est l'icône du site, pas des initiales (09/12). */
+  deLAtelier?: boolean;
   lien: string | null;
   /** « Voir ses photos » : toutes les photos de cette personne dans la grille ; `null` quand ce n'est pas une personne (l'atelier). */
   voirSes: { libelle: string; faire: () => void } | null;
@@ -533,8 +535,8 @@ export default function Agrandir(a: Props) {
       {/* Ordinateur : le panneau de verre. */}
       <aside className="ec-ag-cote" aria-label="Cette photo">
         <div className="ec-ag-bloc-q">
-          <span className="ec-ag-avatar" aria-hidden="true">
-            {a.initiales}
+          <span className={a.deLAtelier ? "ec-ag-avatar ec-ag-avatar--atelier" : "ec-ag-avatar"} aria-hidden="true">
+            {a.deLAtelier ? <img src="/apple-touch-icon.png" alt="" width="36" height="36" /> : a.initiales}
           </span>
           <span className="ec-ag-bloc-q-txt">
             <b>{a.qui}</b>

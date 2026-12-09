@@ -186,3 +186,53 @@
     transition: none;
   }
 }
+
+/* « Vue atelier » (09/12) : l'atelier connecté qui ouvre le lien du responsable le sait, et n'est pas le responsable.
+   Un repère sobre, jamais montré au client ni à l'équipe (le layout ne pose rien pour eux). */
+.ec-espace .ec-vue-atelier {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0 var(--m-espace-3) var(--m-espace-3);
+  padding: var(--m-espace-1) var(--m-espace-3);
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-accent-soft);
+  color: var(--ec-text);
+  font-size: var(--m-taille-etiquette);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+}
+.ec-espace .ec-vue-atelier-sous {
+  font-weight: 400;
+  color: var(--ec-muted);
+}
+.ec-espace .ec-vue-atelier--barre {
+  display: none;
+}
+@media (max-width: 860px) {
+  .ec-espace .ec-vue-atelier--barre {
+    display: inline-flex;
+    position: absolute;
+    left: 88px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+    white-space: nowrap;
+  }
+  .ec-espace .ec-barre-mobile[data-defile="oui"] .ec-vue-atelier--barre {
+    display: none;
+  }
+}
+@media (min-width: 861px) and (hover: hover) {
+  /* En bande (64 px) : seule l'étiquette, l'infobulle porte la phrase. */
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-vue-atelier {
+    margin: 0 var(--m-espace-1) var(--m-espace-2);
+    padding: var(--m-espace-1) 0;
+    font-size: 10px;
+  }
+  .ec-espace .ec-coquille[data-menu="bande"]:not(:has(.ec-bat3)) .ec-vue-atelier-sous {
+    display: none;
+  }
+}

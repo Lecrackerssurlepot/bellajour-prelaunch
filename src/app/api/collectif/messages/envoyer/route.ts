@@ -4,6 +4,7 @@ import { creerPlafond } from "@/lib/compte/garde";
 import { ecrireObjet } from "@/lib/atelier/r2";
 import { makeSupabase } from "@/lib/supabase";
 import { accesPourEcrire, chargerAcces } from "@/lib/collectif/acces";
+import { quiEstConnecte } from "@/lib/admin-session";
 import { clePieceJointe, estUuid } from "@/lib/collectif/cles";
 import { peut } from "@/lib/collectif/droits";
 import { collectifOuvert } from "@/lib/collectif/interrupteur";
@@ -90,6 +91,8 @@ export async function POST(request: Request) {
     return non(400, "corps_illisible");
   }
 
+  /* Vue atelier (09/12) : un message écrit ici partirait au nom du client. L'atelier écrit depuis sa fiche. */
+  if (await quiEstConnecte()) return NextResponse.json({ error: "vue_atelier", message: "Vue atelier : écrivez depuis la fiche de l'édition." }, { status: 403 });
   const acces = await accesPourEcrire(await chargerAcces(token, "espace"), "ecrire_message");
   const refus = refusAcces(acces);
   if (refus || acces.statut !== "ok") return refus ?? new NextResponse(null, { status: 404 });

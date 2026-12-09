@@ -22,6 +22,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { RAISON_COLLECTE_TERMINEE } from "@/lib/collectif/finCollecte";
 import { lienAbrege, texteDeuxLiens } from "@/lib/collectif/liens";
+import ApercuMailEspace from "../../[id]/ApercuMailEspace";
 import PanneauProvenances, { type LienCarte } from "../../[id]/PanneauProvenances";
 import { PHRASE_ETAT, useEnvoiEspace } from "../../[id]/useEnvoiEspace";
 
@@ -50,7 +51,6 @@ type Props = {
 export default function FinCreation(p: Props) {
   const envoi = useEnvoiEspace(p.id);
   const [copie, setCopie] = useState<"responsable" | "deux" | "echec" | null>(null);
-  const [hauteur, setHauteur] = useState(640);
   /* « Préparer les groupes maintenant » : la carte de création s'ouvre sous les liens ; ses liens écrits font suivre le compte. */
   const [preparer, setPreparer] = useState(false);
   const [crees, setCrees] = useState<LienCarte[]>([]);
@@ -210,16 +210,7 @@ export default function FinCreation(p: Props) {
             Objet : <b>{p.sujet}</b>
           </span>
         </span>
-        <iframe
-          className="eca-mail-cadre"
-          src={`/api/admin/collectif/editions/${p.id}/mail-espace`}
-          title="Aperçu du mail « Votre espace est prêt »"
-          style={{ height: hauteur }}
-          onLoad={(ev) => {
-            const doc = ev.currentTarget.contentDocument;
-            if (doc?.documentElement) setHauteur(doc.documentElement.scrollHeight);
-          }}
-        />
+        <ApercuMailEspace id={p.id} entete={false} />
       </div>
     </div>
   );

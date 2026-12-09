@@ -4,8 +4,8 @@
  * Module PUR : aucun accès base, aucun réseau, aucune variable d'environnement.
  *
  * Relus par Mathias le 20/10 : tous « d'accord », avec deux retouches faites
- * ce jour-là. (1) Une seule maison : même en-tête, même bouton bleu, même
- * signature, « Bonjour <prénom> » partout où le nom est connu, l'objet coupé
+ * ce jour-là. (1) Une seule maison : même en-tête, même bouton (bleu alors,
+ * charte V2 depuis le 09/12, voir `pageMail`), même signature, « Bonjour <prénom> » partout où le nom est connu, l'objet coupé
  * par « · ». (2) « Votre espace est prêt » ne porte plus que SON lien.
  * Planche 6 du 21/10 (validée) : ce mail est ALLÉGÉ, un titre, deux lignes,
  * un bouton, une ligne pour la suite, la signature ; plus de blocs ni de
@@ -29,25 +29,53 @@
 import { formaterJourParis } from "./dates";
 import type { TokensEdition } from "./droits";
 import { liensEdition } from "./liens";
+import MAIL_JSON from "../../../brand/build/mail.json";
 
 export type Mail = { sujet: string; html: string; texte: string };
 
-const ENCRE = "#1c1c1c";
-const DOUX = "#6b6b6b";
-/* Les blocs (planche 6) : le fond Porcelaine. Le bouton : le bleu de Bellajour, le même dans les huit mails. */
-const BLOC = "#f3f4f7";
-const ACTION = "#4a90d9";
-/* L'encadré du titre (retour de Mathias du 28/10 : « le titre en gras, dans un encadré », le logo en haut) : un bleu très
-   clair, de la famille du bouton. Le logo est un PNG (un SVG ou un WebP ne s'affichent pas dans Outlook ni dans tous les Gmail),
-   servi par le site à adresse fixe, affiché à 150 px (net sur un écran Retina). ⚠️ Le logo n'est PAS un lien : chaque mail
-   ne porte qu'UN `<a` (son bouton), le harnais le compte. ⚠️ LE CUIVRE, À FOND TRANSPARENT (décision de Mathias du 28/10) : le
-   bleu aplati sur du blanc faisait un rectangle blanc dans Gmail iPhone en mode sombre, et le bleu détouré d'un liseré blanc
-   était « très moche ». Gmail iPhone ignore `prefers-color-scheme` : impossible d'y changer de logo selon le mode. Le cuivre se
-   lit sur le blanc comme sur le sombre. C'est le logo des mails des particuliers (`logo-mail-cuivre.png`, 600 × 229), déjà
-   éprouvé. Un logo qui change prend un NOUVEAU nom : Gmail garde les images en cache par adresse (les anciens restent pour les
-   mails déjà partis). */
-const TITRE_FOND = "#eaf2fb";
-const LOGO = "https://www.bellajour.fr/logo-mail-cuivre.png";
+/* ───────────── LA mise en page, charte V2 (09/12) ─────────────
+   Les mails des particuliers sont passés à la charte V2 le 02/12 ; ceux des éditions gardaient
+   l'ancien habit (bandeau bleu clair « Édition collective », bouton bleu, fond Porcelaine). Depuis
+   le 09/12, `pageMail` rend la MÊME coquille que `scripts/mails-charte.mjs` (brand/charte/
+   N-declinaisons.md, « Le gabarit commun ») : bandeau nuit et logo papier, corps papier et encre,
+   Georgia et Helvetica, LE bouton encre en pilule (avec sa forme VML pour Outlook), la signature
+   « L'atelier Bellajour » en Georgia, le pied « Bellajour · Maison d'édition du souvenir ». Les
+   valeurs viennent de `brand/build/mail.json`, comme la coquille des particuliers ; le harnais
+   (verif-collectif.ts) compare les deux, morceau par morceau.
+   La coquille vit en .mjs (lue par des scripts Node) et ne s'importe pas dans le serveur Next :
+   elle lit son JSON par `readFileSync` à côté d'`import.meta.url`. D'où ce portage, tenu égal par
+   le harnais.
+   Deux écarts VOULUS avec la coquille commune, les deux pour garder la règle des éditions « un
+   seul `<a` par mail, son bouton » (le harnais la compte) : le logo du bandeau n'est pas un lien,
+   et « @bellajour__ » du pied s'écrit sans lien, au même dessin. Aucun texte des mails n'a changé
+   (le texte brut est identique, le harnais le relit ligne pour ligne). */
+
+
+const JETONS: Record<string, string> = MAIL_JSON;
+export const CHARTE_MAIL = {
+  papier: JETONS["couleur.papier.fond"],
+  encre: JETONS["couleur.papier.texte"],
+  doux: JETONS["couleur.papier.texte-doux"],
+  ligne: JETONS["couleur.papier.ligne"],
+  nuit: JETONS["couleur.nuit.fond"],
+} as const;
+const C = CHARTE_MAIL;
+const SERIF = JETONS["police.mail.titre"].replace(/"/g, "'");
+const SANS = JETONS["police.mail.texte"].replace(/"/g, "'");
+const LARGEUR = parseInt(JETONS["mail.largeur"], 10);
+const MARGE = parseInt(JETONS["mail.marge"], 10);
+const PILULE = JETONS["mail.rayon-bouton"];
+const RAYON_BLOC = JETONS["rayon.bloc"];
+const APPROCHE = JETONS["police.etiquette.approche"];
+/** Le logo papier des mails V2 (le même que `LOGO_MAIL` de mails-charte.mjs), affiché à 140 px sur le bandeau nuit. */
+export const LOGO_MAIL_V2 = "https://www.bellajour.fr/images/v2/mail/logo-papier-420.png";
+const LOGO_L = 140;
+const LOGO_H = 53;
+/** La seconde ligne du pied, celle des mails de l'atelier (`MENTION` de mails-atelier.mjs). */
+const MENTION = "contact@bellajour.com";
+
+/** Une peinture qui survit à l'inversion de Gmail : la couleur, puis la même en image de fond. */
+const peint = (c: string) => `background-color: ${c}; background-image: linear-gradient(${c}, ${c});`;
 
 function echapper(t: string): string {
   return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -57,28 +85,58 @@ function echapper(t: string): string {
 export type Ligne = { html: string; texte: string };
 export const ligne = (t: string): Ligne => ({ html: echapper(t), texte: t });
 
-/** Un bouton du mail. Il n'y en a qu'UN dessin, partout : le bleu de la planche 6. */
+/** Un bouton du mail. Il n'y en a qu'UN dessin, partout : celui de la charte V2. */
 export type Bouton = { href: string; libelle: string };
 
 const estBouton = (m: Ligne | Bouton): m is Bouton => "href" in m;
 
+/** Une rangée du corps, aux marges du mail (`ligne` de mails-charte.mjs). */
+const rangee = (contenu: string, bas = 32, align = "left") =>
+  `<tr><td align="${align}" style="padding: 0 ${MARGE}px ${bas}px ${MARGE}px;">${contenu}</td></tr>`;
+
+const etiquette = (t: string) =>
+  `<div style="font-family: ${SANS}; font-size: 12px; line-height: 1.3; letter-spacing: ${APPROCHE}; text-transform: uppercase; font-weight: 500; color: ${C.doux};">${t}</div>`;
+
+/** LE bouton (`bouton` de mails-charte.mjs) : une cellule encre bordée d'encre, rayon pilule ; la forme VML ne sert qu'à Outlook sous Windows. */
 function boutonHtml(b: Bouton): string {
-  return `<a href="${echapper(b.href)}" style="display:inline-block;padding:14px 28px;border-radius:999px;background:${ACTION};color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:16px;font-weight:bold">${echapper(b.libelle)}</a>`;
+  const href = echapper(b.href);
+  const libelle = echapper(b.libelle);
+  return `<!--[if mso]>
+<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:52px;v-text-anchor:middle;width:300px;" arcsize="50%" strokecolor="${C.encre}" fillcolor="${C.encre}"><w:anchorlock/><center style="color:${C.papier};font-family:Helvetica,Arial,sans-serif;font-size:15px;">${libelle}</center></v:roundrect>
+<![endif]-->
+<!--[if !mso]><!-- -->
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${C.encre}" style="background-color: ${C.encre}; border: 1px solid ${C.encre}; border-radius: ${PILULE};">
+<a href="${href}" class="bouton-mail" style="display: inline-block; padding: 15px 32px; line-height: 20px; font-family: ${SANS}; font-size: 15px; font-weight: 500; color: ${C.papier}; text-decoration: none; border-radius: ${PILULE};">${libelle}</a>
+</td></tr></table>
+<!--<![endif]-->`;
+}
+
+const paragraphe = (html: string, taille = 16, couleur: string = C.encre) =>
+  `<p style="margin: 0; font-family: ${SANS}; font-size: ${taille}px; line-height: 1.6; color: ${couleur};">${html}</p>`;
+
+/** Le cadre d'un encart (`cadre` de mails-charte.mjs) : fond papier, filet, rayon de bloc. */
+const cadre = (rangees: string) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid ${C.ligne}; border-radius: ${RAYON_BLOC}; border-collapse: separate;">${rangees}</table>`;
+
+/** Le code à six chiffres du mail « Votre code », dans un encart de la charte. */
+export function codeEncadre(code: string): string {
+  return `<span style="display: inline-block; padding: 12px 22px; border: 1px solid ${C.ligne}; border-radius: 14px; font-family: ${SANS}; font-size: 28px; letter-spacing: 6px; color: ${C.encre};"><strong>${echapper(code)}</strong></span>`;
 }
 
 /**
- * Un bloc du mail (planche 6) : un titre, une phrase, et parfois un bouton.
- * Depuis le 20/10, aucun bloc n'écrit plus une adresse en clair : un lien à
- * transmettre se trouve dans l'espace, qui sait le copier et le partager.
+ * Un bloc du mail : un titre, une phrase, et parfois un bouton. Depuis le 20/10, aucun bloc
+ * n'écrit plus une adresse en clair : un lien à transmettre se trouve dans l'espace. En V2,
+ * c'est un encart (étiquette, texte, bouton).
  */
 type Bloc = { titre: string; phrase: string; bouton?: Bouton };
 
 function blocHtml(b: Bloc): string {
-  return `<tr><td style="padding-top:12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BLOC};border-radius:12px"><tr><td style="padding:14px 16px">
-<div style="font-family:Arial,sans-serif;font-size:15px;font-weight:bold;color:${ENCRE}">${echapper(b.titre)}</div>
-<div style="padding-top:4px;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;color:${DOUX}">${echapper(b.phrase)}</div>
-${b.bouton ? `<div style="padding-top:12px">${boutonHtml(b.bouton)}</div>` : ""}
-</td></tr></table></td></tr>`;
+  return rangee(
+    cadre(`<tr><td style="padding: 22px 24px 0 24px;">${etiquette(echapper(b.titre))}</td></tr>
+<tr><td style="padding: 10px 24px ${b.bouton ? 18 : 22}px 24px;">${paragraphe(echapper(b.phrase))}</td></tr>
+${b.bouton ? `<tr><td style="padding: 4px 24px 24px 24px;">${boutonHtml(b.bouton)}</td></tr>` : ""}`),
+    16
+  );
 }
 
 function blocTexte(b: Bloc): string[] {
@@ -86,33 +144,92 @@ function blocTexte(b: Bloc): string[] {
 }
 
 /**
- * LA mise en page des mails des éditions, rendez-vous compris : l'en-tête
- * « Bellajour · Édition collective », le titre, « Bonjour… », le corps (des
- * paragraphes et des boutons, dans l'ordre), les blocs, les notes en petit,
- * la signature. Un nouveau mail des éditions passe par elle.
+ * LA mise en page des mails des éditions, rendez-vous compris, en charte V2 (structure
+ * « lettre » de la fiche N, sans la bande de couvertures des particuliers) : le bandeau nuit et
+ * son logo, l'étiquette « Édition collective », « Bonjour… » en Georgia italique, le titre, le
+ * corps (des paragraphes et des boutons, dans l'ordre), les blocs, les notes en petit, « À très
+ * vite, » et la signature, le pied. Un nouveau mail des éditions passe par elle.
  */
 export function pageMail(p: { titre: string; bonjour: string; lignes: (Ligne | Bouton)[]; blocs?: Bloc[]; notes?: Ligne[] }): { html: string; texte: string } {
   const corps = p.lignes
     .map((m, i) => {
-      if (estBouton(m)) return `<tr><td style="padding-top:22px">${boutonHtml(m)}</td></tr>`;
-      const apresBouton = i > 0 && estBouton(p.lignes[i - 1]);
-      return `<tr><td style="padding-top:${apresBouton ? 22 : 10}px;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:${ENCRE}">${m.html}</td></tr>`;
+      if (estBouton(m)) return rangee(boutonHtml(m), 32);
+      /* Deux paragraphes qui se suivent se serrent ; avant un bouton ou à la fin, l'espace du gabarit. */
+      const suivant = p.lignes[i + 1];
+      return rangee(paragraphe(m.html), suivant && !estBouton(suivant) ? 16 : 32);
     })
     .join("\n");
-  const html = `<!doctype html><html lang="fr"><body style="margin:0;padding:0;background:#f3f4f7">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f7;padding:32px 16px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;padding:32px">
-<tr><td><img src="${LOGO}" width="150" height="57" alt="Bellajour" style="display:block;width:150px;height:auto;border:0"></td></tr>
-<tr><td style="padding-top:20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${TITRE_FOND};border-radius:14px"><tr><td style="padding:18px 22px">
-<div style="font-family:Arial,sans-serif;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:${ACTION}">Édition collective</div>
-<div style="padding-top:6px;font-family:Georgia,serif;font-size:26px;font-weight:bold;line-height:1.2;color:${ENCRE}">${echapper(p.titre)}</div>
-</td></tr></table></td></tr>
-<tr><td style="padding-top:22px;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;line-height:1.6;color:${ENCRE}">${echapper(p.bonjour)}</td></tr>
-${corps}
-${(p.blocs ?? []).map(blocHtml).join("\n")}
-${(p.notes ?? []).map((l) => `<tr><td style="padding-top:12px;font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:${DOUX}">${l.html}</td></tr>`).join("\n")}
-<tr><td style="padding-top:28px"><div style="border-top:1px solid #e4e6eb;padding-top:16px;font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:${DOUX}">À très vite,<br><span style="color:${ENCRE};font-weight:bold">L'atelier Bellajour</span></div></td></tr>
-</table></td></tr></table></body></html>`;
+  const titre = echapper(p.titre);
+  const rangs = [
+    rangee(etiquette("&Eacute;dition collective"), 14),
+    rangee(`<p style="margin: 0; font-family: ${SERIF}; font-style: italic; font-size: 24px; line-height: 1.3; color: ${C.encre};">${echapper(p.bonjour)}</p>`, 20),
+    rangee(
+      `<h1 class="titre-mail" style="margin: 0; font-family: ${SERIF}; font-size: 52px; font-weight: normal; line-height: 1.04; letter-spacing: -0.015em; color: ${C.encre};">${titre}</h1>`,
+      24
+    ),
+    corps,
+    ...(p.blocs ?? []).map(blocHtml),
+    ...(p.blocs?.length ? [`<tr><td height="16" style="height: 16px; font-size: 0; line-height: 0;">&nbsp;</td></tr>`] : []),
+    ...(p.notes ?? []).map((l, i, t) => rangee(paragraphe(l.html, 14, C.doux), i === t.length - 1 ? 32 : 12)),
+    rangee(paragraphe("&Agrave; tr&egrave;s vite,"), 6),
+    rangee(`<p style="margin: 0; font-family: ${SERIF}; font-size: 20px; line-height: 1.3; color: ${C.encre};">L&rsquo;atelier Bellajour</p>`, 40),
+  ];
+  const html = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" lang="fr">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="x-apple-disable-message-reformatting" />
+<meta name="color-scheme" content="light only" />
+<meta name="supported-color-schemes" content="light only" />
+<title>${titre}</title>
+<!--[if mso]>
+<noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
+<style type="text/css">
+table { border-collapse: collapse; border-spacing: 0; }
+td { padding: 0; }
+body, table, td, p, a, h1, div { font-family: Helvetica, Arial, sans-serif !important; }
+h1 { font-family: Georgia, 'Times New Roman', serif !important; }
+</style>
+<![endif]-->
+<style type="text/css">
+:root { color-scheme: light only; supported-color-schemes: light only; }
+body, table, td, p, a, h1 { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: ${C.papier}; }
+a { text-decoration: none; }
+@media screen and (max-width: 620px) {
+  .conteneur { width: 100% !important; max-width: 100% !important; }
+  .titre-mail { font-size: 40px !important; }
+}
+</style>
+</head>
+<body class="body" style="margin: 0; padding: 0; background-color: ${C.papier};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.papier}" style="background-color: ${C.papier};">
+
+<tr><td align="center" bgcolor="${C.nuit}" style="${peint(C.nuit)} padding: 28px ${MARGE}px;">
+<img src="${LOGO_MAIL_V2}" width="${LOGO_L}" height="${LOGO_H}" alt="Bellajour" style="display: block; width: ${LOGO_L}px; height: auto; border: 0; margin: 0 auto;" />
+</td></tr>
+
+<tr><td align="center" style="padding: 0;">
+<table role="presentation" class="conteneur" width="${LARGEUR}" cellpadding="0" cellspacing="0" border="0" style="width: ${LARGEUR}px; max-width: ${LARGEUR}px;">
+
+<tr><td height="48" style="height: 48px; font-size: 0; line-height: 0;">&nbsp;</td></tr>
+${rangs.join("\n")}
+
+<tr><td style="padding: 8px ${MARGE}px 0 ${MARGE}px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="1" bgcolor="${C.ligne}" style="background-color: ${C.ligne}; height: 1px; line-height: 1px; font-size: 1px;">&nbsp;</td></tr></table>
+</td></tr>
+<tr><td align="center" style="padding: 24px ${MARGE}px 8px ${MARGE}px;">
+<span style="font-family: ${SANS}; font-size: 14px; font-weight: 500; color: ${C.encre}; text-decoration: none;">@bellajour__</span>
+</td></tr>
+<tr><td align="center" style="padding: 0 ${MARGE}px 48px ${MARGE}px;">
+<p style="margin: 0; font-family: ${SANS}; font-size: 12px; line-height: 1.7; color: ${C.doux};">Bellajour &middot; Maison d&rsquo;&eacute;dition du souvenir<br />${MENTION}</p>
+</td></tr>
+
+</table>
+</td></tr></table>
+</body>
+</html>`;
   const texteCorps = p.lignes.flatMap((m, i) => {
     if (estBouton(m)) return ["", `${m.libelle} : ${m.href}`];
     return i > 0 && estBouton(p.lignes[i - 1]) ? ["", m.texte] : [m.texte];
@@ -374,8 +491,8 @@ export function mailCodeAppareil(d: DonneesCodeAppareil): Mail {
     bonjour: bonjour(d.responsable),
     lignes: [
       ligne(v(`Pour modifier l'espace de « ${d.evenement} » depuis ce nouvel appareil, saisissez ce code :`, `Pour modifier l'espace de « ${d.evenement} » depuis ce nouvel appareil, saisis ce code :`)),
-      /* Le code dans un bloc, du fond des blocs (Porcelaine). */
-      { html: `<span style="display:inline-block;padding:10px 18px;border-radius:12px;background:${BLOC};font-family:Arial,sans-serif;font-size:28px;letter-spacing:6px;color:${ENCRE}"><strong>${espace}</strong></span>`, texte: espace },
+      /* Le code dans un encart de la charte (filet, papier). */
+      { html: codeEncadre(espace), texte: espace },
       ligne(`Il est valable ${d.duree}, sur l'appareil qui l'a demandé.`),
     ],
     notes: [

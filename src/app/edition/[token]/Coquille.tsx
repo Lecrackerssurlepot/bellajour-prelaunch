@@ -54,6 +54,19 @@ import type { Registre } from "@/lib/collectif/types";
 import PartageEquipe from "./PartageEquipe";
 import "./menu-bande.css";
 
+/** L'ordre AFFICHÉ du menu (09/12, retour de Mathias : « Photos est plus important que Style », ordinateur et tiroir du téléphone) : Photos passe devant Style.
+    `MENU` (lib/collectif/verrous.ts) garde l'ordre des maquettes ; seul l'affichage change, les verrous et les chemins se lisent par la clé. */
+const MENU_AFFICHE: typeof MENU = (() => {
+  const m = [...MENU];
+  const i = m.findIndex((e) => e.cle === "style");
+  const j = m.findIndex((e) => e.cle === "photos");
+  if (i >= 0 && j > i) [m[i], m[j]] = [m[j], m[i]];
+  return m;
+})();
+
+/** Le signal qu'envoie la ligne « À envoyer » du tableau de bord quand le nombre de contenus attendus change (detail : le nombre). */
+export const EVENEMENT_ATTENDUS = "ec-attendus";
+
 /** Le signal qu'envoie la conversation quand elle a marqué les messages lus : la pastille s'éteint sans recharger. */
 export const EVENEMENT_MESSAGES_LUS = "ec-messages-lus";
 
@@ -67,6 +80,10 @@ type Props = {
   lectureSeule: boolean;
   verrous: Verrous;
   nonLus: number;
+  /** Les contenus que l'atelier attend encore du responsable (pastille de « Documents »). 0 pour l'équipe. */
+  attendus: number;
+  /** L'atelier connecté qui regarde l'espace : il n'est pas le responsable (repère « Vue atelier »). */
+  vueAtelier: boolean;
   /** Relire les messages de l'atelier sans recharger (le responsable, y compris sur un appareil pas encore reconnu). */
   suivreMessages: boolean;
   /** Le curseur (ISO, heure du serveur) : seuls les messages arrivés après lui s'ajoutent à `nonLus`. */
@@ -126,6 +143,15 @@ export default function Coquille(props: Props) {
   /* La pastille vient du layout (lu une fois) ; la conversation l'éteint en
      marquant les messages lus. */
   const [nonLus, setNonLus] = useState(props.nonLus);
+  const [attendus, setAttendus] = useState(props.attendus);
+  useEffect(() => {
+    const maj = (e: Event) => {
+      const n = (e as CustomEvent<number>).detail;
+      if (typeof n === "number") setAttendus(n);
+    };
+    window.addEventListener(EVENEMENT_ATTENDUS, maj);
+    return () => window.removeEventListener(EVENEMENT_ATTENDUS, maj);
+  }, []);
   useEffect(() => {
     const eteindre = () => setNonLus(0);
     window.addEventListener(EVENEMENT_MESSAGES_LUS, eteindre);
@@ -167,7 +193,9 @@ export default function Coquille(props: Props) {
   const bulle = bulleLue?.chemin === chemin ? bulleLue.cle : null;
   /* La largeur du menu sur ordinateur : large sur le tableau de bord, bande ailleurs, sauf choix à la main pour CE chemin. */
   const [largeChoix, setLargeChoix] = useState<{ chemin: string; large: boolean } | null>(null);
-  const large = largeChoix?.chemin === chemin ? largeChoix.large : active === "tableau";
+  /* 09/12 (retour de Mathias) : on ARRIVE toujours en bande d'icônes, même sur le tableau de bord ; aucune préférence
+     n'est gardée d'une visite à l'autre. Le bouton en tête déplie le menu, pour CE chemin seulement. */
+  const large = largeChoix?.chemin === chemin ? largeChoix.large : false;
   const setOuvert = (v: boolean | ((o: boolean) => boolean)) =>
     setTiroirPour((typeof v === "function" ? v(ouvert) : v) ? chemin : null);
   const setBulle = (cle: CleSection | null) => setBulleLue(cle ? { chemin, cle } : null);
@@ -217,7 +245,7 @@ export default function Coquille(props: Props) {
   const titreBarre = useMemo(() => ({ barre, cible: cibleTitre, signaler: setDefile }), [barre, cibleTitre]);
 
   const entrees = (groupe: 1 | 2) =>
-    MENU.filter((e) => e.groupe === groupe).map((e) => {
+    MENU_AFFICHE.filter((e) => e.groupe === groupe).map((e) => {
       const raison = props.verrous[e.cle];
       if (raison) {
         return (
@@ -269,6 +297,11 @@ export default function Coquille(props: Props) {
                 {nonLus}
               </span>
             ) : null}
+            {e.cle === "dossier" && attendus > 0 ? (
+              <span className="ec-menu-pastille" aria-label={`${attendus} document${attendus > 1 ? "s" : ""} attendu${attendus > 1 ? "s" : ""}`}>
+                {attendus}
+              </span>
+            ) : null}
           </Link>
         </li>
       );
@@ -290,6 +323,11 @@ export default function Coquille(props: Props) {
           <Link href={`/edition/${props.token}`} prefetch={false} className="ec-logo-lien ec-logo-lien--mobile" aria-label="Tableau de bord" onClick={() => setOuvert(false)}>
             <span className="m-logo ec-logo ec-logo--mobile" role="img" aria-label="Bellajour" />
           </Link>
+          {props.vueAtelier ? (
+            <span className="ec-vue-atelier ec-vue-atelier--barre" title="Vous n'êtes pas le responsable">
+              Vue atelier
+            </span>
+          ) : null}
           <button type="button" className="ec-barre-titre" aria-label="Revenir en haut" disabled={!defile} onClick={revenirEnHaut} ref={setCibleTitre} />
         </span>
         {/* Le bouton garde SON dessin (le menu) tiroir ouvert : la croix est dans le tiroir, sous le doigt. */}
@@ -338,6 +376,12 @@ export default function Coquille(props: Props) {
           <span className="ec-edition-nom">{props.evenement}</span>
           <span className="ec-edition-orga">{props.organisation}</span>
         </div>
+        {props.vueAtelier ? (
+          <span className="ec-vue-atelier" title="Vous n'êtes pas le responsable">
+            Vue atelier
+            <span className="ec-vue-atelier-sous">Vous n&apos;êtes pas le responsable</span>
+          </span>
+        ) : null}
         <nav>
           <ul className="ec-menu-liste">{entrees(1)}</ul>
           <hr className="ec-menu-filet" />

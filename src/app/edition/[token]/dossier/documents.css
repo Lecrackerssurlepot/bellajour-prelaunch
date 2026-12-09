@@ -166,6 +166,20 @@
   flex-direction: column;
   overflow-wrap: anywhere;
 }
+/* Les documents sont déposés par l'atelier : son rond (l'icône du site) devant la ligne de date. */
+.ec-espace .ec-docs-sous {
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-2);
+}
+.ec-espace .ec-docs-atelier {
+  flex: none;
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+}
 .ec-espace .ec-docs-statut {
   flex: none;
   font-size: var(--m-taille-etiquette);

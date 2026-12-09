@@ -809,11 +809,24 @@ La règle de Mathias : « si un bouton n'a pas sa place, s'il peut être remplac
   (`envoyerMailRdv`, `COLLECTIF_MAILS_RDV`).
 - **Une seule mise en page pour les huit mails** (relecture de Mathias du 20/10 : « aligne les
   couleurs et les visuels ») : `pageMail` (mailsTextes.ts), importée aussi par `mailsRdv.ts`.
-  Même en-tête « Bellajour · Édition collective », UN dessin de bouton (le bleu `#4a90d9` de la
-  planche 6 ; plus de bouton noir ni de lien cuivre), les blocs sur fond Porcelaine, la même
-  signature, « Bonjour <prénom> » dès que le nom du responsable est connu (le code par appareil
-  et les rendez-vous compris), l'objet coupé par « · ». Un nouveau mail des éditions passe par
-  elle, jamais par un gabarit à lui. Le fond extérieur est Porcelaine (`#f3f4f7`, aligné à la demande de Mathias le 20/10, comme l'espace).
+  **Charte V2 depuis le 09/12**, la MÊME coquille que les mails des particuliers
+  (`scripts/mails-charte.mjs`, fiche brand/charte/N-declinaisons.md « Le gabarit commun ») :
+  bandeau nuit et logo papier, papier et encre lus dans `brand/build/mail.json`, « Édition
+  collective » en étiquette, « Bonjour <prénom>, » en Georgia italique, le titre en Georgia 52 px,
+  LE bouton encre en pilule (VML Outlook compris), « À très vite, » puis la signature en Georgia,
+  le pied « Bellajour · Maison d'édition du souvenir ». La coquille .mjs ne s'importe pas dans
+  Next (elle lit son JSON par `readFileSync`) : `pageMail` en est un PORTAGE, et
+  `verifMailsCharteV2` (verif-collectif.ts) le compare morceau par morceau (tête, bouton,
+  signature, filet, pied, couleurs, logo). Deux écarts voulus, pour garder « un seul `<a` par
+  mail » : le logo et « @bellajour__ » sans lien. L'ancien habit (bleu `#4a90d9`, Porcelaine,
+  encadré `#eaf2fb`, logo cuivre) est parti ; le texte brut des mails n'a pas bougé. Un nouveau
+  mail des éditions passe par `pageMail`, jamais par un gabarit à lui.
+- **L'aperçu de « Votre espace est prêt »** (09/12) : `ApercuMailEspace` (admin/collectif/[id]),
+  un seul composant pour l'écran « L'édition est créée » et l'onglet « Réglages et liens » (« Voir
+  le mail » l'ouvre sur place). Il lit le GET de la route `mail-espace` (atelier connecté, rien
+  n'est écrit), l'objet et l'adresse dans les en-têtes `x-mail-sujet` / `x-mail-a` (encodés), et
+  rend le HTML dans un `srcDoc` en bac à sable sans scripts ni fenêtres : un clic dans l'aperçu
+  n'ouvre pas l'espace du client.
 - ⚠️ **Un mail qui envoie le client à un endroit de l'espace le nomme par son libellé exact**, et
   le harnais relit ce libellé DANS l'écran (`PartageEquipe.tsx`, le menu de `verrous.ts`,
   l'onglet de `Collecte.tsx`, « Partager » de `Liens.tsx`, WhatsApp et Mail de
