@@ -38,6 +38,7 @@ import { resumeNote, resumeTour } from "@/lib/collectif/bat";
 import { estUuid } from "@/lib/collectif/cles";
 import { formaterInstantParis, versChampParis } from "@/lib/collectif/dates";
 import { couverturesDesTours, precedentDe, toursDuMagazine } from "@/lib/collectif/tours";
+import { parcoursResponsable, TYPES_PARCOURS, type EvenementParcours, type Jalon } from "@/lib/collectif/parcours";
 import type { EditionLigne, EvenementLigne, MagazineLigne, NoteLigne, StyleLigne } from "@/lib/collectif/types";
 
 function echec(quoi: string, error: { code?: string; message: string }): never {
@@ -327,6 +328,8 @@ export type Fiche = {
   etat: EtatEdition;
   magazines: MagazineFiche[];
   journal: EntreeJournal[];
+  /** Le parcours du responsable (09/12) : ses jalons datés, lus à part du journal (qui ne garde que les 100 derniers). */
+  parcours: Jalon[];
   documents: DocumentFiche[];
   messages: Message[];
   /**
@@ -492,7 +495,7 @@ export async function chargerEdition(
   }
   if (!edition) return { absent: false, fiche: null };
 
-  const [mags, journal, docs, fil, photos, contenus, nonLus, provenances, gestes] = await Promise.all([
+  const [mags, journal, docs, fil, photos, contenus, nonLus, provenances, gestes, jalons] = await Promise.all([
     lireMagazinesFiche(supabase, id),
     /* Les 100 dernières lignes, SANS les deux qui s'écrivent une fois par lot de photos
        (`JOURNAL_DE_LOT`) : des centaines par édition, elles chassaient tout le reste
@@ -536,7 +539,17 @@ export async function chargerEdition(
       .in("payload->>cle", [...GESTES_COLLECTE])
       .order("created_at", { ascending: false })
       .limit(1),
+    /* Le parcours du responsable (09/12) : les seules sortes qu'il lit, à part du journal limité à 100 lignes. */
+    supabase
+      .from("collectif_evenements")
+      .select("type, payload, created_at")
+      .eq("edition_id", id)
+      .in("type", [...TYPES_PARCOURS])
+      .order("created_at", { ascending: true })
+      .limit(300),
   ]);
+  /* Un repère, pas une donnée : illisible, la fiche montre le parcours vide plutôt que de tomber. */
+  if (jalons.error) console.error("[collectif] parcours illisible", jalons.error.code, jalons.error.message);
   /* Un repère, pas une donnée : illisible, la fiche dit la date de clôture sans dire qui l'a posée. */
   if (gestes.error) console.error("[collectif] geste de collecte illisible", gestes.error.code, gestes.error.message);
   const gesteCollecte = gestes.error ? null : lireGesteDeCollecte(gestes.data?.[0]);
@@ -648,6 +661,7 @@ export async function chargerEdition(
           brief: briefs.get(m.id) ?? { styles: [], palette: null, typos: null, texte: null, doubles: [], aimees: [] },
         };
       }),
+      parcours: parcoursResponsable(jalons.error ? [] : ((jalons.data ?? []) as EvenementParcours[]), edition.created_at),
       journal: ((journal.data ?? []) as Pick<EvenementLigne, "id" | "type" | "payload" | "created_at">[]).map((j) => ({
         id: j.id,
         quand: j.created_at,

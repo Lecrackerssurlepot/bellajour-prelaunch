@@ -57,40 +57,47 @@ function tailleDuNom(nom: string): number {
   return 60;
 }
 
-/** L'image 1200×630 : le nom de l'événement en grand, « Bellajour » discret. */
-export function imagePartage(evenement: string | null): ImageResponse {
+/* 09/12 (Mathias) : l'image en charte V2, comme le mail « Votre espace est prêt » : fond papier, logo encre,
+   l'étiquette « Édition collective », le nom de l'événement, et la pile de magazines à droite. Les deux
+   images sont lues sur le vrai site (déjà servies depuis le 27/11) ; si elles ne répondent pas, l'image
+   sort sans elles plutôt que d'échouer. Aucune police téléchargée (leçon du 15/09). L'ancienne version
+   sombre : archive/partage-image-sombre-2026-12/. */
+const SITE = "https://www.bellajour.fr";
+const PAPIER = "#ffffff";
+const ENCRE = "#0c0c0d";
+const DOUX = "#6f6f6e";
+
+async function enDonnees(chemin: string): Promise<string | null> {
+  try {
+    const r = await fetch(`${SITE}${chemin}`, { signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return null;
+    return `data:image/png;base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+/** L'image 1200×630 : le logo, « Édition collective », le nom de l'événement ; la pile de magazines à droite. */
+export async function imagePartage(evenement: string | null): Promise<ImageResponse> {
   const nom = evenement ? evenement.trim().slice(0, 90) : "";
+  const [logo, pile] = await Promise.all([enDonnees("/images/v2/mail/logo-encre-420.png"), enDonnees("/images/mails/charte/structures/pile.png")]);
   return new ImageResponse(
     (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          padding: "0 96px",
-          background: "#0e0e10",
-          color: "#f5f0e7",
-          fontFamily: "sans-serif",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            fontSize: nom ? tailleDuNom(nom) : 120,
-            lineHeight: 1.08,
-            fontWeight: 700,
-            letterSpacing: "-0.02em",
-            maxHeight: 360,
-            overflow: "hidden",
-          }}
-        >
-          {nom || NEUTRE}
+      <div style={{ width: "100%", height: "100%", display: "flex", background: PAPIER, color: ENCRE, fontFamily: "sans-serif" }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: pile ? 640 : 1200, padding: "72px 0 72px 80px" }}>
+          {logo ? <img src={logo} width={210} height={80} alt="" /> : <div style={{ display: "flex", fontSize: 40 }}>{NEUTRE}</div>}
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {nom ? (
+              <div style={{ display: "flex", fontSize: 22, letterSpacing: "0.14em", textTransform: "uppercase", color: DOUX, marginBottom: 22 }}>Édition collective</div>
+            ) : null}
+            <div style={{ display: "flex", fontSize: nom ? Math.round(tailleDuNom(nom) * 0.62) : 80, lineHeight: 1.05, fontWeight: 600, letterSpacing: "-0.02em", maxHeight: 300, overflow: "hidden" }}>
+              {nom || NEUTRE}
+            </div>
+          </div>
         </div>
-        {nom ? (
-          <div style={{ display: "flex", marginTop: 44, fontSize: 34, letterSpacing: "0.32em", textTransform: "uppercase", color: "#d68a63" }}>
-            Bellajour
+        {pile ? (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 560 }}>
+            <img src={pile} width={520} height={373} alt="" />
           </div>
         ) : null}
       </div>

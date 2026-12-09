@@ -119,6 +119,6 @@ export default function Editeur({ cible }: { cible: CibleEditeur }) {
 
   return (
     <EditeurMagazine key={`${cible.type}:${cleId}`} catalogue={cat} source={source} cle={cle} projet={projet}
-      archive={archive} collecteOuverte={collecteOuverte} retour={RETOUR} suite={suite} selecteur={selecteur} imp={imp} />
+      archive={archive} collecteOuverte={collecteOuverte} retour={cible.type === "edition" ? { href: `/admin/collectif/${cible.editionId}`, libelle: "L\u2019édition" } : RETOUR} suite={suite} selecteur={selecteur} imp={imp} />
   );
 }

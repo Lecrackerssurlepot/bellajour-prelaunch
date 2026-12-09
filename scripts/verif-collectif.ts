@@ -2693,8 +2693,10 @@ titre("— T-152 : l'atelier, un seul logiciel (barre commune, boite de receptio
   ok("fiche en cartes : un retour visible vers la liste des editions, sur la fiche et sa silhouette",
     /<Link href="\/admin\/collectif" className="eca-retour">[\s\S]{0,80}Les éditions/.test(fiche) && /eca-retour[\s\S]{0,80}Les éditions/.test(lire("src/app/admin/collectif/[id]/loading.tsx")));
   const vueEnsemble = fiche.slice(fiche.indexOf("const apercu = ("), fiche.indexOf("\n  return (", fiche.indexOf("const apercu = (")));
-  ok("fiche en cartes : TROIS cartes dans la vue d'ensemble, chacune avec son lien en tete, plus de resumes en lignes",
-    (vueEnsemble.match(/<section className="eca-carte">/g) ?? []).length === 3 && (vueEnsemble.match(/className="eca-carte-tete"/g) ?? []).length === 3 && !/const resume = /.test(fiche) && !/eca-apercu/.test(fiche));
+  /* 09/12 : plus la carte « Le parcours du responsable » (eca-parcours), en tête, demandée par Mathias. */
+  ok("fiche en cartes : TROIS cartes dans la vue d'ensemble, chacune avec son lien en tete, plus de resumes en lignes ; et la carte du parcours du responsable (09/12)",
+    (vueEnsemble.match(/<section className="eca-carte">/g) ?? []).length === 3 && (vueEnsemble.match(/className="eca-carte-tete"/g) ?? []).length === 4
+      && /<section className="eca-carte eca-parcours"/.test(vueEnsemble) && !/const resume = /.test(fiche) && !/eca-apercu/.test(fiche));
   /* T-185 (19/10, planche 7) : les onglets aussi sont en cartes de la vue d'ensemble. */
   const panneaux = ["PanneauCollecte", "PanneauDocuments", "PanneauContenus", "PanneauRendezVous", "PanneauLivraison"].map((f) => lire(`src/app/admin/collectif/[id]/${f}.tsx`));
   ok("T-185 : les onglets Magazines, Photos, Documents, Rendez-vous, Livraison, Journal en cartes de la vue d'ensemble, sans style en ligne ni ancienne carte",
@@ -2773,12 +2775,13 @@ titre("— T-146 : les mails des éditions, un seul circuit, coupé par défaut 
     /Photos, style, bon à tirer : tout s'y fait depuis ce lien\. Gardez-le pour vous\./.test(vous.texte)
       && /Photos, style, bon à tirer : tout s'y fait depuis ce lien\. Garde-le pour toi\./.test(toi.texte)
       && /^Votre équipe et les participants : tout se partage depuis l'espace\.$/m.test(vous.texte) && /^Ton équipe et les participants : tout se partage depuis l'espace\.$/m.test(toi.texte)
-      && vous.texte.indexOf("Gardez-le pour vous.") < vous.texte.indexOf("Ouvrir mon espace :") && vous.texte.indexOf("Ouvrir mon espace :") < vous.texte.indexOf("Votre équipe et les participants")
+      /* 09/12 (Mathias) : le bouton monte sous la première ligne, pour se voir dès l'ouverture du mail. */
+      && vous.texte.indexOf("est ouvert.") < vous.texte.indexOf("Ouvrir mon espace :") && vous.texte.indexOf("Ouvrir mon espace :") < vous.texte.indexOf("Gardez-le pour vous.") && vous.texte.indexOf("Gardez-le pour vous.") < vous.texte.indexOf("Votre équipe et les participants")
       && !/Partager avec mon équipe|onglet « Les liens »|page Photos|Pour que chacun dépose ses photos/.test(vous.texte + toi.texte)
       && !/votre|vous/i.test(toi.texte.replace(/Bellajour/g, "")) && /^Bonjour,$/m.test(sansClotureNiNom.texte));
   ok("« Votre espace est prêt » : aucun tiret cadratin ni demi-cadratin, rien n'est injecte sans echappement (texte ET adresse)",
     ![vous, toi, sansClotureNiNom].some((m) => /[—–]/.test(m.html + m.texte + m.sujet)) && textes.mailEspacePret({ ...base, tu: false, evenement: "<script>" }).html.includes("&lt;script&gt;")
-      && (() => { const m = textes.mailEspacePret({ ...base, tu: false, liens: { ...liens, responsable: 'https://x/edition/"><img src=x>' } }); return !m.html.includes('"><img') && m.html.includes("&quot;&gt;&lt;img"); })());
+      && (() => { const m = textes.mailEspacePret({ ...base, tu: false, liens: { ...liens, responsable: 'https://x/edition/"><img src=x>' } }); return !m.html.includes('"><img src=x>') && m.html.includes("&quot;&gt;&lt;img"); })());
   {
     /* Chaque endroit que les mails nomment EXISTE dans l'espace, sous ce libelle exact (relu dans les ecrans). */
     const partageEquipe = lire("src/app/edition/[token]/PartageEquipe.tsx");
@@ -8777,7 +8780,8 @@ function verifPartageLiensMail() {
     const liens = { responsable: "https://www.bellajour.fr/edition/EXEMPLE-0000000000000000000000", equipe: "https://www.bellajour.fr/edition/EQUIPE", depot: "https://www.bellajour.fr/depot/DEPOT" };
     const m = MailsTextes.mailEspacePret({ tu: false, organisation: "Audencia", evenement: "Week-end en mer", responsable: "Mathilde Garnier", liens, cloture: "15 novembre" });
     ok("le texte brut de la vue 6B, ligne pour ligne : « Bonjour Mathilde, », deux lignes, le bouton, la ligne pour la suite, la signature",
-      m.texte === ["Bonjour Mathilde,", "", "L'espace de votre édition « Week-end en mer » est ouvert.", "Photos, style, bon à tirer : tout s'y fait depuis ce lien. Gardez-le pour vous.", "", `Ouvrir mon espace : ${liens.responsable}`, "", "Votre équipe et les participants : tout se partage depuis l'espace.", "", "À très vite,", "L'atelier Bellajour"].join("\n"));
+      /* 09/12 (Mathias) : le bouton sous la première ligne, puis les trois étapes de la structure « atelier ». */
+      m.texte === ["Bonjour Mathilde,", "", "L'espace de votre édition « Week-end en mer » est ouvert.", "", `Ouvrir mon espace : ${liens.responsable}`, "", "Photos, style, bon à tirer : tout s'y fait depuis ce lien. Gardez-le pour vous.", "Votre équipe et les participants : tout se partage depuis l'espace.", "", "Ce qui se passe ensuite", "01 · Les photos : Chacun dépose les siennes, jusqu'au 15 novembre.", "02 · Le style : Huit questions sur vos goûts.", "03 · Le bon à tirer : Vous validez, nous imprimons.", "", "À très vite,", "L'atelier Bellajour"].join("\n"));
     /* Charte V2 (09/12) : l'épreuve du 28/10 attendait l'ancien habit (fond Porcelaine #f3f4f7, encadré bleu clair #eaf2fb,
        logo cuivre, bouton bleu #4a90d9). Mathias : tous les mails des éditions portent la charte V2, comme les particuliers. */
     ok("le HTML de la vue 6B, en charte V2 (09/12) : papier et encre, bandeau nuit et logo papier (sans lien), « Édition collective » en étiquette, le titre en Georgia 52 px, LE bouton encre en pilule, la signature en Georgia ; UN `<a`, aucun bloc, aucune note, plus rien de l'ancien habit",
@@ -8793,11 +8797,13 @@ function verifPartageLiensMail() {
         && /Votre équipe et les participants : tout se partage depuis l(&#39;|')espace\./.test(m.html)
         && !/#f3f4f7|#eaf2fb|#4a90d9|#1c1c1c|logo-mail-cuivre|font-family:Arial,sans-serif/.test(m.html)
         && m.sujet === "Votre espace Bellajour est prêt · Week-end en mer");
-    const mots = m.texte.replace(/https?:\/\/\S+/g, "").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+    /* 09/12 : on compte le corps, pas les trois étapes ajoutées à la demande de Mathias (structure « atelier »). */
+    const mots = m.texte.slice(0, m.texte.indexOf("Ce qui se passe ensuite")).replace(/https?:\/\/\S+/g, "").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
     ok(`le mail est COURT : moins de 60 mots de texte brut (${mots}), contre 161 avant (« De 161 à 49 mots », planche 6)`, mots < 60);
     const toi = MailsTextes.mailEspacePret({ tu: true, organisation: "Lycée", evenement: "Promo", responsable: null, liens, cloture: null });
     ok("registre tu : « Ton espace est prêt », « L'espace de ton édition… », « Garde-le pour toi. », « Ton équipe et les participants… » ; sans nom, « Bonjour, »",
-      toi.sujet === "Ton espace Bellajour est prêt · Promo" && toi.texte.startsWith("Bonjour,\n\nL'espace de ton édition « Promo » est ouvert.\nPhotos, style, bon à tirer : tout s'y fait depuis ce lien. Garde-le pour toi.\n")
+      toi.sujet === "Ton espace Bellajour est prêt · Promo" && toi.texte.startsWith("Bonjour,\n\nL'espace de ton édition « Promo » est ouvert.\n\nOuvrir mon espace : ") && toi.texte.includes("\nPhotos, style, bon à tirer : tout s'y fait depuis ce lien. Garde-le pour toi.\n")
+        && toi.texte.includes("02 · Le style : Huit questions sur tes goûts.") && toi.texte.includes("01 · Les photos : Chacun dépose les siennes.")
         && toi.texte.includes("\nTon équipe et les participants : tout se partage depuis l'espace.\n") && />Ton espace est prêt</.test(toi.html));
     const ancien = lire("archive/partage-liens-mail-2026-10/mailsTextes.ts");
     ok("l'ancien mail (trois blocs, deux notes), l'ancien message de partage et les écrans d'avant sont archivés avec un README",
@@ -10971,8 +10977,8 @@ async function verifGoutsEditeur0412() {
     /goutsClient: \{ valeur: r\.gouts \?\? null, colonneAbsente: r\.goutsAbsents === true \}/.test(cc)
       && /reglagesDepuisGouts\(gouts\.valeur\)/.test(an) && /ficheAAppliquer\(saisie, g\)/.test(an) && /onClick=\{\(\) => \{ if \(aPoser\) poser\(aPoser\); \}\}/.test(an)
       && (an.match(/poser\(aPoser\)/g) ?? []).length === 1 && /goutsClient=\{etat\.projet\?\.goutsClient\}/.test(codeSeul("src/app/admin/atelier/mise-en-page/[id]/Composer.tsx")));
-  ok("la fiche de l'édition : l'onglet-lien « Mise en page ↗ » vers l'éditeur de l'édition ; la carte des goûts ne parle plus du mur",
-    lire("src/app/admin/collectif/[id]/page.tsx").includes('{ cle: "mise-en-page", libelle: "Mise en page ↗", href: `/admin/atelier/mise-en-page/edition-${e.id}` }')
+  ok("la fiche de l'édition : l'onglet-lien « Mise en page » vers l'éditeur de l'édition, dans un autre onglet (09/12) ; la carte des goûts ne parle plus du mur",
+    lire("src/app/admin/collectif/[id]/page.tsx").includes('{ cle: "mise-en-page", libelle: "Mise en page", href: `/admin/atelier/mise-en-page/edition-${e.id}`, nouvelOnglet: true }')
       && !/goutsClient\.mur/.test(lire("src/app/admin/collectif/[id]/page.tsx")));
   ok("plus aucun code ne lit le mur ni l'ancienne place du texte (`.mur`, `mur_fini`, `CHOIX_TEXTE`, `MUR`) hors de l'archive",
     ["src/lib/collectif/gouts.ts", "src/app/edition/[token]/style/EcranGouts.tsx", "src/app/edition/[token]/style/GoutsPages.tsx", "src/app/admin/collectif/[id]/page.tsx", "src/app/api/collectif/gouts/route.ts"]
@@ -11156,7 +11162,32 @@ async function verifMailsCharteV2() {
       && /\{apercu \? <ApercuMailEspace id=\{id\} \/> : null\}/.test(envoiFiche) && /"Fermer l'aperçu" : "Voir le mail"/.test(envoiFiche) && /useEnvoiEspace\(id\)/.test(envoiFiche) && !/target="_blank"/.test(envoiFiche));
 }
 
-void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(verifTrameLettres0912).then(verifMailsCharteV2).then(() => {
+async function verifParcours0912() {
+  titre("— 09/12 : le parcours du responsable dans la fiche —");
+  const P = await import("../src/lib/collectif/parcours");
+  const j = P.parcoursResponsable([
+    { type: "mail_envoye", payload: { code: "ESPACE-abc" }, created_at: "2026-12-09T10:00:00Z" },
+    { type: "mail_envoye", payload: { code: "CODE-1" }, created_at: "2026-12-09T10:30:00Z" },
+    { type: "appareil_reconnu", payload: { motif: "code" }, created_at: "2026-12-09T10:40:00Z" },
+    { type: "appareil_reconnu", payload: { motif: "premier_appareil" }, created_at: "2026-12-09T11:00:00Z" },
+    { type: "mail_envoye", payload: { code: "ESPACE-abc-Rx" }, created_at: "2026-12-09T12:00:00Z" },
+  ], "2026-12-08T09:00:00Z");
+  const de = (c: string) => j.find((x) => x.cle === c);
+  ok("le parcours : création (repli sur created_at), DERNIER mail « espace prêt » avec le nombre d'envois (les autres mails ignorés), première action = premier appareil (pas le code), le reste « pas encore »",
+    de("creee")?.quand === "2026-12-08T09:00:00Z" && de("mail")?.quand === "2026-12-09T12:00:00Z" && de("mail")?.detail === "2 envois"
+      && de("entre")?.quand === "2026-12-09T11:00:00Z" && de("gouts")?.quand === null && de("bat")?.quand === null && j.length === 7);
+  const d = lire("src/app/admin/collectif/donnees.ts");
+  ok("le parcours se lit À PART du journal (limité à 100) : seules les sortes de TYPES_PARCOURS, et une erreur ne fait pas tomber la fiche",
+    /\.in\("type", \[\.\.\.TYPES_PARCOURS\]\)/.test(d) && /if \(jalons\.error\) console\.error/.test(d) && /parcoursResponsable\(jalons\.error \? \[\] :/.test(d));
+  const f = lire("src/app/admin/collectif/[id]/page.tsx");
+  const m = lire("src/app/admin/collectif/messages/page.tsx");
+  ok("la fiche : « Vue du responsable ↗ » à côté de la messagerie (autre onglet) ; la messagerie revient à la fiche d'un clic ; la mise en page s'ouvre dans un autre onglet et revient à l'édition",
+    /Vue du responsable ↗/.test(f.slice(f.indexOf("eca-fiche-actions"), f.indexOf("eca-fiche-actions") + 1400)) && /href=\{`\/admin\/collectif\/\$\{courant\.id\}`\} className="eca-pilule eca-pilule--claire eca-boite-retour"/.test(m)
+      && /o\.nouvelOnglet \?[\s\S]{0,200}target="_blank"/.test(lire("src/app/admin/collectif/[id]/OngletsFiche.tsx"))
+      && /retour=\{cible\.type === "edition" \? \{ href: `\/admin\/collectif\/\$\{cible\.editionId\}`/.test(lire("src/app/admin/atelier/mise-en-page/[id]/Editeur.tsx")));
+}
+
+void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(verifTrameLettres0912).then(verifMailsCharteV2).then(verifParcours0912).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

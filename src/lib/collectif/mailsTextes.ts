@@ -58,6 +58,8 @@ export const CHARTE_MAIL = {
   doux: JETONS["couleur.papier.texte-doux"],
   ligne: JETONS["couleur.papier.ligne"],
   nuit: JETONS["couleur.nuit.fond"],
+  nuitTexte: JETONS["couleur.nuit.texte"],
+  nuitDoux: JETONS["couleur.nuit.texte-doux"],
 } as const;
 const C = CHARTE_MAIL;
 const SERIF = JETONS["police.mail.titre"].replace(/"/g, "'");
@@ -118,6 +120,50 @@ const paragraphe = (html: string, taille = 16, couleur: string = C.encre) =>
 const cadre = (rangees: string) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid ${C.ligne}; border-radius: ${RAYON_BLOC}; border-collapse: separate;">${rangees}</table>`;
 
+/* ───────── La structure « atelier » des mails marketing (09/12, demande de Mathias) ─────────
+   « Votre espace est prêt » ouvre un moment : il prend la structure « atelier » de la fiche N
+   (`corpsSelon("atelier")` de mails-charte.mjs) : la pile de magazines en tête, le texte et LE
+   bouton, puis la bande nuit « Ce qui se passe ensuite » et trois étapes en photo. Les images
+   sont celles des structures (public/images/mails/charte/structures/), JAMAIS des liens : la règle
+   des éditions « un seul `<a` par mail » tient. Mêmes dessins que la coquille, portés ici. */
+const IMG_STRUCTURES = "https://www.bellajour.fr/images/mails/charte/structures";
+export type Visuel = { src: string; alt: string };
+export const VISUELS_MAIL = {
+  pile: { src: `${IMG_STRUCTURES}/pile.png`, alt: "Trois magazines Bellajour posés en éventail" },
+  tirages: { src: `${IMG_STRUCTURES}/tirages-nuit.jpg`, alt: "Des doubles pages de magazines Bellajour" },
+  etape1: { src: `${IMG_STRUCTURES}/etape-1.jpg`, alt: "Des photos sur un téléphone" },
+  etape2: { src: `${IMG_STRUCTURES}/etape-2.jpg`, alt: "Une double page composée" },
+  etape3: { src: `${IMG_STRUCTURES}/etape-3.jpg`, alt: "Une couverture Bellajour" },
+} as const;
+/** Une étape : le numéro, sa photo, son titre et sa phrase (texte brut, échappé au rendu). */
+export type Etape = { n: string; img: Visuel; t: string; s: string };
+
+const clair = (html: string) => `<div class="gm-ecran"><div class="gm-diff">${html}</div></div>`;
+
+/** La photo d'en-tête pleine largeur, juste sous le bandeau (`photoEnTete`, sans lien). */
+/* 09/12 (Mathias) : « Ouvrir mon espace » doit se voir dès l'ouverture, téléphone compris. La pile ne prend
+   donc plus toute la largeur : 240 px, centrée, comme le petit visuel de la structure « simple ». */
+const photoEnTete = (v: Visuel) =>
+  `<!-- photo-en-tete --><tr><td align="center" style="padding: 0 0 28px 0;"><img src="${v.src}" width="240" alt="${echapper(v.alt)}" style="display: block; width: 240px; max-width: 240px; height: auto; border: 0; outline: none; text-decoration: none; margin: 0 auto;" /></td></tr>`;
+
+/** La bande nuit « Ce qui se passe ensuite » et son image (`bandeNuit`, sans bouton). */
+const bandeNuit = (lib: string, titreHtml: string, v: Visuel) =>
+  `<!-- bande-nuit --><tr><td bgcolor="${C.nuit}" align="left" style="${peint(C.nuit)} padding: 48px ${MARGE}px 32px ${MARGE}px;">
+${clair(`<div style="font-family: ${SANS}; font-size: 12px; line-height: 1.3; letter-spacing: ${APPROCHE}; text-transform: uppercase; font-weight: 500; color: ${C.nuitDoux};">${lib}</div>`)}<div style="height: 14px; line-height: 14px; font-size: 0;">&nbsp;</div><div class="titre-nuit" style="font-family: ${SERIF}; font-size: 40px; line-height: 1.05; color: ${C.nuitTexte};">${clair(titreHtml)}</div>
+</td></tr>
+<tr><td bgcolor="${C.nuit}" style="${peint(C.nuit)} padding: 0;"><img src="${v.src}" width="${LARGEUR}" alt="${echapper(v.alt)}" style="display: block; width: 100%; max-width: ${LARGEUR}px; height: auto; border: 0;" /></td></tr>
+<tr><td height="48" style="height: 48px; font-size: 0; line-height: 0;">&nbsp;</td></tr>`;
+
+/** Une étape (`etape` de mails-charte.mjs) : la photo carrée, le numéro en grand, le titre, la phrase. */
+const etapeHtml = (e: Etape) => `<tr><td style="padding: 0 ${MARGE}px 28px ${MARGE}px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="180" valign="top" class="etape-photo"><img src="${e.img.src}" width="180" alt="${echapper(e.img.alt)}" class="etape-photo" style="display: block; width: 180px; height: auto; border: 0;" /></td>
+<td valign="top" style="padding: 4px 0 0 20px;">
+<div style="font-family: ${SERIF}; font-size: 44px; line-height: 1; color: ${C.encre};">${echapper(e.n)}</div>
+<div style="padding-top: 12px; font-family: ${SANS}; font-size: 16px; font-weight: bold; color: ${C.encre};">${echapper(e.t)}</div>
+<div style="padding-top: 6px; font-family: ${SANS}; font-size: 15px; line-height: 1.5; color: ${C.doux};">${echapper(e.s)}</div>
+</td></tr></table></td></tr>`;
+
 /** Le code à six chiffres du mail « Votre code », dans un encart de la charte. */
 export function codeEncadre(code: string): string {
   return `<span style="display: inline-block; padding: 12px 22px; border: 1px solid ${C.ligne}; border-radius: 14px; font-family: ${SANS}; font-size: 28px; letter-spacing: 6px; color: ${C.encre};"><strong>${echapper(code)}</strong></span>`;
@@ -150,7 +196,15 @@ function blocTexte(b: Bloc): string[] {
  * corps (des paragraphes et des boutons, dans l'ordre), les blocs, les notes en petit, « À très
  * vite, » et la signature, le pied. Un nouveau mail des éditions passe par elle.
  */
-export function pageMail(p: { titre: string; bonjour: string; lignes: (Ligne | Bouton)[]; blocs?: Bloc[]; notes?: Ligne[] }): { html: string; texte: string } {
+export function pageMail(p: {
+  titre: string;
+  bonjour: string;
+  lignes: (Ligne | Bouton)[];
+  blocs?: Bloc[];
+  notes?: Ligne[];
+  /** La structure « atelier » (09/12) : la pile en tête, puis la bande nuit et ses étapes avant la signature. */
+  atelier?: { etapes: Etape[] };
+}): { html: string; texte: string } {
   const corps = p.lignes
     .map((m, i) => {
       if (estBouton(m)) return rangee(boutonHtml(m), 32);
@@ -161,6 +215,7 @@ export function pageMail(p: { titre: string; bonjour: string; lignes: (Ligne | B
     .join("\n");
   const titre = echapper(p.titre);
   const rangs = [
+    ...(p.atelier ? [photoEnTete(VISUELS_MAIL.pile)] : []),
     rangee(etiquette("&Eacute;dition collective"), 14),
     rangee(`<p style="margin: 0; font-family: ${SERIF}; font-style: italic; font-size: 24px; line-height: 1.3; color: ${C.encre};">${echapper(p.bonjour)}</p>`, 20),
     rangee(
@@ -171,6 +226,7 @@ export function pageMail(p: { titre: string; bonjour: string; lignes: (Ligne | B
     ...(p.blocs ?? []).map(blocHtml),
     ...(p.blocs?.length ? [`<tr><td height="16" style="height: 16px; font-size: 0; line-height: 0;">&nbsp;</td></tr>`] : []),
     ...(p.notes ?? []).map((l, i, t) => rangee(paragraphe(l.html, 14, C.doux), i === t.length - 1 ? 32 : 12)),
+    ...(p.atelier ? [bandeNuit("&Agrave; l&rsquo;atelier", "Ce qui se passe<br />ensuite.", VISUELS_MAIL.tirages), ...p.atelier.etapes.map(etapeHtml), `<tr><td height="12" style="height: 12px; font-size: 0; line-height: 0;">&nbsp;</td></tr>`] : []),
     rangee(paragraphe("&Agrave; tr&egrave;s vite,"), 6),
     rangee(`<p style="margin: 0; font-family: ${SERIF}; font-size: 20px; line-height: 1.3; color: ${C.encre};">L&rsquo;atelier Bellajour</p>`, 40),
   ];
@@ -197,9 +253,13 @@ h1 { font-family: Georgia, 'Times New Roman', serif !important; }
 body, table, td, p, a, h1 { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
 body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: ${C.papier}; }
 a { text-decoration: none; }
+u + .body .gm-ecran { background: #000000; mix-blend-mode: screen; }
+u + .body .gm-diff { background: #000000; mix-blend-mode: difference; }
 @media screen and (max-width: 620px) {
   .conteneur { width: 100% !important; max-width: 100% !important; }
   .titre-mail { font-size: 40px !important; }
+  .etape-photo { width: 112px !important; }
+  .titre-nuit { font-size: 34px !important; }
 }
 </style>
 </head>
@@ -213,7 +273,7 @@ a { text-decoration: none; }
 <tr><td align="center" style="padding: 0;">
 <table role="presentation" class="conteneur" width="${LARGEUR}" cellpadding="0" cellspacing="0" border="0" style="width: ${LARGEUR}px; max-width: ${LARGEUR}px;">
 
-<tr><td height="48" style="height: 48px; font-size: 0; line-height: 0;">&nbsp;</td></tr>
+<tr><td height="${p.atelier ? 24 : 48}" style="height: ${p.atelier ? 24 : 48}px; font-size: 0; line-height: 0;">&nbsp;</td></tr>
 ${rangs.join("\n")}
 
 <tr><td style="padding: 8px ${MARGE}px 0 ${MARGE}px;">
@@ -240,6 +300,7 @@ ${rangs.join("\n")}
     ...texteCorps,
     ...(p.blocs ?? []).flatMap(blocTexte),
     ...(p.notes?.length ? ["", ...p.notes.map((l) => l.texte)] : []),
+    ...(p.atelier ? ["", "Ce qui se passe ensuite", ...p.atelier.etapes.map((e) => `${e.n} · ${e.t} : ${e.s}`)] : []),
     "",
     "À très vite,",
     "L'atelier Bellajour",
@@ -320,10 +381,19 @@ export function mailEspacePret(d: DonneesEspacePret): Mail {
     bonjour: bonjour(d.responsable),
     lignes: [
       ligne(v(`L'espace de votre édition « ${d.evenement} » est ouvert.`, `L'espace de ton édition « ${d.evenement} » est ouvert.`)),
-      ligne(v("Photos, style, bon à tirer : tout s'y fait depuis ce lien. Gardez-le pour vous.", "Photos, style, bon à tirer : tout s'y fait depuis ce lien. Garde-le pour toi.")),
+      /* 09/12 (Mathias) : le bouton monte sous la première ligne, pour se voir dès l'ouverture du mail. */
       { href: d.liens.responsable, libelle: "Ouvrir mon espace" },
+      ligne(v("Photos, style, bon à tirer : tout s'y fait depuis ce lien. Gardez-le pour vous.", "Photos, style, bon à tirer : tout s'y fait depuis ce lien. Garde-le pour toi.")),
       ligne(v("Votre équipe et les participants : tout se partage depuis l'espace.", "Ton équipe et les participants : tout se partage depuis l'espace.")),
     ],
+    /* 09/12 : la structure « atelier », trois étapes qui suivent le menu de l'espace (Photos, Style, Bon à tirer). */
+    atelier: {
+      etapes: [
+        { n: "01", img: VISUELS_MAIL.etape1, t: "Les photos", s: d.cloture ? `Chacun dépose les siennes, jusqu'au ${d.cloture}.` : "Chacun dépose les siennes." },
+        { n: "02", img: VISUELS_MAIL.etape2, t: "Le style", s: v("Huit questions sur vos goûts.", "Huit questions sur tes goûts.") },
+        { n: "03", img: VISUELS_MAIL.etape3, t: "Le bon à tirer", s: v("Vous validez, nous imprimons.", "Tu valides, nous imprimons.") },
+      ],
+    },
   });
   return { sujet: `${v("Votre", "Ton")} espace Bellajour est prêt · ${d.evenement}`, html, texte };
 }

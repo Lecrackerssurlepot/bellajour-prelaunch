@@ -136,7 +136,7 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
     );
   }
   if (!lu.fiche) notFound();
-  const { edition: e, etat, magazines, journal, documents, messages, collecte, contenus } = lu.fiche;
+  const { edition: e, etat, magazines, journal, documents, messages, collecte, contenus, parcours } = lu.fiche;
   /* T-159 : une édition dont les photos sont effacées (30 jours après la livraison) le DIT, ici et dans l'onglet Photos. */
   const effacees = phrasePhotosEffacees(e.photos_supprimees_le);
   /* Les goûts du client (lot 2) : le jsonb ne se croit jamais, toujours relu par `lireGouts` ; absents avant la migration. */
@@ -289,6 +289,30 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
       ) : null}
 
       <ACompleter lignes={lignesACompleter} />
+
+      {/* 09/12 (Mathias) : le parcours du responsable d'un coup d'œil, avant d'envoyer ou de relancer. */}
+      <section className="eca-carte eca-parcours" aria-label="Le parcours du responsable">
+        <span className="eca-carte-tete">
+          <h2 className="eca-carte-titre">Le parcours du responsable</h2>
+          <a href={liens.responsable} target="_blank" rel="noopener noreferrer" className="ate-lien-discret">
+            Vue du responsable ↗
+          </a>
+        </span>
+        <ol className="eca-parcours-liste">
+          {parcours.map((j) => (
+            <li key={j.cle} className={j.quand ? "eca-parcours-jalon eca-parcours-jalon--fait" : "eca-parcours-jalon"}>
+              <span className="eca-parcours-signe" aria-hidden="true">{j.quand ? COCHE : ""}</span>
+              <span className="eca-parcours-texte">
+                <strong>{j.libelle}</strong>
+                <span className="eca-sous">
+                  {j.quand ? formaterInstantParis(j.quand) : "pas encore"}
+                  {j.detail ? ` · ${j.detail}` : ""}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <div className="eca-cartes">
         <section className="eca-carte">
@@ -450,6 +474,11 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
               "Messagerie"
             )}
           </Link>
+          {/* 09/12 (Mathias) : la vue du responsable, à côté de la messagerie. Ouvre SON espace dans un autre onglet ;
+              connecté en atelier, on y est en « Vue atelier » : on ne prend jamais sa place (verdictAppareil). */}
+          <a href={liens.responsable} target="_blank" rel="noopener noreferrer" className="eca-pilule eca-pilule--claire">
+            Vue du responsable ↗
+          </a>
         </span>
       </header>
 
@@ -482,7 +511,7 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
           { cle: "photos", libelle: "Photos" },
           { cle: "bat", libelle: "Bon à tirer", href: `/admin/collectif/${e.id}/bat` },
           /* 04/12 (D36, MISE-EN-PAGE.md étape 0 bis) : l'éditeur de mise en page de l'édition, ses goûts dans l'Analyse. */
-          { cle: "mise-en-page", libelle: "Mise en page ↗", href: `/admin/atelier/mise-en-page/edition-${e.id}` },
+          { cle: "mise-en-page", libelle: "Mise en page", href: `/admin/atelier/mise-en-page/edition-${e.id}`, nouvelOnglet: true },
           { cle: "messages", libelle: "Messages", badge: nonLusEdition },
           { cle: "documents", libelle: "Documents" },
           { cle: "rendezvous", libelle: "Rendez-vous" },

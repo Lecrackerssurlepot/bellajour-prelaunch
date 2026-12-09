@@ -146,7 +146,7 @@ export default async function PageMessagerie({ searchParams }: { searchParams: P
             Déposer un document
           </Link>
           <a href={liens.responsable} target="_blank" rel="noopener noreferrer" className="eca-boite-espace">
-            Voir son espace comme lui ↗
+            Vue du responsable ↗
           </a>
         </div>
       </aside>
@@ -161,6 +161,10 @@ export default async function PageMessagerie({ searchParams }: { searchParams: P
         {fiche && courant ? (
           <section className="eca-boite-fil" aria-label="La conversation">
             <header className="eca-boite-fil-tete">
+              {/* 09/12 (Mathias) : revenir à la fiche de l'édition d'un clic, sans passer par la liste. */}
+              <Link href={`/admin/collectif/${courant.id}`} className="eca-pilule eca-pilule--claire eca-boite-retour">
+                ← {courant.evenement}
+              </Link>
               <span className="eca-boite-fil-titres">
                 <strong className="eca-boite-fil-nom">{courant.organisation}</strong>
                 <span className="eca-sous">

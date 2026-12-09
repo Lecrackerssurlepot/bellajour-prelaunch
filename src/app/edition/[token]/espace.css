@@ -3609,3 +3609,14 @@
     display: inline;
   }
 }
+
+/* 09/12 (Mathias) : sur iPhone, un champ écrit sous 16 px fait zoomer toute la page au toucher
+   (le message d'invitation des Réglages « fait un truc très bizarre »). Au doigt, tout champ de
+   l'espace s'écrit donc à 16 px au moins ; à la souris rien ne change. */
+@media (pointer: coarse) {
+  .ec-espace input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .ec-espace textarea,
+  .ec-espace select {
+    font-size: max(16px, 1em);
+  }
+}
