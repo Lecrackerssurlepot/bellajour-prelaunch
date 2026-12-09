@@ -660,7 +660,16 @@ function Ecrire(e: {
     <form className="ec-parler-ecrire" onSubmit={soumettre} onKeyDown={(ev) => {
         if (ev.key === "Escape" && menu) {
           setMenu(false);
-          plus.current?.focus();
+          zone.current?.focus();
+        }
+        /* Le menu au clavier (après « / ») : flèches haut et bas entre ses choix, Entrée choisit (le bouton). */
+        if (menu && (ev.key === "ArrowDown" || ev.key === "ArrowUp")) {
+          const choix = [...ev.currentTarget.querySelectorAll<HTMLElement>(".ec-parler-menu [role=menuitem]")];
+          if (choix.length) {
+            ev.preventDefault();
+            const i = choix.indexOf(document.activeElement as HTMLElement);
+            choix[(i + (ev.key === "ArrowDown" ? 1 : -1) + choix.length) % choix.length]?.focus();
+          }
         }
       }}
     >
@@ -798,8 +807,17 @@ function Ecrire(e: {
           rows={1}
           value={texte}
           maxLength={4000}
-          onChange={(ev) => setTexte(ev.target.value)}
-          placeholder="Écrire à l'atelier"
+          onChange={(ev) => {
+            /* « / » dans un message vide (09/12, Mathias) : le raccourci du « + », pour joindre ou citer un document sans chercher le bouton.
+               La barre n'est pas écrite ; le menu s'ouvre, son premier choix prend le focus (flèches, Entrée), Échap le referme. */
+            if (ev.target.value === "/" && texte === "") {
+              setMenu(true);
+              requestAnimationFrame(() => (document.querySelector(".ec-parler-menu [role=menuitem]") as HTMLElement | null)?.focus());
+              return;
+            }
+            setTexte(ev.target.value);
+          }}
+          placeholder="Écrire à l'atelier · / pour un document"
           aria-label={v("Votre message", "Ton message")}
           onKeyDown={(ev) => {
             /* Entrée envoie, Maj + Entrée va à la ligne (Mathias, 14/10), mais
