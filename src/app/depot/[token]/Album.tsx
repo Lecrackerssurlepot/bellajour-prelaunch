@@ -2,8 +2,9 @@
 
 /* L'ALBUM DU LIEN, côté participant (planches 7, 8A et 9C du 20/10, T-199).
 
-   L'en-tête dit le lien, combien de personnes et de photos, et sous quel nom
-   on envoie ; deux onglets « Tout l'album » / « Mes photos » ; « Ajouter des
+   L'en-tête dit le lien, combien de personnes et de photos ; sous quel nom
+   on envoie vit dans le « ··· » (09/12) ; deux onglets « Tout l'album » / « Mes
+   photos » quand d'autres ont déposé ; « Ajouter des
    photos » fixé en bas, sous le pouce, avec ce qu'il reste à envoyer. Pendant
    l'envoi, la barre du bas devient la progression PAR ARRIVÉE (une photo au
    coffre compte tout de suite, `progression`), et « Mes photos » montre
@@ -33,11 +34,26 @@
    seulement ; « Mes photos », celles de CE téléphone. Une photo sans vignette
    n'a pas d'adresse d'image : la case dit « En préparation ».
 
-   Supprimer (7D) : seulement depuis « Mes photos », seulement ce que la route
-   dit `supprimable` (ce téléphone, cette personne, collecte ouverte), avec la
-   feuille qui dit l'effet AVANT le geste ; la place libérée s'affiche tout de
-   suite (`place` de la réponse). Sans la migration 20261023 (`personnes`
-   faux), rien ne se supprime d'ici : aucune case n'est proposée.
+   Retours de Mathias du 09/12 (simulation à 60, lien « Soirée de gala ») :
+   - « Vous envoyez en tant que Mathias · Ce n'est pas vous ? » était trop
+     présent : l'identité et « Ce n'est pas moi » passent dans le « ··· » de
+     l'en-tête. « Ajouter des photos » reste LE geste, en bas, inchangé ;
+   - « Tout l'album » et « Mes photos » faisaient doublon sur un lien où il
+     était seul : « Tout l'album » montre les photos de TOUTES les personnes du
+     lien (sous l'accord du 20/10), donc les onglets ne s'affichent que quand
+     d'autres que moi y ont déposé (`deuxVues`) ; sinon, une seule vue, mes
+     photos ;
+   - toucher une photo l'ouvre EN GRAND, jamais recadrée (`Regard.tsx`) ;
+   - supprimer se fait SEULEMENT depuis la photo ouverte, comme sur l'iPhone :
+     plus de mode « cocher » sur la grille ; et plus de « Récupérables 30
+     jours » (la corbeille ne se promet plus au participant ; l'atelier garde
+     la sienne). L'ancien code : archive/depot-participant-2026-12/.
+
+   Supprimer (7D) : seulement ce que la route dit `supprimable` (ce téléphone,
+   cette personne, collecte ouverte), avec la feuille qui dit l'effet AVANT le
+   geste ; la place libérée s'affiche tout de suite (`place` de la réponse).
+   Sans la migration 20261023 (`personnes` faux), rien ne se supprime d'ici :
+   la photo ouverte n'a pas de bouton.
 
    `lectureSeule` (9C) : la collecte est close, l'album se regarde, rien ne
    s'y ajoute ni ne s'y supprime. */
@@ -48,7 +64,6 @@ import { useVerrouDefilement } from "@/components/couche/useVerrouDefilement";
 import { useEchap } from "@/components/couche/useEchap";
 import { useAndroid } from "@/hooks/useClient";
 import { TAILLE_PAGE_ALBUM } from "@/lib/collectif/album";
-import { DELAI_CORBEILLE_JOURS } from "@/lib/collectif/corbeille";
 import { PHOTOS_SEULEMENT, phrasesIgnores } from "@/lib/collectif/depot";
 import {
   bilanDuLot,
@@ -66,13 +81,14 @@ import {
   SONDAGE_ALBUM_MS,
   SONDAGES_AVANT_RELECTURE,
 } from "@/lib/collectif/depotParticipant";
-import { libellePasMoi, ligneReste, phraseDejaSurLien } from "@/lib/collectif/phrasesDepot";
+import { ligneReste, phraseDejaSurLien } from "@/lib/collectif/phrasesDepot";
 import type { MoteurDepot } from "../../edition/_composants/depot/moteur";
 import { useApercus, useMoteur } from "../../edition/_composants/depot/useMoteur";
 import { useSondage } from "../../edition/_composants/useSondage";
 import { lireAlbum, supprimerPhotos, type LectureAlbum, type PageAlbum, type PhotoAlbum } from "./appels";
 import { IcoAttention, IcoCoche, IcoCorbeille, IcoPlus } from "./icones";
 import { CarteLienMort } from "./LienMort";
+import Regard from "./Regard";
 
 export type Onglet = "album" | "miennes";
 
@@ -138,9 +154,13 @@ export default function Album(props: Props) {
   const [base, setBase] = useState(0);
   const [nouvelles, setNouvelles] = useState<Set<string>>(() => new Set());
   const [placeServeur, setPlaceServeur] = useState<{ valeur: number | null | undefined; le: number }>({ valeur: props.place, le: 0 });
-  const [cocher, setCocher] = useState(false);
-  const [cochees, setCochees] = useState<Set<string>>(() => new Set());
-  const [feuille, setFeuille] = useState(false);
+  /* La photo ouverte en grand (son id), et celle dont la suppression se confirme. */
+  const [ouverte, setOuverte] = useState<string | null>(null);
+  /* `ensuite` : la photo que la visionneuse montrera si celle-ci part (la suivante, sinon la précédente). */
+  const [aSupprimer, setASupprimer] = useState<{ photo: PhotoAlbum; ensuite: string | null } | null>(null);
+  /* Le « ··· » de l'en-tête : sous quel nom, et « Ce n'est pas moi ». */
+  const [menu, setMenu] = useState(false);
+  const feuille = aSupprimer !== null;
   const [suppression, setSuppression] = useState<{ enCours: boolean; erreur: string | null }>({ enCours: false, erreur: null });
   const [annonce, setAnnonce] = useState<{ titre: string; texte: string } | null>(null);
   /* Les photos supprimées d'ici : elles ne reviennent pas par l'envoi en cours (sa liste les garde). */
@@ -293,7 +313,7 @@ export default function Album(props: Props) {
   /* « Déjà là » ne se montre pas ici : la liste du serveur la montre si elle est à moi (une photo
      d'une autre personne choisie sur cet appareil n'est pas « à moi »). La barre du bas dit où elle était. */
   const envoiTout = apercus.filter((e) => e.etat !== "deja" && !(e.photoId && retirees.has(e.photoId)));
-  const grille = grilleDesMiennes(envoiTout, miennes.photos, cocher);
+  const grille = grilleDesMiennes(envoiTout, miennes.photos, false);
   const envoi = grille.envoi;
   /* Une photo arrivée dont l'aperçu a été libéré (les plus anciennes) prend la vignette du serveur. */
   const vignetteServeur = new Map(miennes.photos.map((x) => [x.id, x.vignette]));
@@ -313,8 +333,8 @@ export default function Album(props: Props) {
   const bilanVisible = lot.numero !== bilanEfface;
   const phrasesLot = bilanVisible ? phrasesDuLot(bilan, { tu }) : [];
   const ignores = phrasesIgnores(vue.ignores, vue.videos, vue.premiereVideo);
-  /* Pendant un envoi ou pendant qu'on coche, la grille ne bouge pas : les photos arrivées des autres attendent. */
-  const grilleFigee = enCours || cocher;
+  /* Pendant un envoi ou pendant qu'une photo est ouverte, la grille ne bouge pas : les photos arrivées des autres attendent. */
+  const grilleFigee = enCours || ouverte !== null;
   const idsAlbum = new Set(album.photos.map((x) => x.id));
   const neuvesAutres = arriveesAutres.filter((x) => !idsAlbum.has(x.id));
   const photosAlbum = grilleFigee ? album.photos : enTete(neuvesAutres, album.photos);
@@ -326,40 +346,36 @@ export default function Album(props: Props) {
   const coupees = props.lectureSeule ? 0 : (props.coupees ?? 0);
 
   /* La feuille de suppression : Échap, le geste « retour » et le fond verrouillé (appelés avant tout retour anticipé). */
-  const fermerFeuille = () => (suppression.enCours ? null : setFeuille(false));
+  const fermerFeuille = () => (suppression.enCours ? null : (setASupprimer(null), setSuppression({ enCours: false, erreur: null })));
   useEchap(fermerFeuille, feuille);
   useRetourFerme(fermerFeuille, feuille);
   useVerrouDefilement(feuille);
+  /* Le « ··· » : Échap et le geste « retour » le ferment. */
+  const fermerMenu = () => setMenu(false);
+  useEchap(fermerMenu, menu);
+  useRetourFerme(fermerMenu, menu);
 
   const peutSupprimer = props.personnes && !props.lectureSeule && Boolean(props.moteur);
-  const supprimables = miennes.photos.filter((x) => x.supprimable);
 
-  const basculer = (id: string) =>
-    setCochees((c) => {
-      const n = new Set(c);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  const finirCocher = () => {
-    setCocher(false);
-    setCochees(new Set());
-    setFeuille(false);
-    setSuppression({ enCours: false, erreur: null });
+  /* Ouvrir une photo en grand : l'annonce d'accueil se retire (elle se poserait sur la photo). */
+  const ouvrir = (id: string) => {
+    setAnnonce(null);
+    setMenu(false);
+    setOuverte(id);
   };
 
   /* Ajouter : « Mes photos » s'ouvre, l'envoi s'y voit (planche 7B). */
   const ajouter = () => {
     setOnglet("miennes");
-    finirCocher();
+    setOuverte(null);
     props.ajouter?.();
   };
 
   const supprimer = async () => {
-    const ids = [...cochees];
-    if (!ids.length) return;
+    if (!aSupprimer) return;
+    const { photo, ensuite } = aSupprimer;
     setSuppression({ enCours: true, erreur: null });
-    const r = await supprimerPhotos(props.token, props.p, ids);
+    const r = await supprimerPhotos(props.token, props.p, [photo.id]);
     if (r.status === 404) {
       /* Le lien est mort pendant que la page était ouverte. */
       setMort(true);
@@ -383,7 +399,6 @@ export default function Album(props: Props) {
     props.moteur?.oublier(parties);
     /* Le merci et les « déjà là » de l'envoi précédent ne décrivent plus ce qui est là. */
     if (parties.size) setBilanEfface(lot.numero);
-    const refusees = Array.isArray(r.json.refusees) ? r.json.refusees.length : 0;
     setMiennes((l) => ({ ...l, photos: l.photos.filter((x) => !parties.has(x.id)), total: l.total === null ? null : Math.max(0, l.total - parties.size) }));
     const dansAlbum = album.photos.filter((x) => parties.has(x.id)).length;
     setAlbum((l) => ({ ...l, photos: l.photos.filter((x) => !parties.has(x.id)) }));
@@ -391,20 +406,43 @@ export default function Album(props: Props) {
     setMoiServeur((m) => (m ? { ...m, ceTelephone: m.ceTelephone === null ? null : Math.max(0, m.ceTelephone - parties.size), photos: m.photos === null ? null : Math.max(0, m.photos - parties.size) } : m));
     /* La place libérée, tout de suite (« tu peux encore en envoyer 39 »). */
     if (typeof r.json.place === "number" || r.json.place === null) setPlaceServeur({ valeur: r.json.place as number | null, le: Date.now() });
-    finirCocher();
-    setAnnonce({
-      titre: `${parties.size} photo${parties.size > 1 ? "s" : ""} supprimée${parties.size > 1 ? "s" : ""}`,
-      texte: refusees
-        ? `${refusees} non supprimée${refusees > 1 ? "s" : ""}.`
-        : `Récupérables ${DELAI_CORBEILLE_JOURS} jours.`,
-    });
+    setASupprimer(null);
+    setSuppression({ enCours: false, erreur: null });
+    if (!parties.size) {
+      setAnnonce({ titre: "Photo non supprimée", texte: "" });
+      return;
+    }
+    /* La photo partie, la visionneuse passe à la suivante (la précédente si c'était la dernière), ou se ferme. */
+    setOuverte(parties.has(photo.id) ? ensuite : photo.id);
+    setAnnonce({ titre: "Photo supprimée", texte: "" });
   };
 
   const lien = props.tete.lien;
   const titre = lien ?? props.tete.evenement;
   const marque = lien ? `${props.tete.organisation} · ${props.tete.evenement}` : props.tete.organisation;
-  const listeCourante = onglet === "album" ? { ...album, photos: photosAlbum } : { ...miennes, photos: grille.serveur };
-  const nb = cochees.size;
+  /* « Tout l'album » montre aussi les photos des AUTRES personnes du lien : les deux onglets n'ont de sens que si
+     d'autres y ont déposé. Seul sur le lien, une seule vue : mes photos (retour du 09/12, « ça fait doublon »). */
+  const deuxVues = (compte?.personnes ?? 0) > 1 || album.photos.some((x) => !x.moi) || neuvesAutres.some((x) => !x.moi);
+  const vueAffichee: Onglet = deuxVues ? onglet : "miennes";
+  const listeCourante =
+    vueAffichee === "album"
+      ? { ...album, photos: photosAlbum }
+      : /* Tant que l'album n'est pas lu, on ne sait pas s'il y a deux vues : la grille attend (pas de saut d'une vue à l'autre). */
+        { ...miennes, charge: miennes.charge && album.charge, photos: grille.serveur };
+  /* Ce qui s'ouvre en grand, dans l'ordre de l'écran : dans « Mes photos », les photos ARRIVÉES de l'envoi (en haut)
+     puis la liste du serveur ; une photo qui part encore ne s'ouvre pas. */
+  const parId = new Map(miennes.photos.map((x) => [x.id, x]));
+  const ouvrables: PhotoAlbum[] =
+    vueAffichee === "album"
+      ? listeCourante.photos
+      : [
+          ...grille.envoi.flatMap((e) => {
+            const x = e.etat === "arrivee" && e.photoId ? parId.get(e.photoId) : undefined;
+            return x ? [x] : [];
+          }),
+          ...listeCourante.photos,
+        ];
+  const indexOuvert = ouverte === null ? -1 : ouvrables.findIndex((x) => x.id === ouverte);
 
   /* Un 404 (album, envoi, suppression) : le lien a été régénéré ou supprimé pendant que la page était
      ouverte. Toute la page le dit, avec le texte de la 404 du serveur. */
@@ -422,7 +460,50 @@ export default function Album(props: Props) {
             Retour
           </button>
         ) : null}
-        <h1 className="ec-dp-al-titre">{titre}</h1>
+        <div className="ec-dp-al-titre-l">
+          <h1 className="ec-dp-al-titre">{titre}</h1>
+          {props.qui ? (
+            /* 09/12 : sous quel nom on envoie, et « Ce n'est pas moi », rangés dans un « ··· » discret. */
+            <div className="ec-dp-al-menu">
+              <button
+                type="button"
+                className="ec-dp-al-menu-bouton"
+                aria-label="Plus d'options"
+                aria-haspopup="menu"
+                aria-expanded={menu}
+                onClick={() => setMenu((m) => !m)}
+              >
+                <span aria-hidden="true">···</span>
+              </button>
+              {menu ? (
+                <>
+                  <div className="ec-dp-al-menu-voile" onClick={fermerMenu} aria-hidden="true" />
+                  <div className="ec-dp-al-menu-liste" role="menu">
+                    <p className="ec-dp-al-menu-qui">
+                      <i aria-hidden="true">{initiales(props.qui.prenom, props.qui.nom)}</i>
+                      <span>
+                        Envoi au nom de <b>{props.qui.nom ? `${props.qui.prenom} ${props.qui.nom}` : props.qui.prenom}</b>
+                      </span>
+                    </p>
+                    {props.pasMoi && !enCours && !props.lectureSeule ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ec-dp-al-menu-item"
+                        onClick={() => {
+                          setMenu(false);
+                          props.pasMoi?.();
+                        }}
+                      >
+                        Ce n&apos;est pas moi
+                      </button>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         <p className="ec-dp-al-compte">
           {compte === null
             ? " "
@@ -430,67 +511,28 @@ export default function Album(props: Props) {
               ? `${compte.personnes ? `${compte.personnes} personne${compte.personnes > 1 ? "s" : ""} · ` : ""}${nbAlbum} photo${nbAlbum > 1 ? "s" : ""}`
               : "Aucune photo pour l'instant"}
         </p>
-        {props.qui ? (
-          <div className="ec-dp-al-qui">
-            <span className="ec-dp-moi">
-              <i aria-hidden="true">{initiales(props.qui.prenom, props.qui.nom)}</i>
-              {v("Vous envoyez en tant que", "Tu envoies en tant que")} <b>{props.qui.nom ? `${props.qui.prenom} ${props.qui.nom}` : props.qui.prenom}</b>
-            </span>
-            {props.pasMoi && !enCours && !props.lectureSeule ? (
-              <button type="button" className="ec-dp-lien" onClick={props.pasMoi}>
-                {libellePasMoi(tu)}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
       </header>
 
-      <div className="ec-dp-al-onglets" role="tablist" aria-label="Les photos">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={onglet === "album"}
-          className={onglet === "album" ? "on" : ""}
-          onClick={() => {
-            setOnglet("album");
-            finirCocher();
-          }}
-        >
-          Tout l&apos;album{compte !== null ? ` · ${nbAlbum}` : ""}
-        </button>
-        <button type="button" role="tab" aria-selected={onglet === "miennes"} className={onglet === "miennes" ? "on" : ""} onClick={() => setOnglet("miennes")}>
-          Mes photos{miennes.charge ? ` · ${nbMiennes}` : ""}
-        </button>
-      </div>
-
-      {onglet === "miennes" && peutSupprimer && (supprimables.length > 0 || cocher) ? (
-        <div className="ec-dp-al-mes">
-          {cocher ? (
-            <>
-              <span>
-                {nb} cochée{nb > 1 ? "s" : ""} sur {v("vos", "tes")} {supprimables.length} photo{supprimables.length > 1 ? "s" : ""}
-              </span>
-              <button type="button" className="ec-dp-lien" onClick={finirCocher}>
-                Annuler
-              </button>
-            </>
-          ) : (
-            <>
-              <span>Envoyées depuis cet appareil</span>
-              <button type="button" className="ec-dp-lien" onClick={() => setCocher(true)} disabled={enCours}>
-                Supprimer des photos
-              </button>
-            </>
-          )}
+      {deuxVues ? (
+        <div className="ec-dp-al-onglets" role="tablist" aria-label="Les photos">
+          <button type="button" role="tab" aria-selected={onglet === "album"} className={onglet === "album" ? "on" : ""} onClick={() => setOnglet("album")}>
+            Tout l&apos;album{compte !== null ? ` · ${nbAlbum}` : ""}
+          </button>
+          <button type="button" role="tab" aria-selected={onglet === "miennes"} className={onglet === "miennes" ? "on" : ""} onClick={() => setOnglet("miennes")}>
+            Mes photos{miennes.charge ? ` · ${nbMiennes}` : ""}
+          </button>
         </div>
       ) : null}
-      {onglet === "miennes" && autresAppareils ? <p className="ec-dp-note ec-dp-al-autres">{autresAppareils}</p> : null}
+      {/* « … sont dans Tout l'album » : ne se dit que quand l'onglet existe. */}
+      {vueAffichee === "miennes" && deuxVues && autresAppareils ? <p className="ec-dp-note ec-dp-al-autres">{autresAppareils}</p> : null}
 
       <div className="ec-dp-al-grille">
-        {onglet === "miennes" && envoi.length ? (
+        {vueAffichee === "miennes" && envoi.length ? (
           <ul className="ec-dp-g">
             {envoi.map((e) => {
               const image = e.apercu ?? (e.photoId ? vignetteServeur.get(e.photoId) : null) ?? null;
+              /* Arrivée et connue du serveur : elle s'ouvre en grand, comme les autres. */
+              const ouvrable = e.etat === "arrivee" && e.photoId && parId.has(e.photoId) ? e.photoId : null;
               return (
               <li key={`envoi-${e.n}`} className={`ec-dp-t${e.etat === "refusee" || e.etat === "erreur" ? " ec-dp-t--refus" : ""}${image ? "" : " ec-dp-t--attente"}`}>
                 {image ? <img src={image} alt="" decoding="async" /> : null}
@@ -508,6 +550,7 @@ export default function Album(props: Props) {
                   </span>
                 )}
                 {props.qui ? <span className="ec-dp-t-qui">{props.qui.prenom}</span> : null}
+                {ouvrable ? <button type="button" className="ec-dp-t-ouvrir" aria-label="Ouvrir la photo" onClick={() => ouvrir(ouvrable)} /> : null}
               </li>
               );
             })}
@@ -523,41 +566,28 @@ export default function Album(props: Props) {
         ) : listeCourante.erreur && !listeCourante.photos.length ? (
           <div className="ec-dp-al-vide">
             <p>Chargement impossible.</p>
-            <button type="button" className="ec-dp-bouton ec-dp-bouton--clair" onClick={() => void charger(onglet, 0)}>
+            <button type="button" className="ec-dp-bouton ec-dp-bouton--clair" onClick={() => void charger(vueAffichee, 0)}>
               Réessayer
             </button>
           </div>
         ) : listeCourante.photos.length ? (
           <ul className="ec-dp-g">
             {listeCourante.photos.map((x) => {
-              const cochable = cocher && onglet === "miennes" && x.supprimable;
-              const cochee = cochable && cochees.has(x.id);
-              const neuve = onglet === "album" && (nouvelles.has(x.id) || arriveesVues.has(x.id));
+              const neuve = vueAffichee === "album" && (nouvelles.has(x.id) || arriveesVues.has(x.id));
               return (
-                <li key={x.id} className={`ec-dp-t${cochee ? " ec-dp-t--cochee" : ""}${neuve ? " ec-dp-t--neuve" : ""}${x.vignette ? "" : " ec-dp-t--prep"}`}>
+                <li key={x.id} className={`ec-dp-t${neuve ? " ec-dp-t--neuve" : ""}${x.vignette ? "" : " ec-dp-t--prep"}`}>
                   {x.vignette ? <img src={x.vignette} alt="" loading="lazy" decoding="async" /> : <span className="ec-dp-t-prep">En préparation</span>}
-                  {cochable ? (
-                    <button
-                      type="button"
-                      className={`ec-dp-t-coche${cochee ? " on" : ""}`}
-                      aria-pressed={cochee}
-                      aria-label={cochee ? "Décocher cette photo" : "Cocher cette photo"}
-                      onClick={() => basculer(x.id)}
-                    >
-                      <span>
-                        <IcoCoche taille={13} />
-                      </span>
-                    </button>
-                  ) : null}
                   {neuve ? <span className="ec-dp-t-neuve">nouvelle</span> : null}
                   <span className="ec-dp-t-qui">{x.prenom}</span>
+                  {/* Toute la case ouvre la photo en grand (09/12) ; supprimer se fait là, plus d'ici. */}
+                  <button type="button" className="ec-dp-t-ouvrir" aria-label="Ouvrir la photo" onClick={() => ouvrir(x.id)} />
                 </li>
               );
             })}
           </ul>
-        ) : !(onglet === "miennes" && envoi.length) ? (
+        ) : !(vueAffichee === "miennes" && envoi.length) ? (
           <div className="ec-dp-al-vide">
-            {onglet === "album" ? (
+            {vueAffichee === "album" ? (
               <p className="ec-dp-al-vide-titre">Album vide.</p>
             ) : (
               <p>Aucune photo envoyée.</p>
@@ -565,8 +595,8 @@ export default function Album(props: Props) {
           </div>
         ) : null}
 
-        {listeCourante.suivante !== null && (listeCourante.photos.length || (onglet === "miennes" && envoi.length)) ? (
-          <button type="button" className="ec-dp-bouton ec-dp-bouton--clair ec-dp-al-plus" onClick={() => void charger(onglet, listeCourante.suivante as number)}>
+        {listeCourante.suivante !== null && (listeCourante.photos.length || (vueAffichee === "miennes" && envoi.length)) ? (
+          <button type="button" className="ec-dp-bouton ec-dp-bouton--clair ec-dp-al-plus" onClick={() => void charger(vueAffichee, listeCourante.suivante as number)}>
             Voir plus
           </button>
         ) : null}
@@ -584,15 +614,7 @@ export default function Album(props: Props) {
 
       {props.lectureSeule ? null : (
         <div className={`ec-dp-bas${android ? " ec-dp-bas--plat" : ""}`} ref={bas}>
-          {cocher ? (
-            <div className="ec-dp-bas-in">
-              <button type="button" className="ec-dp-bouton ec-dp-bouton--danger" disabled={!nb} onClick={() => setFeuille(true)}>
-                <IcoCorbeille />
-                {nb ? `Supprimer ${nb > 1 ? `les ${nb} photos` : "cette photo"}` : v("Cochez les photos à supprimer", "Coche les photos à supprimer")}
-              </button>
-            </div>
-          ) : (
-            <div className="ec-dp-bas-in" role="status" aria-live="polite">
+          <div className="ec-dp-bas-in" role="status" aria-live="polite">
               {vue.reseauBloque ? (
                 /* Rien ne part : l'état et « Réessayer », sans consigne qui le contredit ni autre geste. */
                 <>
@@ -698,27 +720,39 @@ export default function Album(props: Props) {
               )}
               </>
               )}
-            </div>
-          )}
+          </div>
         </div>
       )}
+
+      {indexOuvert >= 0 ? (
+        <Regard
+          photos={ouvrables}
+          index={indexOuvert}
+          changer={(i) => setOuverte(ouvrables[i]?.id ?? null)}
+          fermer={() => setOuverte(null)}
+          supprimer={
+            peutSupprimer && !enCours
+              ? (x) => setASupprimer({ photo: x, ensuite: (ouvrables[indexOuvert + 1] ?? ouvrables[indexOuvert - 1])?.id ?? null })
+              : null
+          }
+          enPause={feuille}
+        />
+      ) : null}
 
       {feuille ? (
         <div className="ec-dp-voile" onClick={fermerFeuille}>
           <div className="ec-dp-feuille" role="dialog" aria-modal="true" aria-labelledby="ec-dp-feuille-titre" onClick={(e) => e.stopPropagation()}>
             <span className="ec-dp-poignee" aria-hidden="true" />
             <h2 id="ec-dp-feuille-titre" className="ec-dp-feuille-titre">
-              {nb > 1 ? `Supprimer ${nb} photos ?` : "Supprimer cette photo ?"}
+              Supprimer cette photo ?
             </h2>
-            <p className="ec-dp-texte">
-              {`Hors album et magazine. Récupérables ${DELAI_CORBEILLE_JOURS} jours.`}
-            </p>
+            <p className="ec-dp-texte">Hors album et magazine.</p>
             {suppression.erreur ? <p className="ec-dp-note ec-dp-note--refus">{suppression.erreur}</p> : null}
             <button type="button" className="ec-dp-bouton ec-dp-bouton--plein-danger" disabled={suppression.enCours} onClick={() => void supprimer()}>
               <IcoCorbeille />
-              {suppression.enCours ? "Suppression…" : nb > 1 ? `Supprimer les ${nb} photos` : "Supprimer la photo"}
+              {suppression.enCours ? "Suppression…" : "Supprimer la photo"}
             </button>
-            <button type="button" className="ec-dp-bouton ec-dp-bouton--clair" disabled={suppression.enCours} onClick={() => setFeuille(false)}>
+            <button type="button" className="ec-dp-bouton ec-dp-bouton--clair" disabled={suppression.enCours} onClick={fermerFeuille}>
               Garder
             </button>
           </div>
