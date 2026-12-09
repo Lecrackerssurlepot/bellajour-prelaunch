@@ -35,6 +35,12 @@ Les cinq projets :
 | A13 | **L'AI Act** : garder la phrase « pas un système à haut risque » ? La couverture « générée par IA » appelle-t-elle une information de transparence ? | politique §4 |
 | A14 | **Particuliers : 90 jours contre 3 ans.** La politique promet l'effacement des photos et du fichier HD 90 jours après la livraison (Q10 : on tient la promesse) ; les CGV donnent une garantie de conformité de 3 ans dont le premier remède est la réimpression (art. 9.1 et 9.4). Une fois le fichier effacé, la réimpression est impossible. Garder le seul fichier d'impression plus longtemps, comme pour les éditions (Q5) ? À trancher AVANT de construire l'effacement. | politique §7 ; CGV art. 9 |
 | A15 | **La TVA d'un client professionnel** (Portugal, autre État membre, hors Union) : avec le comptable. | conditions 10.1 |
+| A16 | **La lecture des photos par l'IA (08/12)** : l'éditeur enverra des vignettes des photos d'une édition à OpenAI pour le tri. Décision de Mathias (08/12) : l'accord FORMEL est dans le contrat avec l'entreprise (conditions + annexe A, Bellajour sous-traitant), sans nouvelle case pour le participant. À confirmer : l'information des participants (qui la doit, le Client comme responsable ? une ligne sur la page de dépôt avec le lien vers la politique suffit-elle ?) et l'encadrement du transfert vers les États-Unis. | accord de sous-traitance art. 3 et 8 ; politique §9 ; accord-participant-v3 |
+
+> ⚠️ **Règle du 08/12 (Mathias) : tout contrat d'Édition collective qu'on établit porte la lecture des
+> photos par l'IA** (article 3 et ligne OpenAI de l'article 8 de l'accord de sous-traitance), dès que la
+> lecture IA est branchée pour les éditions. Le projet de politique v4 RETIRE OpenAI (état du 20/10) :
+> c'est à revoir dans le même mouvement.
 
 ## B. Ce que Mathias doit encore donner
 

@@ -345,6 +345,8 @@ Chaque sous-traitant est lié par un contrat conforme à l'art. 28 RGPD (DPA).
 | **[AJOUT] [CONDITION : rendez-vous en ligne branchés]** Google (Agenda) | Rendez-vous de l'Édition collective : lecture des seules plages libres ou occupées de l'agenda de l'atelier, et inscription du rendez-vous (nom et adresse e-mail du responsable, sujet) | [À VÉRIFIER] | [À VÉRIFIER] |
 | **[AJOUT]** Canva | Mise en page de l'album des particuliers et partage de la maquette (et, le cas échéant, d'une édition collective) | [À VÉRIFIER] | [À VÉRIFIER] |
 
+> **[08/12] À revoir** : la ligne OpenAI ci-dessus est retirée d'après l'état du 20/10. La lecture des photos par l'IA (OpenAI, vignettes, sans reconnaissance des visages) existe depuis dans l'éditeur (création libre seulement aujourd'hui) et arrivera pour les éditions. Voir A-RELIRE, A16.
+
 > Note, Geoapify : `src/lib/atelier/geocodage.ts:26,74` (lat, lon, langue, clé ; rien
 > d'autre), clé posée en Production (`ETAT-PRODUCTION.md:556`), particuliers ET éditions.
 >

@@ -94,6 +94,9 @@ source, contrôle), versionnées (`versionRegles()`), contrôlées au harnais (`
 (`/admin/atelier/mise-en-page/regles`) et écrites en clair dans [`tunnel/REGISTRE.md`](tunnel/REGISTRE.md) (généré). C'est LA source ;
 les fichiers des équipes (`tunnel/regles/`) sont la matière d'origine.
 
+**L'état des réglages (08/12)** : [`ETAT-REGLAGES-2026-12-08.md`](ETAT-REGLAGES-2026-12-08.md), ce que l'éditeur sait régler par projet,
+les goûts du client qui n'agissent pas, les tags lus sans usage, et le lot 2 « le projet pilote le moteur ».
+
 | Rangé où | Quoi | Qui l'écrit |
 |---|---|---|
 | Règles du tunnel | `src/lib/mise-en-page/regles/` (`tunnel.ts` à la main, `reprise.ts` généré, `surcharges.ts`) | registre → contrôle → doc générée |

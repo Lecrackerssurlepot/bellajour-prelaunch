@@ -30,14 +30,15 @@ import type { AmbianceFiche, EntreeCompo as Entree, PhotoCompo } from "./types";
 import { ImpasseComposition, construireTrame, phraseAjustement, pleinDef } from "./trame";
 import { pageDuCadre as pageDuCadreLD } from "./place";
 import { motLaissee, motPlace } from "./mots";
-import { REGLAGES_COMPO, REGLAGES_GEOMETRIE, REGLAGES_MAGAZINE_AZ, REGLAGES_V2 } from "./reglagesCompositeur";
+import { REGLAGES_COMPO, REGLAGES_GEOMETRIE, REGLAGES_MAGAZINE_AZ, REGLAGES_V2, type ParametresProfil } from "./reglagesCompositeur";
+import { parametresDuProjet, reglagesDuProjet } from "./projet";
 import { bandesResiduelles, tientUneBande } from "./geometrie";
 import type { Ph } from "./selection";
 import type { Profil } from "./types";
 
 /** N-48b : la densité visée d'un profil : le milieu de sa fourchette, un demi-cran plus bas en sobre, plus haut en stylisé (M-06). */
-export function densiteVisee(profil: Profil, sobre: boolean, stylise: boolean): number {
-  const m = PARAMETRES_PROFIL[profil].moyenne;
+export function densiteVisee(profil: Profil, sobre: boolean, stylise: boolean, parametres: ParametresProfil = PARAMETRES_PROFIL[profil]): number {
+  const m = parametres.moyenne;
   return (m[0] + m[1]) / 2 + (sobre ? -0.25 : stylise ? 0.25 : 0);
 }
 
@@ -544,6 +545,9 @@ export function composerAvecTrame(e0: EntreeCompo, o: OptionsCompo = {}): { resu
 function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | null, memo: MemoPose = memoPose(), nouvellePasse: (() => (double: number, doubles: number) => void) | null = null): { sortie: { resultat: ResultatCompo; trame: Trame }; horsCouverture: ReadonlySet<string> | null } {
   let e = e0.v2 ? appliquerCorrections(e0) : e0;
   const journal: Decision[] = [];
+  /* CG-171 à CG-173 (réglage `projet`) : les valeurs DITES du projet passent avant les réglages ; absentes, la machine décide comme avant */
+  const projet = e.v2?.projet && e.projet ? e.projet : null;
+  if (projet && e.v2) e = { ...e, v2: reglagesDuProjet(e.v2, projet, journal) };
   const devinee = devinerFiche(e.photos, e.voyage);
   const fiche0 = ficheEffective(e.fiche, devinee);
   /* M-15 : la taille n'est jamais demandée avant ; la machine la résout (choisie > commandée > M-09) */
@@ -566,6 +570,8 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
   journal.push({ quoi: "taille", ou: "magazine", detail: tt.origine === "commandee" ? `${tt.taille} pages : le nombre commandé` : tt.origine === "machine" ? "la machine propose : tout garder (M-09)" : `${tt.taille === "tout" ? "tout garder" : `${tt.taille} pages`} : choisi par l'atelier`, regles: ["M-15", "M-09"] });
   if (e.lectureDouteuse) journal.push({ quoi: "lecture", ou: "lecture IA", detail: `douteuse, non utilisée pour ${e.lectureDouteuse.photos} photos : ${e.lectureDouteuse.raison}`, regles: ["M-13"] });
   const profil = profilDe(fiche, e.voyage, e.photos);
+  /* CG-170 (réglage `projet`) : la densité dite du projet passe avant la fourchette du profil */
+  const parametres = projet ? parametresDuProjet(profil, projet, journal) : PARAMETRES_PROFIL[profil];
   /* CG-39 (réglage `dossierClient`) : un couple, c'est deux personnes attendues ; les autres visages sont des passants (DA-11) */
   const enCouple = !!dossier && profil === "couple";
   if (enCouple && e.v2) {
@@ -663,7 +669,7 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
      visée du profil (N-48b) sur les photos gardées, au multiple de 4, dans les tailles que le produit sait vendre ; « tout garder » reste
      proposé à côté. La composition tient ensuite cette taille en densifiant (N-47b) ; la réserve « pas de place » n'est que le dernier recours */
   if (e.v2 && tt.origine === "machine") {
-    const d = densiteVisee(profil, sobre, fiche.ambiance === "stylise");
+    const d = densiteVisee(profil, sobre, fiche.ambiance === "stylise", parametres);
     const p = tailleDeLaMachine(cand.length, d);
     fiche.taille = p;
     tt.taille = p;
@@ -707,10 +713,10 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
   const t = construireTrame({
     P, cand, chapNom: chap.nom, chapFiche: chap.fiche, parLieux, lieux: lieux ? { chapitres: recit ? {} : lieux.chapitres, ancre: lieux.ancre } : null,
     ...(recit ? { recit: { titres: titresRecit, trajets: new Set(recit.trajets) } } : {}),
-    ...(e.v2?.couverturesDabord && tt.origine === "machine" ? { tailleMachine: (n: number) => tailleDeLaMachine(n, densiteVisee(profil, sobre, fiche.ambiance === "stylise")) } : {}),
+    ...(e.v2?.couverturesDabord && tt.origine === "machine" ? { tailleMachine: (n: number) => tailleDeLaMachine(n, densiteVisee(profil, sobre, fiche.ambiance === "stylise", parametres)) } : {}),
     fiche, titre: e.titre.trim(), motTitre, profil, sobre, style, couverture: e.couverture ?? null, gabaritModele, ...(enCouple ? { couple: true } : {}), ...(horsCouverture ? { horsCouverture } : {}),
     ...(motCouv ? { couvertures: { mot: motCouv.mot, annee: motCouv.annee, ...(e.v2?.couverturesV3 ? { lumiere: lumiereDesPhotos(e.photos, e.luminances) } : {}) } } : {}),
-    v2: e.v2 && selV2 ? { reglages: e.v2, profil: PARAMETRES_PROFIL[profil], groupe: selV2.groupe, ordreDeSortie: selV2.ordreDeSortie, stylise: fiche.ambiance === "stylise" } : null,
+    v2: e.v2 && selV2 ? { reglages: e.v2, profil: parametres, groupe: selV2.groupe, ordreDeSortie: selV2.ordreDeSortie, stylise: fiche.ambiance === "stylise" } : null,
   }, journal);
 
   /* CG-81 : la taille recomptée sur le corps */
@@ -762,7 +768,7 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
   }
   /* CG-35 (réglage `geometrie`) : une bande vide qu'aucun cadre n'a prise reçoit une photo de la réserve, si le magazine y gagne */
   if (t.trame.geometrie) {
-    const r = repriseDeLaReserve(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, e.v2?.formeAvantFond ? PARAMETRES_PROFIL[profil].plafond : null);
+    const r = repriseDeLaReserve(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, e.v2?.formeAvantFond ? parametres.plafond : null);
     for (const m of r.reprises) {
       const x = P.get(m.photo);
       const pv = r.trame.planches[m.vers];
@@ -778,7 +784,7 @@ function composerUneFois(e0: EntreeCompo, horsCouverture: ReadonlySet<string> | 
   }
   /* CG-115 (réglage `formeAvantFond`) : une page à fond plein derrière une petite photo cherche d'abord une autre forme */
   if (e.v2?.formeAvantFond) {
-    const r = formeAvantFond(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, PARAMETRES_PROFIL[profil].plafond);
+    const r = formeAvantFond(t.trame, pose, controler(t.trame, pose, pose.magazine), poserTrame, P, parametres.plafond);
     for (const m of r.formes) {
       const x = m.photo ? P.get(m.photo) : null;
       const pv = r.trame.planches[m.i];

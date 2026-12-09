@@ -62,11 +62,13 @@ type EditionLue = {
   cloture_le: string | null;
   archive_le: string | null;
   responsable_nom: string | null;
+  /** La pagination prévue au devis (migration 20261013, colonne d'origine) ; null si l'atelier ne l'a pas saisie. */
+  pagination_prevue: number | null;
   /** Migration 20261024 : absente sans elle (repli 42703 ci-dessous). */
   photos_supprimees_le?: string | null;
 };
 
-const COLONNES_EDITION = "id, organisation, evenement, etat, cloture_le, archive_le, responsable_nom";
+const COLONNES_EDITION = "id, organisation, evenement, etat, cloture_le, archive_le, responsable_nom, pagination_prevue";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!collectifOuvert()) return new NextResponse(null, { status: 404 });
@@ -183,6 +185,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         etat,
         collecteOuverte: etat === "preparation",
         archive: Boolean(edition.archive_le),
+        /* 08/12 (réglages du projet, lot 1) : lue pour la fiche du projet de l'Analyse, PAS pour la taille composée (lot 2) */
+        pagesPrevues: Number.isInteger(edition.pagination_prevue) && (edition.pagination_prevue ?? 0) > 0 ? edition.pagination_prevue : null,
       },
       magazines: (mags.data ?? []).map((m) => ({ id: m.id, rang: m.rang, nom: m.nom })),
       photos,
