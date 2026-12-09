@@ -1815,3 +1815,17 @@
     transition: none;
   }
 }
+
+/* 09/12 : la taille des photos vit à côté de « Favoris » (ordinateur) ; le téléphone garde ses gestes. */
+@media (max-width: 860px) {
+  .ec-espace .ec-ph-outils .ec-ph-zoom {
+    display: none;
+  }
+}
+/* 09/12 : les personnes défilent dans leur propre cadre, la colonne reste courte. */
+.ec-espace .ec-ph-gens {
+  max-height: min(44vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}

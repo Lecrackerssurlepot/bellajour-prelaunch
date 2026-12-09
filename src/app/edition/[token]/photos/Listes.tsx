@@ -182,8 +182,8 @@ export default function Listes(l: Props) {
     const gens: { cle: string; nom: string; n: number }[] = dansUnLien ? (l.personnesDuLien ?? []).map((x) => ({ cle: x.cle, nom: x.nom, n: x.n })) : personnesDeLaFeuille(arbre).map((x) => ({ cle: x.cle, nom: l.nomPersonne(x), n: x.n }));
     if (gens.length >= 1 && !(ouvert && !dansUnLien)) {
       const trouvees = cherche.trim() ? gens.filter((x) => pourChercher(x.nom).includes(pourChercher(cherche))) : gens;
-      const base = PLIEE;
-      const premieres = cherche.trim() ? trouvees.slice(0, 60) : trouvees.slice(0, plafond("gens", base));
+      /* 09/12 : toutes les personnes, dans leur propre défilement (`.ec-ph-gens`) ; plus de « Voir les N ». */
+      const premieres = trouvees;
       /* Une personne choisie reste dans la liste, en tête, même hors des premières. */
       const cochee = (cle: string) => (dansUnLien ? l.choisiesDuLien.has(cle) : f.personnes.includes(cle));
       const choisies = gens.filter((x) => cochee(x.cle) && !premieres.some((p) => p.cle === x.cle));
@@ -209,7 +209,7 @@ export default function Listes(l: Props) {
               <span className="ec-ph-n">{nombre(ouvert.n)}</span>
             </button>
           ) : null}
-          <div>
+          <div className="ec-ph-gens">
           {visibles.map((x) => (
             <button key={x.cle} type="button" className={cochee(x.cle) ? `${li} ec-ph-li--on` : li} aria-pressed={cochee(x.cle)} onClick={() => (dansUnLien ? l.basculerDuLien(x.cle) : l.basculerPersonne(x.cle))}>
               <span className="ec-ph-ini" aria-hidden="true">

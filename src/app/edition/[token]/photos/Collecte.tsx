@@ -1248,7 +1248,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       basculerDuLien={basculerPastille}
       toutLeMondeDuLien={() => setChoixPastilles({ lien: f.lien, cles: new Set() })}
       dossiers={glisser}
-      fin={!vide && !albums && !f.corbeille ? boutonTaille("ec-bouton ec-bouton--clair ec-ph-zoom") : null}
+      fin={null}
       dessous={actifsOrdi}
     />
   );
@@ -1854,6 +1854,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     ) : null}
                   </div>
                   <div className="ec-ph-outils">
+                    {/* La taille des photos (09/12) : à gauche de « Favoris », plus en pied de colonne où on ne la trouvait pas. Ordinateur seulement (photos.css). */}
+                    {!vide && !albums && !f.corbeille ? boutonTaille("ec-bouton ec-bouton--clair ec-ph-zoom") : null}
                     {/* « Favoris » (09/12) : à droite, à la hauteur du titre, seulement s'il y a un favori (ou si on y est déjà). Plus dans la colonne. */}
                     {voirFavoris && !prefereesActif ? (
                       <button
