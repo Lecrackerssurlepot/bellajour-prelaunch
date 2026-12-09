@@ -105,6 +105,8 @@ export type EditionMep = {
   /** Vrai tant que l'état effectif est `preparation` : l'éditeur avertit, sans bloquer. */
   collecteOuverte: boolean;
   archive: boolean;
+  /** 08/12 (réglages du projet, lot 1) : la pagination prévue au devis ; null sans saisie ; absente d'une ancienne route. */
+  pagesPrevues?: number | null;
 };
 
 export type MagazineEditionMep = { id: string; rang: number; nom: string };

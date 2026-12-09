@@ -1,0 +1,310 @@
+/* ── /admin/atelier/polices : la bibliothèque de polices ──────────
+   Charte V2 (--m-* de brand/build/tokens.css), tout scopé sous `.pol-root`. */
+
+.pol-root {
+  background: var(--m-couleur-papier-fond);
+  color: var(--m-couleur-papier-texte);
+  min-height: 100svh;
+}
+
+.pol-root::before,
+.pol-root::after {
+  display: none;
+}
+
+.pol-root .pol {
+  font-family: var(--m-police-texte-famille);
+  font-size: var(--m-taille-petit);
+  max-width: var(--m-largeur-cadre);
+  margin: 0 auto;
+  padding: var(--m-espace-6) var(--m-espace-marge) var(--m-espace-9);
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-6);
+}
+
+.pol-root .pol-surtitre {
+  margin: 0;
+  font-size: var(--m-taille-etiquette);
+  font-weight: var(--m-police-texte-graisse-moyenne);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-couleur-papier-texte-doux);
+}
+
+.pol-root .pol-h1 {
+  margin: var(--m-espace-1) 0 var(--m-espace-2);
+  font-family: var(--m-police-titre-famille);
+  font-weight: var(--m-police-titre-graisse);
+  font-size: var(--m-taille-h2);
+  line-height: 1.05;
+}
+
+.pol-root .pol-h2 {
+  margin: 0;
+  font-family: var(--m-police-titre-famille);
+  font-weight: var(--m-police-titre-graisse);
+  font-size: var(--m-taille-h3);
+}
+
+.pol-root .pol-h3 {
+  margin: 0 0 var(--m-espace-2);
+  font-size: var(--m-taille-base);
+  font-weight: var(--m-police-texte-graisse-moyenne);
+}
+
+.pol-root .pol-sous {
+  margin: 0;
+  color: var(--m-couleur-papier-texte-doux);
+  overflow-wrap: anywhere;
+}
+
+.pol-root .pol-alerte {
+  margin: 0;
+  padding: var(--m-espace-3) var(--m-espace-4);
+  border: var(--m-trait-fin) solid var(--m-couleur-etat-alerte);
+  border-radius: var(--m-rayon-champ);
+  color: var(--m-couleur-etat-alerte);
+}
+
+.pol-root .pol-carte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+  padding: var(--m-espace-5);
+  border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-bloc);
+}
+
+.pol-root .pol-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--m-espace-3) var(--m-espace-4);
+}
+
+.pol-root .pol-ligne--fin {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pol-root .pol-champ {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-1);
+  min-width: 0;
+}
+
+.pol-root .pol-champ > span,
+.pol-root .pol-graisses legend,
+.pol-root .pol-role legend {
+  font-size: var(--m-taille-etiquette);
+  color: var(--m-couleur-papier-texte-doux);
+}
+
+.pol-root .pol-champ--large {
+  flex: 1 1 280px;
+}
+
+.pol-root .pol-champ--court input {
+  width: 7em;
+}
+
+.pol-root .pol-champ input[type='text'],
+.pol-root .pol-champ input[type='number'],
+.pol-root select {
+  min-height: var(--m-cible-mini);
+  padding: 0 var(--m-espace-3);
+  font: inherit;
+  font-size: var(--m-taille-champ);
+  color: var(--m-couleur-papier-texte);
+  background: var(--m-couleur-papier-champ-fond);
+  border: var(--m-trait-fin) solid var(--m-couleur-papier-champ-bord);
+  border-radius: var(--m-rayon-champ);
+  min-width: 0;
+}
+
+.pol-root .pol-champ input[type='file'] {
+  font: inherit;
+  max-width: 100%;
+}
+
+.pol-root .pol-licence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-3);
+}
+
+.pol-root .pol-graisses,
+.pol-root .pol-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-espace-1) var(--m-espace-3);
+  margin: 0;
+  padding: var(--m-espace-2) var(--m-espace-3);
+  border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-champ);
+}
+
+.pol-root .pol-case {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--m-espace-1);
+  min-height: var(--m-cible-mini);
+  cursor: pointer;
+}
+
+.pol-root .pol-case input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--m-couleur-accent);
+}
+
+.pol-root .pol-bascule {
+  display: inline-flex;
+  align-self: flex-start;
+  border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne);
+  border-radius: var(--m-rayon-pilule);
+  overflow: hidden;
+}
+
+.pol-root .pol-bascule button {
+  min-height: var(--m-cible-mini);
+  padding: 0 var(--m-espace-4);
+  font: inherit;
+  background: none;
+  border: 0;
+  color: var(--m-couleur-papier-texte-doux);
+  cursor: pointer;
+}
+
+.pol-root .pol-bascule button[aria-pressed='true'] {
+  background: var(--m-couleur-accent);
+  color: var(--m-couleur-papier-fond);
+}
+
+.pol-root .pol-btn {
+  min-height: var(--m-cible-mini);
+  padding: 0 var(--m-espace-5);
+  font-size: var(--m-taille-petit);
+}
+
+.pol-root .pol-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pol-root .pol-lien {
+  background: none;
+  border: 0;
+  padding: var(--m-espace-1) 0;
+  font: inherit;
+  color: var(--m-couleur-papier-texte);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.pol-root .pol-avis {
+  margin: 0;
+  color: var(--m-couleur-papier-texte-doux);
+}
+
+.pol-root .pol-usage {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--m-espace-2);
+  border-radius: var(--m-rayon-pilule);
+  font-size: var(--m-taille-etiquette);
+  border: var(--m-trait-fin) solid currentColor;
+}
+
+.pol-root .pol-usage--client {
+  color: var(--m-couleur-etat-succes);
+}
+
+.pol-root .pol-usage--essai {
+  color: var(--m-couleur-etat-alerte);
+}
+
+.pol-root .pol-manque {
+  color: var(--m-couleur-etat-alerte);
+}
+
+.pol-root .pol-famille + .pol-famille {
+  padding-top: var(--m-espace-4);
+  border-top: var(--m-trait-fin) solid var(--m-couleur-papier-ligne);
+}
+
+.pol-root .pol-facettes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-3);
+}
+
+.pol-root .pol-facette--archive {
+  opacity: 0.5;
+}
+
+.pol-root .pol-specimen {
+  margin: 0;
+  font-size: var(--m-taille-h3);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.pol-root .pol-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-espace-1) var(--m-espace-3);
+  color: var(--m-couleur-papier-texte-doux);
+}
+
+.pol-root .pol-edition {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--m-espace-2);
+  margin-top: var(--m-espace-2);
+}
+
+.pol-root .pol-combo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-2);
+  padding-bottom: var(--m-espace-4);
+  border-bottom: var(--m-trait-fin) solid var(--m-couleur-papier-ligne);
+}
+
+.pol-root .pol-combo-nouveau {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-4);
+}
+
+.pol-root .pol-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-espace-3);
+}
+
+.pol-root .pol-apercu {
+  padding: var(--m-espace-5);
+  background: var(--m-couleur-papier-survol);
+  border-radius: var(--m-rayon-image);
+}
+
+.pol-root .pol-apercu p {
+  margin: 0 0 var(--m-espace-2);
+  overflow-wrap: anywhere;
+}
+
+.pol-root :is(input, button, select, a):focus-visible {
+  outline: var(--m-trait-attente) solid var(--m-couleur-accent);
+  outline-offset: 2px;
+}

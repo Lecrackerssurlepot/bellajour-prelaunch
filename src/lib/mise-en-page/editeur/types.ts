@@ -178,6 +178,9 @@ export type Projet = {
   /** 04/12 (D36), ÉDITION seulement : les goûts du client tels que la route les rend (jsonb, relu par l'écran avec `lireGouts` de
    *  l'Édition collective, jamais cru ici), et la colonne absente. Absent pour un dossier, une création libre ou une ancienne route. */
   goutsClient?: { valeur: unknown; colonneAbsente: boolean };
+  /** 08/12 (réglages du projet, lot 1), ÉDITION seulement : la pagination prévue au devis (`collectif_editions.pagination_prevue`).
+   *  Lue par la fiche du projet de l'Analyse, jamais par la taille composée (`nbPagesCible` reste null : le lot 2 tranchera). */
+  pagesPrevues?: number | null;
 };
 
 export type EntreeHistorique = { libelle: string; avant: Magazine; apres: Magazine; plancheId: string };

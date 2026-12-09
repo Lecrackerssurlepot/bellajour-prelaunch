@@ -10,6 +10,16 @@ Un fait sans date ne vaut rien — chaque ligne porte la sienne.
 
 ---
 
+
+## 09/12/2026 — La bibliothèque de polices (atelier de style, temps 2) : migration APPLIQUÉE, code sur branche
+
+- `20261209_polices_combos.sql` appliquée le 09/12 via le MCP sur l'accord de Mathias (« valide les 2 »), vérifiée en SQL
+  (polices 17 colonnes, combos 9, RLS sans politique).
+- Contenu posé pendant la recette locale (vraies données, utiles) : Fraunces 400 et 700, Inter Tight 400 et 600 (Google
+  Fonts, OFL, licence complète), et le combo **TC-01 « Charte du site »** (Fraunces 700, Inter Tight 400, légende en capitales).
+- Page `/admin/atelier/polices` et routes `/api/admin/polices/*` : sur branche jusqu'à la fusion de leur PR.
+- Pas encore lu par l'éditeur ni par le compositeur (temps 3, onglet Style).
+
 ## 01/12/2026 — Édition collective, lot 2 tranche 4 (le client lit, choisit, note, valide) : le SOCLE sur branche, AUCUNE migration
 
 - Branche `feat/espace-responsable-lot-2` (worktree `bellajour-espace-lot1`), rien de committé ni poussé à cette date. Le socle

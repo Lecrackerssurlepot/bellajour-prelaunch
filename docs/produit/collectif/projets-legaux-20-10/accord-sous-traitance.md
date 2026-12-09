@@ -47,6 +47,13 @@ doublons ; affichage des photos au responsable, à son équipe et aux participan
 tri, sélection, composition, bon à tirer, impression et livraison du magazine ; échanges avec le
 responsable ; conservation du fichier du magazine terminé pour une réimpression.
 
+**[AJOUT 08/12, CONDITION : lecture des photos par l'IA branchée pour les éditions]** Lecture
+automatique des photos par un service d'analyse d'images, pour aider au tri et à la mise en page
+(netteté, doublons, nombre de visages, lieux, moments) : des vignettes réduites sont envoyées,
+sans le nom ni l'adresse du participant [À VÉRIFIER dans la route au moment du branchement] ;
+aucune reconnaissance des visages ; aucune photo ne sert à entraîner un modèle [À VÉRIFIER :
+conditions de l'API du prestataire en vigueur].
+
 ## Article 4. Personnes concernées
 
 Les participants invités par le Client ; les personnes visibles sur les photos ; les personnes
@@ -167,6 +174,7 @@ de protection des données.
 | Brevo | e-mails au responsable (aucun aux participants) | Union européenne (France) |
 | Geoapify | ville et pays à partir des coordonnées GPS des photos (les coordonnées seules) | [À VÉRIFIER] |
 | Google (Agenda) **[CONDITION : rendez-vous en ligne branchés]** | rendez-vous avec le responsable : plages libres ou occupées de l'agenda de l'atelier, événement à son nom | [À VÉRIFIER] |
+| OpenAI **[CONDITION : lecture IA des éditions branchée]** | lecture automatique de vignettes des photos pour le tri et la mise en page (article 3) | OpenAI, L.L.C., États-Unis [À VÉRIFIER : certification DPF, durée de conservation côté API] |
 | Imprimeur | impression et expédition des magazines | [À FIXER : nom et localisation] |
 
 8.2 Transferts hors de l'Union : encadrés par la décision d'adéquation EU-US Data Privacy Framework
@@ -178,6 +186,9 @@ types de la Commission européenne (voir la Politique de confidentialité, §9).
 > §3, point 4) : aucun service en ligne de plus, à confirmer par Mathias. Aucun outil de
 > reconnaissance des visages ni d'IA générative ne reçoit les photos des éditions (vérifié le
 > 20/10 dans `src/`).
+> **[08/12] Ce n'est plus vrai dès que l'éditeur lit les photos d'une édition avec l'IA** (réglages par
+> projet, Agicap) : la ligne OpenAI et l'ajout de l'article 3 entrent alors dans l'accord. Toujours
+> aucune reconnaissance des visages (D29).
 
 ## Article 9. Les personnes qui voient les données
 

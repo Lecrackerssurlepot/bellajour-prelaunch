@@ -11,7 +11,7 @@ import { nomComparable } from "../editeur/premierJet";
 import { lieuDuVoyage } from "./fiche";
 import { decoupage } from "../editeur/moments";
 import type { Boite } from "../editeur/saillance";
-import { REGLAGES_EDITEUR, type CorrectionsAtelier, type EntreeCompo, type Fiche, type IAPhoto, type LieuxChapitres, type Luminance, type PhotoCompo, type ReglagesV2, type Voyage } from "./types";
+import { REGLAGES_EDITEUR, type CorrectionsAtelier, type EntreeCompo, type Fiche, type IAPhoto, type LieuxChapitres, type Luminance, type PhotoCompo, type ProjetCompo, type ReglagesV2, type Voyage } from "./types";
 import type { StyleMagazine } from "../style";
 import { ficheAvecDossier, type DossierClient } from "./dossierClient";
 
@@ -92,6 +92,8 @@ export type DonneesEditeur = {
   /** 06/12 (CG-140, lu seulement sous `lieuGpsEtVue`) : les lieux CONNUS proches du GPS de chaque photo (id de photo → noms, Geoapify, du
    *  plus proche au plus loin), tels que l'écran les a reçus de la route `lieux`. Absent = pas demandés : aucune seconde preuve. */
   lieuxProches?: ReadonlyMap<string, readonly string[]> | null;
+  /** 08/12 (CG-170 à CG-173, lu seulement sous le réglage `projet`) : les valeurs DITES du projet (`projetMoteur`, reglagesProjet.ts). */
+  projet?: ProjetCompo | null;
 };
 
 export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
@@ -199,6 +201,6 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
     ...(d.pagesCommandees ? { pagesCommandees: d.pagesCommandees } : {}),
     ...(d.douteuse && d.douteuse.photos.size ? { lectureDouteuse: { photos: d.douteuse.photos.size, raison: d.douteuse.raison } } : {}),
     /* 18/11 : l'éditeur compose en v2.1 par défaut ; la v1 seulement sur demande */
-    ...(d.version === 1 ? {} : { v2: d.reglages ?? REGLAGES_EDITEUR, ...(d.corrections ? { corrections: d.corrections } : {}) }),
+    ...(d.version === 1 ? {} : { v2: d.reglages ?? REGLAGES_EDITEUR, ...(d.corrections ? { corrections: d.corrections } : {}), ...(d.projet && Object.keys(d.projet).length ? { projet: d.projet } : {}) }),
   };
 }

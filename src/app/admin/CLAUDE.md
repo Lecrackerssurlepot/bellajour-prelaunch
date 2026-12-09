@@ -182,3 +182,15 @@ site sans passer par le code. La LISTE des emplacements et leurs défauts resten
 `.vis-root` (les halos de l'admin y sont éteints). « Voir le site » ouvre l'aperçu à la date choisie
 (mode brouillon de Next, pastille `BandeauApercuVisuels` posée dans le layout racine). Les états
 (en ligne, à valider, à venir, passée, masquée) sont ceux de `etatRotation`, rejoués dans le navigateur.
+
+## Polices (09/12, atelier de style, temps 2)
+
+`/admin/atelier/polices` (lien « Polices » de la barre) : la bibliothèque de polices EN LIGNE, qui remplacera l'ajout d'une
+police dans le code. On nomme une famille Google Fonts (graisses cochées, TrueType de fonts.gstatic.com seulement) ou on dépose
+un TTF / OTF (WOFF refusé : le PDF a besoin du fichier d'origine), on saisit la licence ; le serveur lit le fichier
+(`src/lib/polices/analyse.ts`, fontkit, JAMAIS importé par l'écran : le harnais le vérifie), le range dans R2 et l'inscrit
+(tables `polices`, `combos`, voir `supabase/CLAUDE.md`). L'écran charge chaque police à la volée par
+`/api/admin/polices/[id]/fichier` (même origine : la CSP `font-src 'self'` suffit, aucun lien R2 ne circule). Les combos TC-xx
+se composent dans la même page avec un aperçu (titre, texte, légende, corps de référence 16 / 10 / 7). **L'éditeur et le
+compositeur ne lisent PAS encore la bibliothèque** : c'est le temps 3 (onglet Style). Les chasses sont déjà au format de
+`chassesPolices.ts`, sans conversion. Harnais `scripts/verif-polices.ts`.

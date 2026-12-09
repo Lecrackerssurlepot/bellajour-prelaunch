@@ -5,6 +5,7 @@
  * relit tout. Rien n'est écrit en base ; les images partent et sont oubliées.
  */
 
+import { lireSaisieProjet, type SaisieProjet } from "@/lib/mise-en-page/projet/reglagesProjet";
 import { useSyncExternalStore } from "react";
 import { LIEUX_CASE_PX, LIEUX_COLONNES, QUALITE_JPEG, type LuLieux } from "@/lib/mise-en-page/editeur";
 import { lireFiche, type CorrectionsAtelier, type Fiche, type Luminance, type ReglagesV2, type ResultatCompo } from "@/lib/mise-en-page/compositeur";
@@ -49,7 +50,9 @@ export const EMPREINTE_BASE = "base";
 export type AutreTaille = { mot: string; taille: "tout" | number; pages?: number; posees?: number };
 /** `corrections` (D12, M-27) : ce que l'atelier corrige dans l'Analyse, gardé À PART, qui prime ; `lieux` : la réponse à « Les lieux :
  *  aux chapitres seulement, ou partout ? » (réglage `lieux` de la v2). */
-export type Garde = { fiche: Fiche; proposition: Proposition | null; corrections?: CorrectionsAtelier; lieux?: ReglagesV2["lieux"] };
+export type Garde = { fiche: Fiche; proposition: Proposition | null; corrections?: CorrectionsAtelier; lieux?: ReglagesV2["lieux"];
+  /** 08/12 (réglages du projet, lot 2) : ce que l'atelier a choisi dans la fiche du projet (pastille, rythme, dernière page, niveau). */
+  projet?: SaisieProjet };
 
 let basePromise: Promise<IDBDatabase | null> | null = null;
 function base(): Promise<IDBDatabase | null> {
@@ -101,7 +104,8 @@ export async function charger(cle: string): Promise<void> {
   const p = o.proposition && typeof o.proposition === "object" ? (o.proposition as Proposition) : null;
   const corr = o.corrections && typeof o.corrections === "object" ? (o.corrections as CorrectionsAtelier) : undefined;
   const lieux = o.lieux === "chapitres" || o.lieux === "nouveaux" || o.lieux === "partout" ? o.lieux : undefined;
-  etats.set(cle, { fiche: lireFiche(o.fiche), proposition: p && typeof p.pages === "number" && p.resultat?.selection ? p : null, ...(corr ? { corrections: corr } : {}), ...(lieux ? { lieux } : {}) });
+  const projet = lireSaisieProjet(o.projet);
+  etats.set(cle, { fiche: lireFiche(o.fiche), proposition: p && typeof p.pages === "number" && p.resultat?.selection ? p : null, ...(corr ? { corrections: corr } : {}), ...(lieux ? { lieux } : {}), ...(Object.keys(projet).length ? { projet } : {}) });
   avertir();
 }
 
