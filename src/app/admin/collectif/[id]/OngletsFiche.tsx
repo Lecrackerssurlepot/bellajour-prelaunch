@@ -17,7 +17,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { demanderEtape } from "../etapeDemandee";
 
-export type OngletFiche = { cle: string; libelle: string; badge?: number | null; href?: string };
+export type OngletFiche = { cle: string; libelle: string; badge?: number | null; href?: string; nouvelOnglet?: boolean };
 
 export default function OngletsFiche({ onglets, initial, panneaux }: { onglets: OngletFiche[]; initial: string; panneaux: Record<string, React.ReactNode> }) {
   const [actif, setActif] = useState(initial in panneaux ? initial : "apercu");
@@ -45,9 +45,16 @@ export default function OngletsFiche({ onglets, initial, panneaux }: { onglets: 
       <nav className="eca-onglets" aria-label="Sections de la fiche">
         {onglets.map((o) =>
           o.href ? (
-            <Link key={o.cle} href={o.href} className="eca-onglet">
-              {o.libelle} <span aria-hidden="true">↗</span>
-            </Link>
+            o.nouvelOnglet ? (
+              /* 09/12 (Mathias) : la mise en page s'ouvre dans un autre onglet, la fiche reste là. */
+              <a key={o.cle} href={o.href} target="_blank" rel="noopener noreferrer" className="eca-onglet">
+                {o.libelle} <span aria-hidden="true">↗</span>
+              </a>
+            ) : (
+              <Link key={o.cle} href={o.href} className="eca-onglet">
+                {o.libelle} <span aria-hidden="true">→</span>
+              </Link>
+            )
           ) : (
             <button key={o.cle} type="button" className="eca-onglet" aria-current={actif === o.cle ? "page" : undefined} onClick={() => aller(o.cle)}>
               {o.libelle}

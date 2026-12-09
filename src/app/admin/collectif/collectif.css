@@ -3260,3 +3260,34 @@
   font-weight: 400;
   color: var(--m-couleur-papier-texte-doux);
 }
+
+/* ───── 09/12 : le parcours du responsable (vue d'ensemble), et le retour vers la fiche depuis la messagerie ───── */
+.eca-root .eca-parcours { margin-top: var(--m-espace-4); }
+.eca-root .eca-parcours-liste {
+  list-style: none;
+  margin: var(--m-espace-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--m-espace-3) var(--m-espace-4);
+}
+.eca-root .eca-parcours-jalon { display: flex; gap: var(--m-espace-2); align-items: flex-start; }
+.eca-root .eca-parcours-signe {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--m-rayon-pilule);
+  border: 1px solid var(--m-couleur-papier-ligne);
+  color: var(--m-couleur-papier-fond);
+}
+.eca-root .eca-parcours-jalon--fait .eca-parcours-signe {
+  background: var(--m-couleur-papier-texte);
+  border-color: var(--m-couleur-papier-texte);
+}
+.eca-root .eca-parcours-signe svg { width: 12px; height: 12px; }
+.eca-root .eca-parcours-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eca-root .eca-parcours-texte strong { font-weight: 500; }
+.eca-root .eca-parcours-jalon:not(.eca-parcours-jalon--fait) .eca-parcours-texte strong { color: var(--m-couleur-papier-texte-doux); }
+.eca-root .eca-boite-retour { flex: none; }
