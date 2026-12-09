@@ -1239,3 +1239,67 @@ html:has(.bj-atelier.ec-depot) {
     border-bottom: 1px solid var(--dp-carte-bord);
   }
 }
+
+/* ─────────── l'album à l'ordinateur : tout tient dans l'écran (retour du 09/12) ───────────
+   La page ne défile plus : « Ajouter des photos » monte à droite du titre (la même barre,
+   posée dans la grille au lieu de flotter sur les photos), et seule la grille défile,
+   dans sa propre boîte, quand il y a plus de photos que d'écran. Le téléphone ne change pas.
+   Les couches fixes (annonce, menu ···, photo ouverte, feuille) ne prennent pas de case. */
+@media (min-width: 900px) and (min-height: 560px) {
+  .bj-atelier .ec-dp:has(.ec-dp-al) {
+    height: var(--app-height);
+    min-height: 0;
+    padding: var(--m-espace-5) var(--m-espace-5) 0;
+  }
+  .bj-atelier .ec-dp-al {
+    max-width: 1200px;
+    height: 100%;
+    padding-bottom: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    column-gap: var(--m-espace-6);
+  }
+  .bj-atelier .ec-dp-al > * {
+    grid-column: 1 / -1;
+  }
+  .bj-atelier .ec-dp-al > .ec-dp-al-tete {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+  }
+  .bj-atelier .ec-dp-al > .ec-dp-bas {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+    position: static;
+    margin: 0;
+    max-width: none;
+    background: var(--dp-carte-pleine);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .bj-atelier .ec-dp-al > .ec-dp-al-onglets {
+    margin-top: var(--m-espace-4);
+  }
+  /* La grille prend toute la hauteur qui reste, et défile seule. */
+  .bj-atelier .ec-dp-al > .ec-dp-al-grille {
+    grid-row: -2;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-top: var(--m-espace-3);
+    padding: 0 0 var(--m-espace-5);
+  }
+  .bj-atelier .ec-dp-al .ec-dp-g {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  /* « Content de vous revoir » : un petit mot dans le coin, plus sur les photos du milieu. */
+  .bj-atelier .ec-dp-annonce {
+    left: auto;
+    right: var(--m-espace-5);
+    bottom: var(--m-espace-5);
+    max-width: 360px;
+  }
+}
