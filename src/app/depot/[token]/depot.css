@@ -584,39 +584,70 @@ html:has(.bj-atelier.ec-depot) {
   font-size: var(--m-taille-petit);
   color: var(--dp-doux);
 }
-.bj-atelier .ec-dp-al-qui {
+/* Le titre et le « ··· » sur une ligne (09/12) : l'identité et « Ce n'est pas moi » vivent dans ce menu discret. */
+.bj-atelier .ec-dp-al-titre-l {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--m-espace-1) var(--m-espace-3);
-  margin-top: var(--m-espace-2);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--m-espace-3);
 }
-.bj-atelier .ec-dp-al-qui .ec-dp-lien {
-  align-self: center;
+.bj-atelier .ec-dp-al-menu {
+  position: relative;
+  flex: none;
 }
-.bj-atelier .ec-dp-moi {
-  display: inline-flex;
+.bj-atelier .ec-dp-al-menu-bouton {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--dp-creux);
+  color: var(--dp-texte);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.bj-atelier .ec-dp-al-menu-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+}
+.bj-atelier .ec-dp-al-menu-liste {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--m-espace-2));
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-espace-1);
+  min-width: 230px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: var(--m-espace-2);
+  border-radius: var(--m-rayon-bloc);
+  border: 1px solid var(--dp-carte-bord);
+  background: var(--dp-carte-pleine);
+  box-shadow: 0 18px 50px var(--dp-ombre-c);
+}
+/* (0,2,0) contre `.bj-atelier p` du socle. */
+.bj-atelier .ec-dp-al-menu-qui {
+  display: flex;
   align-items: center;
   gap: var(--m-espace-2);
-  min-width: 0;
-  max-width: 100%;
-  padding: var(--m-espace-1) var(--m-espace-3) var(--m-espace-1) var(--m-espace-1);
-  border-radius: var(--m-rayon-pilule);
-  border: 1px solid var(--dp-ligne);
-  background: var(--dp-surface);
+  margin: 0;
+  padding: var(--m-espace-2);
   font-size: var(--m-taille-petit);
   color: var(--dp-doux);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.bj-atelier .ec-dp-moi b {
+.bj-atelier .ec-dp-al-menu-qui b {
   color: var(--dp-texte);
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.bj-atelier .ec-dp-moi i {
+.bj-atelier .ec-dp-al-menu-qui i {
   flex: none;
   display: grid;
   place-items: center;
@@ -628,6 +659,24 @@ html:has(.bj-atelier.ec-depot) {
   font-style: normal;
   font-size: var(--m-taille-etiquette);
   font-weight: 700;
+}
+.bj-atelier .ec-dp-al-menu-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--m-espace-3);
+  border: 0;
+  border-radius: var(--m-rayon-champ);
+  background: transparent;
+  color: var(--dp-texte);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.bj-atelier .ec-dp-al-menu-item:hover,
+.bj-atelier .ec-dp-al-menu-item:focus-visible {
+  background: var(--dp-surface);
 }
 /* Les deux onglets : une pilule segmentée sur toute la largeur. */
 .bj-atelier .ec-dp-al-onglets {
@@ -658,18 +707,6 @@ html:has(.bj-atelier.ec-depot) {
   background: var(--dp-actif);
   box-shadow: var(--dp-actif-ombre);
   font-weight: 600;
-}
-.bj-atelier .ec-dp-al-mes {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--m-espace-3);
-  padding: var(--m-espace-3) var(--m-espace-1) 0;
-  font-size: var(--m-taille-petit);
-  color: var(--dp-doux);
-}
-.bj-atelier .ec-dp-al-mes .ec-dp-lien {
-  align-self: center;
 }
 /* « 2 autres photos à votre nom, envoyées d'un autre appareil, sont dans Tout l'album » (21/10) : discret, sous la ligne de « Mes photos ». */
 .bj-atelier .ec-dp-al-autres {
@@ -830,45 +867,146 @@ html:has(.bj-atelier.ec-depot) {
     animation: none;
   }
 }
-/* Cocher ses photos (planche 7D) : toute la case répond, le rond dit l'état. */
-.bj-atelier .ec-dp-t-coche {
+/* Toute la case ouvre la photo en grand (09/12) : un bouton transparent par-dessus. */
+.bj-atelier .ec-dp-t-ouvrir {
   position: absolute;
   inset: 0;
   padding: 0;
   border: 0;
+  border-radius: inherit;
   background: transparent;
-  cursor: pointer;
+  cursor: zoom-in;
 }
-.bj-atelier .ec-dp-t-coche span {
-  position: absolute;
-  top: 8px;
-  left: 8px;
+.bj-atelier .ec-dp-t-ouvrir:focus-visible {
+  outline: 3px solid var(--dp-accent);
+  outline-offset: -3px;
+}
+
+/* La photo ouverte EN GRAND (`Regard.tsx`, 09/12) : plein écran, sur la nuit, JAMAIS recadrée (`contain`).
+   Sous l'annonce (45) pour que « Photo supprimée » se lise, sous la feuille de confirmation (60). */
+.bj-atelier .ec-dp-vu {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  background: var(--m-couleur-nuit-fond);
+  color: var(--m-couleur-nuit-texte);
+  outline: none;
+}
+.bj-atelier .ec-dp-vu-haut,
+.bj-atelier .ec-dp-vu-bas {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--m-espace-3);
+  min-height: 64px;
+  padding: 0 var(--m-espace-4);
+}
+.bj-atelier .ec-dp-vu-haut {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.bj-atelier .ec-dp-vu-bas {
+  justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.bj-atelier .ec-dp-vu-rond {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
   border-radius: var(--m-rayon-pilule);
-  border: 2px solid rgba(var(--dp-blanc-rgb), 0.92);
-  background: rgba(var(--dp-noir-rgb), 0.18);
-  color: transparent;
-  box-shadow: 0 1px 4px rgba(var(--dp-noir-rgb), 0.25);
-  box-sizing: border-box;
+  background: var(--m-couleur-nuit-survol);
+  color: var(--m-couleur-nuit-texte);
+  cursor: pointer;
 }
-.bj-atelier .ec-dp-t-coche.on span {
-  background: var(--dp-accent);
-  border-color: var(--dp-sur-photo);
-  color: var(--dp-sur-accent);
+.bj-atelier .ec-dp-vu-qui {
+  font-size: var(--m-taille-petit);
+  font-weight: 600;
 }
-.bj-atelier .ec-dp-t--cochee::after {
-  content: "";
+.bj-atelier .ec-dp-vu-scene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  touch-action: pan-y;
+  user-select: none;
+}
+.bj-atelier .ec-dp-vu-img {
   position: absolute;
   inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 3px var(--dp-accent);
-  background: rgba(var(--dp-accent-rgb), 0.2);
-  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
+.bj-atelier .ec-dp-vu-img--grande {
+  opacity: 0;
+  transition: opacity var(--m-duree-standard) ease;
+}
+.bj-atelier .ec-dp-vu-img--grande.on {
+  opacity: 1;
+}
+.bj-atelier .ec-dp-vu-prep {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--m-taille-petit);
+  color: var(--m-couleur-nuit-texte-doux);
+}
+/* Les flèches : à l'ordinateur seulement (au doigt, on balaie). */
+.bj-atelier .ec-dp-vu-fleche {
+  position: absolute;
+  top: 50%;
+  display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--m-couleur-nuit-survol);
+  color: var(--m-couleur-nuit-texte);
+  font: inherit;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.bj-atelier .ec-dp-vu-fleche--avant {
+  left: var(--m-espace-4);
+}
+.bj-atelier .ec-dp-vu-fleche--apres {
+  right: var(--m-espace-4);
+}
+@media (hover: hover) and (pointer: fine) {
+  .bj-atelier .ec-dp-vu-fleche {
+    display: grid;
+  }
+}
+.bj-atelier .ec-dp-vu-supprimer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--m-espace-2);
+  min-height: 44px;
+  padding: 0 var(--m-espace-4);
+  border: 0;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--m-couleur-nuit-survol);
+  color: var(--m-couleur-nuit-texte);
+  font: inherit;
+  font-size: var(--m-taille-petit);
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bj-atelier .ec-dp-vu-img--grande {
+    transition: none;
+  }
+}
+
 .bj-atelier .ec-dp-al-vide {
   display: flex;
   flex-direction: column;

@@ -75,7 +75,8 @@ export function oublier(token: string, p: string | null): Promise<Reponse> {
   return poster("/api/collectif/depot/participant", { token, p, action: "oublier" });
 }
 
-export type PhotoAlbum = { id: string; vignette: string | null; prenom: string; moi: boolean; supprimable: boolean; arrivee: string };
+/** `grande` : la version moyenne (≈ 1 600 px, sans EXIF) pour la photo ouverte en grand ; `null` sans elle. */
+export type PhotoAlbum = { id: string; vignette: string | null; grande: string | null; prenom: string; moi: boolean; supprimable: boolean; arrivee: string };
 export type PageAlbum = {
   photos: PhotoAlbum[];
   suivante: number | null;
@@ -111,6 +112,7 @@ export async function lireAlbum(token: string, p: string | null, vue: "album" | 
     .map((x) => ({
       id: x.id as string,
       vignette: typeof x.vignette === "string" ? x.vignette : null,
+      grande: typeof x.grande === "string" ? x.grande : null,
       prenom: typeof x.prenom === "string" ? x.prenom : "",
       moi: x.moi === true,
       supprimable: x.supprimable === true,

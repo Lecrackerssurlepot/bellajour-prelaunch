@@ -7209,10 +7209,26 @@ async function verifDepotParticipant() {
     /vignette: typeof x\.vignette === "string" \? x\.vignette : null,/.test(lire("src/app/depot/[token]/appels.ts")) && /x\.vignette \? <img src=\{x\.vignette\}[^>]*\/> : <span className="ec-dp-t-prep">En préparation<\/span>/.test(albumW2));
   ok("l'album vide se dit, en deux mots (les photos d'avant l'accord du 20/10 n'y entrent pas)",
     /<p className="ec-dp-al-vide-titre">Album vide\.<\/p>/.test(albumW2) && !/s'afficheront ici/.test(albumW2));
-  ok("supprimer : seulement depuis « Mes photos », seulement ce que la route dit supprimable, la feuille dit l'effet AVANT, et la place liberee s'affiche tout de suite",
-    /const cochable = cocher && onglet === "miennes" && x\.supprimable;/.test(albumW2) && /supprimerPhotos\(props\.token, props\.p, ids\)/.test(albumW2)
-      && /\{`Hors album et magazine\. Récupérables \$\{DELAI_CORBEILLE_JOURS\} jours\.`\}/.test(albumW2)
+  /* 09/12 : plus de mode « cocher » sur la grille ni de « Récupérables 30 jours » côté participant ; supprimer se fait
+     depuis la photo ouverte en grand (`Regard.tsx`), une photo à la fois. */
+  const regardW2 = lire("src/app/depot/[token]/Regard.tsx");
+  ok("supprimer : seulement depuis la photo ouverte (09/12), seulement ce que la route dit supprimable, la feuille dit l'effet AVANT (sans promettre la corbeille), et la place liberee s'affiche tout de suite",
+    /\{supprimer && photo\.supprimable \? \(/.test(regardW2) && /supprimerPhotos\(props\.token, props\.p, \[photo\.id\]\)/.test(albumW2)
+      && /<p className="ec-dp-texte">Hors album et magazine\.<\/p>/.test(albumW2) && !/Récupérables|DELAI_CORBEILLE_JOURS|const cochable|setCocher/.test(albumW2.replace(/\/\*[\s\S]*?\*\//g, ""))
       && /setPlaceServeur\(\{ valeur: r\.json\.place as number \| null, le: Date\.now\(\) \}\)/.test(albumW2) && /"\/api\/collectif\/depot\/supprimer"/.test(lire("src/app/depot/[token]/appels.ts")));
+  {
+    const cssDp = lire("src/app/depot/[token]/depot.css");
+    const routeAlbum = lire("src/app/api/collectif/depot/album/route.ts");
+    ok("09/12 : l'identite et « Ce n'est pas moi » vivent dans le « ··· » de l'en-tete ; « Ajouter des photos » reste le bouton du bas",
+      /className="ec-dp-al-menu-bouton"/.test(albumW2) && /Ce n&apos;est pas moi/.test(albumW2) && /Envoi au nom de <b>/.test(albumW2)
+        && !/ec-dp-al-qui|Vous envoyez en tant que/.test(albumW2.replace(/\/\*[\s\S]*?\*\//g, "")) && /\{coupees \? BOUTON_REPRENDRE : "Ajouter des photos"\}/.test(albumW2));
+    ok("09/12 : « Tout l'album » et « Mes photos » seulement quand d'autres ont depose sur le lien ; seul, une vue (mes photos)",
+      /const deuxVues = \(compte\?\.personnes \?\? 0\) > 1 \|\| album\.photos\.some\(\(x\) => !x\.moi\)/.test(albumW2) && /const vueAffichee: Onglet = deuxVues \? onglet : "miennes";/.test(albumW2)
+        && /\{deuxVues \? \(\s*<div className="ec-dp-al-onglets"/.test(albumW2));
+    ok("09/12 : toucher une photo l'ouvre en grand, jamais recadree (contain), la version MOYENNE (sans EXIF), jamais l'original",
+      /className="ec-dp-t-ouvrir"/.test(albumW2) && /<Regard\b/.test(albumW2) && /\.ec-dp-vu-img \{[^}]*object-fit: contain;/.test(cssDp)
+        && /signerLectureMoyenne\(p\.moyenne_key\)/.test(routeAlbum) && !/signerGet|r2_key\)/.test(routeAlbum.replace(/\/\*[\s\S]*?\*\//g, "")));
+  }
   ok("le merci prend le compte CONFIRME par le serveur pour le DERNIER envoi, jamais le coffre seul, jamais une « deja la » (21/10 : « 8 photos reçues » sur un lien a 5)",
     /const recues = bilan\.recues;/.test(albumW2) && /const bilan = bilanDuLot\(lot\);/.test(albumW2) && /Merci\{props\.qui \? ` \$\{props\.qui\.prenom\}` : ""\}, \{recues\} photo/.test(albumW2)
       && !/vue\.arrivees \+ vue\.dejaLa/.test(albumW2 + lire("src/app/edition/_composants/depot/ZoneDepot.tsx") + lire("src/app/edition/_composants/depot/FenetreEnvoi.tsx")));
@@ -7859,9 +7875,9 @@ async function verifDejaLa() {
     const pageF = code("src/app/depot/[token]/page.tsx");
     const moteur = code("src/app/edition/_composants/depot/moteur.ts");
     ok("« cet appareil » partout sur la page de depot (un ordinateur n'est pas un telephone) : plus aucune phrase « ce téléphone » / « depuis ce téléphone » a l'ecran",
-      /<span>Envoyées depuis cet appareil<\/span>/.test(album) && ![album, depot, etats, rSupprimer].some((t) => /(depuis|Ce|ce) téléphone/.test(t.replace(/\/\/.*$/gm, ""))));
+      ![album, depot, etats, rSupprimer].some((t) => /(depuis|Ce|ce) téléphone/.test(t.replace(/\/\/.*$/gm, ""))));
     ok("« Mes photos » : la ligne des photos d'un autre appareil, sous l'onglet seulement ; le compte vient du serveur (par lien), jamais `photos - ceTelephone` (toute l'edition)",
-      /\{onglet === "miennes" && autresAppareils \? <p className="ec-dp-note ec-dp-al-autres">\{autresAppareils\}<\/p> : null\}/.test(album) && /phraseAutresAppareils\(moiServeur\?\.autresAppareils, tu\)/.test(album)
+      /\{vueAffichee === "miennes" && deuxVues && autresAppareils \? <p className="ec-dp-note ec-dp-al-autres">\{autresAppareils\}<\/p> : null\}/.test(album) && /phraseAutresAppareils\(moiServeur\?\.autresAppareils, tu\)/.test(album)
         && !/moiServeur\?\.(photos|ceTelephone)/.test(album) && /autresAppareils: typeof m\.autresAppareils === "number"/.test(appelsF)
         && /for \(const f of filtreAlbum\(provenanceId\)\) q = poser\(q, f, avec\);\s*if \(avec\) q = q\.eq\("participant_id", personneId\);/.test(rAlbum) && /appareil_id\.is\.null,appareil_id\.neq\.\$\{appareil\}/.test(rAlbum)
         && /COMPTE_SANS_LIGNE/.test(rAlbum) && !/head: true/.test(rAlbum) && !/\.(insert|update|upsert|delete)\(/.test(rAlbum));
@@ -7883,8 +7899,8 @@ async function verifDejaLa() {
         && (depot.match(/if \(r\.status === 404\) \{\s*setMort\(true\);/g) ?? []).length === 2 && /\} else if \(r\.status === 404\) \{\s*setMort\(true\);/.test(depot)
         && /if \(r\.status === 404\) \{\s*setMort\(true\);/.test(album) && /export function CarteLienMort\(\)/.test(mortF) && /<main className="ec-dp">\s*<CarteLienMort \/>\s*<\/main>/.test(mortF)
         && /lienMort: this\.mort,/.test(moteur));
-    ok("« Tout l'album » se relit (45 s, retour sur l'onglet) sans faire sauter la grille pendant un envoi ou pendant qu'on coche ; la relecture ne touche jamais « Mes photos »",
-      /useSondage\(sonder, SONDAGE_ALBUM_MS, !mort\);/.test(album) && /const grilleFigee = enCours \|\| cocher;/.test(album) && /const photosAlbum = grilleFigee \? album\.photos : enTete\(neuvesAutres, album\.photos\);/.test(album)
+    ok("« Tout l'album » se relit (45 s, retour sur l'onglet) sans faire sauter la grille pendant un envoi ou pendant qu'une photo est ouverte ; la relecture ne touche jamais « Mes photos »",
+      /useSondage\(sonder, SONDAGE_ALBUM_MS, !mort\);/.test(album) && /const grilleFigee = enCours \|\| ouverte !== null;/.test(album) && /const photosAlbum = grilleFigee \? album\.photos : enTete\(neuvesAutres, album\.photos\);/.test(album)
         && /lireAlbum\(token, p, "album", 0[,)]/.test(album.slice(album.indexOf("const sonder"), album.indexOf("useSondage(sonder")))
         && !/setMiennes/.test(album.slice(album.indexOf("const sonder"), album.indexOf("useSondage(sonder"))));
     const iInsert = presign.indexOf('from("collectif_photos").insert(lignes)');

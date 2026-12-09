@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { signerLectureVignette } from "@/lib/atelier/r2";
+import { signerLectureMoyenne, signerLectureVignette } from "@/lib/atelier/r2";
 import { creerFrein, ipDeConnexion, ipDuClient } from "@/lib/compte/garde";
 import { makeSupabase } from "@/lib/supabase";
 import { chargerAcces } from "@/lib/collectif/acces";
@@ -29,6 +29,7 @@ import { colonneAbsente, tableAbsente } from "@/lib/collectif/migration";
 import { prenomPourAlbum, vuePersonneConnue, type LigneParticipant } from "@/lib/collectif/personnes";
 import { comptesDeLaPersonne, participantDeLAppareil } from "@/lib/collectif/personnesServeur";
 import { lireDepuis } from "@/lib/collectif/depotParticipant";
+import { colonnesAvecMoyenne, lireAvecMoyenne } from "@/lib/collectif/grillePhotos";
 import { lireCorps, refusAcces, refusDroit } from "@/lib/collectif/reponses";
 import { phrasePhotosEffacees } from "@/lib/collectif/retention";
 
@@ -49,7 +50,8 @@ import { phrasePhotosEffacees } from "@/lib/collectif/retention";
  *
  * Audit du 20/10 :
  * - S6 : l'album ne signe JAMAIS l'original (il porte l'EXIF, le GPS) : une
- *   photo sans vignette rend `vignette: null` ;
+ *   photo sans vignette rend `vignette: null` ; `grande` (09/12, la photo ouverte
+ *   en grand) est la version MOYENNE, redessinée par le navigateur, sans EXIF ;
  * - S1 : `moi.participant` ne porte que le prénom (le téléphone parle pour la
  *   personne dont on a TAPÉ l'adresse) ;
  * - C1 : « 214 photos, 9 personnes » se lit dans la vue `collectif_photos_album`
@@ -83,6 +85,8 @@ type LigneAlbum = {
   appareil_id: string | null;
   participant_id?: string | null;
   confirmee_le: string;
+  /** La version moyenne (≈ 1 600 px, migration 20261026), redessinée par le navigateur : sans EXIF ni GPS. */
+  moyenne_key?: string | null;
 };
 
 const COLONNES = "id, vignette_key, r2_key, mime, deposant, role_deposant, provenance_id, appareil_id, confirmee_le";
@@ -228,12 +232,15 @@ export async function POST(request: Request) {
   };
 
   const [lus, tous, total, autres] = await Promise.all([
-    lireHorsCorbeille((avec) =>
-      requete(avec, avec ? `${COLONNES}, participant_id` : COLONNES)
-        .order("confirmee_le", { ascending: false })
-        .order("id", { ascending: false })
-        .range(page * TAILLE_PAGE_ALBUM, page * TAILLE_PAGE_ALBUM + TAILLE_PAGE_ALBUM)
-        .returns<LigneAlbum[]>()
+    /* 09/12 : la moyenne en plus, pour ouvrir une photo EN GRAND (sans la colonne, la même lecture repart sans elle). */
+    lireAvecMoyenne((m) =>
+      lireHorsCorbeille((avec) =>
+        requete(avec, colonnesAvecMoyenne(avec ? `${COLONNES}, participant_id` : COLONNES, m))
+          .order("confirmee_le", { ascending: false })
+          .order("id", { ascending: false })
+          .range(page * TAILLE_PAGE_ALBUM, page * TAILLE_PAGE_ALBUM + TAILLE_PAGE_ALBUM)
+          .returns<LigneAlbum[]>()
+      )
     ),
     vue === "album" && page === 0 ? comptesAlbum() : Promise.resolve(null),
     vue === "miennes" && page === 0 ? totalMiennes() : Promise.resolve(null),
@@ -266,9 +273,18 @@ export async function POST(request: Request) {
       } catch {
         vignette = null;
       }
+      /* La photo EN GRAND (09/12) : la version MOYENNE, redessinée par le navigateur (aucun EXIF, aucun GPS), jamais
+         l'original. Sans moyenne : `null`, la page agrandit la vignette. */
+      let grande: string | null = null;
+      try {
+        if (p.moyenne_key) grande = await signerLectureMoyenne(p.moyenne_key);
+      } catch {
+        grande = null;
+      }
       return {
         id: p.id,
         vignette,
+        grande,
         prenom: prenomPourAlbum({ prenom: p.participant_id ? prenoms.get(p.participant_id) : null, deposant: p.deposant }),
         moi: estAMoi(p, moi?.id ?? null, appareil),
         /* Après la clôture, plus rien ne se supprime d'ici : l'album est en lecture. */
