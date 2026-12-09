@@ -581,6 +581,12 @@ export default function CarteProposition({
                   <dt>{TEXTES_PROPOSITION.retenuAmbiance}</dt>
                   <dd>{retenu.ambiance?.nom || "Ambiance"}</dd>
                 </div>
+                {retenu.typo ? (
+                  <div>
+                    <dt>{TEXTES_PROPOSITION.retenuTypo}</dt>
+                    <dd>{retenu.typo.nom}</dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt>{TEXTES_PROPOSITION.retenuCouverture}</dt>
                   <dd>
