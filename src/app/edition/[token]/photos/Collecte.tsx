@@ -95,7 +95,6 @@ import FeuillePersonnes from "./FeuillePersonnes";
 import Grille, { ICONES, Trace, type Photo } from "./Grille";
 import { actionsDuLien, EtatSansLien, FenetreModifierLien, type Liens } from "./Liens";
 import Listes from "./Listes";
-import { useHauteurColonne } from "./useHauteurColonne";
 import { MenuLien, useMenuLien, type ActionMenu } from "./MenuLien";
 import MenuPhoto from "./MenuPhoto";
 import { Mosaique, TuileDeLAlbum, type PersonneDuLien, type TuileVue } from "./Mosaique";
@@ -281,7 +280,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const zone = useRef<HTMLDivElement>(null);
   /* La colonne de filtres de l'ordinateur : sa hauteur suit la place visible (jamais un fond hors de l'écran). */
   const colonneFiltres = useRef<HTMLElement>(null);
-  useHauteurColonne(colonneFiltres);
   const version = useRef(0);
   /* Le nombre de photos de la dernière lecture de la page 0 : le sondage relit la grille quand le serveur n'en compte plus autant. */
   const photosDeLaGrille = useRef<number | null>(null);
@@ -1249,7 +1247,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       toutLeMondeDuLien={() => setChoixPastilles({ lien: f.lien, cles: new Set() })}
       dossiers={glisser}
       fin={null}
-      dessous={actifsOrdi}
+      dessous={null}
     />
   );
   /** Cocher, ou décocher, la pastille d'une personne d'un lien (la grille se filtre dans le navigateur). */
@@ -1852,6 +1850,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     ) : note ? (
                       <span className="ec-note">{note}</span>
                     ) : null}
+                    {/* Les filtres actifs (09/12) : sous le titre, au-dessus des photos, plus en bas de la colonne. Ordinateur seulement. */}
+                    {actifsOrdi}
                   </div>
                   <div className="ec-ph-outils">
                     {/* La taille des photos (09/12) : à gauche de « Favoris », plus en pied de colonne où on ne la trouvait pas. Ordinateur seulement (photos.css). */}

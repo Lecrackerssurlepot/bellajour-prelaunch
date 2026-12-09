@@ -1822,10 +1822,3 @@
     display: none;
   }
 }
-/* 09/12 : les personnes défilent dans leur propre cadre, la colonne reste courte. */
-.ec-espace .ec-ph-gens {
-  max-height: min(44vh, 420px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}

@@ -900,8 +900,10 @@
   .ec-espace .ec-ph-panneau {
     display: grid;
     grid-template-columns: 216px minmax(0, 1fr);
-    grid-template-rows: auto;
-    align-items: start;
+    /* 09/12 (2e retour, « le scroll ne fonctionne pas ») : UNE rangée bornée à la hauteur du panneau. Avec `auto`, la zone des photos prenait la hauteur
+       de toute la grille (26 000 px) et le panneau la coupait : plus rien ne défilait. La grille défile dans sa zone (`.ec-ph-defile`). */
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
     column-gap: var(--m-espace-4);
   }
   .ec-espace .ec-ph-barre-actions {
@@ -909,18 +911,17 @@
     grid-row: 1 / -1;
   }
   .ec-espace .ec-ph-filtres {
-    position: sticky;
-    top: var(--m-espace-4);
+    /* La colonne a la hauteur du panneau (la rangée bornée) : elle ne défile pas, seule la liste des personnes défile (`.ec-ph-gens`).
+       Plus de position collante ni de hauteur mesurée au défilement (`useHauteurColonne`, archivé) : rien ne bouge pendant qu'on défile. */
+    position: relative;
     z-index: 3;
     box-sizing: border-box;
-    /* Bornée à ce que l'écran montre RÉELLEMENT sous elle (`useHauteurColonne`, 09/12) : la zone qui défile est la colonne de contenu, à `--m-espace-4` du bord
-       de la fenêtre en haut et en bas ; tant que la colonne n'est pas collée, une partie de sa hauteur est sous le bord. Sans mesure : le haut collé. */
-    max-height: var(--ec-ph-col-h, calc(var(--app-height, 100vh) - 3 * var(--m-espace-4)));
-    overflow: hidden auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     gap: var(--m-espace-3);
-    padding: 0 var(--m-espace-2) var(--m-espace-4) 0;
+    padding: var(--m-espace-5) var(--m-espace-2) var(--m-espace-4) 0;
     -webkit-mask-image: none;
     mask-image: none;
   }
@@ -936,6 +937,21 @@
     flex-direction: column;
     gap: var(--m-espace-4);
     min-width: 0;
+    flex: 1;
+    min-height: 0;
+  }
+  .ec-espace .ec-ph-colonne > .ec-ph-fl:has(.ec-ph-gens) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .ec-espace .ec-ph-colonne .ec-ph-gens {
+    flex: 1;
+    min-height: 120px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
   .ec-espace .ec-ph-colonne .ec-ph-li {
     min-height: 36px;
@@ -1272,5 +1288,16 @@
   .ec-espace .ec-s-dossier .ec-ph-nom-champ {
     width: 100%;
     min-height: var(--m-cible-mini);
+  }
+}
+
+/* 09/12 (retour de Mathias, « un peu de manque d'espacement » au téléphone) : les vignettes respirent un peu, entre elles et au bord de l'écran
+   (4 px avant ; 6 px entre elles, 10 px du bord). */
+@media (max-width: 860px) {
+  .ec-espace .ec-s-grille .ec-ph-g {
+    gap: 6px;
+  }
+  .ec-espace .ec-s-grille {
+    padding-inline: 6px;
   }
 }

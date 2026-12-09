@@ -28,16 +28,23 @@ export function useHauteurColonne(ref: RefObject<HTMLElement | null>) {
     if (!el) return;
     const zone = zoneQuiDefile(el);
     let trame = 0;
+    let derniere = "";
     const mesurer = () => {
       trame = 0;
       const r = el.getBoundingClientRect();
       if (r.width === 0) {
+        derniere = "";
         el.style.removeProperty("--ec-ph-col-h");
         return;
       }
       const bas = zone ? zone.getBoundingClientRect().bottom : window.innerHeight;
       const place = Math.floor(bas - r.top - MARGE_BAS);
-      el.style.setProperty("--ec-ph-col-h", `${Math.max(HAUTEUR_MIN, place)}px`);
+      const valeur = `${Math.max(HAUTEUR_MIN, place)}px`;
+      /* N'écrire que si la place a changé : une écriture à chaque image du défilement relance la mise en page (défilement saccadé, 09/12). */
+      if (valeur !== derniere) {
+        derniere = valeur;
+        el.style.setProperty("--ec-ph-col-h", valeur);
+      }
     };
     const demander = () => {
       if (!trame) trame = requestAnimationFrame(mesurer);
