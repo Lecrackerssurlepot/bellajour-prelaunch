@@ -41,6 +41,7 @@ import {
   type ContenuProposition,
   type GesteProposition,
 } from "@/lib/collectif/propositionStyle";
+import { dessinerDeroule, gabaritDouble, type DoubleDessinee } from "@/lib/collectif/derouleDoubles";
 import Fenetre from "../../_composants/Fenetre";
 import LivreProposition from "./LivreProposition";
 import { BASE_PAS_A_JOUR } from "@/lib/collectif/textesBase";
@@ -55,7 +56,7 @@ type Json = { ok?: boolean; error?: string; message?: string; version?: number |
 type Retour = { statut: number; json: Json };
 type Erreur = { texte: string; rafraichir: boolean; reprise: boolean };
 type Feuille = { genre: "note"; temps: TempsClient } | { genre: "reprise" };
-type Retenu = { ambiance: string | null; couverture: string | null; titre: string };
+type Retenu = { ambiance: string | null; typo: string | null; couverture: string | null; titre: string };
 
 /** Les trois vues de la page Style quand une proposition est publiée (l'URL porte `?vue=`). */
 export type VueCle = "proposition" | "deroule" | "gouts";
@@ -100,6 +101,48 @@ function lireErreur(statut: number, json: Json): Erreur {
   if (statut === 429) return faire("Un instant, puis recommencez.");
   if (statut === 422) return faire(json.message ?? "Non enregistré. Rien n'a changé.");
   return faire("Non enregistré. Rien n'a changé.");
+}
+
+/** Deux ambiances peuvent porter les mêmes lettres : la clé d'un jeu de typographies, pour ne le proposer qu'une fois. */
+function cleTypo(a: AmbianceClient): string | null {
+  return a.typo ? `${a.typo.titres}|${a.typo.texte}` : null;
+}
+
+/** L'échantillon des lettres d'une ambiance (une IMAGE, jamais une police servie), ou « Aa » et les deux noms. */
+function Lettres({ a }: { a: AmbianceClient }) {
+  if (!a.typo) return null;
+  const noms = [a.typo.titres, a.typo.texte].filter(Boolean).join(" et ");
+  return a.typo.echantillon ? (
+    <img
+      className="ec-pr-echantillon"
+      src={a.typo.echantillon}
+      srcSet={a.typo.echantillonSrcSet ?? undefined}
+      sizes={a.typo.echantillonSrcSet ? "(max-width: 860px) 90vw, 360px" : undefined}
+      alt={`Typographies ${noms}`}
+      loading="eager"
+      decoding="async"
+    />
+  ) : (
+    <span className="ec-pr-aa">
+      <b aria-hidden="true">Aa</b>
+      <span>{noms}</span>
+    </span>
+  );
+}
+
+/** Une double page DESSINÉE (la trame de la maquette d'idées) : la pliure au milieu, les photos du temps dans les blocs, un bloc vide sinon. */
+function Double({ d, grande }: { d: DoubleDessinee<PhotoClient>; grande?: boolean }) {
+  const rects = gabaritDouble(d.blocs.length, d.seule);
+  return (
+    <span className={d.seule ? "ec-pr-dbl ec-pr-dbl--seule" : "ec-pr-dbl"} aria-hidden="true">
+      {rects.map(([x, y, w, h], i) => {
+        const ph = d.blocs[i] ?? null;
+        const src = ph ? (grande ? (ph.moyenne ?? ph.vignette) : ph.vignette) : null;
+        const style = { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` };
+        return src ? <img key={i} src={src} alt="" loading="lazy" decoding="async" style={style} /> : <i key={i} style={style} />;
+      })}
+    </span>
+  );
 }
 
 function Pastilles({ couleurs, nom }: { couleurs: readonly string[]; nom: string }) {
@@ -220,9 +263,25 @@ function Proposition({ token, magazine, p, avecNom, modifiable, apercuAtelier }:
   const vue: Retenu =
     figee ??
     (p.etat === "validee"
-      ? { ambiance: p.retenu?.ambiance?.cle ?? null, couverture: p.retenu?.couverture?.id.toLowerCase() ?? null, titre: p.retenu?.titre ?? p.titre }
-      : { ambiance: effectif.ambiance, couverture: effectif.couverture, titre: effectif.titre });
+      ? { ambiance: p.retenu?.ambiance?.cle ?? null, typo: p.retenu?.typo?.cle ?? p.retenu?.ambiance?.cle ?? null, couverture: p.retenu?.couverture?.id.toLowerCase() ?? null, titre: p.retenu?.titre ?? p.titre }
+      : { ambiance: effectif.ambiance, typo: effectif.typo, couverture: effectif.couverture, titre: effectif.titre });
   const ambiance: AmbianceClient | null = p.ambiances.find((a) => a.cle === vue.ambiance) ?? p.ambiances[0] ?? null;
+  /* Les LETTRES (09/12) : celles d'une autre ambiance si le client les a prises, sinon celles de l'ambiance. */
+  const lettres: AmbianceClient | null = p.ambiances.find((a) => a.cle === vue.typo) ?? ambiance;
+  const lettresAilleurs = Boolean(lettres && ambiance && lettres.cle !== ambiance.cle && cleTypo(lettres) !== cleTypo(ambiance));
+  /* Les choix proposés : un jeu de lettres une seule fois, une palette par ambiance qui en a une. */
+  const choixLettres = useMemo(() => {
+    const vus = new Set<string>();
+    return p.ambiances.filter((a) => {
+      const k = cleTypo(a);
+      if (!k || vus.has(k)) return false;
+      vus.add(k);
+      return true;
+    });
+  }, [p.ambiances]);
+  const choixCouleurs = useMemo(() => p.ambiances.filter((a) => a.palette), [p.ambiances]);
+  const deroule = useMemo(() => dessinerDeroule(p.deroule), [p.deroule]);
+  const [agrandie, setAgrandie] = useState<number | null>(null);
   const couverture: PhotoClient | null = p.couvertures.find((c) => c.id.toLowerCase() === vue.couverture) ?? null;
   const couleurs = ambiance?.palette?.couleurs ?? [];
   const ligneModule = p.document ?? (validee ? ligneDocumentProposition("validee", ambiance?.nom ?? null) : null);
@@ -383,7 +442,7 @@ function Proposition({ token, magazine, p, avecNom, modifiable, apercuAtelier }:
     setEnValidation(false);
     if (reussi(rep) && rep.json.validee_le) {
       accepter(rep);
-      setFigee({ ambiance: r.choix.ambiance, couverture: r.choix.couverture, titre: r.choix.titre ?? effectif.titre });
+      setFigee({ ambiance: r.choix.ambiance, typo: r.choix.typo, couverture: r.choix.couverture, titre: r.choix.titre ?? effectif.titre });
       setConfirmer(false);
       return;
     }
@@ -472,25 +531,53 @@ function Proposition({ token, magazine, p, avecNom, modifiable, apercuAtelier }:
                     </button>
                   ) : null}
                 </div>
-                {ambiance.palette ? <Pastilles couleurs={ambiance.palette.couleurs} nom={ambiance.palette.nom} /> : null}
-                {ambiance.typo ? (
-                  ambiance.typo.echantillon ? (
-                    <img
-                      className="ec-pr-echantillon"
-                      src={ambiance.typo.echantillon}
-                      srcSet={ambiance.typo.echantillonSrcSet ?? undefined}
-                      sizes={ambiance.typo.echantillonSrcSet ? "(max-width: 860px) 90vw, 360px" : undefined}
-                      alt={`Typographies ${[ambiance.typo.titres, ambiance.typo.texte].filter(Boolean).join(" et ")}`}
-                      loading="eager"
-                      decoding="async"
-                    />
-                  ) : (
-                    <span className="ec-pr-aa">
-                      <b aria-hidden="true">Aa</b>
-                      <span>{[ambiance.typo.titres, ambiance.typo.texte].filter(Boolean).join(" et ")}</span>
-                    </span>
-                  )
-                ) : null}
+
+                {/* Les lettres : à choisir parmi celles proposées (09/12), sinon celles retenues. */}
+                <div className="ec-pr-choix" role="group" aria-label={TEXTES_PROPOSITION.lesLettres}>
+                  <p className="ec-gt-eti">{TEXTES_PROPOSITION.lesLettres}</p>
+                  {ecriture && choixLettres.length > 1 ? (
+                    <div className="ec-pr-options ec-pr-options--lettres">
+                      {choixLettres.map((a) => (
+                        <button
+                          key={a.cle}
+                          type="button"
+                          className="ec-pr-option"
+                          aria-pressed={cleTypo(a) === (lettres ? cleTypo(lettres) : null)}
+                          aria-label={TEXTES_PROPOSITION.choisirLettres(a.nom)}
+                          onClick={() => dire({ type: "choisir_typo", cle: a.cle })}
+                        >
+                          <Lettres a={a} />
+                        </button>
+                      ))}
+                    </div>
+                  ) : lettres ? (
+                    <Lettres a={lettres} />
+                  ) : null}
+                </div>
+
+                {/* Les couleurs : la palette de chaque ambiance ; changer de couleurs garde les lettres. */}
+                <div className="ec-pr-choix" role="group" aria-label={TEXTES_PROPOSITION.lesCouleurs}>
+                  <p className="ec-gt-eti">{TEXTES_PROPOSITION.lesCouleurs}</p>
+                  {ecriture && choixCouleurs.length > 1 ? (
+                    <div className="ec-pr-options ec-pr-options--couleurs">
+                      {choixCouleurs.map((a) => (
+                        <button
+                          key={a.cle}
+                          type="button"
+                          className="ec-pr-option ec-pr-option--couleurs"
+                          aria-pressed={a.cle === ambiance.cle}
+                          aria-label={TEXTES_PROPOSITION.choisirCouleurs(a.nom)}
+                          onClick={() => dire({ type: "choisir_ambiance", cle: a.cle })}
+                        >
+                          {a.palette ? <Pastilles couleurs={a.palette.couleurs} nom={a.palette.nom} /> : null}
+                          <span className="ec-pr-option-nom">{a.nom}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : ambiance.palette ? (
+                    <Pastilles couleurs={ambiance.palette.couleurs} nom={ambiance.palette.nom} />
+                  ) : null}
+                </div>
                 {accuse?.ou === "reprise" ? (
                   <p className="ec-note ec-pr-accuse" role="status">
                     {accuse.texte}
@@ -539,30 +626,28 @@ function Proposition({ token, magazine, p, avecNom, modifiable, apercuAtelier }:
       >
         <p className="ec-gt-eti">
           {TEXTES_PROPOSITION.leDeroule} · {TEXTES_PROPOSITION.nTemps(p.deroule.length)}
-          {p.pages !== null ? ` · ${p.pages} pages` : ""}
+          {p.pages !== null ? ` · ${p.pages} pages · ${deroule.doubles.length} doubles` : ""}
         </p>
         <ol className="ec-pr-temps">
           {p.deroule.map((t, i) => {
             const points = couleursDuTemps(couleurs, i);
             const idTemps = `${uid}-t${i}`;
+            const dessin = deroule.temps[i];
+            const montrees = dessin ? dessin.doubles.slice(0, dessin.doubles.length - dessin.enPlus) : [];
             return (
               <li key={t.cle} className="ec-pr-un" data-temps={t.cle} aria-labelledby={idTemps}>
-                {t.photos.length ? (
-                  <div className="ec-pr-photos" data-n={Math.min(t.photos.length, 3)}>
-                    {t.photos.map((ph) =>
-                      ph.vignette ? <img key={ph.id} src={ph.vignette} alt="" loading="lazy" decoding="async" /> : <span key={ph.id} className="ec-pr-photo-vide" aria-hidden="true" />,
-                    )}
-                  </div>
-                ) : (
-                  <div className="ec-pr-photos ec-pr-photos--aplat" aria-hidden="true">
-                    <span style={points.length ? { background: `linear-gradient(135deg, ${points.join(", ")})` } : undefined} />
-                  </div>
-                )}
                 <div className="ec-pr-un-texte">
-                  <p className="ec-gt-eti">{[t.repere, TEXTES_PROPOSITION.ligneTemps(t.densite, t.pages)].filter(Boolean).join(" · ")}</p>
-                  <h3 className="ec-pr-un-nom" id={idTemps}>
-                    {t.nom}
-                  </h3>
+                  <div className="ec-pr-un-tete">
+                    <span className="ec-pr-un-num" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <div>
+                      <h3 className="ec-pr-un-nom" id={idTemps}>
+                        {t.nom}
+                      </h3>
+                      <p className="ec-gt-eti">{[t.repere, TEXTES_PROPOSITION.ligneTemps(t.densite, t.pages)].filter(Boolean).join(" · ")}</p>
+                    </div>
+                  </div>
                   {t.phrase ? <p className="ec-pr-phrase">{t.phrase}</p> : null}
                   <div className="ec-pr-un-pied">
                     {points.length ? (
@@ -584,6 +669,23 @@ function Proposition({ token, magazine, p, avecNom, modifiable, apercuAtelier }:
                     ) : null}
                   </div>
                 </div>
+                <ul className="ec-pr-doubles">
+                  {montrees.map((d) => (
+                    <li key={d.numero}>
+                      <button type="button" className="ec-pr-dbl-bouton" aria-label={TEXTES_PROPOSITION.voirDouble(d.numero)} onClick={() => setAgrandie(d.numero)}>
+                        <Double d={d} />
+                      </button>
+                      <span className="ec-pr-dbl-pg">{d.pages ?? TEXTES_PROPOSITION.doubles(d.numero, d.numero)}</span>
+                    </li>
+                  ))}
+                  {dessin && dessin.enPlus > 0 ? (
+                    <li>
+                      <button type="button" className="ec-pr-dbl-bouton ec-pr-dbl-plus" onClick={() => setAgrandie(dessin.doubles[montrees.length].numero)}>
+                        + {dessin.enPlus}
+                      </button>
+                    </li>
+                  ) : null}
+                </ul>
               </li>
             );
           })}
@@ -612,6 +714,12 @@ function Proposition({ token, magazine, p, avecNom, modifiable, apercuAtelier }:
                       <dd>{ambiance.nom}</dd>
                     </div>
                   ) : null}
+                  {lettresAilleurs && lettres ? (
+                    <div>
+                      <dt className="ec-gt-eti">{TEXTES_PROPOSITION.retenuTypo}</dt>
+                      <dd>{lettres.nom}</dd>
+                    </div>
+                  ) : null}
                 </dl>
               </div>
               <div className="ec-pr-confirme-gestes">
@@ -630,6 +738,7 @@ function Proposition({ token, magazine, p, avecNom, modifiable, apercuAtelier }:
                 <span className="ec-pr-bar-texte">
                   <strong>{vue.titre}</strong>
                   {ambiance ? ` · ${ambiance.nom}` : ""}
+                  {lettresAilleurs && lettres ? ` · ${TEXTES_PROPOSITION.retenuTypo.toLowerCase()} ${lettres.nom}` : ""}
                 </span>
               </span>
               {apercuAtelier ? (
@@ -643,6 +752,50 @@ function Proposition({ token, magazine, p, avecNom, modifiable, apercuAtelier }:
           )}
         </div>
       ) : null}
+
+      {agrandie !== null && deroule.doubles[agrandie - 1]
+        ? (() => {
+            const d = deroule.doubles[agrandie - 1];
+            const t = p.deroule[d.temps];
+            const total = deroule.doubles.length;
+            return (
+              <Fenetre titre={`${t.nom} · ${TEXTES_PROPOSITION.doubles(d.numero, d.numero)}`} sous={d.pages ?? undefined} onFermer={() => setAgrandie(null)} large>
+                <div
+                  className="ec-pr-agrandie"
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowRight" && d.numero < total) setAgrandie(d.numero + 1);
+                    if (e.key === "ArrowLeft" && d.numero > 1) setAgrandie(d.numero - 1);
+                  }}
+                >
+                  <Double d={d} grande />
+                  <div className="ec-pr-agrandie-pied">
+                    <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" disabled={d.numero <= 1} onClick={() => setAgrandie(d.numero - 1)} aria-label="Double précédente">
+                      ‹
+                    </button>
+                    <span className="ec-note">
+                      {d.numero}/{total}
+                    </span>
+                    <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" disabled={d.numero >= total} onClick={() => setAgrandie(d.numero + 1)} aria-label="Double suivante">
+                      ›
+                    </button>
+                    {ecriture ? (
+                      <button
+                        type="button"
+                        className="ec-bouton ec-bouton--clair ec-bouton--petit ec-pr-agrandie-note"
+                        onClick={() => {
+                          setAgrandie(null);
+                          ouvrirFeuille({ genre: "note", temps: t });
+                        }}
+                      >
+                        {TEXTES_PROPOSITION.note}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </Fenetre>
+            );
+          })()
+        : null}
 
       {feuille ? (
         feuille.genre === "note" ? (

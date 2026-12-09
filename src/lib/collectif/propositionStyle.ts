@@ -111,6 +111,14 @@ export const TEXTES_PROPOSITION = {
   /* ── Côté client : la barre (tranche 4 : la règle est `appliquerChoix`, la route `POST /api/collectif/proposition-style`) ── */
   note: "Note",
   autreStyle: "Autre style",
+  /* Hors maquette (09/12) : lettres et couleurs se composent à part, comme la grille de la maquette Agicap. */
+  lesLettres: "Les lettres",
+  lesCouleurs: "Les couleurs",
+  choisirLettres: (nom: string) => `Lettres ${nom}`,
+  choisirCouleurs: (nom: string) => `Couleurs ${nom}`,
+  /** Le déroulé dessiné en doubles pages : « Doubles 3 et 4 », « Double 5 ». */
+  doubles: (de: number, a: number) => (de === a ? `Double ${de}` : `Doubles ${de} à ${a}`),
+  voirDouble: (n: number) => `Voir la double ${n}`,
   /** « 1/3 » à côté d'« Autre style ». */
   rangAmbiance: (i: number, n: number) => `${i + 1}/${n}`,
   valider: "Valider",
@@ -155,6 +163,8 @@ export const TEXTES_PROPOSITION = {
   /** Hors maquette : ce que le client a retenu (la carte de la fiche). */
   retenuTitre: "Retenu par le client",
   retenuAmbiance: "Ambiance",
+  /** 09/12 : les lettres se choisissent à part des couleurs (« Lettres » de la fiche, quand elles ne sont pas celles de l'ambiance). */
+  retenuTypo: "Lettres",
   retenuCouverture: "Couverture",
   retenuTitreLigne: "Titre",
   miseEnPage: "Mise en page",
@@ -442,9 +452,21 @@ export function couleursDuTemps(couleurs: readonly string[], rang: number): stri
  * tiennent encore, l'ambiance disparue retombe sur la première, le compteur
  * reste (il compte des demandes faites, pas des ambiances).
  */
-export type ChoixClient = { ambiance: string | null; couverture: string | null; titre: string | null; autres_styles: number };
+export type ChoixClient = {
+  /** L'ambiance regardée : ses COULEURS (sa palette). */
+  ambiance: string | null;
+  /**
+   * 09/12 : l'ambiance dont le client prend les LETTRES (ses typographies),
+   * quand ce ne sont pas celles de l'ambiance regardée. `null` = celles de
+   * l'ambiance. Absente des lignes d'avant : elles se relisent à l'identique.
+   */
+  typo: string | null;
+  couverture: string | null;
+  titre: string | null;
+  autres_styles: number;
+};
 
-export const CHOIX_VIDE: ChoixClient = Object.freeze({ ambiance: null, couverture: null, titre: null, autres_styles: 0 }) as ChoixClient;
+export const CHOIX_VIDE: ChoixClient = Object.freeze({ ambiance: null, typo: null, couverture: null, titre: null, autres_styles: 0 }) as ChoixClient;
 
 /** Un plafond technique du compteur (un client ne demande pas mille ambiances). */
 const AUTRES_STYLES_MAX = 999;
@@ -453,11 +475,13 @@ const AUTRES_STYLES_MAX = 999;
 export function lireChoix(brut: unknown, contenu: ContenuProposition): ChoixClient {
   if (!estObjet(brut)) return { ...CHOIX_VIDE };
   const a = champ(brut, "ambiance");
+  const ty = champ(brut, "typo");
   const c = champ(brut, "couverture");
   const n = champ(brut, "autres_styles");
   const titre = texte(champ(brut, "titre"), BORNES_PROPOSITION.titre, null, "");
   return {
     ambiance: contenu.ambiances.some((x) => x.cle === a) ? (a as string) : null,
+    typo: contenu.ambiances.some((x) => x.cle === ty) ? (ty as string) : null,
     couverture: typeof c === "string" && contenu.couvertures.includes(c.toLowerCase()) ? c.toLowerCase() : null,
     titre: titre || null,
     autres_styles: typeof n === "number" && Number.isInteger(n) && n > 0 && n <= AUTRES_STYLES_MAX ? n : 0,
@@ -466,12 +490,12 @@ export function lireChoix(brut: unknown, contenu: ContenuProposition): ChoixClie
 
 /** Ce qu'on écrit dans `choix` : `null` quand le client n'a rien choisi (« rien dit », comme `versBase` des goûts). */
 export function choixVersBase(c: ChoixClient): ChoixClient | null {
-  return c.ambiance === null && c.couverture === null && c.titre === null && c.autres_styles === 0 ? null : { ...c };
+  return c.ambiance === null && c.typo === null && c.couverture === null && c.titre === null && c.autres_styles === 0 ? null : { ...c };
 }
 
 /** Deux choix identiques (aucune écriture à faire). */
 export function memesChoix(a: ChoixClient, b: ChoixClient): boolean {
-  return a.ambiance === b.ambiance && a.couverture === b.couverture && a.titre === b.titre && a.autres_styles === b.autres_styles;
+  return a.ambiance === b.ambiance && a.typo === b.typo && a.couverture === b.couverture && a.titre === b.titre && a.autres_styles === b.autres_styles;
 }
 
 /**
@@ -514,6 +538,8 @@ export function repriseQuestionPour(nbAmbiances: number): string {
  */
 export type ChoixEffectif = {
   ambiance: string | null;
+  /** L'ambiance dont viennent les LETTRES : le choix du client s'il tient, sinon l'ambiance regardée. */
+  typo: string | null;
   /** La place de l'ambiance dans l'ordre montré (`ambiancesDansLOrdre`), pour « 1/3 ». */
   rangAmbiance: number;
   nbAmbiances: number;
@@ -531,8 +557,10 @@ export function choixEffectif(contenu: ContenuProposition, choix: ChoixClient, m
   const montrable = (id: string) => !montrables || montrables.has(id);
   const couverture = choix.couverture && contenu.couvertures.includes(choix.couverture) && montrable(choix.couverture) ? choix.couverture : (contenu.couvertures.find(montrable) ?? null);
   const titreDuClient = Boolean(choix.titre) && choix.titre !== contenu.titre;
+  const typo = choix.typo && ordre.some((a) => a.cle === choix.typo) ? choix.typo : ambiance;
   return {
     ambiance,
+    typo,
     rangAmbiance: Math.max(0, ordre.findIndex((a) => a.cle === ambiance)),
     nbAmbiances: ordre.length,
     couverture,
@@ -558,7 +586,8 @@ export function manquesPourValider(contenu: ContenuProposition, choix: ChoixClie
 /**
  * Un geste du client sur la proposition publiée :
  * - `ambiance_suivante` : « Autre style », tant que le tour n'est pas fini ;
- * - `choisir_ambiance` `{ cle }` : revenir à une ambiance déjà vue (ne compte pas une demande) ;
+ * - `choisir_ambiance` `{ cle }` : les COULEURS d'une ambiance (ne compte pas une demande ; les lettres vues restent) ;
+ * - `choisir_typo` `{ cle }` : les LETTRES d'une ambiance (09/12), les couleurs ne bougent pas ;
  * - `couverture` `{ photo }` : une des couvertures candidates ;
  * - `titre` `{ titre }` : son titre (22 caractères) ; vide = celui de l'atelier ;
  * - `note` `{ temps, texte }` : un MESSAGE à l'atelier sur un temps du déroulé ;
@@ -568,6 +597,7 @@ export function manquesPourValider(contenu: ContenuProposition, choix: ChoixClie
 export type GesteProposition =
   | { type: "ambiance_suivante" }
   | { type: "choisir_ambiance"; cle: string }
+  | { type: "choisir_typo"; cle: string }
   | { type: "couverture"; photo: string }
   | { type: "titre"; titre: string }
   | { type: "note"; temps: string; texte: string }
@@ -592,7 +622,8 @@ export function lireGesteClient(brut: unknown): GesteLu {
     case "ambiance_suivante":
     case "valider":
       return { ok: true, geste: { type } };
-    case "choisir_ambiance": {
+    case "choisir_ambiance":
+    case "choisir_typo": {
       const c = champ(brut, "cle");
       return typeof c === "string" && c.length <= CLE_MAX && CLE.test(c) ? { ok: true, geste: { type, cle: c } } : { ok: false, erreur: "Ambiance inconnue." };
     }
@@ -664,11 +695,21 @@ export function appliquerChoix(contenu: ContenuProposition, choix: ChoixClient, 
       if (prochainAutreStyle(contenu, choix) === "note") return refus(409, "tour_complet", repriseQuestionPour(contenu.ambiances.length));
       const ordre = ambiancesDansLOrdre(contenu);
       const i = choixEffectif(contenu, choix).rangAmbiance;
-      return fait({ ...choix, ambiance: ordre[(i + 1) % ordre.length].cle, autres_styles: plusUn });
+      /* « Autre style » montre l'ambiance ENTIÈRE suivante : ses couleurs et ses lettres. */
+      return fait({ ...choix, ambiance: ordre[(i + 1) % ordre.length].cle, typo: null, autres_styles: plusUn });
     }
-    case "choisir_ambiance":
+    case "choisir_ambiance": {
       if (!contenu.ambiances.some((a) => a.cle === geste.cle)) return refus(422, "ambiance_inconnue", "Ambiance inconnue.");
-      return fait({ ...choix, ambiance: geste.cle });
+      /* Changer de COULEURS ne change pas les LETTRES qu'il voit : elles restent celles d'avant (épinglées) ;
+         celles de la nouvelle ambiance mêmes = rien de propre au client. */
+      const lettres = choixEffectif(contenu, choix).typo;
+      return fait({ ...choix, ambiance: geste.cle, typo: lettres === geste.cle ? null : lettres });
+    }
+    case "choisir_typo": {
+      if (!contenu.ambiances.some((a) => a.cle === geste.cle)) return refus(422, "ambiance_inconnue", "Lettres inconnues.");
+      const regardee = choixEffectif(contenu, choix).ambiance;
+      return fait({ ...choix, typo: geste.cle === regardee ? null : geste.cle });
+    }
     case "couverture":
       if (!contenu.couvertures.includes(geste.photo) || (montrables && !montrables.has(geste.photo))) return refus(422, "couverture_inconnue", "Couverture indisponible.");
       return fait({ ...choix, couverture: geste.photo });
@@ -688,7 +729,7 @@ export function appliquerChoix(contenu: ContenuProposition, choix: ChoixClient, 
       if (manques.length) return refus(409, "incomplete", `Il manque ${manques.join(", ")}.`);
       const e = choixEffectif(contenu, choix, montrables);
       /* FIGÉ : les trois valeurs effectives en toutes lettres (même celles que le client n'a pas touchées). */
-      return fait({ ambiance: e.ambiance, couverture: e.couverture, titre: e.titre, autres_styles: choix.autres_styles }, { valide: true });
+      return fait({ ambiance: e.ambiance, typo: e.typo, couverture: e.couverture, titre: e.titre, autres_styles: choix.autres_styles }, { valide: true });
     }
   }
 }
@@ -957,6 +998,8 @@ export function ligneDocumentProposition(etat: EtatProposition, nomAmbiance: str
  */
 export type RetenuAtelier = {
   ambiance: { cle: string; nom: string } | null;
+  /** Les lettres, seulement quand elles viennent d'une AUTRE ambiance que les couleurs. */
+  typo: { cle: string; nom: string } | null;
   couverture: string | null;
   titre: string;
   titreDuClient: boolean;
@@ -969,9 +1012,11 @@ export function retenuPourAtelier(l: Pick<LigneProposition, "contenu" | "choix" 
   const choix = lireChoix(l.choix, contenu);
   const e = choixEffectif(contenu, choix);
   const a = contenu.ambiances.find((x) => x.cle === e.ambiance) ?? null;
+  const t = e.typo && e.typo !== e.ambiance ? (contenu.ambiances.find((x) => x.cle === e.typo) ?? null) : null;
   const le = lireInstant(l.validee_le) !== null ? (l.validee_le as string) : null;
   return {
     ambiance: a ? { cle: a.cle, nom: a.nom } : null,
+    typo: t ? { cle: t.cle, nom: t.nom } : null,
     couverture: e.couverture,
     titre: e.titre,
     titreDuClient: e.titreDuClient,

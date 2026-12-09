@@ -85,7 +85,7 @@ export type PropositionClient = {
   /** Validée : la date ; sinon `null`. */
   validee_le: string | null;
   /** Ce qui a été retenu, résolu pour l'écran (l'ambiance par son nom, la couverture en photo signée). Validée seulement. */
-  retenu: { ambiance: AmbianceClient | null; couverture: PhotoClient | null; titre: string } | null;
+  retenu: { ambiance: AmbianceClient | null; /** 09/12 : l'ambiance dont viennent les lettres (celle des couleurs si le client n'a rien changé). */ typo: AmbianceClient | null; couverture: PhotoClient | null; titre: string } | null;
   /** La ligne de Documents, DÉRIVÉE (« À valider », « Validée · Océan ») : aucune ligne n'est écrite dans `collectif_documents`. */
   document: { titre: string; sous: string } | null;
 };
@@ -208,7 +208,7 @@ export async function chargerPropositionsStyle(edition: Pick<EditionLigne, "id">
         retenu:
           v.etat === "validee"
             ? /* Une couverture validée devenue « à ne pas publier » depuis ne se montre plus : `null`, jamais une autre. */
-              { ambiance: ambianceRetenue, couverture: effectif.couverture ? (signees.get(effectif.couverture) ?? null) : null, titre: effectif.titre }
+              { ambiance: ambianceRetenue, typo: ambiances.find((a) => a.cle === effectif.typo) ?? ambianceRetenue, couverture: effectif.couverture ? (signees.get(effectif.couverture) ?? null) : null, titre: effectif.titre }
             : null,
         document: ligneDocumentProposition(v.etat, ambianceRetenue?.nom ?? null),
       },

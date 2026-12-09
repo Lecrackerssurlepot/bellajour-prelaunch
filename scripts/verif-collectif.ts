@@ -11045,7 +11045,76 @@ async function verifInvitation0612() {
       && /if \(!peutModifier\) return null;/.test(inv) && /Modifier le message/.test(inv));
 }
 
-void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(() => {
+async function verifTrameLettres0912() {
+  titre("— 09/12 : le déroulé en doubles pages, les lettres à part des couleurs —");
+  const P = await import("@/lib/collectif/propositionStyle");
+  const DD = await import("@/lib/collectif/derouleDoubles");
+  const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const amb = (cle: string, nom: string, st: number) => ({ cle, nom, palette: { style_id: u(st), cle: "p" }, typo: { style_id: u(st) } });
+  const contenu = {
+    ambiances: [amb("a", "Océan", 10), amb("b", "Corail", 11), amb("c", "Sable", 12)],
+    premiere: "a",
+    titre: "Cap Nord",
+    couvertures: [u(1)],
+    deroule: [{ cle: "t1", nom: "Arrivée", repere: "", pages: 6, densite: "aeree" as const, phrase: "", photos: [u(2), u(3)] }],
+  };
+  const C = P.CHOIX_VIDE;
+  const go = (ch: typeof C, g: Parameters<typeof P.appliquerChoix>[2]) => {
+    const r = P.appliquerChoix(contenu, ch, g);
+    if (!r.ok) throw new Error(r.code);
+    return r.choix;
+  };
+  /* Les lettres. */
+  const l1 = go(C, { type: "choisir_typo", cle: "c" });
+  const e1 = P.choixEffectif(contenu, l1);
+  ok("`choisir_typo` : les lettres d'une autre ambiance, les couleurs ne bougent pas ; ses propres lettres = rien de propre au client",
+    l1.typo === "c" && e1.ambiance === "a" && e1.typo === "c" && go(C, { type: "choisir_typo", cle: "a" }).typo === null
+      && P.lireGesteClient({ type: "choisir_typo", cle: "c" }).ok && !P.lireGesteClient({ type: "choisir_typo", cle: "x y" }).ok
+      && !P.appliquerChoix(contenu, C, { type: "choisir_typo", cle: "zz" }).ok);
+  const l2 = go(C, { type: "choisir_ambiance", cle: "b" });
+  const l3 = go(l1, { type: "choisir_ambiance", cle: "c" });
+  ok("`choisir_ambiance` change les COULEURS et garde les lettres VUES (épinglées) ; revenir aux couleurs de ses lettres = l'ambiance entière",
+    l2.ambiance === "b" && l2.typo === "a" && P.choixEffectif(contenu, l2).typo === "a" && l3.ambiance === "c" && l3.typo === null);
+  const l4 = go(l1, { type: "ambiance_suivante" });
+  ok("« Autre style » montre l'ambiance ENTIÈRE suivante (lettres comprises)", l4.ambiance === "b" && l4.typo === null && l4.autres_styles === 1);
+  const v = P.appliquerChoix(contenu, l2, { type: "valider" });
+  ok("valider FIGE les lettres effectives ; le jsonb les relit, une clé disparue ne vaut rien ; une ligne d'avant (sans `typo`) se relit à l'identique",
+    v.ok && v.choix.typo === "a" && v.choix.ambiance === "b"
+      && P.lireChoix({ ambiance: "b", typo: "a" }, contenu).typo === "a" && P.lireChoix({ typo: "zz" }, contenu).typo === null
+      && P.lireChoix({ ambiance: "b", autres_styles: 1 }, contenu).typo === null && P.choixEffectif(contenu, P.lireChoix({ ambiance: "b" }, contenu)).typo === "b"
+      && !P.memesChoix(C, l1) && P.choixVersBase(l1)?.typo === "c");
+  const ret = P.retenuPourAtelier({ contenu, choix: { ambiance: "b", typo: "a" }, validee_le: null, validee_par: null });
+  ok("la fiche de l'atelier dit les lettres seulement quand elles viennent d'une AUTRE ambiance",
+    ret.typo?.nom === "Océan" && ret.ambiance?.nom === "Corail" && P.retenuPourAtelier({ contenu, choix: { ambiance: "b" }, validee_le: null, validee_par: null }).typo === null);
+
+  /* Le déroulé dessiné. */
+  const d = DD.dessinerDeroule([
+    { cle: "t1", pages: 5, densite: "aeree", photos: ["p1", "p2"] },
+    { cle: "t2", pages: 4, densite: "dense", photos: ["q1"] },
+  ]);
+  ok("un temps de 5 pages = 3 doubles, la dernière à UNE page ; les pages se numérotent à la suite ; le total",
+    d.temps[0].doubles.length === 3 && d.temps[0].doubles[2].seule && d.temps[0].doubles.map((x) => x.pages).join() === "p. 1-2,p. 3-4,p. 5"
+      && d.temps[1].doubles.map((x) => x.pages).join() === "p. 6-7,p. 8-9" && d.pages === 9 && d.doubles.map((x) => x.numero).join() === "1,2,3,4,5");
+  ok("les blocs suivent la densité en alternance ; les photos se posent dans l'ordre, JAMAIS répétées, le reste en blocs vides",
+    d.temps[0].doubles.map((x) => x.blocs.length).join() === "1,2,1" && d.temps[0].doubles.flatMap((x) => x.blocs).join() === "p1,p2,,"
+      && d.temps[1].doubles.map((x) => x.blocs.length).join() === "4,6" && d.temps[1].doubles.flatMap((x) => x.blocs).filter(Boolean).join() === "q1");
+  const sans = DD.dessinerDeroule([{ cle: "t1", pages: null, densite: "equilibree", photos: [] }, { cle: "t2", pages: 4, densite: "equilibree", photos: [] }]);
+  const long = DD.dessinerDeroule([{ cle: "t1", pages: 40, densite: "equilibree", photos: [] }]);
+  ok("sans pages connues : une double, aucun numéro de page ensuite (jamais deviné) ; au-delà de six doubles, « + N »",
+    sans.temps[0].doubles.length === 1 && sans.doubles.every((x) => x.pages === null) && sans.pages === null
+      && long.temps[0].doubles.length === 20 && long.temps[0].enPlus === 20 - DD.DOUBLES_MONTREES_MAX);
+  ok("chaque nombre de blocs a son gabarit, dans la double, jamais plus de rectangles que de blocs",
+    [1, 2, 3, 4, 6].every((n) => DD.gabaritDouble(n, false).length === n) && [1, 2, 3].every((n) => DD.gabaritDouble(n, true).length === n)
+      && DD.gabaritDouble(5, false).length === 4
+      && [1, 2, 3, 4, 6].every((n) => DD.gabaritDouble(n, false).every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= 100 && y + h <= 100)));
+  const brut = lire("src/lib/collectif/derouleDoubles.ts");
+  ok("derouleDoubles.ts est PUR (ni base, ni réseau, ni React)", !/supabase|fetch\(|process\.env|from "react"/.test(brut));
+  const vue = lire("src/app/edition/[token]/style/VueProposition.tsx");
+  ok("l'écran : les lettres et les couleurs en deux rangées de choix, le déroulé en doubles dessinées qu'on agrandit ; la règle vient de propositionStyle.ts",
+    /type: "choisir_typo"/.test(vue) && /type: "choisir_ambiance"/.test(vue) && /dessinerDeroule\(/.test(vue) && /setAgrandie\(/.test(vue) && !/function appliquerChoix/.test(vue));
+}
+
+void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(verifTrameLettres0912).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });
