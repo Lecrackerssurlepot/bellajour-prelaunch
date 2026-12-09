@@ -392,9 +392,6 @@ function FenetrePartageDuLien({ lien, contexte, onFermer, onQr }: { lien: LienPa
             {copie === "ok" ? "Copié" : copie === "non" ? "Copie impossible" : "Copier le message"}
           </button>
         )}
-        <a className="ec-bouton ec-bouton--clair ec-bouton--petit" href={mailtoDuLien(lien, contexte)}>
-          Par mail
-        </a>
         <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={onQr}>
           QR code
         </button>

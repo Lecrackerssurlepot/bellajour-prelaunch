@@ -2,14 +2,15 @@
 
 /* La colonne de filtres de la page Photos, à l'ORDINATEUR (09/12, retour de Mathias après un test à 60 participants : la barre du haut se coupait et cachait « Par lien » et « Personnes »).
    Une colonne ÉTROITE à gauche (façon barre latérale d'Apple Photos), une liste VERTICALE, jamais une pastille qui défile : « Toutes les photos », la rubrique « Liens »
-   (une ligne par lien : nom, nombre ; son titre ouvre la mosaïque « Par lien »), la rubrique « Personnes » (huit d'abord, « Voir les 60 » déplie ; la liste dépliée défile
+   (une ligne par lien : nom, nombre ; la ligne « Tous les liens », au même style que « Toutes les photos », ouvre la mosaïque « Par lien »), la rubrique « Personnes » (huit d'abord, « Voir les 60 » déplie ; la liste dépliée défile
    DANS la colonne), la pastille de sortie de la corbeille, les filtres actifs, et en bas la taille des photos. « Favoris » n'est plus ici : il est à droite du titre (`Collecte.tsx`).
    Mêmes états, mêmes gestes, même règle de filtre qu'avant (`filtres.ts`). Le téléphone n'a pas cette colonne : la barre du bas et la feuille « Personnes ».
+   Une personne choisie met en valeur, dans « Liens », ceux où elle a déposé (son nombre de photos à droite), les autres s'effacent (`liensDeLaPersonne`).
    La barre d'avant (Toutes · Favoris · Par lien, « Lien » et « Personnes » déroulants) est dans `archive/photos-barre-ordi-2026-12/Listes.tsx`. */
 
 import { useState } from "react";
-import type { Arbre, Noeud } from "@/lib/collectif/dossiers";
-import { avecCorbeille, avecLien, FILTRES_VIDES, initialesDe, liensDansLOrdre, nombre, personnesDeLaFeuille, pourChercher, sortirDeLaCorbeille, type Filtres } from "./filtres";
+import { clePersonne, type Arbre, type Noeud } from "@/lib/collectif/dossiers";
+import { avecCorbeille, avecLien, FILTRES_VIDES, initialesDe, liensDansLOrdre, nombre, personnesDeLaFeuille, photosDe, pourChercher, sortirDeLaCorbeille, type Filtres } from "./filtres";
 import { Trace } from "./Grille";
 import type { PersonneDuLien } from "./Mosaique";
 
@@ -19,7 +20,6 @@ const TRACES = {
   chercher: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
   dossier: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   fermer: "M6 6l12 12M18 6 6 18",
-  chevron: "M9 6l6 6-6 6",
   groupe: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3",
 };
 
@@ -68,31 +68,43 @@ export default function Listes(l: Props) {
   const ouvert = liens.find((x) => x.cle === f.lien);
   const li = "ec-ph-li";
   const plafond = (cle: string, base: number) => (tous[cle] ? Infinity : base);
-  /* Au-delà de huit lignes, « Voir les N » ; dépliée, la liste défile dans la colonne (`.ec-ph-defile-col`). */
+  /* Au-delà de huit lignes, « Voir les N » ; dépliée, la liste s'allonge dans la colonne, qui défile seule (hauteur bornée à l'écran : `useHauteurColonne`). */
   const PLIEE = 8;
   const nomLien = (n: Noeud) => (n.cle === "vous" && !l.ecrire ? "Les dossiers du responsable" : n.nom);
 
   /* ── Lien ── */
-  /* La rubrique « Liens » : une ligne par lien, le lien ouvert (ou filtré) en actif ; son titre ouvre la mosaïque « Par lien ». « Nouveau lien » est un bouton de la ligne de chiffres. */
+  /* Une personne choisie (« Toutes les photos », aucun lien ouvert) : pour chaque lien, combien de photos elle y a déposées (0 : rien). `null` sans personne choisie.
+     Tout est dans l'arbre : un lien porte une ligne par personne (`pers:<lien>:<nom comparé>`) ; un lien sans détail qui porte le nom de la personne, c'est elle seule. */
+  const lesPersonnes = arbre && !f.lien ? f.personnes.filter((c) => c.startsWith("qui:") && c !== "qui:@responsable").map((c) => c.slice(4)) : [];
+  const liensDeLaPersonne: Map<string, number> | null =
+    lesPersonnes.length && arbre
+      ? new Map(
+          liens.map((n) => {
+            if (n.cle === "vous" || n.cle === "atelier") return [n.cle, 0] as const;
+            const nb = lesPersonnes.reduce((s, nom) => {
+              const e = n.enfants.find((x) => x.cle.startsWith("pers:") && x.cle.endsWith(`:${nom}`));
+              return s + (e ? e.n : n.enfants.length === 0 && clePersonne(n.nom) === nom ? n.n : 0);
+            }, 0);
+            return [n.cle, nb] as const;
+          })
+        )
+      : null;
+  /* La rubrique « Liens » : un titre simple, puis une ligne par lien, le lien ouvert (ou filtré) en actif. La ligne « Tous les liens » (au-dessus, au style de « Toutes les photos ») ouvre la mosaïque « Par lien ». « Nouveau lien » est un bouton de la ligne de chiffres. */
   const liensVisibles = liens.slice(0, plafond("liens", PLIEE));
   const sectionLien = liens.length ? (
     <section className="ec-ph-fl" aria-label="Liens">
-      <button
-        type="button"
-        className={f.mode === "liens" && !f.lien ? "ec-ph-fl-t ec-ph-fl-t--bouton ec-ph-fl-t--on" : "ec-ph-fl-t ec-ph-fl-t--bouton"}
-        aria-pressed={f.mode === "liens" && !f.lien}
-        onClick={() => changer({ ...f, mode: "liens", lien: null, dossier: null, personnes: [], favoris: false })}
-      >
-        <span>Liens</span>
-        <Trace d={TRACES.chevron} taille={13} epais={2.2} />
-      </button>
-      <div className={tous.liens ? "ec-ph-defile-col" : undefined}>
-        {liensVisibles.map((n) => (
-          <button key={n.cle} type="button" className={f.lien === n.cle ? `${li} ec-ph-li--on` : li} aria-pressed={f.lien === n.cle} onClick={() => changer(avecLien(f, f.lien === n.cle ? null : n.cle))}>
-            <span className="ec-ph-nom">{nomLien(n)}</span>
-            <span className="ec-ph-n">{nombre(n.n)}</span>
-          </button>
-        ))}
+      <div className="ec-ph-fl-t">Liens</div>
+      <div>
+        {liensVisibles.map((n) => {
+          const chez = liensDeLaPersonne ? (liensDeLaPersonne.get(n.cle) ?? 0) : null;
+          const classe = [li, f.lien === n.cle ? "ec-ph-li--on" : "", chez ? "ec-ph-li--chez" : "", chez === 0 ? "ec-ph-li--eteint" : ""].filter(Boolean).join(" ");
+          return (
+            <button key={n.cle} type="button" className={classe} aria-pressed={f.lien === n.cle} title={chez ? `${photosDe(chez)} ici` : undefined} onClick={() => changer(avecLien(f, f.lien === n.cle ? null : n.cle))}>
+              <span className="ec-ph-nom">{nomLien(n)}</span>
+              <span className="ec-ph-n">{nombre(chez ? chez : n.n)}</span>
+            </button>
+          );
+        })}
       </div>
       {liens.length > liensVisibles.length ? (
         <button type="button" className="ec-ph-li ec-ph-li--plus" onClick={() => setTous((t) => ({ ...t, liens: true }))}>
@@ -197,7 +209,7 @@ export default function Listes(l: Props) {
               <span className="ec-ph-n">{nombre(ouvert.n)}</span>
             </button>
           ) : null}
-          <div className={tous.gens || cherche.trim() ? "ec-ph-defile-col" : undefined}>
+          <div>
           {visibles.map((x) => (
             <button key={x.cle} type="button" className={cochee(x.cle) ? `${li} ec-ph-li--on` : li} aria-pressed={cochee(x.cle)} onClick={() => (dansUnLien ? l.basculerDuLien(x.cle) : l.basculerPersonne(x.cle))}>
               <span className="ec-ph-ini" aria-hidden="true">
@@ -219,6 +231,7 @@ export default function Listes(l: Props) {
     }
   }
 
+  const tousLiensActif = f.mode === "liens" && !f.lien && !f.corbeille;
   const toutesActif = f.mode === "tout" && !f.lien && !f.dossier && !f.favoris && !f.personnes.length && !f.corbeille;
 
   return (
@@ -230,6 +243,15 @@ export default function Listes(l: Props) {
         <span className="ec-ph-nom">Toutes les photos</span>
         {l.total !== null ? <span className="ec-ph-n">{nombre(l.total)}</span> : null}
       </button>
+      {liens.length ? (
+        <button type="button" className={tousLiensActif ? `${li} ec-ph-li--grand ec-ph-li--on` : `${li} ec-ph-li--grand`} aria-pressed={tousLiensActif} onClick={() => changer({ ...f, mode: "liens", lien: null, dossier: null, personnes: [], favoris: false })}>
+          <span className="ec-ph-ic">
+            <Trace d={TRACES.lien} taille={16} epais={1.7} />
+          </span>
+          <span className="ec-ph-nom">Tous les liens</span>
+          <span className="ec-ph-n">{nombre(liens.length)}</span>
+        </button>
+      ) : null}
       {sectionLien}
       {sectionPersonne}
       {/* « Supprimées récemment » s'ouvre par le « … » de l'en-tête ; ici, la pastille pour en sortir (ses photos remplacent la grille). */}

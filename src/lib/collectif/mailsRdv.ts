@@ -4,7 +4,7 @@
  *
  * Texte proposé par Claude, relu par Mathias le 20/10 (« d'accord »), avec une
  * retouche : la MÊME mise en page que les autres mails des éditions
- * (`pageMail`, mailsTextes.ts : en-tête, bouton bleu, signature), « Bonjour
+ * (`pageMail`, mailsTextes.ts : en-tête, bouton, signature, en charte V2 depuis le 09/12), « Bonjour
  * <prénom> » quand le nom du responsable est connu, et « Ouvrir mon espace »
  * en bouton (il était un lien cuivre dans la phrase). Rien ne part tant que
  * `COLLECTIF_MAILS_RDV` n'est pas ouvert (rendezvous.ts) : ce sont de vrais

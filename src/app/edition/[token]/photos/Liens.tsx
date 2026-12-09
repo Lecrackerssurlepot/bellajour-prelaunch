@@ -41,12 +41,11 @@ export type Liens = { general: { nom: string; plafond: string; n: number; person
  * terminée, il n'y a plus rien à partager), puis Modifier le nom et le nombre, et Supprimer le lien en rouge. Les mêmes gestes
  * que les anciens boutons de la carte, et le MÊME menu depuis la tuile d'une mosaïque et depuis la tuile d'un album.
  */
-export function actionsDuLien(o: { ouverte: boolean; partager: () => void; mail: () => void; qr: () => void; modifier: () => void; supprimer: () => void }): ActionMenu[] {
+export function actionsDuLien(o: { ouverte: boolean; partager: () => void; qr: () => void; modifier: () => void; supprimer: () => void }): ActionMenu[] {
   return [
     ...(o.ouverte
       ? [
           { cle: "partager", libelle: "Partager", icone: ICONES_MENU.partager, faire: o.partager },
-          { cle: "mail", libelle: "Par mail", icone: ICONES_MENU.mail, faire: o.mail },
           { cle: "qr", libelle: "QR code", icone: ICONES_MENU.qr, faire: o.qr },
         ]
       : []),

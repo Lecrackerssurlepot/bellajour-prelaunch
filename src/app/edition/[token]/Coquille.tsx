@@ -54,6 +54,16 @@ import type { Registre } from "@/lib/collectif/types";
 import PartageEquipe from "./PartageEquipe";
 import "./menu-bande.css";
 
+/** L'ordre AFFICHÉ du menu (09/12, retour de Mathias : « Photos est plus important que Style », ordinateur et tiroir du téléphone) : Photos passe devant Style.
+    `MENU` (lib/collectif/verrous.ts) garde l'ordre des maquettes ; seul l'affichage change, les verrous et les chemins se lisent par la clé. */
+const MENU_AFFICHE: typeof MENU = (() => {
+  const m = [...MENU];
+  const i = m.findIndex((e) => e.cle === "style");
+  const j = m.findIndex((e) => e.cle === "photos");
+  if (i >= 0 && j > i) [m[i], m[j]] = [m[j], m[i]];
+  return m;
+})();
+
 /** Le signal qu'envoie la ligne « À envoyer » du tableau de bord quand le nombre de contenus attendus change (detail : le nombre). */
 export const EVENEMENT_ATTENDUS = "ec-attendus";
 
@@ -235,7 +245,7 @@ export default function Coquille(props: Props) {
   const titreBarre = useMemo(() => ({ barre, cible: cibleTitre, signaler: setDefile }), [barre, cibleTitre]);
 
   const entrees = (groupe: 1 | 2) =>
-    MENU.filter((e) => e.groupe === groupe).map((e) => {
+    MENU_AFFICHE.filter((e) => e.groupe === groupe).map((e) => {
       const raison = props.verrous[e.cle];
       if (raison) {
         return (

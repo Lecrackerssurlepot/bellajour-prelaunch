@@ -27,7 +27,10 @@ export default function ListeDocuments({ documents, aLire, versAtelier }: { docu
               </svg>
               <span className="ec-docs-nom">
                 <span>{d.libelle}</span>
-                <span className="ec-note">{sous}</span>
+                <span className="ec-note ec-docs-sous">
+                  <img className="ec-docs-atelier" src="/apple-touch-icon.png" alt="" width="16" height="16" />
+                  {sous}
+                </span>
               </span>
               {d.statut ? <span className="ec-docs-statut">{d.statut}</span> : aLire.includes(d.id) ? <span className="ec-docs-statut ec-docs-accent">À lire</span> : null}
             </>

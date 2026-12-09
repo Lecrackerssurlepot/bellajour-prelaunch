@@ -2344,8 +2344,8 @@ titre("— retours de Mathias du 14/10 —");
   ok("Photos : collecte close, le « + » disparaît au téléphone (planche 9, vue 11D) et « Déposer des photos » reste ÉTEINT à l'ordinateur (FinCollecte.tsx), « Nouveau lien » et « Partager » ne s'ouvrent plus ; le « … » perd « Sélectionner »",
     /p\.ecrire && p\.ouverte && envoi\.ouvrir && !cocherActif && !ecranPropre/.test(collecte) && /nouveau=\{p\.ecrire && p\.ouverte \? \(\) => setCreerLien\(""\) : undefined\}/.test(collecte) && /\.\.\.\(o\.ouverte\s*\?\s*\[/.test(lire("src/app/edition/[token]/photos/Liens.tsx")) && /ouverte: p\.ouverte,/.test(collecte)
       && /if \(ouverte \|\| !ecrire \|\| variante === "tel"\) return null;/.test(lire("src/app/edition/_composants/FinCollecte.tsx")) && /collecteOuverte\(edition\.etat, edition\.cloture_le, new Date\(\)\)/.test(lire("src/app/edition/[token]/photos/page.tsx")) && /ouverte: p\.ouverte,\s*\}\);/.test(collecte));
-  ok("tableau de bord : ses dossiers sont le meme arbre que la page Photos (sur le resume, T-168), chaque ligne y mene",
-    /arbreDesPhotos\(pesees, provenances, edition, false\)/.test(lire("src/app/edition/[token]/donnees.ts")) && /const pesees = enLignesPesees\(groupes\)/.test(lire("src/app/edition/[token]/donnees.ts")) && /\?dossier=\$\{encodeURIComponent\(d\.cle\)\}/.test(lire("src/app/edition/[token]/CartePhotos.tsx")));
+  ok("tableau de bord : ses dossiers sont le meme arbre que la page Photos (sur le resume, T-168) ; depuis le 09/12 la carte n'en montre plus de pastille, le titre et la mosaique menent a Photos",
+    /arbreDesPhotos\(pesees, provenances, edition, false\)/.test(lire("src/app/edition/[token]/donnees.ts")) && /const pesees = enLignesPesees\(groupes\)/.test(lire("src/app/edition/[token]/donnees.ts")) && /href=\{p\.lienPhotos\}/.test(lire("src/app/edition/[token]/CartePhotos.tsx")));
 
   /* 5 : le message de partage, écrit pour ce groupe et cet événement. */
   /* 28/10 (demande de Mathias avant la vraie responsable d'Audencia) : deux lignes avant le lien, plus de salut. */
@@ -2675,8 +2675,8 @@ titre("— T-152 : l'atelier, un seul logiciel (barre commune, boite de receptio
       /className="ec-tdb-fait"/.test(tdb) && /\{ slot: 'edition\.eventail-1', place: 'gauche' \},\s*\{ slot: 'edition\.eventail-2', place: 'droite' \},\s*\{ slot: 'edition\.eventail-3', place: 'centre' \},/.test(tdb) && /fichiersVisuels\(EVENTAIL\.map\(\(c\) => c\.slot\)\)/.test(tdb)
       && (["lisbonne", "aussie", "cote-azur"] as const).every((nom, i) => { const f = MEDIA[`edition.eventail-${(i + 1) as 1 | 2 | 3}`].defaut.fichier; return new RegExp(`^/images/v2/accueil/couverture-${nom}-\\d+\\.webp$`).test(f) && existsSync(resolve(RACINE, "public" + f)); })
       && !/styleCouverture|tableau\.eventail/.test(tdb) && /className=\{reste \? 'ec-tdb-tuile ec-tdb-tuile--a-faire' : 'ec-tdb-tuile'\}/.test(tdb) && /\{ecrire \? 'Modifier' : 'Voir'\}/.test(tdb));
-    ok("tableau de bord (01/12) : une pastille par dossier et son nombre, plus de point ni de fleche",
-      /className="ec-ph-pastille"/.test(carte) && /className="ec-ph-pastille-n"/.test(carte) && !/ec-tdb-chevron|ec-tdb-point/.test(carte) && /couvertureDe\(groupes, d\.cle, edition\.responsable_nom\)/.test(lire("src/app/edition/[token]/donnees.ts"))
+    ok("tableau de bord (09/12, retour de Mathias : « encore beaucoup de boutons ») : plus de pastille de dossier sur la carte, ni de point ni de fleche ; la mosaique mene aux photos",
+      !/ec-ph-pastille/.test(carte) && /ec-ph-mosaique--lien/.test(carte) && !/ec-tdb-chevron|ec-tdb-point/.test(carte) && /couvertureDe\(groupes, d\.cle, edition\.responsable_nom\)/.test(lire("src/app/edition/[token]/donnees.ts"))
         && /dansLeDossier\(g, cle, responsable\)/.test(lire("src/lib/collectif/resumePhotos.ts")));
     const fen = lire("src/app/edition/_composants/Fenetre.tsx");
     ok("fenetres : toujours ouvertes dans la colonne de contenu (portail), jamais prisonnieres d'un panneau de verre",
@@ -2767,7 +2767,7 @@ titre("— T-146 : les mails des éditions, un seul circuit, coupé par défaut 
       && !/Voici votre lien|Ceux de votre équipe|prêts à envoyer|trois liens/.test(vous.texte + toi.texte));
   ok("20/10 puis 21/10 : le mail ne porte QUE son lien, en UN bouton ; AUCUN token d'equipe ni de depot (HTML, texte, objet) ; plus aucun bloc (« Votre lien », « Le lien de votre équipe », « Le lien des participants »)",
     [vous, toi, sansClotureNiNom].every((m) => m.html.includes(liens.responsable) && m.texte.includes(`Ouvrir mon espace : ${liens.responsable}`) && ![liens.equipe, liens.depot, "EQUIPEBBBB", "DEPOTCCCC", "/depot/"].some((l) => (m.html + m.texte + m.sujet).includes(l)))
-      && (vous.html.match(/Ouvrir mon espace/g) ?? []).length === 1 && (vous.html.match(/<a /g) ?? []).length === 1
+      && (vous.html.match(/>Ouvrir mon espace<\/a>/g) ?? []).length === 1 && (vous.html.match(/<a /g) ?? []).length === 1
       && ![vous, toi].some((m) => /Votre lien\n|Ton lien\n|Le lien de votre équipe|Le lien de ton équipe|Le lien des participants/.test(m.texte)) && !/background:#f3f4f7;border-radius:12px/.test(vous.html));
   ok("21/10 (planche 6) : la ligne « ce lien est le vôtre », puis le bouton, puis « tout se partage depuis l'espace », en vous et en tu ; plus le chemin dans l'espace (« Partager avec mon équipe », page Photos, onglet « Les liens »)",
     /Photos, style, bon à tirer : tout s'y fait depuis ce lien\. Gardez-le pour vous\./.test(vous.texte)
@@ -3144,7 +3144,7 @@ titre("— T-187 : l'ecran « L'edition est creee », et le lien d'equipe chez l
       && /p\.ouverts && !p\.archivee \? "eca-bouton eca-bouton--petit" : "eca-bouton eca-bouton--petit eca-bouton--plein"/.test(fin));
   ok("l'envoi est en DEUX TEMPS (verifier, puis confirmer) par le flux partage avec l'onglet Reglages ; l'apercu est le GET de la route",
     /envoi\.verifier/.test(fin) && /envoi\.confirmer/.test(fin) && /verifier: \(\) => appeler\(\{ verifier: true \}\)/.test(hook) && /confirmer: \(\) => appeler\(\{\}\)/.test(hook)
-      && /useEnvoiEspace\(id\)/.test(lire("src/app/admin/collectif/[id]/EnvoiLienResponsable.tsx")) && /src=\{`\/api\/admin\/collectif\/editions\/\$\{p\.id\}\/mail-espace`\}/.test(fin));
+      && /useEnvoiEspace\(id\)/.test(lire("src/app/admin/collectif/[id]/EnvoiLienResponsable.tsx")) && /<ApercuMailEspace id=\{p\.id\} entete=\{false\} \/>/.test(fin) && /fetch\(`\/api\/admin\/collectif\/editions\/\$\{id\}\/mail-espace`/.test(lire("src/app/admin/collectif/[id]/ApercuMailEspace.tsx")));
   ok("apres « Créer l'édition », l'ecran des liens (et non plus la fiche sans un mot)",
     /router\.push\(`\/admin\/collectif\/creee\/\$\{json\.id\}`\)/.test(lire("src/app/admin/collectif/FormulaireEdition.tsx")));
   ok("les mails des editions restent COUPES par defaut : rien de ce chantier n'ouvre COLLECTIF_MAILS",
@@ -8023,7 +8023,7 @@ async function verifFinCollecte() {
         && /terminer: peut\(role, 'terminer_collecte'\)/.test(pagePhotos) && peut("responsable", "terminer_collecte") && !peut("equipe", "terminer_collecte") && !peut("atelier", "terminer_collecte") && !peut("participant", "terminer_collecte"));
     ok("terminée : « Déposer des photos » reste ÉTEINT à l'ordinateur (disabled, avec la raison : title et aria-describedby sur la ligne d'état) ; au téléphone le « + » disparaît (planche 9, vue 11D : « rien ne s'ajoute plus ») ; le tableau de bord les MASQUE (28/10 : rien d'éteint, le serveur refuse tout dépôt après la clôture)",
       (fin.match(/disabled title=\{RAISON_COLLECTE_TERMINEE\} aria-describedby=\{ID_LIGNE_FIN\}/g) ?? []).length === 1 && /Déposer des photos/.test(fin) && !/ec-ph-plus/.test(fin) && !/ec-ph-fab/.test(fin) && !/Créer un lien/.test(fin) && !/<ActionsFinCollecte[^>]*variante="tel"/.test(collecte)
-        && !/disabled title=\{RAISON_COLLECTE_TERMINEE\}/.test(carte) && (carte.match(/Inviter quelqu&apos;un/g) ?? []).length === 1);
+        && !/disabled title=\{RAISON_COLLECTE_TERMINEE\}/.test(carte) && (carte.match(/>\s*Inviter\s*</g) ?? []).length === 1 && !/Inviter quelqu&apos;un/.test(carte));
     ok("la ligne d'état s'affiche quand la collecte est terminée : courte sur le tableau de bord (01/12 : la date à droite, l'oubli en note), complète à l'ordinateur, avec la date de la clôture ; au téléphone une pastille calme « Collecte terminée le 15 novembre » (planche 9, vue 11D) ; l'oubli seulement pour le responsable, tant que l'atelier peut rouvrir",
       !/LigneFinCollecte/.test(carte) && /const etatCourt = !ouverte \? pastilleCollecteTerminee\(termineLe\) : p\.statut;/.test(carte) && /\{\(p\.oubli \|\| fin === "fait"\) && p\.terminer \? ` \$\{ligneOubli\(p\.tu\)\}` : ""\}/.test(carte)
         && /\{!p\.ouverte \? <LigneFinCollecte id=\{ID_LIGNE_FIN\} le=\{p\.fin\.le\} tu=\{p\.tu\} oubli=\{p\.fin\.terminer && p\.fin\.oubli\} className="ec-ph-ordi" \/> : null\}/.test(collecte)
@@ -8235,7 +8235,7 @@ async function verifTempsReel() {
   const carte = sansComm(lire("src/app/edition/[token]/CartePhotos.tsx"));
   ok("tableau de bord : le NOMBRE et les participants viennent du sondage (la page du serveur ne repeint pas toujours) ; l'encart passe de « Lien envoyé » aux photos sans attendre la relecture",
     /const enRetard = enDirect !== null && enDirect\.photos !== p\.photos;/.test(carte) && /const etat = photos > 0 \? "photos" :/.test(carte) && /corpsSondagePhotos\(p\.token, null, photos\)/.test(carte)
-    && /<strong>\s*\{photos\.toLocaleString\("fr-FR"\)\} photo\{photos > 1 \? "s" : ""\}\s*<\/strong>/.test(carte) && !/enDirect \?\? p\.photos/.test(carte) && /router\.refresh\(\)/.test(carte));
+    && /<strong[^>]*>\s*\{photos\.toLocaleString\("fr-FR"\)\} photo\{photos > 1 \? "s" : ""\}\s*<\/strong>/.test(carte) && !/enDirect \?\? p\.photos/.test(carte) && /router\.refresh\(\)/.test(carte));
 
   titre("— 21/10 : le tiroir du menu se ferme à chaque navigation —");
   const coq = sansComm(lire("src/app/edition/[token]/Coquille.tsx"));
@@ -8778,12 +8778,20 @@ function verifPartageLiensMail() {
     const m = MailsTextes.mailEspacePret({ tu: false, organisation: "Audencia", evenement: "Week-end en mer", responsable: "Mathilde Garnier", liens, cloture: "15 novembre" });
     ok("le texte brut de la vue 6B, ligne pour ligne : « Bonjour Mathilde, », deux lignes, le bouton, la ligne pour la suite, la signature",
       m.texte === ["Bonjour Mathilde,", "", "L'espace de votre édition « Week-end en mer » est ouvert.", "Photos, style, bon à tirer : tout s'y fait depuis ce lien. Gardez-le pour vous.", "", `Ouvrir mon espace : ${liens.responsable}`, "", "Votre équipe et les participants : tout se partage depuis l'espace.", "", "À très vite,", "L'atelier Bellajour"].join("\n"));
-    ok("le HTML de la vue 6B : même `pageMail` (fond Porcelaine #f3f4f7, le logo PNG en tête sans lien, le titre en Georgia GRAS dans l'encadré bleu clair sous « Édition collective » (retour de Mathias du 28/10), Arial pour le texte, bouton bleu #4a90d9), UN titre, UN bouton, aucun bloc, aucune note",
-      /background:#f3f4f7/.test(m.html) && /<img src="https:\/\/www\.bellajour\.fr\/logo-mail-cuivre\.png" width="150"[^>]*alt="Bellajour"/.test(m.html)
-        && /background:#eaf2fb;border-radius:14px[\s\S]*?Édition collective<\/div>\s*<div style="padding-top:6px;font-family:Georgia,serif;font-size:26px;font-weight:bold;line-height:1\.2;color:#1c1c1c">Votre espace est prêt</.test(m.html)
+    /* Charte V2 (09/12) : l'épreuve du 28/10 attendait l'ancien habit (fond Porcelaine #f3f4f7, encadré bleu clair #eaf2fb,
+       logo cuivre, bouton bleu #4a90d9). Mathias : tous les mails des éditions portent la charte V2, comme les particuliers. */
+    ok("le HTML de la vue 6B, en charte V2 (09/12) : papier et encre, bandeau nuit et logo papier (sans lien), « Édition collective » en étiquette, le titre en Georgia 52 px, LE bouton encre en pilule, la signature en Georgia ; UN `<a`, aucun bloc, aucune note, plus rien de l'ancien habit",
+      /<meta name="color-scheme" content="light only" \/>/.test(m.html) && /<body class="body" style="margin: 0; padding: 0; background-color: #ffffff;">/.test(m.html)
+        && /<td align="center" bgcolor="#0c0c0d" style="background-color: #0c0c0d; background-image: linear-gradient\(#0c0c0d, #0c0c0d\);[^"]*">\s*<img src="https:\/\/www\.bellajour\.fr\/images\/v2\/mail\/logo-papier-420\.png" width="140"[^>]*alt="Bellajour"/.test(m.html)
+        && /text-transform: uppercase;[^"]*">&Eacute;dition collective<\/div>/.test(m.html)
+        && /<h1 class="titre-mail" style="margin: 0; font-family: 'Georgia', 'Times New Roman', serif; font-size: 52px;[^"]*color: #111111;">Votre espace est prêt<\/h1>/.test(m.html)
+        && /font-style: italic; font-size: 24px;[^"]*">Bonjour Mathilde,<\/p>/.test(m.html)
         && (m.html.match(/<a /g) ?? []).length === 1
-        && /background:#4a90d9;color:#ffffff;[^"]*">Ouvrir mon espace<\/a>/.test(m.html) && !/border-radius:12px/.test(m.html) && !/font-size:13px;line-height:1\.6/.test(m.html)
-        && /padding-top:22px;font-family:Arial,sans-serif;font-size:15px;line-height:1\.6;color:#1c1c1c">Votre équipe et les participants : tout se partage depuis l&#39;espace\.|padding-top:22px;font-family:Arial,sans-serif;font-size:15px;line-height:1\.6;color:#1c1c1c">Votre équipe et les participants : tout se partage depuis l'espace\./.test(m.html)
+        && /<td align="center" bgcolor="#111111" style="background-color: #111111; border: 1px solid #111111; border-radius: 999px;">\s*<a href="[^"]+" class="bouton-mail" style="[^"]*color: #ffffff;[^"]*">Ouvrir mon espace<\/a>/.test(m.html)
+        && /L&rsquo;atelier Bellajour<\/p>/.test(m.html) && /Bellajour &middot; Maison d&rsquo;&eacute;dition du souvenir/.test(m.html)
+        && !/border: 1px solid #dedede; border-radius: 24px/.test(m.html) && !/font-size: 14px; line-height: 1\.6; color: #626262/.test(m.html)
+        && /Votre équipe et les participants : tout se partage depuis l(&#39;|')espace\./.test(m.html)
+        && !/#f3f4f7|#eaf2fb|#4a90d9|#1c1c1c|logo-mail-cuivre|font-family:Arial,sans-serif/.test(m.html)
         && m.sujet === "Votre espace Bellajour est prêt · Week-end en mer");
     const mots = m.texte.replace(/https?:\/\/\S+/g, "").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
     ok(`le mail est COURT : moins de 60 mots de texte brut (${mots}), contre 161 avant (« De 161 à 49 mots », planche 6)`, mots < 60);
@@ -11114,7 +11122,41 @@ async function verifTrameLettres0912() {
     /type: "choisir_typo"/.test(vue) && /type: "choisir_ambiance"/.test(vue) && /dessinerDeroule\(/.test(vue) && /setAgrandie\(/.test(vue) && !/function appliquerChoix/.test(vue));
 }
 
-void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(verifTrameLettres0912).then(() => {
+/* Charte V2 des mails des éditions (09/12) : `pageMail` rend la coquille des particuliers. */
+async function verifMailsCharteV2() {
+  titre("— 09/12 : les mails des éditions en charte V2, et leur aperçu dans l'atelier —");
+  const liens = { responsable: "https://www.bellajour.fr/edition/EXEMPLE-0000000000000000000000", equipe: "https://www.bellajour.fr/edition/EQUIPE", depot: "https://www.bellajour.fr/depot/DEPOT" };
+  const m = MailsTextes.mailEspacePret({ tu: false, organisation: "Audencia", evenement: "Week-end en mer", responsable: "Mathilde Garnier", liens, cloture: "15 novembre" });
+  /* La parité avec la coquille des particuliers (scripts/mails-charte.mjs) : le portage TS ne doit pas dériver. */
+  type Charte = { LOGO_MAIL: string; C: Record<string, string>; bouton: (cta: string, lien: string) => string; signature: () => string; coquille: (o: { titreHtml: string; preheader: string; corps: string; mention: string }) => string };
+  const Ch = (await import("./mails-charte.mjs")) as unknown as Charte;
+  const coq = Ch.coquille({ titreHtml: "T", preheader: "", corps: "", mention: "contact@bellajour.com" });
+  const boutonCharte = Ch.bouton("Ouvrir mon espace", liens.responsable);
+  const morceau = (h: string, debut: string, fin: string) => { const a = h.indexOf(debut); return a < 0 ? "" : h.slice(a, h.indexOf(fin, a) + fin.length); };
+  ok("charte V2 (09/12) : `pageMail` reste ÉGALE à la coquille des particuliers (mails-charte.mjs) : mêmes couleurs (brand/build/mail.json), même logo, même tête (light only, parade Outlook), même bouton à l'octet près (VML compris), même signature, même filet et même pied ; seuls écarts voulus : le logo et « @bellajour__ » sans lien (un seul `<a` par mail des éditions)",
+    MailsTextes.LOGO_MAIL_V2 === Ch.LOGO_MAIL && MailsTextes.CHARTE_MAIL.papier === Ch.C.papier && MailsTextes.CHARTE_MAIL.encre === Ch.C.encre && MailsTextes.CHARTE_MAIL.doux === Ch.C.doux && MailsTextes.CHARTE_MAIL.ligne === Ch.C.ligne && MailsTextes.CHARTE_MAIL.nuit === Ch.C.nuit
+      && morceau(m.html, "<meta http-equiv", "<![endif]-->") === morceau(coq, "<meta http-equiv", "<![endif]-->").replace("<title>T</title>", "<title>Votre espace est prêt</title>")
+      && m.html.includes(morceau(boutonCharte, "<!--[if mso]>", "<!--<![endif]-->"))
+      && m.html.includes(morceau(Ch.signature(), "<p ", "</p>"))
+      && m.html.includes(morceau(coq, `<tr><td style="padding: 8px`, "</td></tr>")) && m.html.includes(morceau(coq, "<p style=\"margin: 0; font-family:", "</p>"))
+      && m.html.includes(morceau(coq, "<tr><td align=\"center\" bgcolor=", ";\">")) && m.html.includes(morceau(coq, "<img src=", "/>")));
+  const tous = [m, MailsTextes.mailLienRegenere(MailsTextes.donneesLienRegenere({ token_responsable: "R".repeat(32), token_equipe: "E".repeat(32), token_depot: "D".repeat(32), registre: "entreprise_vous", evenement: "E", responsable_nom: null, cloture_le: null }, "depot", "https://bellajour.fr", 2, true)),
+    MailsTextes.mailCodeAppareil({ tu: false, evenement: "S", responsable: null, code: "123456", duree: "24 heures", site: "https://bellajour.fr" }), MailsTextes.mailRetrouverEspace({ tu: true, organisation: "O", evenement: "E", responsable: "Camille", lien: "https://bellajour.fr/edition/A" })];
+  ok("charte V2 (09/12) : TOUS les mails des éditions changent d'un coup (espace prêt, lien changé, code, retrouver) : bandeau nuit, logo papier, plus aucune couleur de l'ancien habit, un seul `<a` (aucun pour le code, qui n'a pas de bouton)",
+    tous.every((x) => x.html.includes(Ch.LOGO_MAIL) && /bgcolor="#0c0c0d"/.test(x.html) && !/#f3f4f7|#eaf2fb|#4a90d9|#1c1c1c|#6b6b6b|logo-mail-cuivre/.test(x.html) && (x.html.match(/<a /g) ?? []).length === (x === tous[2] ? 0 : 1)));
+  const apercu = lire("src/app/admin/collectif/[id]/ApercuMailEspace.tsx");
+  const envoiFiche = lire("src/app/admin/collectif/[id]/EnvoiLienResponsable.tsx");
+  const routeApercu = lire("src/app/api/admin/collectif/editions/[id]/mail-espace/route.ts");
+  const getApercu = routeApercu.slice(routeApercu.indexOf("export async function GET"), routeApercu.indexOf("export async function POST"));
+  ok("l'aperçu (09/12) : la route GET, réservée à l'atelier connecté (`garde`), rend le mail ET son objet et son adresse en en-têtes encodés ; elle n'écrit ni n'envoie rien (ni `envoyerMailCollectif`, ni insert)",
+    /const g = await garde\(request, params\);/.test(getApercu) && /"x-mail-sujet": encodeURIComponent\(p\.mail\.sujet\)/.test(getApercu) && /entetes\["x-mail-a"\] = encodeURIComponent\(p\.edition\.responsable_email\)/.test(getApercu)
+      && !/envoyerMailCollectif|\.insert\(|\.update\(|logEvenement/.test(getApercu) && /quiEstConnecteRequete\(request\)/.test(routeApercu.slice(routeApercu.indexOf("async function garde"))));
+  ok("l'aperçu (09/12) : UN composant pour l'écran « L'édition est créée » et l'onglet « Réglages et liens » ; un cadre `srcDoc` en bac à sable SANS scripts ni fenêtres, liens rendus inertes ; la fiche l'ouvre sur place (« Voir le mail » / « Fermer l'aperçu »), l'envoi reste `useEnvoiEspace` en deux temps",
+    /srcDoc=\{inerte\(lu\.html\)\}/.test(apercu) && /sandbox="allow-same-origin"/.test(apercu) && !/allow-scripts|allow-popups|allow-top-navigation/.test(apercu) && /<base target="_blank" \/>/.test(apercu)
+      && /\{apercu \? <ApercuMailEspace id=\{id\} \/> : null\}/.test(envoiFiche) && /"Fermer l'aperçu" : "Voir le mail"/.test(envoiFiche) && /useEnvoiEspace\(id\)/.test(envoiFiche) && !/target="_blank"/.test(envoiFiche));
+}
+
+void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(verifTrameLettres0912).then(verifMailsCharteV2).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

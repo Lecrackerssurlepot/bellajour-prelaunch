@@ -1007,6 +1007,16 @@
   font-size: var(--m-taille-etiquette);
   font-weight: 600;
 }
+/* Une photo de l'atelier : le rond porte l'icône du site (la même que dans « Parler à l'atelier »). */
+.ec-espace .ec-ag-avatar--atelier {
+  overflow: hidden;
+}
+.ec-espace .ec-ag-avatar--atelier > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .ec-espace .ec-ag-dl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

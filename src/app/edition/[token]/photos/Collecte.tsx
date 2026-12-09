@@ -59,8 +59,8 @@ import { EnTeteEcran } from "../../_composants/Ecran";
 import Fenetre from "../../_composants/Fenetre";
 import { ActionsFinCollecte, ChoixFinCollecte, ID_LIGNE_FIN, LigneFinCollecte, terminerLaCollecte, type FinDeCollecte } from "../../_composants/FinCollecte";
 import { ModifierLeMessage, useInvitation } from "../../_composants/Invitation";
-import { copierLeMessage, donneesDePartage, FenetreCreerLien, FenetrePartage, FenetreQr, FeuilleQr, mailtoDuLien, useTelephonePartageur, type ContexteMessage, type LienCree, type LienPartage } from "../../_composants/LienContribution";
-import { BoutonMail, BoutonPartager, CadreQr, useQrDuLien } from "../../_composants/QrInviter";
+import { copierLeMessage, donneesDePartage, FenetreCreerLien, FenetrePartage, FenetreQr, FeuilleQr, useTelephonePartageur, type ContexteMessage, type LienCree, type LienPartage } from "../../_composants/LienContribution";
+import { BoutonPartager, CadreQr, useQrDuLien } from "../../_composants/QrInviter";
 import { useSondage } from "../../_composants/useSondage";
 import Agrandir from "./Agrandir";
 import Corbeille, { BASE_PAS_A_JOUR, type PhotoCorbeille } from "./Corbeille";
@@ -95,6 +95,7 @@ import FeuillePersonnes from "./FeuillePersonnes";
 import Grille, { ICONES, Trace, type Photo } from "./Grille";
 import { actionsDuLien, EtatSansLien, FenetreModifierLien, type Liens } from "./Liens";
 import Listes from "./Listes";
+import { useHauteurColonne } from "./useHauteurColonne";
 import { MenuLien, useMenuLien, type ActionMenu } from "./MenuLien";
 import MenuPhoto from "./MenuPhoto";
 import { Mosaique, TuileDeLAlbum, type PersonneDuLien, type TuileVue } from "./Mosaique";
@@ -278,6 +279,9 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const [serre, setSerre] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
   const zone = useRef<HTMLDivElement>(null);
+  /* La colonne de filtres de l'ordinateur : sa hauteur suit la place visible (jamais un fond hors de l'écran). */
+  const colonneFiltres = useRef<HTMLElement>(null);
+  useHauteurColonne(colonneFiltres);
   const version = useRef(0);
   /* Le nombre de photos de la dernière lecture de la page 0 : le sondage relit la grille quand le serveur n'en compte plus autant. */
   const photosDeLaGrille = useRef<number | null>(null);
@@ -1268,9 +1272,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
     return actionsDuLien({
       ouverte: p.ouverte,
       partager: () => void partager(lienDe(l.nom, l.cle, l.plafond, l.n)),
-      mail: () => {
-        window.location.href = mailtoDuLien(lienDe(l.nom, l.cle, l.plafond, l.n), contexte);
-      },
       qr: () => {
         fermerAvis();
         setGrandQr(lienDe(l.nom, l.cle, l.plafond, l.n));
@@ -1409,7 +1410,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
             {qr.lien ? (
               <div className="ec-ph-vide-gestes">
                 <BoutonPartager lien={qr.lien} contexte={contexte} />
-                <BoutonMail lien={qr.lien} contexte={contexte} />
               </div>
             ) : null}
             {qr.lien ? (
@@ -1802,7 +1802,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       ) : null}
 
       <div className={`ec-ph-panneau${p.ecrire && nbCoches > 0 ? " ec-ph-panneau--barre" : ""}`}>
-        <aside className="ec-ph-filtres ec-ph-ordi" aria-label="Regarder les photos">
+        <aside ref={colonneFiltres} className="ec-ph-filtres ec-ph-ordi" aria-label="Regarder les photos">
           {arbre && !vide ? listes() : null}
         </aside>
 
@@ -1881,16 +1881,6 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                           }}
                         >
                           QR code
-                        </button>
-                        <button
-                          type="button"
-                          className="ec-bouton ec-bouton--clair ec-bouton--petit"
-                          onClick={() => {
-                            const l = lienPartage();
-                            if (l) window.location.href = mailtoDuLien(l, contexte);
-                          }}
-                        >
-                          Par mail
                         </button>
                       </>
                     ) : null}
@@ -2003,7 +1993,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   </>
                 ) : null}
 
-                {/* Téléphone, aucune photo (04/12, planche « Jamais de vide ») : le QR code au centre, « Partager » et « Par mail » ; l'ordinateur et la lecture seule gardent l'accueil d'avant. */}
+                {/* Téléphone, aucune photo (04/12, planche « Jamais de vide ») : le QR code au centre et « Partager » ; l'ordinateur et la lecture seule gardent l'accueil d'avant. */}
                 {videQr ? (
                   <div className="ec-ph-vide-qr ec-ph-tel">
                     <CadreQr qr={qr} taille={200} />
@@ -2012,8 +2002,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     {qr.lien ? (
                       <div className="ec-ph-vide-gestes">
                         <BoutonPartager lien={qr.lien} contexte={contexte} />
-                        <BoutonMail lien={qr.lien} contexte={contexte} />
-                      </div>
+                              </div>
                     ) : null}
                   </div>
                 ) : null}
@@ -2201,6 +2190,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
           contexte={f.mode === "liens" && ouvertNoeud ? nomOuvert : titre}
           qui={quiDe(photoAgrandie)}
           initiales={initialesDe(photoAgrandie.qui)}
+          deLAtelier={photoAgrandie.role === "atelier"}
           lien={lienDeLaPhoto(arbre, photoAgrandie, ouvertNoeud)}
           voirSes={(() => {
             const cle = cleQui(photoAgrandie);

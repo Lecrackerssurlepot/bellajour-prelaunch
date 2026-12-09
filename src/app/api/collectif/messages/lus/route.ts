@@ -5,6 +5,7 @@ import { peut } from "@/lib/collectif/droits";
 import { collectifOuvert } from "@/lib/collectif/interrupteur";
 import { marquerLus } from "@/lib/collectif/messagerie";
 import { lireCorps, refusAcces, refusDroit } from "@/lib/collectif/reponses";
+import { quiEstConnecte } from "@/lib/admin-session";
 
 /**
  * POST /api/collectif/messages/lus — le responsable a lu les messages de
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
   const refus = refusAcces(acces);
   if (refus || acces.statut !== "ok") return refus ?? new NextResponse(null, { status: 404 });
   if (!peut(acces.role, "ecrire_message")) return refusDroit();
+
+  /* Vue atelier (09/12) : l'atelier connecté qui ouvre l'espace du client ne lit pas À SA PLACE. */
+  if (await quiEstConnecte()) return NextResponse.json({ ok: true, marques: 0, vueAtelier: true });
 
   const r = await marquerLus(makeSupabase(), acces.edition.id, "client");
   if (!r.ok) return NextResponse.json({ error: "ecriture_impossible" }, { status: 500 });

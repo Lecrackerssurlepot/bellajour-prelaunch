@@ -17,7 +17,8 @@ import type { EditionLigne } from "@/lib/collectif/types";
  * l'onglet « Réglages et liens » ET par l'écran « L'édition est créée »
  * (`/admin/collectif/creee/[id]`).
  *
- * GET : l'aperçu HTML du mail, tel qu'il partirait (l'atelier le relit avant).
+ * GET : l'aperçu HTML du mail, tel qu'il partirait (l'atelier le relit avant) ; l'objet et
+ * l'adresse dans les en-têtes `x-mail-sujet` et `x-mail-a` (encodés), pour `ApercuMailEspace`.
  * POST `{ verifier: true }` : à qui, quel objet, et si les mails des éditions
  * sont ouverts ; rien ne part. POST `{}` : l'envoi, une fois par lien du
  * responsable (le verrou porte l'empreinte du token : régénérer le lien
@@ -64,7 +65,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if ("refus" in g) return g.refus;
   const p = await preparer(request, g.id);
   if ("erreur" in p) return p.erreur;
-  return new NextResponse(p.mail.html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  /* L'objet et l'adresse pour l'aperçu de l'atelier (`ApercuMailEspace`, 09/12), encodés : un en-tête HTTP ne porte pas d'accent. Rien ne part. */
+  const entetes: Record<string, string> = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", "x-mail-sujet": encodeURIComponent(p.mail.sujet) };
+  if (p.edition.responsable_email) entetes["x-mail-a"] = encodeURIComponent(p.edition.responsable_email);
+  return new NextResponse(p.mail.html, { headers: entetes });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

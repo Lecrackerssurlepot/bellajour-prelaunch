@@ -5,8 +5,8 @@
    dessous, l'échéance unique), puis une grille de deux colonnes : en haut les
    DEUX ENCARTS (les photos, grand, à gauche ; le style, plus étroit, à droite),
    en bas, chacune en pleine largeur, sa ligne : ce qui reste à envoyer à
-   l'atelier, puis le dernier message. Un petit bouton « Parler à l'atelier »
-   se tient à droite du titre (alléger le visuel, 30/11 : aucune fonction retirée).
+   l'atelier, puis le dernier message. (Le petit bouton « Parler à l'atelier »
+   à droite du titre est retiré depuis le 09/12 : le menu et la carte du message y mènent.)
    Sur téléphone (une colonne), l'ordre suit ce qui attend le responsable
    (tableau.css, `order`) : le message de l'atelier s'il est non lu, ce qui reste
    à envoyer, les photos, puis le style quand il n'y a rien à y faire.
@@ -100,10 +100,7 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
           </>
         }
       >
-        {/* L'ordinateur garde son lien. Au téléphone, la carte de l'atelier en bas de page suffit (elle remonte en tête quand un message n'est pas lu). */}
-        <Link href={cheminSection(token, 'atelier')} prefetch={false} className="ec-bouton ec-bouton--discret ec-bouton--petit ec-tdb-parler">
-          <span className="ec-tdb-parler-mot">Parler à l’atelier</span>
-        </Link>
+        {/* 09/12 : plus de « Parler à l'atelier » ici (le menu et la carte du message en bas y mènent déjà). */}
         {edition.cloture_le && etat === 'preparation' ? (
           <span className="ec-pilule ec-tdb-pilule">
             <span className="ec-pilule-point" aria-hidden="true" />
