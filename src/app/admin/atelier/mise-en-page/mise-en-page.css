@@ -2797,12 +2797,24 @@
 /* 07/12 : le fond pris en main (FondMain.tsx) : un cadre sur la bande, deux poignées à tirer (haut, bas), « Retirer le fond ».
    Le cadre laisse passer les clics ; seules les poignées et le bouton les prennent. */
 .mep-editeur .ed-fondmain { position: absolute; z-index: 6; outline: 2px solid var(--m-couleur-accent); outline-offset: -2px; pointer-events: none; }
-.mep-editeur .ed-fondmain-poignee { position: absolute; left: 0; right: 0; height: 14px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; pointer-events: auto; touch-action: none; }
+.mep-editeur .ed-fondmain--vide { outline-style: dashed; }
+.mep-editeur .ed-fondmain-poignee { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; }
+.mep-editeur .ed-fondmain-poignee--haut, .mep-editeur .ed-fondmain-poignee--bas { left: 0; right: 0; height: 14px; cursor: ns-resize; }
+.mep-editeur .ed-fondmain-poignee--gauche, .mep-editeur .ed-fondmain-poignee--droite { top: 0; bottom: 0; width: 14px; cursor: ew-resize; }
 .mep-editeur .ed-fondmain-poignee--haut { top: -7px; }
 .mep-editeur .ed-fondmain-poignee--bas { bottom: -7px; }
-.mep-editeur .ed-fondmain-poignee i { width: 44px; height: 8px; border-radius: 4px; background: var(--m-couleur-accent); box-shadow: 0 0 0 2px var(--m-couleur-papier-fond); }
-.mep-editeur .ed-fondmain-poignee:hover i { width: 56px; }
-.mep-editeur .ed-fondmain-retirer { position: absolute; top: 14px; right: 10px; pointer-events: auto; }
+.mep-editeur .ed-fondmain-poignee--gauche { left: -7px; }
+.mep-editeur .ed-fondmain-poignee--droite { right: -7px; }
+.mep-editeur .ed-fondmain-poignee i { border-radius: 4px; background: var(--m-couleur-accent); box-shadow: 0 0 0 2px var(--m-couleur-papier-fond); }
+.mep-editeur .ed-fondmain-poignee--haut i, .mep-editeur .ed-fondmain-poignee--bas i { width: 44px; height: 8px; }
+.mep-editeur .ed-fondmain-poignee--gauche i, .mep-editeur .ed-fondmain-poignee--droite i { width: 8px; height: 44px; }
+.mep-editeur .ed-fondmain-poignee--haut:hover i, .mep-editeur .ed-fondmain-poignee--bas:hover i { width: 56px; }
+.mep-editeur .ed-fondmain-poignee--gauche:hover i, .mep-editeur .ed-fondmain-poignee--droite:hover i { height: 56px; }
+.mep-editeur .ed-fondmain-barre { position: absolute; top: 14px; right: 18px; display: flex; gap: 6px; pointer-events: auto; }
+.mep-editeur .ed-fondmain-teinte { display: inline-flex; align-items: center; gap: 6px; }
+.mep-editeur .ed-fondmain-teinte i { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-fondmain-choix { position: absolute; top: 48px; right: 18px; z-index: 40; pointer-events: auto; }
+.mep-editeur .ed-fondmain-choix .ed-nuances--compact { width: 220px; background: var(--m-couleur-papier-fond); box-shadow: 0 0 0 var(--m-trait-fin) var(--m-couleur-papier-ligne); }
 /* 08/12 (réglages du projet, lot 1) : la fiche du projet dans l'Analyse, lecture seule */
 .mep-editeur .ed-ana-mot--lu { cursor: default; }
 .mep-editeur .ed-ana-source { color: var(--m-couleur-papier-texte-doux); font-size: var(--m-taille-etiquette); }

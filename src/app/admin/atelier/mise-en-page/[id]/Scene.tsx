@@ -112,10 +112,13 @@ export default function Scene() {
     if ((e.target as HTMLElement).closest(".ed-pastille, .ed-rangee-gab, .ed-txt, .ed-cadre-barre, .ed-confirm, .ed-cs, .ed-fondmain, button")) return;
     if (ss && ss.apercu && !ss.apercu.refus) { majUi({ survolSel: null }); envoyer({ type: "cliquerCible", cible: ss.cible }); flasher(ss.cible); return; }
     const surCadre = !!(e.target as HTMLElement).closest("[data-cadre]");
-    if (!surCadre && etat.cadreActif) envoyer({ type: "activerCadre", ref: null });
+    /* un clic qui ne fait que lâcher la photo active n'ouvre pas le fond */
+    if (!surCadre && etat.cadreActif) { envoyer({ type: "activerCadre", ref: null }); setFondChoisi(null); return; }
     /* 07/12 : un clic sur le fond (couleur ou motif) hors de toute photo le prend en main */
     const r = e.currentTarget.getBoundingClientRect();
-    setFondChoisi(surCadre || d ? null : fondSousClic(pl, seule ?? null, ((e.clientX - r.left) / r.width) * PLANCHE_L, ((e.clientY - r.top) / r.height) * PAGE_H));
+    const n = surCadre || d ? null : fondSousClic(pl, seule ?? null, ((e.clientX - r.left) / r.width) * PLANCHE_L, ((e.clientY - r.top) / r.height) * PAGE_H);
+    /* un second clic au même endroit referme le cadre */
+    setFondChoisi(n && fondChoisi && n.plancheId === fondChoisi.plancheId && n.cible === fondChoisi.cible ? null : n);
   };
 
   /* les planches voisines en grand : la navigation est immédiate */
@@ -138,11 +141,12 @@ export default function Scene() {
   const bulleSel = ss && ss.apercu && !ss.apercu.refus && !d ? libelleApercu(ss.source, ss.cible, ss.apercu) : null;
   const conf = etat.confirmation;
   /* 07/12 : le fond pris en main (FondMain), et sa bande provisoire pendant qu'on tire un bord */
-  const fondPris = fondChoisi && fondChoisi.plancheId === pl.id && !ro && !d && !montrerApercu && !conf
-    && (fondChoisi.cible === "double" ? !!(pl.fond?.gauche || pl.motif?.gauche || pl.fond?.droite || pl.motif?.droite) : !!(pl.fond?.[fondChoisi.cible] || pl.motif?.[fondChoisi.cible])) ? fondChoisi : null;
+  const fondPris = fondChoisi && fondChoisi.plancheId === pl.id && !ro && !d && !montrerApercu && !conf && !etat.recadrage ? fondChoisi : null;
   const plV: Planche = bandeTiree && bandeTiree.plancheId === pl.id ? { ...pl, bande: bandeTiree.bande } : pl;
   const fonds = plV === pl ? fondsPlanche(etat, pl.id) : [...piecesDuFond(plV.fond, seule ?? null, { perdu: false }, plV.bande), ...piecesDeCoupe(plV, seule ?? null, { perdu: false })];
-  const lignesPhotos = fondPris ? frames.filter((f) => f.role === "photo" && (fondPris.cible === "double" || f.ref.cible === fondPris.cible || f.ref.cible === "double")).flatMap((f) => [f.y, f.y + f.h]) : [];
+  const photosPrises = fondPris ? frames.filter((f) => f.role === "photo" && (fondPris.cible === "double" || f.ref.cible === fondPris.cible || f.ref.cible === "double")) : [];
+  const lignesPhotos = photosPrises.flatMap((f) => [f.y, f.y + f.h]);
+  const colonnesPhotos = photosPrises.flatMap((f) => [f.x, f.x + f.l]);
 
   return (
     <div className="ed-scene" onPointerMove={survolSelection} onPointerLeave={() => { if (ss) majUi({ survolSel: null }); }}>
@@ -212,7 +216,7 @@ export default function Scene() {
         )) : null}
         {!montrerApercu ? <Selections frames={frames} /> : null}
         {!d && !ro && !(ss && ss.apercu) && act ? <Pastilles pl={pl} act={act} /> : null}
-        {fondPris ? <FondMain pl={pl} choisi={fondPris} lignes={lignesPhotos} provisoire={bandeTiree} choisir={setFondChoisi} tirer={setBandeTiree} /> : null}
+        {fondPris ? <FondMain pl={pl} seule={seule ?? null} choisi={fondPris} lignes={lignesPhotos} colonnes={colonnesPhotos} provisoire={bandeTiree} choisir={setFondChoisi} tirer={setBandeTiree} /> : null}
         {/* le fond de chaque page se règle sur son bord extérieur (aucun / couleur / inversé) */}
         {!d && !ro && !montrerApercu && !etat.recadrage && !conf
           ? (pl.mode === "double" ? (["gauche", "droite"] as const) : seule ? ([seule] as const) : (["gauche", "droite"] as const)).map((c) => (

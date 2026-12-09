@@ -84,20 +84,31 @@ export function fondValide(v: unknown, seul: CoteSeul | null = null): v is FondP
 }
 
 /**
- * 07/12 : la HAUTEUR du fond (et du motif) d'une page, réglée à la main en tirant ses bords : de `y0` à `y1` (mm, depuis le haut de
- * la page). Absente : la page entière. Une double réglée d'un geste a la même bande des deux côtés.
+ * 07/12 : la TAILLE du fond (et du motif) d'une page, réglée à la main en tirant ses bords : de `y0` à `y1` en hauteur (mm, depuis le
+ * haut de la page) et, 08/12, de `x0` à `x1` en largeur (mm, depuis le bord GAUCHE de cette page). Absente : la page entière. `x0`
+ * ne s'écrit que s'il quitte le bord gauche, `x1` que s'il quitte le bord droit : une bande d'avant (hauteur seule) reste lisible.
  */
-export type BandeFond = { y0: number; y1: number };
+export type BandeFond = { y0: number; y1: number; x0?: number; x1?: number };
 export type BandesPlanche = Partial<Record<CoteFond, BandeFond>>;
-/** La bande la plus mince qu'on puisse tirer (mm) : en dessous, ce n'est plus un fond, c'est un filet. */
+/** La bande la plus mince qu'on puisse tirer (mm), en hauteur comme en largeur : en dessous, ce n'est plus un fond, c'est un filet. */
 export const BANDE_FOND_MIN = 10;
+
+const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+/** Les bords d'une bande, page entière par défaut. */
+export const bordsDeBande = (b: BandeFond | undefined): { x0: number; x1: number; y0: number; y1: number } =>
+  ({ x0: b?.x0 ?? 0, x1: b?.x1 ?? PAGE_L, y0: b?.y0 ?? 0, y1: b?.y1 ?? PAGE_H });
 
 export function bandeValide(v: unknown): v is BandeFond {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
   const k = Object.keys(o);
-  if (k.length !== 2 || typeof o.y0 !== "number" || typeof o.y1 !== "number" || !Number.isFinite(o.y0) || !Number.isFinite(o.y1)) return false;
-  return o.y0 >= 0 && o.y1 <= PAGE_H && o.y1 - o.y0 >= BANDE_FOND_MIN - 1e-9 && !(o.y0 === 0 && o.y1 === PAGE_H);
+  if (!k.includes("y0") || !k.includes("y1") || k.some((c) => c !== "y0" && c !== "y1" && c !== "x0" && c !== "x1")) return false;
+  if (!num(o.y0) || !num(o.y1) || ("x0" in o && !num(o.x0)) || ("x1" in o && !num(o.x1))) return false;
+  if ("x0" in o && !((o.x0 as number) > 0)) return false;
+  if ("x1" in o && !((o.x1 as number) < PAGE_L)) return false;
+  const b = bordsDeBande(o as BandeFond);
+  if (b.y0 < 0 || b.y1 > PAGE_H || b.y1 - b.y0 < BANDE_FOND_MIN - 1e-9 || b.x1 - b.x0 < BANDE_FOND_MIN - 1e-9) return false;
+  return !(b.y0 === 0 && b.y1 === PAGE_H && b.x0 === 0 && b.x1 === PAGE_L);
 }
 
 /** Les bandes d'une planche, relues EXACTEMENT (clés `gauche` et/ou `droite`, au moins une ; une page seule n'a que la sienne). */
@@ -108,13 +119,66 @@ export function bandesValides(v: unknown, seul: CoteSeul | null = null): v is Ba
   return k.every((c) => bandeValide((v as Record<string, unknown>)[c]));
 }
 
-const memeBande = (a?: BandeFond, b?: BandeFond): boolean => (!a && !b) || (!!a && !!b && a.y0 === b.y0 && a.y1 === b.y1);
+export const memeBande = (a?: BandeFond, b?: BandeFond): boolean => {
+  const p = bordsDeBande(a), q = bordsDeBande(b);
+  return p.x0 === q.x0 && p.x1 === q.x1 && p.y0 === q.y0 && p.y1 === q.y1;
+};
+
+/**
+ * Deux côtés d'une double qui ne font qu'UN fond : même hauteur, et ils se touchent au pli (la page gauche va jusqu'au pli, la droite
+ * en part). Leurs bords extérieurs peuvent être rentrés.
+ */
+export const bandesJointes = (g?: BandeFond, d?: BandeFond): boolean => {
+  const p = bordsDeBande(g), q = bordsDeBande(d);
+  return p.y0 === q.y0 && p.y1 === q.y1 && p.x1 >= PAGE_L && q.x0 <= 0;
+};
 
 /** La hauteur d'une pièce selon sa bande : le fond perdu `F` seulement là où la bande touche le bord de la page. */
 export function hauteurDeBande(b: BandeFond | undefined, F: number): { y: number; h: number } {
   if (!b) return { y: -F, h: PAGE_H + 2 * F };
   const y0 = b.y0 <= 0 ? -F : b.y0, y1 = b.y1 >= PAGE_H ? PAGE_H + F : b.y1;
   return { y: y0, h: y1 - y0 };
+}
+
+/**
+ * 08/12 : l'étendue en largeur d'une pièce (mm, REPÈRE PLANCHE) selon sa bande : le fond perdu `F` au bord extérieur, `P` au pli
+ * (la page seule du PDF) ; un bord rentré s'arrête où on l'a tiré.
+ */
+export function largeurDeBande(b: BandeFond | undefined, cote: CoteFond, F: number, P: number): { x0: number; x1: number } {
+  const { x0, x1 } = bordsDeBande(b);
+  return cote === "gauche"
+    ? { x0: x0 <= 0 ? -F : x0, x1: x1 >= PAGE_L ? PAGE_L + P : x1 }
+    : { x0: x0 <= 0 ? PAGE_L - P : PAGE_L + x0, x1: x1 >= PAGE_L ? PLANCHE_L + F : PAGE_L + x1 };
+}
+
+const dixieme = (v: number, max: number): number => Math.round(Math.min(max, Math.max(0, v)) * 10) / 10;
+
+/** Une bande ramenée à sa forme écrite : arrondie au dixième, bords collés au bord de la page effacés ; `null` = la page entière. */
+function bandeEcrite(y0: number, y1: number, x0: number, x1: number): BandeFond | null | false {
+  const b: BandeFond = { y0: dixieme(y0, PAGE_H), y1: dixieme(y1, PAGE_H) };
+  const a = dixieme(x0, PAGE_L), z = dixieme(x1, PAGE_L);
+  if (a > 0) b.x0 = a;
+  if (z < PAGE_L) b.x1 = z;
+  if (b.y0 === 0 && b.y1 === PAGE_H && b.x0 === undefined && b.x1 === undefined) return null;
+  return bandeValide(b) ? b : false;
+}
+
+/**
+ * 08/12 : le cadre tiré à la main, rendu en bandes par côté. `cadre` est en mm dans le repère de la CIBLE : la page pour un côté, la
+ * planche entière pour la double (son bord gauche borne la page gauche, son bord droit la page droite, et il passe toujours le pli).
+ * Chaque côté reçoit sa bande, ou `null` (toute la page). `false` : un cadre impossible (trop mince, à l'envers, qui ne passe pas le pli).
+ */
+export function decouperBande(cible: CoteFond | "double", cadre: BandeFond): Partial<Record<CoteFond, BandeFond | null>> | false {
+  if (typeof cadre !== "object" || cadre === null || !num(cadre.y0) || !num(cadre.y1)) return false;
+  if ((cadre.x0 !== undefined && !num(cadre.x0)) || (cadre.x1 !== undefined && !num(cadre.x1))) return false;
+  if (cible !== "double") {
+    const b = bandeEcrite(cadre.y0, cadre.y1, cadre.x0 ?? 0, cadre.x1 ?? PAGE_L);
+    return b === false ? false : { [cible]: b };
+  }
+  const x0 = cadre.x0 ?? 0, x1 = cadre.x1 ?? PLANCHE_L;
+  if (x0 > PAGE_L - BANDE_FOND_MIN + 1e-9 || x1 < PAGE_L + BANDE_FOND_MIN - 1e-9) return false;
+  const g = bandeEcrite(cadre.y0, cadre.y1, x0, PAGE_L), d = bandeEcrite(cadre.y0, cadre.y1, 0, x1 - PAGE_L);
+  return g === false || d === false ? false : { gauche: g, droite: d };
 }
 
 /** Une pièce de fond, prête à dessiner : son côté (« double » quand les deux côtés ont la même couleur), son rectangle (mm, repère planche), sa couleur. */
@@ -133,13 +197,15 @@ export function piecesDuFond(fond: FondPlanche | undefined, seul: CoteSeul | nul
   const F = o.perdu ? FOND_PERDU : 0;
   const P = o.perdu && o.pliPerdu ? FOND_PERDU : 0;
   /* l'ordre des clés (x, y, l, h) est celui d'avant : l'empreinte d'un magazine sans bande ne bouge pas d'un octet */
-  const rect = (x: number, l: number, b?: BandeFond): Rect => { const v = hauteurDeBande(b, F); return { x, y: v.y, l, h: v.h }; };
-  const gauche = (seule: boolean): Rect => rect(-F, PAGE_L + F + (seule ? P : 0), bande?.gauche);
-  const droite = (seule: boolean): Rect => rect(PAGE_L - (seule ? P : 0), PAGE_L + F + (seule ? P : 0), bande?.droite);
+  const rect = (x0: number, x1: number, b?: BandeFond): Rect => { const v = hauteurDeBande(b, F); return { x: x0, y: v.y, l: x1 - x0, h: v.h }; };
+  const piece = (c: CoteFond, seule: boolean): Rect => { const w = largeurDeBande(bande?.[c], c, F, seule ? P : 0); return rect(w.x0, w.x1, bande?.[c]); };
+  const gauche = (seule: boolean): Rect => piece("gauche", seule);
+  const droite = (seule: boolean): Rect => piece("droite", seule);
   if (seul === "droite") return fond.droite ? [{ cote: "droite", rect: droite(true), couleur: fond.droite }] : [];
   if (seul === "gauche") return fond.gauche ? [{ cote: "gauche", rect: gauche(true), couleur: fond.gauche }] : [];
-  if (fond.gauche && fond.droite && fond.gauche === fond.droite && memeBande(bande?.gauche, bande?.droite)) {
-    return [{ cote: "double", rect: rect(-F, PLANCHE_L + 2 * F, bande?.gauche), couleur: fond.gauche }];
+  if (fond.gauche && fond.droite && fond.gauche === fond.droite && bandesJointes(bande?.gauche, bande?.droite)) {
+    const g = largeurDeBande(bande?.gauche, "gauche", F, 0), d = largeurDeBande(bande?.droite, "droite", F, 0);
+    return [{ cote: "double", rect: rect(g.x0, d.x1, bande?.gauche), couleur: fond.gauche }];
   }
   return [
     ...(fond.gauche ? [{ cote: "gauche" as const, rect: gauche(false), couleur: fond.gauche }] : []),
