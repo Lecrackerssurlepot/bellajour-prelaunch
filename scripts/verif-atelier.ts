@@ -6142,8 +6142,11 @@ const verifierProtection = async () => {
     /* `[^>]*?` : on reste DANS la balise, sinon un `<img src="/…">` plus loin compterait. */
     [...readFileSync(f, "utf8").matchAll(/<iframe\b[^>]*?\bsrc=\{?["'`](\/[^"'`]*)["'`]/g)].map((m) => `${f.slice(racineSrc.length + 1)} → ${m[1]}`),
   );
-  ok(`la seule iframe vers le site est l'aperçu du mail (FinCreation.tsx)${cadresDuSite.length !== 1 ? " : " + cadresDuSite.join(", ") : ""}`,
-     cadresDuSite.length === 1 && /creee\/\[id\]\/FinCreation\.tsx → \/api\/admin\/collectif\/editions\/\$\{p\.id\}\/mail-espace$/.test(cadresDuSite[0] ?? ""));
+  /* 09/12 : l'aperçu du mail « Votre espace est prêt » ne charge plus la route dans un cadre ; il rend le HTML lu en `srcDoc`, sans scripts
+     (`ApercuMailEspace.tsx`, partagé par la fiche et l'écran de création). Plus AUCUNE iframe ne vise le site. */
+  ok(`aucune iframe ne vise le site ; l'aperçu du mail est un srcDoc sans scripts${cadresDuSite.length ? " : " + cadresDuSite.join(", ") : ""}`,
+     cadresDuSite.length === 0 && /srcDoc=\{/.test(readFileSync(join(racineSrc, "app/admin/collectif/[id]/ApercuMailEspace.tsx"), "utf8"))
+       && !/allow-scripts/.test(readFileSync(join(racineSrc, "app/admin/collectif/[id]/ApercuMailEspace.tsx"), "utf8")));
   const vercel = entetesPour(prod, "/_vercel/insights/script.js");
   ok("/_vercel/ (mesure d'audience inerte, 404 en text/plain) reste hors de la règle : pas de nosniff qui ajoute une erreur de console",
      !vercel.has("x-content-type-options") && !vercel.has("x-frame-options"));
