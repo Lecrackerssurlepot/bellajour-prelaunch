@@ -4,13 +4,14 @@
    (les créneaux de l'interlocuteur dans l'espace quand son agenda est relié,
    D23 ; sinon le lien de la fiche) et la liste des demandes. Le « + » cite
    aussi un ENVOI du client (le logo, ses réponses : retours du 14/10). Les documents
-   seuls vivent dans « Documents ». */
+   vivent dans « Documents » ; sur ordinateur ils s'affichent aussi ici, à droite du fil (09/12). */
 
 import { notFound } from 'next/navigation'
 import { peut } from '@/lib/collectif/droits'
 import { etatEffectif } from '@/lib/collectif/etats'
 import { demandePossible } from '@/lib/collectif/livraison'
 import { chargerDossier, chargerEspace, chargerReservation, lireEnvois } from '../donnees'
+import ContenuDocuments from '../dossier/ContenuDocuments'
 import Parler from './Parler'
 
 export const runtime = 'nodejs'
@@ -43,6 +44,7 @@ export default async function PageAtelier({
       rdvUrl={edition.rdv_url}
       reservation={reservation}
       tu={edition.registre === 'ecole_tu'}
+      cote={<ContenuDocuments token={token} ecran={false} />}
       citeInitial={documents.some((d) => d.id === citer) ? citer : null}
     />
   )

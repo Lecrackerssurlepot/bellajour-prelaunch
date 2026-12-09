@@ -581,10 +581,15 @@
   width: 38px;
   height: 38px;
   border-radius: var(--m-rayon-pilule);
-  background: var(--ec-text);
-  color: var(--ec-bg);
-  font-family: var(--m-police-titre-famille);
-  font-size: var(--m-taille-chapo);
+  overflow: hidden;
+  background: var(--ec-panel);
+  box-shadow: inset 0 0 0 1px var(--ec-line);
+}
+.ec-espace .ec-tdb-message-avatar > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .ec-espace .ec-tdb-message-texte {
   flex: 1;
@@ -1365,6 +1370,13 @@
   .ec-espace .ec-tdb-tel-titre--invite {
     text-align: center;
   }
+  /* « QR code » et « ··· » côte à côte, à droite du compte (09/12). */
+  .ec-espace .ec-tdb-tel-outils {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--m-espace-2);
+  }
   .ec-espace .ec-tdb-plus {
     flex: none;
     display: grid;
@@ -1514,4 +1526,22 @@
   .ec-espace .ec-tdb-lien .ec-tdb-mini--couv {
     width: min(55%, 210px);
   }
+}
+
+/* La pastille « documents attendus » sur la carte « À envoyer » (09/12) : le nombre de contenus que l'atelier attend encore. */
+.ec-espace .ec-tdb-attendus {
+  display: inline-block;
+  min-width: 20px;
+  height: 20px;
+  margin-left: var(--m-espace-2);
+  padding: 0 var(--m-espace-2);
+  box-sizing: border-box;
+  border-radius: var(--m-rayon-pilule);
+  background: var(--ec-accent);
+  color: var(--ec-on-accent);
+  font-size: var(--m-taille-etiquette);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  vertical-align: middle;
 }

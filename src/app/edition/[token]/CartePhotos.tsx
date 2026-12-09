@@ -20,15 +20,16 @@ import { useState } from "react";
 import { ligneOubli, pastilleCollecteTerminee } from "@/lib/collectif/finCollecte";
 import { corpsSondagePhotos, lireEtatSondage, SONDAGE_TABLEAU_MS } from "@/lib/collectif/arrivees";
 import { useSondage } from "../_composants/useSondage";
-import FenetreLien, { CarteLien } from "../_composants/LienContribution";
+import FenetreLien, { CarteLien, donneesDePartage, useTelephonePartageur } from "../_composants/LienContribution";
 import { useFenetreEnvoi } from "../_composants/depot/DepotContexte";
 import ZoneDepot from "../_composants/depot/ZoneDepot";
 import Fenetre from "../_composants/Fenetre";
 import { FenetreTerminerCollecte } from "../_composants/FinCollecte";
-import { BoutonPartager, CadreQr, useQrDuLien } from "../_composants/QrInviter";
+import { partagerSurLeTelephone } from "@/lib/collectif/photosSimples";
+import { BoutonMail, BoutonPartager, CadreQr, useQrDuLien } from "../_composants/QrInviter";
 import { ModifierLeMessage, useInvitation } from "../_composants/Invitation";
 import type { DossierPhotos, LienContribution } from "./donnees";
-import { ICONES } from "./photos/Grille";
+import { ICONES, Trace } from "./photos/Grille";
 import { MenuLien, useMenuLien } from "./photos/MenuLien";
 /* Le grand QR du téléphone (`FeuilleQr`, ouvert par la pilule « QR code » de `BoutonsPartage`) est une feuille `ec-s-*` : sa feuille de style n'était chargée que par Photos. */
 import "./photos/simple.css";
@@ -77,6 +78,18 @@ export default function CartePhotos(p: Props) {
   const contexte = { organisation: p.organisation, evenement: p.evenement, cloture: p.cloture, tu: p.tu, invitation };
   const dernier = p.liens[p.liens.length - 1] ?? null;
   const router = useRouter();
+  const peutPartager = useTelephonePartageur();
+  /* « Inviter » (09/12, retour de Mathias : moins de gestes) : au téléphone qui sait partager, la feuille de partage s'ouvre D'UN TOUCHER sur le lien le plus récent,
+     avec son message. Plusieurs liens : le plus récent d'abord ; un autre lien, ou le QR, passe par la pilule « QR code » (la fenêtre : « Tous les liens »).
+     Sans lien, ou sans partage natif, ou si la feuille échoue : la fenêtre « Inviter ». L'appel part TOUJOURS du toucher (Safari refuse `navigator.share` hors d'un geste). */
+  async function inviterDirect() {
+    if (!dernier || !peutPartager) {
+      setInviter(true);
+      return;
+    }
+    const issue = await partagerSurLeTelephone(navigator, true, donneesDePartage(dernier, contexte));
+    if (issue === "repli") setInviter(true);
+  }
   /* Le QR du lien le plus récent, ou le seul geste qui en crée un (téléphone). La page se relit une fois le lien écrit. */
   const qr = useQrDuLien({
     token: p.token,
@@ -309,6 +322,12 @@ export default function CartePhotos(p: Props) {
                 </span>
               ) : null}
             </Link>
+            <div className="ec-tdb-tel-outils">
+            {p.ecrire && ouverte ? (
+              <button type="button" className="ec-tdb-plus" aria-label="QR code" onClick={() => setInviter(true)}>
+                <Trace d={ICONES.qr} taille={22} epais={1.8} />
+              </button>
+            ) : null}
             {actionsPlus.length ? (
               <>
                 <button
@@ -328,6 +347,7 @@ export default function CartePhotos(p: Props) {
                 {menuPlus.menu ? <MenuLien nom="" etiquette="Plus d'options" iconeADroite ouvert={menuPlus.menu} actions={actionsPlus} declencheur={menuPlus.declencheur} onFermer={menuPlus.fermer} /> : null}
               </>
             ) : null}
+            </div>
           </div>
           {annonce}
           {p.effacees ? (
@@ -351,7 +371,6 @@ export default function CartePhotos(p: Props) {
                   Voir les photos
                 </Link>
               )}
-              {pastilles("ec-ph-pastilles ec-ph-pastilles--ligne")}
             </>
           )}
           {!ouverte ? <p className="ec-note">{etatCourt}</p> : null}
@@ -363,7 +382,7 @@ export default function CartePhotos(p: Props) {
                   Déposer
                 </button>
               ) : null}
-              <button type="button" className="ec-bouton ec-bouton--clair" onClick={() => setInviter(true)}>
+              <button type="button" className="ec-bouton ec-bouton--clair" onClick={() => void inviterDirect()}>
                 Inviter
               </button>
             </div>
@@ -399,6 +418,11 @@ export default function CartePhotos(p: Props) {
             {qr.lien ? (
               <div className="ec-tdb-tel-gestes">
                 <BoutonPartager lien={qr.lien} contexte={contexte} />
+                <BoutonMail lien={qr.lien} contexte={contexte} />
+              </div>
+            ) : null}
+            {qr.lien ? (
+              <div className="ec-tdb-tel-gestes">
                 <button type="button" className="ec-bouton ec-bouton--clair" onClick={() => { setInviter(false); setFenetre(true); }}>
                   Nouveau lien
                 </button>

@@ -34,6 +34,7 @@ const rien = () => () => {};
 /** Les traits des icônes du menu (les mêmes que la planche 3B). */
 export const ICONES_MENU = {
   partager: "M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
   qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z",
   crayon: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   corbeille: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",

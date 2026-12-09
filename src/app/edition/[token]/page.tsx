@@ -150,7 +150,7 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
 
           <Link href={cheminSection(token, 'atelier')} prefetch={false} className="ec-tdb-message">
           <span className="ec-tdb-message-avatar" aria-hidden="true">
-            B
+            <img src="/apple-touch-icon.png" alt="" width="38" height="38" />
           </span>
           {tableau.dernierMessage ? (
             <>

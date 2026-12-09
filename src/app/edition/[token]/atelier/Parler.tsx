@@ -58,6 +58,8 @@ type Props = {
   tu: boolean;
   /** Le document à citer d'emblée (« Répondre » depuis Documents, T-152). */
   citeInitial?: string | null;
+  /** Ordinateur : les documents, à droite du fil (rendus par le serveur). Caché au téléphone, où « Documents » reste une page. */
+  cote?: React.ReactNode;
 };
 
 const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -225,7 +227,7 @@ export default function Parler(p: Props) {
 
       <div className="ec-parler-entete">
         <span className="ec-parler-b" aria-hidden="true">
-          B
+          <img src="/apple-touch-icon.png" alt="" width="40" height="40" />
         </span>
         <span className="ec-parler-entete-textes">
           <strong>L&apos;atelier</strong>
@@ -233,6 +235,7 @@ export default function Parler(p: Props) {
         </span>
       </div>
 
+      <div className="ec-parler-duo">
       <div className="ec-parler-corps">
         {aVenir.length > 0 || agenda || p.rdvUrl || etatRdv || demandes.length > 0 || p.propositions.length > 0 ? (
         <aside className="ec-parler-bande" data-trop={bandeTrop ? "oui" : undefined} data-ouverte={bandeOuverte ? "oui" : undefined} aria-label={v("Vos rendez-vous et vos demandes", "Tes rendez-vous et tes demandes")}>
@@ -424,6 +427,12 @@ export default function Parler(p: Props) {
           )}
         </div>
 
+      </div>
+      {p.cote ? (
+        <aside className="ec-parler-cote ec-defile" aria-label={v("Vos documents", "Tes documents")}>
+          {p.cote}
+        </aside>
+      ) : null}
       </div>
 
       {choisir ? (

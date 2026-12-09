@@ -909,7 +909,8 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* ENTIÈRE, jamais recadrée (09/12) : « contain » dans le cadre, qui a la forme de la photo ; si le rapport lu est faux (vignette rognée), des bandes neutres, pas une coupe. */
+  object-fit: contain;
   -webkit-user-select: none;
   user-select: none;
 }

@@ -10,10 +10,8 @@
    refusé, et sa phrase s'affiche ici telle quelle). */
 
 import { useState } from "react";
-import { imprimerPage } from "@/lib/collectif/imprimer";
-import { pageQrImprimable } from "@/lib/collectif/qr";
 import { partagerSurLeTelephone } from "@/lib/collectif/photosSimples";
-import { copierLeMessage, detailsDuQr, donneesDePartage, type ContexteMessage, type LienPartage } from "./LienContribution";
+import { copierLeMessage, donneesDePartage, mailtoDuLien, type ContexteMessage, type LienPartage } from "./LienContribution";
 import QrCode from "./QrCode";
 import "./qr-inviter.css";
 
@@ -71,16 +69,12 @@ export function BoutonPartager({ lien, contexte, clair }: { lien: LienPartage; c
   );
 }
 
-/** « Imprimer » : la feuille A4 existante (le nom, le QR, la consigne), jamais le reste de l'écran. */
-export function BoutonImprimerQr({ lien, contexte }: { lien: LienPartage; contexte: ContexteMessage }) {
+/** « Par mail » : la messagerie s'ouvre avec l'objet et le message du lien (`mailto:`), rien ne part par le serveur. Remplace « Imprimer » (09/12, `archive/imprimer-qr-2026-12/`). */
+export function BoutonMail({ lien, contexte }: { lien: LienPartage; contexte: ContexteMessage }) {
   return (
-    <button
-      type="button"
-      className="ec-bouton ec-bouton--clair"
-      onClick={() => imprimerPage(pageQrImprimable({ nom: lien.libelle, url: lien.url, consigne: "Scanner pour déposer ses photos.", details: detailsDuQr(lien, contexte) }))}
-    >
-      Imprimer
-    </button>
+    <a className="ec-bouton ec-bouton--clair" href={mailtoDuLien(lien, contexte)}>
+      Par mail
+    </a>
   );
 }
 

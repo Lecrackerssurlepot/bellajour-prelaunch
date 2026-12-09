@@ -895,26 +895,115 @@
    Les panneaux sont en `position: absolute` DANS leur bouton (jamais `fixed`) : rien à recalculer au défilement. Le panneau du bureau
    n'est plus un `overflow: hidden` de colonne : la barre laisse sortir ce qui s'ouvre dessous. */
 @media (min-width: 861px) {
+  /* LA COLONNE DE FILTRES (09/12) : étroite (216 px), à gauche, une liste verticale ; la grille prend tout le reste. Elle reste en vue quand la grille défile (collant ;
+     si un parent coupe le défilement, elle suit simplement la page), et ce qui est plus long qu'elle défile DANS elle, jamais la grille. */
   .ec-espace .ec-ph-panneau {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: 216px minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: start;
+    column-gap: var(--m-espace-4);
   }
   .ec-espace .ec-ph-barre-actions {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 1 / -1;
   }
   .ec-espace .ec-ph-filtres {
-    position: relative;
+    position: sticky;
+    top: var(--m-espace-4);
     z-index: 3;
-    overflow: visible;
+    box-sizing: border-box;
+    max-height: calc(var(--app-height, 100vh) - 2 * var(--m-espace-4));
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
     gap: var(--m-espace-3);
-    padding: var(--m-espace-4) var(--m-espace-5) 0;
+    padding: 0 var(--m-espace-2) var(--m-espace-4) 0;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   .ec-espace .ec-ph-panneau--barre .ec-ph-filtres {
-    padding-bottom: 0;
+    padding-bottom: var(--m-espace-9);
   }
   .ec-espace .ec-ph-zone {
-    padding: var(--m-espace-3) var(--m-espace-5) 0;
+    min-width: 0;
+    padding: 0;
+  }
+  .ec-espace .ec-ph-colonne {
+    display: flex;
+    flex-direction: column;
+    gap: var(--m-espace-4);
+    min-width: 0;
+  }
+  .ec-espace .ec-ph-colonne .ec-ph-li {
+    min-height: 36px;
+  }
+  .ec-espace .ec-ph-colonne .ec-ph-li--grand {
+    min-height: var(--m-cible-mini);
+  }
+  .ec-espace .ec-ph-colonne .ec-ph-fl {
+    padding: 0;
+  }
+  /* Le titre d'une rubrique : « Liens » est un bouton (il ouvre la mosaïque « Par lien »), les autres un simple titre. */
+  .ec-espace .ec-ph-fl-t--bouton {
+    width: 100%;
+    min-height: 32px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: var(--m-taille-etiquette);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--ec-faint);
+    cursor: pointer;
+  }
+  .ec-espace .ec-ph-fl-t--bouton:hover,
+  .ec-espace .ec-ph-fl-t--on {
+    color: var(--ec-text);
+  }
+  .ec-espace .ec-ph-fl-t--bouton:focus-visible {
+    outline: 3px solid var(--ec-accent);
+    outline-offset: 2px;
+  }
+  /* Une liste dépliée (« Voir les 60 ») défile dans la colonne, sur une hauteur bornée. */
+  .ec-espace .ec-ph-defile-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--m-espace-1);
+    max-height: 320px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .ec-espace .ec-ph-colonne .ec-ph-li:focus-visible,
+  .ec-espace .ec-ph-colonne .ec-ph-cherche input:focus-visible {
+    outline: 2px solid var(--ec-accent);
+    outline-offset: 0;
+  }
+  .ec-espace .ec-ph-colonne-pied {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--m-espace-3);
+    padding: var(--m-espace-3) var(--m-espace-2) 0;
+    border-top: 1px solid var(--ec-line);
+    font-size: var(--m-taille-petit);
+    color: var(--ec-muted);
+  }
+  .ec-espace .ec-ph-colonne-pied .ec-ph-zoom {
+    flex: none;
+    width: var(--m-cible-mini);
+    min-height: var(--m-cible-mini);
+    padding: 0;
+  }
+  .ec-espace .ec-ph-colonne-pied .ec-ph-zoom[aria-pressed="true"] {
+    background: var(--ec-accent-soft);
+    color: var(--ec-accent-texte);
+  }
+  .ec-espace .ec-ph-colonne .ec-ph-pilule {
+    justify-content: space-between;
+    width: 100%;
   }
   .ec-espace .ec-ph-barre {
     display: flex;

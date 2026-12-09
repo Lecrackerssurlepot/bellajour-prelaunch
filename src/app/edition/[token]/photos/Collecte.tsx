@@ -59,8 +59,8 @@ import { EnTeteEcran } from "../../_composants/Ecran";
 import Fenetre from "../../_composants/Fenetre";
 import { ActionsFinCollecte, ChoixFinCollecte, ID_LIGNE_FIN, LigneFinCollecte, terminerLaCollecte, type FinDeCollecte } from "../../_composants/FinCollecte";
 import { ModifierLeMessage, useInvitation } from "../../_composants/Invitation";
-import { copierLeMessage, donneesDePartage, FenetreCreerLien, FenetrePartage, FenetreQr, FeuilleQr, useTelephonePartageur, type ContexteMessage, type LienCree, type LienPartage } from "../../_composants/LienContribution";
-import { BoutonImprimerQr, BoutonPartager, CadreQr, useQrDuLien } from "../../_composants/QrInviter";
+import { copierLeMessage, donneesDePartage, FenetreCreerLien, FenetrePartage, FenetreQr, FeuilleQr, mailtoDuLien, useTelephonePartageur, type ContexteMessage, type LienCree, type LienPartage } from "../../_composants/LienContribution";
+import { BoutonMail, BoutonPartager, CadreQr, useQrDuLien } from "../../_composants/QrInviter";
 import { useSondage } from "../../_composants/useSondage";
 import Agrandir from "./Agrandir";
 import Corbeille, { BASE_PAS_A_JOUR, type PhotoCorbeille } from "./Corbeille";
@@ -1237,7 +1237,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       nomPersonne={nomPersonne}
       corbeille={stats?.corbeille ?? null}
       voirCorbeille={p.ecrire}
-      voirFavoris={voirFavoris}
+      total={total}
       basculerPersonne={(cle) => appliquer({ ...avecPersonne(f, cle), mode: "tout", lien: null, dossier: null })}
       personnesDuLien={lienDePastilles ? personnesDuLien : null}
       choisiesDuLien={nomsChoisis}
@@ -1268,6 +1268,9 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
     return actionsDuLien({
       ouverte: p.ouverte,
       partager: () => void partager(lienDe(l.nom, l.cle, l.plafond, l.n)),
+      mail: () => {
+        window.location.href = mailtoDuLien(lienDe(l.nom, l.cle, l.plafond, l.n), contexte);
+      },
       qr: () => {
         fermerAvis();
         setGrandQr(lienDe(l.nom, l.cle, l.plafond, l.n));
@@ -1406,7 +1409,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
             {qr.lien ? (
               <div className="ec-ph-vide-gestes">
                 <BoutonPartager lien={qr.lien} contexte={contexte} />
-                <BoutonImprimerQr lien={qr.lien} contexte={contexte} />
+                <BoutonMail lien={qr.lien} contexte={contexte} />
               </div>
             ) : null}
             {qr.lien ? (
@@ -1851,6 +1854,18 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     ) : null}
                   </div>
                   <div className="ec-ph-outils">
+                    {/* « Favoris » (09/12) : à droite, à la hauteur du titre, seulement s'il y a un favori (ou si on y est déjà). Plus dans la colonne. */}
+                    {voirFavoris && !prefereesActif ? (
+                      <button
+                        type="button"
+                        className={favorisActif ? "ec-ph-pilule ec-ph-pilule--on" : "ec-ph-pilule"}
+                        aria-pressed={favorisActif}
+                        onClick={() => appliquer(favorisActif ? { ...f, favoris: false } : { ...FILTRES_VIDES, favoris: true })}
+                      >
+                        <Trace d={ICONES.coeur} taille={15} epais={1.7} />
+                        Favoris
+                      </button>
+                    ) : null}
                     {/* Partager : DEUX gestes à l'ordinateur, « Copier le message » et « QR code » (plus de fenêtre à retoucher, ni WhatsApp ni Mail). */}
                     {partageable && !prefereesActif ? (
                       <>
@@ -1866,6 +1881,16 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                           }}
                         >
                           QR code
+                        </button>
+                        <button
+                          type="button"
+                          className="ec-bouton ec-bouton--clair ec-bouton--petit"
+                          onClick={() => {
+                            const l = lienPartage();
+                            if (l) window.location.href = mailtoDuLien(l, contexte);
+                          }}
+                        >
+                          Par mail
                         </button>
                       </>
                     ) : null}
@@ -1978,7 +2003,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   </>
                 ) : null}
 
-                {/* Téléphone, aucune photo (04/12, planche « Jamais de vide ») : le QR code au centre, « Partager » et « Imprimer » ; l'ordinateur et la lecture seule gardent l'accueil d'avant. */}
+                {/* Téléphone, aucune photo (04/12, planche « Jamais de vide ») : le QR code au centre, « Partager » et « Par mail » ; l'ordinateur et la lecture seule gardent l'accueil d'avant. */}
                 {videQr ? (
                   <div className="ec-ph-vide-qr ec-ph-tel">
                     <CadreQr qr={qr} taille={200} />
@@ -1987,7 +2012,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                     {qr.lien ? (
                       <div className="ec-ph-vide-gestes">
                         <BoutonPartager lien={qr.lien} contexte={contexte} />
-                        <BoutonImprimerQr lien={qr.lien} contexte={contexte} />
+                        <BoutonMail lien={qr.lien} contexte={contexte} />
                       </div>
                     ) : null}
                   </div>

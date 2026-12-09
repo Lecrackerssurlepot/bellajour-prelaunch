@@ -1854,7 +1854,7 @@ titre("— revision 14.5 : parler a l'atelier, documents —");
   const messagerie = lire("src/lib/collectif/messagerie.ts");
   ok("le fil se replie sans les colonnes de la revision (lecture)", /colonneAbsente\(error\.code\)\) \(\{ data, error \} = await requete\(COLONNES_AVANT\)\)/.test(messagerie));
   ok("un message simple ne nomme pas les colonnes de la revision (il s'ecrit avant la migration)", /\.\.\.\(extras\.documentId \?/.test(messagerie));
-  const docs = lire("src/app/edition/[token]/dossier/page.tsx");
+  const docs = lire("src/app/edition/[token]/dossier/ContenuDocuments.tsx");
   ok("Documents : plus de messagerie, l'encart « Nouvelle proposition » mene a Parler a l'atelier",
     !/Messagerie|useMessagerie/.test(docs) && docs.includes("Nouvelle proposition") && docs.includes("cheminSection(token, 'atelier')"));
   ok("Documents : pas de ligne « Format » inventee", !/Format/.test(docs));
@@ -2558,7 +2558,7 @@ titre("— T-152 : les documents s'ouvrent dans la page, on repond a un message 
   ok("reponse : « Répondre » sur la bulle (pour qui ecrit), la citation dans la zone d'ecriture et dans la bulle, un clic y ramene",
     /repondre=\{p\.ecrire \? \(\) => setReponse\(el\.message\) : undefined\}/.test(parler) && /Réponse à \{auteurDe\(e\.reponse, e\.tu\)\}/.test(parler) && /allerAuMessage\(m\.reponseA\.id\)/.test(parler) && /reponseA: e\.reponse\?\.id \?\? null/.test(parler));
   ok("Documents : « Répondre » ouvre la conversation, le document deja cite (pour qui ecrit seulement)",
-    /\?citer=\$\{d\.id\}/.test(lire("src/app/edition/[token]/dossier/ListeDocuments.tsx")) && /const ecrire = peut\(role, 'ecrire_message'\)/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /versAtelier=\{ecrire \? versAtelier : null\}/.test(lire("src/app/edition/[token]/dossier/page.tsx")) && /documents\.some\(\(d\) => d\.id === citer\) \? citer : null/.test(lire("src/app/edition/[token]/atelier/page.tsx")));
+    /\?citer=\$\{d\.id\}/.test(lire("src/app/edition/[token]/dossier/ListeDocuments.tsx")) && /const ecrire = peut\(role, 'ecrire_message'\)/.test(lire("src/app/edition/[token]/dossier/ContenuDocuments.tsx")) && /versAtelier=\{ecrire \? versAtelier : null\}/.test(lire("src/app/edition/[token]/dossier/ContenuDocuments.tsx")) && /documents\.some\(\(d\) => d\.id === citer\) \? citer : null/.test(lire("src/app/edition/[token]/atelier/page.tsx")));
 }
 
 /* Le 15/10 posait deux habits (Porcelaine le jour, Charbon la nuit, du verre). La charte V2 (26/11, `brand/charte/README.md`) les remplace :
@@ -4458,8 +4458,8 @@ function verifT193() {
   const vueCollecte = lirePagePhotos();
   ok("côté responsable : la fenêtre du grand QR n'est plus orpheline (`<FenetreQr` appelée depuis le menu « … » de chaque tuile de lien), l'action « QR code » du menu d'un GROUPE (21/10 : plus de carte « Lien général », « Sans groupe » n'a pas de QR)",
     /<FenetreQr lien=\{grandQr\}/.test(vueCollecte) && (vueCollecte.match(/qr: \(\) => \{\s*fermerAvis\(\);\s*setGrandQr\(/g) ?? []).length === 1 && /libelle: "QR code"/.test(vueCollecte));
-  ok("la fenêtre dit le NOM du lien sous le code (en grand), imprime la page A4 du nom et du code, et garde « Télécharger le QR »",
-    /<QrCode[^>]*\/>\s*<strong className="ec-qr-grand-nom">\{lien\.libelle\}<\/strong>/.test(vueQr) && /imprimerPage\(\s*pageQrImprimable\(/.test(vueQr) && /Télécharger le QR/.test(vueQr) && /export function FenetreQr/.test(vueQr));
+  ok("la fenêtre dit le NOM du lien sous le code (en grand), n'imprime plus (retiré le 09/12, `archive/imprimer-qr-2026-12/`), et garde « Télécharger le QR »",
+    /<QrCode[^>]*\/>\s*<strong className="ec-qr-grand-nom">\{lien\.libelle\}<\/strong>/.test(vueQr) && !/imprimerPage|pageQrImprimable/.test(vueQr) && /Télécharger le QR/.test(vueQr) && /export function FenetreQr/.test(vueQr));
   const imprimerTs = lire("src/lib/collectif/imprimer.ts");
   ok("« Imprimer » passe par un cadre caché (jamais la page entière) et rend le focus : sans cela, Échap partait dans le cadre et la fenêtre ne se fermait plus (vu à la recette du 20/10)",
     /document\.createElement\("iframe"\)/.test(imprimerTs) && /cadre\.srcdoc = html/.test(imprimerTs) && /cadre\.blur\(\);\s*window\.focus\(\);\s*avant\?\.focus\(\);/.test(imprimerTs) && /afterprint/.test(imprimerTs) && !/window\.print\(/.test(imprimerTs));
@@ -8603,8 +8603,8 @@ function verifCreationEdition() {
   ok("le nom du responsable vide (une edition d'avant) : les initiales sont « ? », la repartition des liens ne casse pas",
     Espace.initiales(null) === "?" && Espace.initiales("") === "?" && Grille.deposantsParLien([], [], null).length >= 0);
   ok("la liste des editions et l'espace du client ecrivent « [À FIXER] » / « à confirmer » pour un devis vide, jamais un trou (le tirage, la pagination, les tours, les propositions)",
-    /l\.tirage \?\? <span className="eca-afixer">\[À FIXER\]<\/span>/.test(lire("src/app/admin/collectif/page.tsx")) && /e\.tirage \? `\$\{e\.tirage\} exemplaires` : A_CONFIRMER/.test(lire("src/app/edition/[token]/dossier/page.tsx"))
-      && /e\.nb_propositions_couverture \? String\(e\.nb_propositions_couverture\) : A_CONFIRMER/.test(lire("src/app/edition/[token]/dossier/page.tsx")));
+    /l\.tirage \?\? <span className="eca-afixer">\[À FIXER\]<\/span>/.test(lire("src/app/admin/collectif/page.tsx")) && /e\.tirage \? `\$\{e\.tirage\} exemplaires` : A_CONFIRMER/.test(lire("src/app/edition/[token]/dossier/ContenuDocuments.tsx"))
+      && /e\.nb_propositions_couverture \? String\(e\.nb_propositions_couverture\) : A_CONFIRMER/.test(lire("src/app/edition/[token]/dossier/ContenuDocuments.tsx")));
 }
 
 
@@ -8655,7 +8655,7 @@ function verifPartageLiensMail() {
         /function useTelephonePartageur\(\)/.test(fenetre) && /typeof navigator\.share === "function"/.test(fenetre)
           && /partagerSurLeTelephone\(navigator, true, donneesDePartage\(lien, contexte\)\)/.test(bp) && /issue === "repli"[\s\S]{0,120}copierLeMessage\(lien, contexte\)/.test(bp)
           && /"Partager"/.test(blocTel) && !/WhatsApp|wa\.me|mailto:|Mail\b|Copier le lien/.test(blocTel) && /ec-partage-qr/.test(blocTel)
-          && /WhatsApp/.test(rangee) && /wa\.me/.test(rangee) && /mailto:/.test(rangee) && /Copier le lien/.test(rangee));
+          && /WhatsApp/.test(rangee) && /wa\.me/.test(rangee) && /mailtoDuLien\(lien, contexte\)/.test(rangee) && /Copier le lien/.test(rangee));
       const etatsB = lire("src/app/depot/[token]/Etats.tsx");
       const depotB = lire("src/app/depot/[token]/Depot.tsx");
       const cssB = lireMesures("src/app/depot/[token]/depot.css");
@@ -9572,8 +9572,8 @@ async function verifDecisions26() {
       lignes.filter((l) => D.dansLeDossier(l as never, "selection", "M")).length === 2 && lignes.filter((l) => D.dansLeDossier(l as never, "tout", "M")).length === 3);
     const col = lire("src/app/edition/[token]/photos/Collecte.tsx");
     const lis = lire("src/app/edition/[token]/photos/Listes.tsx");
-    ok("Favoris : au téléphone une ligne « Favoris seulement » / « Toutes les photos » dans le « ··· », seulement s'il existe un favori, et une pastille « Favoris ✕ » sur la ligne de chiffres quand le filtre est posé (07/12 ; le cœur de la ligne de chiffres du 06/12 est retiré), à l'ordinateur un segment de la colonne ; le cœur d'un favori se pose sur la vignette sans recevoir le toucher",
-      /: \{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(col) && /libelle: [^\n]*"Toutes les photos" : "Favoris seulement"/.test(col) && /\.\.\.\(voirFavoris\s*\?/.test(col) && /className="ec-ph-puce ec-s-fav-puce"/.test(col) && !/className="ec-s-fav"/.test(col) && /changer\(\{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(lis)
+    ok("Favoris : au téléphone une ligne « Favoris seulement » / « Toutes les photos » dans le « ··· », seulement s'il existe un favori, et une pastille « Favoris ✕ » sur la ligne de chiffres quand le filtre est posé (07/12 ; le cœur de la ligne de chiffres du 06/12 est retiré), à l'ordinateur un bouton à droite du titre, plus dans la colonne (09/12) ; le cœur d'un favori se pose sur la vignette sans recevoir le toucher",
+      /: \{ \.\.\.FILTRES_VIDES, favoris: true \}\)/.test(col) && /libelle: [^\n]*"Toutes les photos" : "Favoris seulement"/.test(col) && /\.\.\.\(voirFavoris\s*\?/.test(col) && /className="ec-ph-puce ec-s-fav-puce"/.test(col) && !/className="ec-s-fav"/.test(col) && !/voirFavoris/.test(lis) && /className=\{favorisActif \? "ec-ph-pilule ec-ph-pilule--on" : "ec-ph-pilule"\}/.test(col)
         && /\{\(g\.coeurs \? cochee : ph\.preselection\) \? \(/.test(lire("src/app/edition/[token]/photos/Grille.tsx")) && /\.ec-s-coeur \{[^}]*pointer-events: none;/.test(lire("src/app/edition/[token]/photos/simple.css")));
   }
   type LG = import("@/lib/collectif/grillePhotos").LigneGrille;

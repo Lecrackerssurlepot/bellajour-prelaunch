@@ -26,8 +26,7 @@ import { useState, useSyncExternalStore } from "react";
 import { messagePartage, NOMS_POUR_COMMENCER } from "@/lib/collectif/partage";
 import { partagerSurLeTelephone, type DonneesPartage } from "@/lib/collectif/photosSimples";
 import { RACCOURCIS_LIEN } from "@/lib/collectif/plafonds";
-import { imprimerPage } from "@/lib/collectif/imprimer";
-import { nomFichierQr, pageQrImprimable, svgQr } from "@/lib/collectif/qr";
+import { nomFichierQr, svgQr } from "@/lib/collectif/qr";
 import Fenetre from "./Fenetre";
 import { ModifierLeMessage } from "./Invitation";
 import QrCode from "./QrCode";
@@ -61,6 +60,12 @@ function texteDuLien(lien: LienPartage, c: ContexteMessage) {
 export function donneesDePartage(lien: LienPartage, c: ContexteMessage): DonneesPartage {
   const { texte, objet } = texteDuLien(lien, c);
   return { title: objet, text: texte };
+}
+
+/** « Par mail » (09/12) : un `mailto:` avec l'objet et le message écrits pour ce groupe, encodés. Rien ne part par le serveur : c'est la messagerie de la personne qui s'ouvre. */
+export function mailtoDuLien(lien: LienPartage, c: ContexteMessage): string {
+  const { texte, objet } = texteDuLien(lien, c);
+  return `mailto:?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(texte)}`;
 }
 
 /** Copier le message (le texte écrit pour ce groupe, adresse comprise) : vrai s'il est dans le presse-papiers. */
@@ -101,7 +106,7 @@ export function BoutonsPartage({ lien, contexte, avecQr }: { lien: LienPartage; 
   const [copie, setCopie] = useState<"" | "ok" | "non">("");
   const telephone = useTelephonePartageur();
   const [qr, setQr] = useState(false);
-  const { texte, objet } = texteDuLien(lien, contexte);
+  const { texte } = texteDuLien(lien, contexte);
   async function copier() {
     try {
       await navigator.clipboard.writeText(lien.url);
@@ -142,10 +147,7 @@ export function BoutonsPartage({ lien, contexte, avecQr }: { lien: LienPartage; 
       <a className="ec-bouton ec-bouton--clair ec-bouton--petit" href={`https://wa.me/?text=${encodeURIComponent(texte)}`} target="_blank" rel="noopener noreferrer">
         WhatsApp
       </a>
-      <a
-        className="ec-bouton ec-bouton--clair ec-bouton--petit"
-        href={`mailto:?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(texte)}`}
-      >
+      <a className="ec-bouton ec-bouton--clair ec-bouton--petit" href={mailtoDuLien(lien, contexte)}>
         Mail
       </a>
       {avecQr ? (
@@ -390,6 +392,9 @@ function FenetrePartageDuLien({ lien, contexte, onFermer, onQr }: { lien: LienPa
             {copie === "ok" ? "Copié" : copie === "non" ? "Copie impossible" : "Copier le message"}
           </button>
         )}
+        <a className="ec-bouton ec-bouton--clair ec-bouton--petit" href={mailtoDuLien(lien, contexte)}>
+          Par mail
+        </a>
         <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={onQr}>
           QR code
         </button>
@@ -404,9 +409,9 @@ export function detailsDuQr(lien: LienPartage, contexte: ContexteMessage): strin
   return `${lien.plafond}${contexte.cloture ? `, ouvert jusqu'au ${contexte.cloture}` : ""}`;
 }
 
-/** Le QR code en grand, à projeter ou à imprimer le jour de l'événement : on le scanne avec l'appareil photo du téléphone.
-    Le NOM du lien est sous le code (T-197) : le QR scotché à bord du bateau dit lequel c'est. « Imprimer » ne sort que
-    ce nom et ce code, sur une feuille A4 (`pageQrImprimable`), jamais le reste de l'écran. */
+/** Le QR code en grand, à projeter le jour de l'événement : on le scanne avec l'appareil photo du téléphone.
+    Le NOM du lien est sous le code (T-197). « Imprimer » est retiré (09/12, retour de Mathias : personne n'imprimera) :
+    le bouton est dans `archive/imprimer-qr-2026-12/`. */
 export function FenetreQr({ lien, contexte, onFermer }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void }) {
   if (lien.general) return <FenetreSansPartage tu={contexte.tu} onFermer={onFermer} />;
   return (
@@ -417,22 +422,6 @@ export function FenetreQr({ lien, contexte, onFermer }: { lien: LienPartage; con
       </div>
       <p className="ec-note ec-qr-grand-note">{detailsDuQr(lien, contexte)}</p>
       <div className="ec-partage ec-partage--deux">
-        <button
-          type="button"
-          className="ec-bouton ec-bouton--petit"
-          onClick={() =>
-            imprimerPage(
-              pageQrImprimable({
-                nom: lien.libelle,
-                url: lien.url,
-                consigne: "Scanner pour déposer ses photos.",
-                details: detailsDuQr(lien, contexte),
-              })
-            )
-          }
-        >
-          Imprimer
-        </button>
         <button type="button" className="ec-bouton ec-bouton--clair ec-bouton--petit" onClick={() => telechargerQr(lien)}>
           Télécharger le QR
         </button>
@@ -445,7 +434,7 @@ const rien = () => () => {};
 
 /**
  * Le grand QR code au TÉLÉPHONE (22/10, planche 12 vue 8C) : une feuille du bas, le nom du lien en titre, « OK » pour fermer, le code grand et BLANC
- * (un objet imprimé se scanne sur fond clair, jour comme nuit). Rien d'autre : « Imprimer » et « Télécharger le QR » restent à l'ordinateur
+ * (un objet imprimé se scanne sur fond clair, jour comme nuit). Rien d'autre : « Télécharger le QR » reste à l'ordinateur
  * (`FenetreQr`) et à l'atelier ; sur téléphone, on montre l'écran.
  */
 export function FeuilleQr({ lien, contexte, onFermer }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void }) {
