@@ -3703,9 +3703,9 @@ titre("— T-200 : les videos ne partent pas, la page le dit avant, et le refus 
       && D.phrasesIgnores(1, 5, null).length === 1);
   const depotTsx = lire("src/app/depot/[token]/Depot.tsx");
   const albumTsx = lire("src/app/depot/[token]/Album.tsx");
-  ok("la page : « Photos seulement » dans le pied SOUS le bouton (souche, 27/10 : plus de bloc à part), redit dans la barre de l'album ; plus de « fichier(s) ignoré(s) »",
-    D.PHOTOS_SEULEMENT === "Photos seulement." && /<button type="button" className="ec-dp-bouton" onClick=\{continuer\}[^>]*>[\s\S]*?piedDeCarte\(PHOTOS_SEULEMENT/.test(depotTsx)
-      && /PHOTOS_SEULEMENT\.split\(" : "\)\[0\]/.test(albumTsx)
+  ok("la page : plus de « Photos seulement » (10/12 : le sélecteur n'accepte que des photos), ni sous le bouton de la carte ni dans la barre de l'album ; la place n'y est dite que s'il y a une limite ; plus de « fichier(s) ignoré(s) »",
+    /<button type="button" className="ec-dp-bouton" onClick=\{continuer\}[^>]*>[\s\S]*?piedDeCarte\("", limite, props\.cloture\)/.test(depotTsx) && !/PHOTOS_SEULEMENT/.test(depotTsx + albumTsx)
+      && /typeof place !== "number" \? null : <p className="ec-dp-reste">/.test(albumTsx)
       && /phrasesIgnores\(vue\.ignores, vue\.videos, vue\.premiereVideo\)/.test(albumTsx) && !/fichier\(s\) ignoré\(s\)/.test(depotTsx + albumTsx));
   const moteurV = lire("src/app/edition/_composants/depot/moteur.ts");
   ok("le moteur compte les videos parmi les fichiers ecartes, par la regle pure",
@@ -7215,7 +7215,7 @@ async function verifDepotParticipant() {
         && dit(D({ reconnu: true, place: 1 })) === "Encore [1 photo] à envoyer" && dit(D({ sansPlafond: true })) === "[Sans limite] de photos"
         && dit(D({ reconnu: true, place: 995, sansPlafond: true })) === "[Sans limite] de photos" && dit(D({ reconnu: true, place: 12, sansPlafond: true })) === "Encore [12 photos] à envoyer"
         && D({ coupees: 3, plafond: 20 }) === null && D({ reconnu: true, place: 0, plafond: 20 }) === null && D({}) === null
-        && /const limite = droit \? "" : limiteDeCarte/.test(lire("src/app/depot/[token]/Depot.tsx")) && /coupees \|\| droit \? "" : ligneReste\(0, place, tu\)/.test(albumW2)
+        && /const limite = droit \? "" : limiteDeCarte/.test(lire("src/app/depot/[token]/Depot.tsx")) && /coupees \|\| droit \|\| typeof place !== "number" \? null : <p className="ec-dp-reste">\{ligneReste\(0, place, tu\)\}<\/p>/.test(albumW2)
         && !/ · \$\{nbAlbum\}| · \$\{nbMiennes\}/.test(albumW2));
   }
   ok("les initiales : « LM » pour un nom tape ici, « L » pour une personne retrouvee", DP.initiales("Léa", "Martin") === "LM" && DP.initiales("léa", null) === "L" && DP.initiales(null) === "?");
