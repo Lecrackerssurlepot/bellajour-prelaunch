@@ -82,6 +82,9 @@ export type LienContribution = {
   url: string;
   plafond: string;
   recues: number;
+  /** Le nombre du lien (« Modifier » sous le QR, 10/12) : `null` s'il suit la règle de l'édition. */
+  plafondNombre: number | null;
+  sansPlafond: boolean;
 };
 
 export type Tableau = {
@@ -316,6 +319,8 @@ export async function chargerTableau(edition: EditionLigne, origine = ""): Promi
     url: lienCourt(origine, p.cle),
     plafond: libellePlafondLien(p, edition),
     recues: somme(groupes, (g) => g.provenance_id === p.id),
+    plafondNombre: p.plafond_par_personne ?? null,
+    sansPlafond: p.sans_plafond === true,
   }));
   /* Les dossiers de la carte : le même arbre que la page Photos (dossiers.ts),
      le premier niveau seulement ; chaque ligne y mène (`?dossier=`). */

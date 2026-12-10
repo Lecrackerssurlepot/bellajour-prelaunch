@@ -25,9 +25,9 @@
 import { useState } from "react";
 import { RAISON_COLLECTE_TERMINEE } from "@/lib/collectif/finCollecte";
 import { NOMS_POUR_COMMENCER } from "@/lib/collectif/partage";
-import { RACCOURCIS_LIEN } from "@/lib/collectif/plafonds";
 import { focusSiClavierPhysique } from "@/lib/pointeur";
 import Fenetre from "../../_composants/Fenetre";
+import NombreParPersonne from "../../_composants/NombreParPersonne";
 import { ICONES_MENU, type ActionMenu } from "./MenuLien";
 import "./liens.css";
 
@@ -111,6 +111,8 @@ export function FenetreModifierLien(f: {
   nom: string;
   general: boolean;
   max: number;
+  /** « Sans limite » laissé au client par l'atelier ; un lien déjà « Sans limite » le garde. */
+  sansLimitePossible: boolean;
   valeurInitiale: number;
   sansLimiteInitial: boolean;
   occupe: boolean;
@@ -136,33 +138,16 @@ export function FenetreModifierLien(f: {
           <input className="ec-champ" ref={focusSiClavierPhysique} value={nom} maxLength={80} onChange={(e) => setNom(e.target.value)} onKeyDown={(e) => e.key === "Enter" && garder()} />
         </label>
       )}
-      <div className="ec-lien-plafond">
-        <div className="ec-lien-plafond-tete">
-          <span className="ec-texte">Photos par personne</span>
-          <strong className="ec-lien-valeur">{sansLimite ? "Sans limite" : `${valeur} photo${valeur > 1 ? "s" : ""}`}</strong>
-        </div>
-        <div className="ec-puces">
-          {[...new Set([...RACCOURCIS_LIEN.filter((n) => n <= f.max), ...(sansLimite ? [] : [valeur])])].sort((a, b) => a - b).map((n) => (
-            <button
-              key={n}
-              type="button"
-              className="ec-onglet"
-              aria-pressed={!sansLimite && valeur === n}
-              onClick={() => {
-                setValeur(n);
-                setSansLimite(false);
-              }}
-            >
-              {n}
-            </button>
-          ))}
-          {!f.general ? (
-            <button type="button" className="ec-onglet" aria-pressed={sansLimite} onClick={() => setSansLimite(true)}>
-              Sans limite
-            </button>
-          ) : null}
-        </div>
-      </div>
+      <NombreParPersonne
+        valeur={valeur}
+        sansLimite={sansLimite}
+        max={f.max}
+        sansLimitePossible={f.sansLimitePossible && !f.general}
+        onChange={(n, sans) => {
+          setValeur(n);
+          setSansLimite(sans && !f.general);
+        }}
+      />
       {f.erreur ? (
         <p className="ec-note ec-note--erreur" role="alert">
           {f.erreur}

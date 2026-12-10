@@ -68,7 +68,7 @@ export async function POST(request: Request) {
   if (!libelle) return NextResponse.json({ error: "saisie", message: "Donner le nom de la personne ou du groupe." }, { status: 422 });
   const reserve = refusNomReserve(libelle);
   if (reserve) return NextResponse.json({ error: reserve.error, champ: "libelle", message: reserve.message }, { status: 409 });
-  const plafond = lirePlafondLien(corps, acces.edition);
+  const plafond = lirePlafondLien(corps, acces.edition, { dejaSansLimite: false });
   if (!plafond.ok) return NextResponse.json({ error: "saisie", message: plafond.message }, { status: 422 });
 
   const supabase = makeSupabase();
@@ -157,10 +157,10 @@ async function modifierLien(edition: EditionLigne, corps: Record<string, unknown
   const supabase = makeSupabase();
   const { data: lien, error } = await supabase
     .from("collectif_provenances")
-    .select("id, libelle")
+    .select("id, libelle, sans_plafond")
     .eq("id", corps.id)
     .eq("edition_id", edition.id)
-    .maybeSingle<{ id: string; libelle: string | null }>();
+    .maybeSingle<{ id: string; libelle: string | null; sans_plafond: boolean | null }>();
   if (error) return NextResponse.json({ error: "lecture_impossible" }, { status: 500 });
   if (!lien) return NextResponse.json({ error: "introuvable" }, { status: 404 });
   const nom = lien.libelle ?? "Lien de contribution";
@@ -175,7 +175,7 @@ async function modifierLien(edition: EditionLigne, corps: Record<string, unknown
     return NextResponse.json({ ok: true, journal });
   }
 
-  const plafond = lirePlafondLien(corps, edition);
+  const plafond = lirePlafondLien(corps, edition, { dejaSansLimite: lien.sans_plafond === true });
   if (!plafond.ok) return NextResponse.json({ error: "saisie", message: plafond.message }, { status: 422 });
   const patch: Record<string, unknown> = { sans_plafond: plafond.sans_plafond, plafond_par_personne: plafond.plafond_par_personne };
   const { error: e } = await supabase.from("collectif_provenances").update(patch).eq("id", lien.id).eq("edition_id", edition.id);

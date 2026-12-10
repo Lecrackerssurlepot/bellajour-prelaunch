@@ -56,6 +56,8 @@ type Props = {
   mosaique: string[];
   liens: LienContribution[];
   max: number;
+  /** « Sans limite » laissé au client par l'atelier (`sansLimitePermise`). */
+  sansLimite: boolean;
   organisation: string;
   evenement: string;
   cloture: string;
@@ -359,13 +361,16 @@ export default function CartePhotos(p: Props) {
             <Link href={`${p.lienPhotos}?dossier=liens`} prefetch={false} className="ec-tdb-liens-n">
               Tous les liens
             </Link>
-            <ModifierLeMessage />
+            <ModifierLeMessage
+              lien={dernier ? { id: dernier.id, nom: dernier.libelle, plafondNombre: dernier.plafondNombre, sansPlafond: dernier.sansPlafond, max: p.max, sansLimitePossible: p.sansLimite } : null}
+              onModifie={() => router.refresh()}
+            />
           </div>
         </Fenetre>
       ) : null}
 
       {grandQr && qr.lien ? <FeuilleQr lien={qr.lien} contexte={contexte} partager onFermer={() => setGrandQr(false)} /> : null}
-      {fenetre ? <FenetreLien token={p.token} max={p.max} contexte={contexte} onFermer={() => setFenetre(false)} /> : null}
+      {fenetre ? <FenetreLien token={p.token} max={p.max} sansLimitePossible={p.sansLimite} contexte={contexte} onFermer={() => setFenetre(false)} /> : null}
       {fin === "confirmer" ? (
         <ChoixFinCollecte
           token={p.token}

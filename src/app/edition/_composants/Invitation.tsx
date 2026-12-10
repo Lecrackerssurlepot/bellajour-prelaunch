@@ -24,7 +24,9 @@ import { parler } from "@/lib/collectif/espace";
 import { INVITATION_PARTAGE_MAX, messagePartage, NOMS_POUR_COMMENCER } from "@/lib/collectif/partage";
 import { INVITATION_MAX } from "@/lib/collectif/saisie";
 import type { Registre } from "@/lib/collectif/types";
+import { corpsModifierLien } from "@/lib/collectif/modifierLien";
 import Fenetre from "./Fenetre";
+import NombreParPersonne from "./NombreParPersonne";
 import "./invitation.css";
 
 type Invitation = {
@@ -33,9 +35,15 @@ type Invitation = {
   peutModifier: boolean;
   /** Ouvre la feuille « Réglages » (rien si `peutModifier` est faux). */
   ouvrir: () => void;
+  /** Ce que la feuille a besoin de savoir pour écrire l'aperçu, et le texte enregistré gardé en mémoire. */
+  token: string;
+  registre: Registre;
+  evenement: string;
+  cloture: string;
+  garder: (texte: string) => void;
 };
 
-const Contexte = createContext<Invitation>({ texte: "", peutModifier: false, ouvrir: () => {} });
+const Contexte = createContext<Invitation>({ texte: "", peutModifier: false, ouvrir: () => {}, token: "", registre: "entreprise_vous" as Registre, evenement: "", cloture: "", garder: () => {} });
 
 /** Le message d'invitation en mémoire, et le geste qui ouvre son réglage. */
 export function useInvitation(): Invitation {
@@ -65,7 +73,10 @@ export function InvitationFournisseur({
 }) {
   const [texte, setTexte] = useState(initial ?? "");
   const [ouvert, setOuvert] = useState(false);
-  const valeur = useMemo<Invitation>(() => ({ texte, peutModifier, ouvrir: () => setOuvert(peutModifier) }), [texte, peutModifier]);
+  const valeur = useMemo<Invitation>(
+    () => ({ texte, peutModifier, ouvrir: () => setOuvert(peutModifier), token, registre, evenement, cloture, garder: setTexte }),
+    [texte, peutModifier, token, registre, evenement, cloture]
+  );
   return (
     <Contexte.Provider value={valeur}>
       {children}
@@ -180,13 +191,139 @@ function FenetreReglages({
   );
 }
 
-/** « Modifier le message » : une ligne discrète dans une fenêtre d'invitation ; rien pour qui ne peut pas le modifier. */
-export function ModifierLeMessage() {
-  const { peutModifier, ouvrir } = useInvitation();
-  if (!peutModifier) return null;
+/** Le lien que montre le QR, pour régler son nombre de photos depuis « Modifier » (10/12). */
+export type LienDuQr = {
+  id: string;
+  nom: string;
+  plafondNombre: number | null;
+  sansPlafond: boolean;
+  /** Le plus haut permis (`plafondLienMax`) et « Sans limite » laissé au client (`sansLimitePermise`). */
+  max: number;
+  sansLimitePossible: boolean;
+};
+
+/**
+ * Sous le QR : « Modifier » (10/12, Mathias : « dans modifier le message, on pourrait mettre modifier et modifier aussi le réglage de
+ * nombre de photos par participant »). Avec un `lien`, UNE fenêtre règle le message ET le nombre de photos par personne de ce lien ;
+ * sans lien, la ligne d'avant, « Modifier le message ». Rien pour qui ne peut pas modifier.
+ */
+export function ModifierLeMessage({ lien, onModifie }: { lien?: LienDuQr | null; onModifie?: () => void }) {
+  const inv = useInvitation();
+  const [ouvert, setOuvert] = useState(false);
+  if (!inv.peutModifier) return null;
+  if (!lien) {
+    return (
+      <button type="button" className="ec-lien-discret ec-modifier-message" onClick={inv.ouvrir}>
+        Modifier le message
+      </button>
+    );
+  }
   return (
-    <button type="button" className="ec-lien-discret ec-modifier-message" onClick={ouvrir}>
-      Modifier le message
-    </button>
+    <>
+      <button type="button" className="ec-lien-discret ec-modifier-message" onClick={() => setOuvert(true)}>
+        Modifier
+      </button>
+      {ouvert ? (
+        <FenetreModifierInvitation
+          lien={lien}
+          onFermer={() => setOuvert(false)}
+          onEnregistre={() => {
+            setOuvert(false);
+            onModifie?.();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function FenetreModifierInvitation({ lien, onFermer, onEnregistre }: { lien: LienDuQr; onFermer: () => void; onEnregistre: () => void }) {
+  const inv = useInvitation();
+  const v = parler(inv.registre);
+  const [brouillon, setBrouillon] = useState(inv.texte);
+  const valeurInitiale = Math.min(Math.max(lien.plafondNombre ?? Math.min(30, lien.max), 1), lien.max);
+  const [valeur, setValeur] = useState(valeurInitiale);
+  const [sansLimite, setSansLimite] = useState(lien.sansPlafond);
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const texteChange = brouillon.trim() !== inv.texte.trim();
+  const nombreChange = sansLimite !== lien.sansPlafond || (!sansLimite && valeur !== lien.plafondNombre);
+  const n = brouillon.trim().length;
+
+  async function enregistrer() {
+    setOccupe(true);
+    setErreur(null);
+    try {
+      if (texteChange) {
+        const rep = await fetch("/api/collectif/invitation", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ token: inv.token, texte: brouillon }),
+        });
+        const json = (await rep.json().catch(() => ({}))) as { texte?: unknown; message?: unknown };
+        if (!rep.ok || typeof json.texte !== "string") {
+          setErreur(typeof json.message === "string" ? json.message : `Non enregistré (erreur ${rep.status}).`);
+          return;
+        }
+        inv.garder(json.texte);
+      }
+      if (nombreChange) {
+        const rep = await fetch("/api/collectif/provenances", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ token: inv.token, ...corpsModifierLien(lien.id, lien.nom, valeur, sansLimite) }),
+        });
+        const json = (await rep.json().catch(() => ({}))) as { message?: unknown };
+        if (!rep.ok) {
+          setErreur(typeof json.message === "string" ? json.message : `Nombre non enregistré (erreur ${rep.status}).`);
+          return;
+        }
+      }
+      onEnregistre();
+    } catch {
+      setErreur("Pas de réseau.");
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  return (
+    <Fenetre titre="Modifier" onFermer={onFermer}>
+      <div className="ec-reglage">
+        <label className="ec-reglage-champ">
+          <span className="ec-reglage-titre">Le message</span>
+          <textarea
+            className="ec-champ ec-zone-texte ec-reglage-zone"
+            rows={3}
+            value={brouillon}
+            maxLength={INVITATION_MAX}
+            placeholder={v("Déposez vos photos ici.", "Dépose tes photos ici.")}
+            onChange={(e) => setBrouillon(e.target.value)}
+          />
+        </label>
+        <span className="ec-reglage-compte" aria-live="polite">
+          {n > INVITATION_PARTAGE_MAX ? "Raccourci dans le partage · " : ""}
+          {`${n} / ${INVITATION_MAX}`}
+        </span>
+        <NombreParPersonne
+          valeur={valeur}
+          sansLimite={sansLimite}
+          max={lien.max}
+          sansLimitePossible={lien.sansLimitePossible}
+          onChange={(x, sans) => {
+            setValeur(x);
+            setSansLimite(sans);
+          }}
+        />
+        {erreur ? (
+          <p className="ec-note ec-note--erreur" role="alert">
+            {erreur}
+          </p>
+        ) : null}
+        <button type="button" className="ec-bouton ec-bouton--plein" disabled={occupe || (!texteChange && !nombreChange)} onClick={() => void enregistrer()}>
+          {occupe ? "Un instant…" : "Enregistrer"}
+        </button>
+      </div>
+    </Fenetre>
   );
 }

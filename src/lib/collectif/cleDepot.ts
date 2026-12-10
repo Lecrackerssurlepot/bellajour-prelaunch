@@ -15,6 +15,7 @@
  */
 
 import { cleFichier } from "./depot";
+import { NOM_PRISE_DIRECTE } from "./lieuDuMoment";
 
 /**
  * La date d'un fichier, telle qu'elle entre dans sa clé. ⚠️ Une photo choisie
@@ -33,4 +34,19 @@ export function dateDeCle(lastModified: number, maintenant: number): number {
 /** La clé d'un fichier choisi sur CET appareil : le sel, le nom, le poids, la date si elle est vraie. */
 export function cleDuFichier(sel: string, f: Pick<File, "name" | "size" | "lastModified">, maintenant: number): string {
   return cleFichier(`${sel}~${f.name}`, f.size, dateDeCle(f.lastModified, maintenant));
+}
+
+/**
+ * Une photo PRISE SUR LE MOMENT (« Prendre une photo » dans le choix des fichiers, 10/12, Mathias : « est-ce qu'il y a le moyen de
+ * savoir qu'elle vient d'être prise ? »). L'appareil photo de l'iPhone rend un `image.jpg` SANS aucune métadonnée (ni date, ni
+ * appareil, ni GPS) ; celui d'Android un `<chiffres>.jpg`. Les deux ont une date fraîche (la clé porte `|0`). Pour elles, l'heure
+ * de la prise, À L'HEURE DU TÉLÉPHONE (« 2026-12-11T21:04:10 », le format de `prise_le`, sans fuseau comme les dates EXIF) ;
+ * pour toute autre photo, `null`. Le serveur ne l'écrit que si la photo n'a pas de date à elle (une date EXIF l'emporte).
+ */
+export function priseSurLeMoment(f: Pick<File, "name" | "lastModified">, cle: string, maintenant: number): string | null {
+  if (!cle.endsWith("|0") || !NOM_PRISE_DIRECTE.test(f.name)) return null;
+  const ms = f.lastModified > 0 && Math.abs(maintenant - f.lastModified) < 24 * 3_600_000 ? f.lastModified : maintenant;
+  const d = new Date(ms);
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
 }

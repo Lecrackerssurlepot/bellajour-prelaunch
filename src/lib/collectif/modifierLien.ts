@@ -86,7 +86,7 @@ export function planModificationLien(corps: Record<string, unknown>, liens: read
 
   const nom = lireNomDossier(corps.libelle);
   if (!nom.ok) return { ok: false, status: 422, error: "saisie", champ: "libelle", message: nom.message };
-  const plafond = lirePlafondLien(corps, edition);
+  const plafond = lirePlafondLien(corps, edition, { dejaSansLimite: lien.sans_plafond });
   if (!plafond.ok) return { ok: false, status: 422, error: "saisie", champ: "plafond", message: plafond.message };
 
   const avant = lien.libelle ?? NOM_LIEN_SANS_NOM;
