@@ -64,7 +64,7 @@ import { useVerrouDefilement } from "@/components/couche/useVerrouDefilement";
 import { useEchap } from "@/components/couche/useEchap";
 import { useAndroid } from "@/hooks/useClient";
 import { TAILLE_PAGE_ALBUM } from "@/lib/collectif/album";
-import { PHOTOS_SEULEMENT, phrasesIgnores } from "@/lib/collectif/depot";
+import { phrasesIgnores } from "@/lib/collectif/depot";
 import {
   bilanDuLot,
   cleDeVisite,
@@ -743,9 +743,8 @@ export default function Album(props: Props) {
                       {coupees ? BOUTON_REPRENDRE : "Ajouter des photos"}
                     </button>
                   ) : null}
-                  <p className="ec-dp-reste">
-                    {[PHOTOS_SEULEMENT.split(" : ")[0].replace(/\.$/, ""), coupees || droit ? "" : ligneReste(0, place, tu)].filter(Boolean).join(" · ")}
-                  </p>
+                  {/* « Photos seulement » est parti (10/12) : le sélecteur n'accepte que des photos de toute façon. Reste la place, s'il y a une limite (« sans limite » est déjà dit en haut). */}
+                  {coupees || droit || typeof place !== "number" ? null : <p className="ec-dp-reste">{ligneReste(0, place, tu)}</p>}
                 </>
               )}
               </>

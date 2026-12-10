@@ -1096,6 +1096,18 @@ html:has(.bj-atelier.ec-depot) {
   -webkit-backdrop-filter: blur(28px) saturate(1.4);
   backdrop-filter: blur(28px) saturate(1.4);
 }
+/* Au repos (10/12), la barre n'a que « Ajouter des photos » : plus d'encart blanc autour, le bouton flotte seul.
+   Dès qu'elle a quelque chose à dire (progression, merci, note, place qui reste), la carte revient.
+   Au téléphone seulement : à l'ordinateur, la barre est une colonne posée (plus bas). */
+@media not ((min-width: 900px) and (min-height: 560px)) {
+  .bj-atelier .ec-dp-bas:not(:has(.ec-dp-note, .ec-dp-merci, .ec-dp-progres-l, .ec-dp-reste, .ec-dp-lien)) {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 .bj-atelier .ec-dp-bas--plat {
   background: var(--dp-carte-pleine);
   -webkit-backdrop-filter: none;

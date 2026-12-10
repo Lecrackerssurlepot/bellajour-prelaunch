@@ -54,7 +54,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { texteAccord, VERSION_ACCORD } from "@/lib/collectif/accord";
 import { TAILLE_PAGE_ALBUM } from "@/lib/collectif/album";
-import { PHOTOS_SEULEMENT } from "@/lib/collectif/depot";
 import { BOUTON_REPRENDRE, cleDeVisite, coupeesADire, decouperAccord, initiales } from "@/lib/collectif/depotParticipant";
 import { type ChampManquant, droitDeLaPersonne, libellePasMoi, ligneReste, limiteDeCarte, messageManquant, phraseDejaSurLien, piedDeCarte } from "@/lib/collectif/phrasesDepot";
 import { useMoteur } from "../../edition/_composants/depot/useMoteur";
@@ -627,7 +626,7 @@ export default function Depot(props: Props) {
           </button>
           {erreur ? <p className="ec-dp-note ec-dp-note--refus">{erreur}</p> : null}
 
-          <p className="ec-dp-pied">{piedDeCarte(PHOTOS_SEULEMENT.replace(/\.$/, ""), limite, props.cloture)}</p>
+          <p className="ec-dp-pied">{piedDeCarte("", limite, props.cloture)}</p>
         </div>
       </div>
     </div>
