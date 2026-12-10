@@ -28,7 +28,7 @@ import FenetreLien, { CarteLien, donneesDePartage, useTelephonePartageur } from 
 import { useFenetreEnvoi } from "../_composants/depot/DepotContexte";
 import ZoneDepot from "../_composants/depot/ZoneDepot";
 import Fenetre from "../_composants/Fenetre";
-import { FenetreTerminerCollecte } from "../_composants/FinCollecte";
+import { ChoixFinCollecte, useTelephoneFin } from "../_composants/FinCollecte";
 import { partagerSurLeTelephone } from "@/lib/collectif/photosSimples";
 import { BoutonPartager, CadreQr, useQrDuLien } from "../_composants/QrInviter";
 import { ModifierLeMessage, useInvitation } from "../_composants/Invitation";
@@ -131,6 +131,9 @@ export default function CartePhotos(p: Props) {
      `FinCollecte.tsx`). La réponse s'affiche aussitôt (la relecture de la page ne repeint pas
      toujours) : `fait` ferme l'encart sans attendre, et la ligne d'état dit quand. */
   const [fin, setFin] = useState<"repos" | "confirmer" | "fait">("repos");
+  /* Recette Agicap (10/12) : le « ··· » du tableau de bord ouvre la MÊME feuille à deux choix que la page Photos ;
+     « Choisir d'abord mes préférées » mène au mode calme de la page Photos (`?fin=preferees`). */
+  const telephoneFin = useTelephoneFin();
   const [termineLocal, setTermineLocal] = useState<string | null>(null);
   const ouverte = p.ouverte && fin !== "fait";
   const termineLe = termineLocal ?? p.termineLe;
@@ -360,16 +363,20 @@ export default function CartePhotos(p: Props) {
 
       {fenetre ? <FenetreLien token={p.token} max={p.max} contexte={contexte} onFermer={() => setFenetre(false)} /> : null}
       {fin === "confirmer" ? (
-        <FenetreTerminerCollecte
+        <ChoixFinCollecte
           token={p.token}
-          tu={p.tu}
           photos={photos}
-          selection={p.selection}
+          telephone={telephoneFin}
           onFermer={() => setFin("repos")}
           onFait={(le) => {
             setTermineLocal(le);
             setFin("fait");
             router.refresh();
+          }}
+          onChoisir={() => {
+            /* La feuille reste ouverte jusqu'à la page Photos : la fermer avant ferait reculer l'historique (`useRetourFerme`)
+               et annulerait la navigation. */
+            router.push(`${p.lienPhotos}?fin=preferees`);
           }}
         />
       ) : null}
