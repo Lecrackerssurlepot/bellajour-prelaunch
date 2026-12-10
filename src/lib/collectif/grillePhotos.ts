@@ -128,7 +128,15 @@ export async function lireAvecMoyenne<R extends { error: { code?: string | null;
  */
 export const COUVERTURES_DE = ["liens", "personnes"] as const;
 export type CouverturesDe = (typeof COUVERTURES_DE)[number];
-export type DemandeGrille = { dossier: string; vue: VueGrille; page: number; seulementArbre: boolean; couverturesDe?: CouverturesDe };
+export type DemandeGrille = {
+  dossier: string;
+  vue: VueGrille;
+  page: number;
+  seulementArbre: boolean;
+  couverturesDe?: CouverturesDe;
+  /** Une vue d'ensemble (« Mes photos ») rendue en GRILLE, toutes ses photos page après page (10/12 : au téléphone, plus de liste de dossiers). */
+  grille?: boolean;
+};
 
 /** Lire la demande du navigateur (le dossier borné, une vue connue, une page de 0 à 1 000). */
 export function lireDemandeGrille(corps: Record<string, unknown>): DemandeGrille {
@@ -138,6 +146,7 @@ export function lireDemandeGrille(corps: Record<string, unknown>): DemandeGrille
     page: Math.max(0, Math.min(1000, Number(corps.page) || 0)),
     seulementArbre: corps.seulementArbre === true,
     couverturesDe: (COUVERTURES_DE as readonly unknown[]).includes(corps.couverturesDe) ? (corps.couverturesDe as CouverturesDe) : undefined,
+    grille: corps.grille === true,
   };
 }
 
@@ -292,7 +301,7 @@ export async function grilleDepuisLignes(toutes: readonly LigneGrille[], groupes
      Une vue d'ensemble (« Vos dossiers », « Les participants ») montre des vignettes de
      dossiers et, dessous, les DERNIÈRES ARRIVÉES (maquettes du 15/10) : les huit plus
      récentes de la vue, jamais une page de grille ni de page suivante. */
-  const sansGrille = d.seulementArbre || estVueEnsemble(dossier);
+  const sansGrille = d.seulementArbre || (estVueEnsemble(dossier) && !d.grille);
   const tranche = d.seulementArbre ? [] : sansGrille ? dansDossier.slice(-ARRIVEES).reverse() : liste.slice(page * TAILLE_PAGE, (page + 1) * TAILLE_PAGE);
   const photos = await Promise.all(tranche.map((p) => tuile(p, doublonDe, c)));
 
@@ -483,7 +492,7 @@ export async function grilleDepuisResume(
     const comptes = await parPaquets([...doublonDe.keys()], (paquet) => lecture.compter(paquet, conditions));
     return comptes ? comptes.reduce((n, x) => n + x, 0) : null;
   };
-  const sansGrille = d.seulementArbre || estVueEnsemble(dossier);
+  const sansGrille = d.seulementArbre || (estVueEnsemble(dossier) && !d.grille);
   /* « Ne pas publier » (lot w2) : le plan du dossier, déjà vérifié, et la colonne `signalee` en plus.
      Le résumé ne la porte pas : la vue et le compte de la ligne se lisent en base (un compte sans ligne). */
   const avecSignalee: Condition[] | null = conditions ? [...conditions, { op: "signalee" }] : null;

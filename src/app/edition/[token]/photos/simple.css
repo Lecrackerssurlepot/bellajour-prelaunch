@@ -1322,3 +1322,12 @@
     padding-inline: 6px;
   }
 }
+
+/* « Partager » sous le grand QR (10/12) : un seul bouton, pleine largeur, au-dessus de la barre du téléphone. */
+.ec-espace .ec-s-qr-partager {
+  display: flex;
+  padding-bottom: max(var(--m-espace-2), env(safe-area-inset-bottom));
+}
+.ec-espace .ec-s-qr-partager .ec-bouton {
+  flex: 1;
+}

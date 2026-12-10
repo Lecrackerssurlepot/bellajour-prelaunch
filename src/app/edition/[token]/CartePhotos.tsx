@@ -24,7 +24,7 @@ import { useState } from "react";
 import { ligneOubli, pastilleCollecteTerminee } from "@/lib/collectif/finCollecte";
 import { corpsSondagePhotos, lireEtatSondage, SONDAGE_TABLEAU_MS } from "@/lib/collectif/arrivees";
 import { useSondage } from "../_composants/useSondage";
-import FenetreLien, { CarteLien, donneesDePartage, useTelephonePartageur } from "../_composants/LienContribution";
+import FenetreLien, { CarteLien, donneesDePartage, FeuilleQr, useTelephonePartageur } from "../_composants/LienContribution";
 import { useFenetreEnvoi } from "../_composants/depot/DepotContexte";
 import ZoneDepot from "../_composants/depot/ZoneDepot";
 import Fenetre from "../_composants/Fenetre";
@@ -78,9 +78,12 @@ export default function CartePhotos(p: Props) {
   /* Le message d'invitation EN MÉMOIRE (06/12, D37) : modifié dans « Réglages », le partage suivant part avec lui. */
   const invitation = useInvitation().texte;
   const contexte = { organisation: p.organisation, evenement: p.evenement, cloture: p.cloture, tu: p.tu, invitation };
-  const dernier = p.liens[p.liens.length - 1] ?? null;
+  /* Le lien montré (QR, « Partager », « Inviter ») : le PREMIER, écrit d'office à la création (10/12) ; les groupes créés ensuite
+     se partagent depuis « N liens ». */
+  const dernier = p.liens[0] ?? null;
   const router = useRouter();
   const peutPartager = useTelephonePartageur();
+  const [grandQr, setGrandQr] = useState(false);
   /* « Inviter » (09/12, retour de Mathias : moins de gestes) : au téléphone qui sait partager, la feuille de partage s'ouvre D'UN TOUCHER sur le lien le plus récent,
      avec son message. Plusieurs liens : le plus récent d'abord ; un autre lien, ou le QR, passe par la pilule « QR code » (la fenêtre : « Tous les liens »).
      Sans lien, ou sans partage natif, ou si la feuille échoue : la fenêtre « Inviter ». L'appel part TOUJOURS du toucher (Safari refuse `navigator.share` hors d'un geste). */
@@ -319,7 +322,7 @@ export default function CartePhotos(p: Props) {
       {telInvite ? (
         <div className="ec-tdb-tel ec-tdb-tel--invite">
           <h2 className="ec-tdb-tel-titre ec-tdb-tel-titre--invite">{v("Invitez vos participants", "Invite tes participants")}</h2>
-          <CadreQr qr={qr} />
+          <CadreQr qr={qr} onAgrandir={() => setGrandQr(true)} />
           <div className="ec-tdb-tel-gestes">
             {qr.lien ? <BoutonPartager lien={qr.lien} contexte={contexte} /> : null}
             {peutDeposer ? (
@@ -339,7 +342,7 @@ export default function CartePhotos(p: Props) {
       {inviter ? (
         <Fenetre titre="Inviter" onFermer={() => setInviter(false)}>
           <div className="ec-tdb-inviter-fenetre">
-            <CadreQr qr={qr} />
+            <CadreQr qr={qr} onAgrandir={() => setGrandQr(true)} />
             {qr.lien ? <strong className="ec-tdb-inviter-nom">{qr.lien.libelle}</strong> : null}
             {qr.lien ? (
               <div className="ec-tdb-tel-gestes">
@@ -361,6 +364,7 @@ export default function CartePhotos(p: Props) {
         </Fenetre>
       ) : null}
 
+      {grandQr && qr.lien ? <FeuilleQr lien={qr.lien} contexte={contexte} partager onFermer={() => setGrandQr(false)} /> : null}
       {fenetre ? <FenetreLien token={p.token} max={p.max} contexte={contexte} onFermer={() => setFenetre(false)} /> : null}
       {fin === "confirmer" ? (
         <ChoixFinCollecte

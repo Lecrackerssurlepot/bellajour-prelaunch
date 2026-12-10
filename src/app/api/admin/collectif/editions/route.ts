@@ -7,6 +7,8 @@ import { collectifOuvert } from "@/lib/collectif/interrupteur";
 import { journaliser } from "@/lib/collectif/journal";
 import { ERREUR_MIGRATION_ABSENTE, ERREUR_PERSONNES_ABSENTE, MESSAGE_PERSONNES_ABSENTE, personnesAbsentes, tableAbsente } from "@/lib/collectif/migration";
 import { lireSaisieEdition, planMagazines } from "@/lib/collectif/saisie";
+import { nouvelleCleProvenance } from "@/lib/collectif/collecte";
+import { nomPremierLien, plafondPremierLien } from "@/lib/collectif/plafonds";
 
 /**
  * POST /api/admin/collectif/editions — ouvrir une édition (PRD §3, étape 2).
@@ -85,11 +87,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "ecriture_impossible" }, { status: 500 });
   }
 
+  /* Le premier lien, d'office (10/12, demande de Mathias) : le responsable arrive sur son espace avec le QR et « Partager »
+     déjà là, sans rien créer. Un lien de groupe ordinaire (adresse courte, son nombre, renommable, supprimable) : les autres
+     groupes restent un choix. S'il n'est pas écrit, l'édition reste créée : l'espace garde « Créer le QR code ». */
+  const atelierParPersonne = typeof saisie.edition.plafond_participant_atelier === "number" ? saisie.edition.plafond_participant_atelier : null;
+  const nomLien = nomPremierLien(typeof saisie.edition.evenement === "string" ? saisie.edition.evenement : "");
+  const premierLien = await supabase.from("collectif_provenances").insert({
+    edition_id: id,
+    cle: nouvelleCleProvenance(),
+    type: "participant",
+    libelle: nomLien,
+    sans_plafond: false,
+    plafond_par_personne: plafondPremierLien({ plafond_participant_atelier: atelierParPersonne }),
+    cree_par: `Atelier (${par})`,
+  });
+  if (premierLien.error) console.error("[collectif] premier lien non écrit (l'espace proposera « Créer le QR code »)", premierLien.error.code, premierLien.error.message);
+
   const journal = await journaliser(
     supabase,
     { editionId: id },
     "edition_creee",
-    { par, magazines: plan.ajouter.length },
+    { par, magazines: plan.ajouter.length, premierLien: premierLien.error ? null : nomLien },
     qui
   );
   return NextResponse.json({ ok: true, id, suggestion: saisie.suggestion, journal }, { status: 201 });

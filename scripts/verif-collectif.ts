@@ -2598,8 +2598,10 @@ titre("— 15/10 : la page Photos sans grande colonne (rayons, albums, fil d'Ari
   const r = (provenance_id: string | null, role_deposant: string): Dossiers.LignePhoto => ({ provenance_id, provenance_type: "organisateur", role_deposant, deposant: null });
   ok("vues d'ensemble : « vous » = les photos du responsable, « liens » = celles des participants", D.dansLeDossier(r(null, "responsable"), "vous", "C") && !D.dansLeDossier(r(null, "participant"), "vous", "C") && D.dansLeDossier(r(null, "participant"), "liens", "C") && D.dansLeDossier(r("x", "participant"), "liens", "C") && !D.dansLeDossier(r(null, "atelier"), "liens", "C"));
   const route = lire("src/lib/collectif/grillePhotos.ts");
-  ok("route photos : une vue d'ensemble ne signe aucune PAGE de grille (les huit dernieres arrivees seulement, en memoire ou lues en base), une couverture par dossier ou lien",
-    (route.match(/const sansGrille = d\.seulementArbre \|\| estVueEnsemble\(dossier\)/g) ?? []).length === 2 && (route.match(/suivante: !sansGrille &&/g) ?? []).length === 2
+  ok("route photos : une vue d'ensemble ne signe aucune PAGE de grille (les huit dernieres arrivees seulement, en memoire ou lues en base), sauf demandee en grille (« Mes photos » au telephone, 10/12), une couverture par dossier ou lien",
+    (route.match(/const sansGrille = d\.seulementArbre \|\| \(estVueEnsemble\(dossier\) && !d\.grille\)/g) ?? []).length === 2
+    && /grille: corps\.grille === true/.test(route)
+    && /\(dossier \?\? r\.dossier\) === "vous" && window\.matchMedia\("\(max-width: 860px\)"\)\.matches \? \{ grille: true \}/.test(lire("src/app/edition/[token]/photos/Collecte.tsx")) && (route.match(/suivante: !sansGrille &&/g) ?? []).length === 2
     && /couvertures\[n\.cle\] = await c\.signer\(p\.vignette_key\)/.test(route) && /couvertures\[n\.cle\] = await c\.signer\(cle\)/.test(route)
     && /const ARRIVEES = 8;/.test(route) && /sansGrille \? dansDossier\.slice\(-ARRIVEES\)\.reverse\(\)/.test(route) && /lecture\.page\(conditions, TRI_TOUTES, 0, ARRIVEES - 1\)/.test(route));
   const page = lirePagePhotos();
@@ -11214,7 +11216,29 @@ async function verifParcours0912() {
       && /retour=\{cible\.type === "edition" \? \{ href: `\/admin\/collectif\/\$\{cible\.editionId\}`/.test(lire("src/app/admin/atelier/mise-en-page/[id]/Editeur.tsx")));
 }
 
-void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(verifTrameLettres0912).then(verifMailsCharteV2).then(verifParcours0912).then(() => {
+/* 10/12 : le lien unique dès l'arrivée (premier lien d'office), le QR agrandi, « Mes photos » sans liste de dossiers au téléphone. */
+async function verifLienUnique1012(): Promise<void> {
+  titre("— 10/12 : le premier lien d'office, le QR qui s'agrandit, « Mes photos » en grille au téléphone —");
+  ok("le premier lien : « Photos par personne » de l'atelier s'il est réglé, sinon 30 (ou le plus haut permis) ; son nom est l'événement",
+    PlafondsLot.plafondPremierLien({ plafond_participant_atelier: null }) === 30 && PlafondsLot.plafondPremierLien({ plafond_participant_atelier: 50 }) === 50
+    && PlafondsLot.plafondPremierLien({ plafond_participant_atelier: 10 }) === 10 && PlafondsLot.nomPremierLien("  Noël Lisbonne ") === "Noël Lisbonne" && PlafondsLot.nomPremierLien("") === "Les participants");
+  const creation = lire("src/app/api/admin/collectif/editions/route.ts");
+  ok("la création d'une édition écrit son premier lien (un lien de groupe ordinaire) ; un échec n'annule pas l'édition",
+    /from\("collectif_provenances"\)\.insert\(\{/.test(creation) && /plafondPremierLien\(/.test(creation) && /if \(premierLien\.error\) console\.error/.test(creation));
+  const m = messagePartage({ groupe: "Noël Lisbonne", organisation: "Agicap", evenement: "Noël Lisbonne", url: "https://bellajour.fr/l/x", plafond: "30", cloture: "20 décembre", tu: false, invitation: null }).texte;
+  ok("le message du premier lien ne répète pas l'événement (« Noël Lisbonne », jamais « Noël Lisbonne · Noël Lisbonne »)", m.startsWith("Noël Lisbonne\n") && !m.includes("· Noël"));
+  const carte = lire("src/app/edition/[token]/CartePhotos.tsx");
+  ok("le tableau de bord montre le PREMIER lien (le QR, « Partager »), et le QR touché ouvre le grand QR avec « Partager »",
+    /const dernier = p\.liens\[0\] \?\? null;/.test(carte) && /<CadreQr qr=\{qr\} onAgrandir=\{\(\) => setGrandQr\(true\)\} \/>/.test(carte) && /<FeuilleQr lien=\{qr\.lien\} contexte=\{contexte\} partager/.test(carte));
+  ok("un seul trait autour du QR : le liseré propre du QR est retiré dans son cadre",
+    /\.ec-qri-code \.ec-qr \{[^}]*box-shadow: none;/.test(lire("src/app/edition/_composants/qr-inviter.css")));
+  const collecte = lire("src/app/edition/[token]/photos/Collecte.tsx");
+  ok("« Mes photos » au téléphone : plus de liste « Tous vos dossiers » (archivée), les photos directement",
+    !/Tous vos dossiers", "Tous tes dossiers"\) : "Tous ses dossiers"\}<\/b>/.test(collecte) && existsSync("archive/dossiers-mes-photos-telephone-2026-12/README.md"));
+  ok("de l'air sous « Partager · QR code » dans un album de lien", /\.ec-espace \.ec-ph-partage \{[^}]*padding: var\(--m-espace-3\) var\(--m-espace-4\) var\(--m-espace-4\);/.test(lire("src/app/edition/[token]/photos/photos.css")));
+}
+
+void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(verifTrameLettres0912).then(verifMailsCharteV2).then(verifParcours0912).then(verifLienUnique1012).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });
