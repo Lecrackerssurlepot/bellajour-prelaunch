@@ -134,6 +134,16 @@ html:has(.bj-atelier.ec-depot) {
   line-height: 1.5;
   color: var(--dp-doux);
 }
+/* Le droit de la personne, en gras dès l'arrivée (10/12) : « Jusqu'à 20 photos par personne ». */
+.bj-atelier .ec-dp-droit {
+  margin: var(--m-espace-3) 0 0;
+  font-size: var(--m-taille-chapo);
+  line-height: 1.35;
+  color: var(--dp-texte);
+}
+.bj-atelier .ec-dp-droit b {
+  font-weight: 700;
+}
 .bj-atelier .ec-dp-ferme {
   padding: var(--m-espace-4);
   border: 1px solid var(--dp-filet);
@@ -578,6 +588,20 @@ html:has(.bj-atelier.ec-depot) {
   line-height: 1;
   letter-spacing: 0;
   color: var(--dp-titre);
+}
+/* Le nombre d'un onglet, dans sa pastille (10/12 : plus de « · »). */
+.bj-atelier .ec-dp-al-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  margin-left: var(--m-espace-2);
+  padding: 0 var(--m-espace-1);
+  border-radius: 999px;
+  background: var(--dp-filet);
+  font-size: var(--m-taille-petit);
+  font-weight: 600;
+  line-height: 1.6;
 }
 .bj-atelier .ec-dp-al-compte {
   margin: 0;

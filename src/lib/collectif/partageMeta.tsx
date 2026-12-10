@@ -65,7 +65,6 @@ function tailleDuNom(nom: string): number {
 const SITE = "https://www.bellajour.fr";
 const PAPIER = "#ffffff";
 const ENCRE = "#0c0c0d";
-const DOUX = "#6f6f6e";
 
 async function enDonnees(chemin: string): Promise<string | null> {
   try {
@@ -77,20 +76,51 @@ async function enDonnees(chemin: string): Promise<string | null> {
   }
 }
 
-/** L'image 1200×630 : le logo, « Édition collective », le nom de l'événement ; la pile de magazines à droite. */
+/* 10/12 (Mathias : « la typo n'est pas celle de Bellajour », « Édition collective n'apporte rien ») : plus
+   d'étiquette, le nom de l'événement dans la police des titres du site, Fraunces 560 (SOFT 40, opsz 96, charte
+   règle 4). Une instance TrueType réduite aux seules lettres du nom, demandée à Google Fonts (l'image ne lit pas
+   le woff2 du site) ; sans réponse en 3 s, l'image sort dans la police par défaut plutôt que d'échouer (leçon du
+   15/09). */
+async function policeTitre(texte: string): Promise<ArrayBuffer | null> {
+  try {
+    const css = await fetch(`https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@96,560,40&text=${encodeURIComponent(texte)}`, {
+      signal: AbortSignal.timeout(3000),
+    }).then((r) => (r.ok ? r.text() : ""));
+    const url = css.match(/src: url\((.+?)\) format\('(?:truetype|opentype)'\)/)?.[1];
+    if (!url) return null;
+    const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
+    return r.ok ? await r.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** L'image 1200×630 : le logo, le nom de l'événement en Fraunces ; la pile de magazines à droite. */
 export async function imagePartage(evenement: string | null): Promise<ImageResponse> {
   const nom = evenement ? evenement.trim().slice(0, 90) : "";
-  const [logo, pile] = await Promise.all([enDonnees("/images/v2/mail/logo-encre-420.png"), enDonnees("/images/mails/charte/structures/pile.png")]);
+  const [logo, pile, police] = await Promise.all([
+    enDonnees("/images/v2/mail/logo-encre-420.png"),
+    enDonnees("/images/mails/charte/structures/pile.png"),
+    nom ? policeTitre(nom) : Promise.resolve(null),
+  ]);
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", background: PAPIER, color: ENCRE, fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: pile ? 640 : 1200, padding: "72px 0 72px 80px" }}>
           {logo ? <img src={logo} width={210} height={80} alt="" /> : <div style={{ display: "flex", fontSize: 40 }}>{NEUTRE}</div>}
           <div style={{ display: "flex", flexDirection: "column" }}>
-            {nom ? (
-              <div style={{ display: "flex", fontSize: 22, letterSpacing: "0.14em", textTransform: "uppercase", color: DOUX, marginBottom: 22 }}>Édition collective</div>
-            ) : null}
-            <div style={{ display: "flex", fontSize: nom ? Math.round(tailleDuNom(nom) * 0.62) : 80, lineHeight: 1.05, fontWeight: 600, letterSpacing: "-0.02em", maxHeight: 300, overflow: "hidden" }}>
+            <div
+              style={{
+                display: "flex",
+                fontFamily: police ? "Fraunces" : "sans-serif",
+                fontSize: nom ? Math.round(tailleDuNom(nom) * 0.66) : 80,
+                lineHeight: 1.04,
+                fontWeight: police ? 500 : 600,
+                letterSpacing: "-0.015em",
+                maxHeight: 320,
+                overflow: "hidden",
+              }}
+            >
               {nom || NEUTRE}
             </div>
           </div>
@@ -102,6 +132,6 @@ export async function imagePartage(evenement: string | null): Promise<ImageRespo
         ) : null}
       </div>
     ),
-    { ...TAILLE_PARTAGE }
+    { ...TAILLE_PARTAGE, ...(police ? { fonts: [{ name: "Fraunces", data: police, weight: 500 as const, style: "normal" as const }] } : {}) }
   );
 }

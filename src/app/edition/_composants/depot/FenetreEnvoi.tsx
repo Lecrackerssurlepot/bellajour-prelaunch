@@ -123,7 +123,7 @@ export default function FenetreEnvoi({
   }
   const selecteur = useSelecteur((fichiers) => partir(fichiers, enAttente.current ?? deDestination(proposee)));
   /* La page relancée pendant le choix rouvre la fenêtre (DepotContexte) : elle le dit, jusqu'au prochain choix. */
-  const silence = selecteur.silence ?? (ouverture.interrompu ? "recharge" : null);
+  const silence = selecteur.silence ?? ouverture.silence ?? (ouverture.interrompu ? "recharge" : null);
 
   /** Un toucher sur une destination : elle devient LA destination surlignée (retour de Mathias du 28/10 : au téléphone,
       on doit voir sur quel lien on envoie), puis la photothèque s'ouvre tout de suite (le clic reste celui de la

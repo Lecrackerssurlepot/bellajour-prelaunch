@@ -56,7 +56,7 @@ import { texteAccord, VERSION_ACCORD } from "@/lib/collectif/accord";
 import { TAILLE_PAGE_ALBUM } from "@/lib/collectif/album";
 import { PHOTOS_SEULEMENT } from "@/lib/collectif/depot";
 import { BOUTON_REPRENDRE, cleDeVisite, coupeesADire, decouperAccord, initiales } from "@/lib/collectif/depotParticipant";
-import { type ChampManquant, libellePasMoi, ligneReste, limiteDeCarte, messageManquant, phraseDejaSurLien, piedDeCarte } from "@/lib/collectif/phrasesDepot";
+import { type ChampManquant, droitDeLaPersonne, libellePasMoi, ligneReste, limiteDeCarte, messageManquant, phraseDejaSurLien, piedDeCarte } from "@/lib/collectif/phrasesDepot";
 import { useMoteur } from "../../edition/_composants/depot/useMoteur";
 import { deNom } from "@/lib/collectif/espace";
 import { NOM_MAX, nettoyerMorceau, nomComplet, premierMot } from "@/lib/collectif/participant";
@@ -398,6 +398,7 @@ export default function Depot(props: Props) {
           moteur={moteur}
           ajouter={() => selecteur.ouvrir()}
           place={place}
+          sansPlafond={props.sansPlafond}
           ongletInitial={mode.onglet}
           accueil={mode.accueil && identite ? { prenom: identite.prenom, surCeLien: props.moi?.surCeLien ?? 0 } : null}
           coupees={coupees}
@@ -482,7 +483,9 @@ export default function Depot(props: Props) {
       ) : null}
     </div>
   );
-  const limite = limiteDeCarte({ coupees, reconnu: Boolean(reconnu), place, plafond: props.plafond, sansPlafond: props.sansPlafond, tu });
+  /* 10/12 : le droit se dit EN GRAS sous l'invitation ; le pied ne le redit pas. */
+  const droit = droitDeLaPersonne({ coupees, reconnu: Boolean(reconnu), place, plafond: props.plafond, sansPlafond: props.sansPlafond, tu });
+  const limite = droit ? "" : limiteDeCarte({ coupees, reconnu: Boolean(reconnu), place, plafond: props.plafond, sansPlafond: props.sansPlafond, tu });
   const dejaSurLien = reconnu ? phraseDejaSurLien(reconnu.surCeLien, lien) : "";
   /* Sans la migration : la formule d'avant (T-192), le nom donné une fois puis figé sur ce téléphone. */
   const formuleAvant = nomFixe ? (
@@ -515,6 +518,13 @@ export default function Depot(props: Props) {
         />
         {props.invitationEcrite ? (
           <p className="ec-dp-texte">{props.invitation}</p>
+        ) : null}
+        {droit ? (
+          <p className="ec-dp-droit">
+            {droit.avant}
+            <b>{droit.gras}</b>
+            {droit.apres}
+          </p>
         ) : null}
 
         <div className="ec-dp-form">

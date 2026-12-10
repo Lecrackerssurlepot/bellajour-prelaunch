@@ -43,6 +43,32 @@ export function limiteDeCarte(o: { coupees: number; reconnu: boolean; place: num
   return o.sansPlafond ? "sans limite" : o.plafond ? `${o.plafond} max` : "";
 }
 
+/**
+ * Le droit de la personne, dit EN GRAS dès l'arrivée (10/12, Mathias : « voir tout de suite le nombre de photos
+ * auxquelles on a le droit »). `gras` est le chiffre, `avant`/`apres` l'entourent. `null` : rien à dire en grand
+ * (des photos à reprendre, plus de place, un reste inconnu, ou un lien sans limite au reste encore large).
+ * Même règle que `limiteDeCarte` : un seul chiffre, jamais deux qui se contredisent.
+ */
+export function droitDeLaPersonne(o: {
+  coupees: number;
+  reconnu: boolean;
+  place: number | null | undefined;
+  plafond: number | null;
+  sansPlafond: boolean;
+  tu: boolean;
+}): { avant: string; gras: string; apres: string } | null {
+  if (o.coupees > 0) return null;
+  const photos = (n: number) => `${n} photo${n > 1 ? "s" : ""}`;
+  if (o.reconnu && o.place !== undefined) {
+    if (o.place === null || (o.sansPlafond && o.place >= SEUIL_RESTE_UTILE)) return { avant: "", gras: "Sans limite", apres: " de photos" };
+    if (o.place <= 0) return null;
+    return { avant: "Encore ", gras: photos(o.place), apres: " à envoyer" };
+  }
+  if (o.sansPlafond) return { avant: "", gras: "Sans limite", apres: " de photos" };
+  if (o.plafond) return { avant: "Jusqu'à ", gras: photos(o.plafond), apres: " par personne" };
+  return null;
+}
+
 /** Le pied de la carte d'arrivée : « Photos seulement · 60 max · jusqu'au 15 novembre ». */
 export function piedDeCarte(photosSeulement: string, limite: string, cloture: string): string {
   return [photosSeulement, limite, cloture ? `jusqu'au ${cloture}` : ""].filter(Boolean).join(" · ");
