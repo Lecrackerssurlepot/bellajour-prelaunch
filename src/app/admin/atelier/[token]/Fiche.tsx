@@ -8,6 +8,7 @@ import PanneauAction from "./PanneauAction";
 import Parcours from "./Parcours";
 import Carnet from "./Carnet";
 import Impression, { type FichierImpression } from "./Impression";
+import Decoupe from "./Decoupe";
 import { SLOTS_IMPRESSION } from "@/lib/atelier/impression";
 import { RETENTION_LIVRE_JOURS } from "@/lib/atelier/retention";
 import type { EvenementVue, Fiche as FicheVue } from "../types";
@@ -1105,6 +1106,10 @@ export default function Fiche({
       <div className="ate-colonnes">
         <div className="ate-colonne">
           {fiche.archive.le ? null : <PanneauAction fiche={fiche} demo={demo} />}
+
+          {/* La découpe du PDF Canva, à toute étape (10/12/2026) : rien
+              n'est écrit, le fichier découpé repart en téléchargement. */}
+          <Decoupe nbPages={l.nbPages} finition={fiche.finition} titre={l.titre ?? ""} />
 
           {/* Les PDF print-ready déposés, enfin VISIBLES avant d'appuyer sur
               « Envoyer à l'impression ». La carte n'existe que s'il y a au
