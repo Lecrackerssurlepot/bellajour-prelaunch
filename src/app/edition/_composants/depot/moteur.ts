@@ -260,8 +260,8 @@ async function signatureLisible(f: Blob): Promise<boolean> {
 
 /** La raison d'un fichier écarté parce qu'il n'est pas une image. */
 const PAS_UNE_PHOTO = "Fichier illisible, non envoyé.";
-/** En ligne, mais le coffre ne répond pas (wifi filtré) : deux mots, et l'écran pose « Réessayer » à côté (règle des textes courts, 26/10). */
-export const RESEAU_BLOQUE = "Envoi bloqué.";
+/** En ligne, mais le coffre ne répond pas (wifi filtré) : court, avec la seule issue (la 4G ; recette Agicap 10/12), et l'écran pose « Réessayer » à côté (textes courts, 26/10). */
+export const RESEAU_BLOQUE = "Envoi bloqué. Essayez en 4G.";
 
 function enLigne(): boolean {
   return typeof navigator === "undefined" || navigator.onLine !== false;

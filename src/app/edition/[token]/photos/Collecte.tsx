@@ -131,6 +131,8 @@ type Props = {
   /** `?dossier=` (depuis le tableau de bord) et `?mode=tout`. */
   dossierInitial: string;
   modeTout: boolean;
+  /** `?fin=preferees` (depuis le « ··· » du tableau de bord) : la page s'ouvre sur « Choisir d'abord mes préférées ». */
+  prefereesInitiales?: boolean;
 };
 
 const REQUETE_TELEPHONE = "(max-width: 860px)";
@@ -271,7 +273,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const [confirmerSelection, setConfirmerSelection] = useState(false);
   const [menuPhoto, setMenuPhoto] = useState<string | null>(null);
   /* « Choisir d'abord mes préférées » : `null` = le mode n'est pas ouvert ; sinon ce que le client a changé à ses favoris. */
-  const [preferees, setPreferees] = useState<Choix | null>(null);
+  const [preferees, setPreferees] = useState<Choix | null>(() => (p.prefereesInitiales ? new Map() : null));
   const menuHaut = useMenuLien();
   const [copie, setCopie] = useState(false);
   /* Le bouton de taille (30/11) : vignettes resserrées ou non. Un état d'affichage local, jamais gardé. */

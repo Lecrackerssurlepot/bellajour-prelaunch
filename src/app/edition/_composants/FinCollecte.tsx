@@ -9,8 +9,8 @@
      effet) ou « Choisir d'abord mes préférées » (un mode calme où l'on touche les photos à garder, puis « Envoyer ma sélection »). Le choix
      LUI-MÊME est la confirmation : les trois phrases et les deux boutons (« Pas encore », « Oui, terminer ») de la fenêtre d'avant
      sont partis, une seule phrase reste : « Les liens des participants se ferment. » ;
-   - `FenetreTerminerCollecte` : la fenêtre d'AVANT (trois phrases, « Pas encore », « Oui, terminer »), gardée par le tableau de bord, qui ne
-     parle pas encore de « préférées » ;
+   - `FenetreTerminerCollecte` : la fenêtre d'AVANT. Plus montée depuis la recette Agicap (10/12) : le « ··· » du tableau de bord ouvre lui
+     aussi `ChoixFinCollecte`, et « Choisir d'abord mes préférées » y mène à la page Photos (`?fin=preferees`). Gardée, pas supprimée ;
    - `LigneFinCollecte` : la ligne d'état « Collecte terminée le 21 octobre à 11 h 24 : les liens ne reçoivent plus de photos. L'atelier
      compose. » (`finCollecte.ts`) ;
    - `ActionsFinCollecte` : une fois la collecte terminée, à l'ORDINATEUR « Déposer des photos » reste à sa place, ÉTEINT, avec la raison ; au
@@ -127,6 +127,19 @@ export function LigneFinCollecte({ le, tu, oubli, id, className }: { le: string 
 }
 
 /* ───────────────────── la feuille à deux choix (22/10, planche 9, vue 11B) ───────────────────── */
+
+/** Le téléphone, pour la feuille à deux choix : la même règle que la feuille de style (`max-width: 860px`). */
+export function useTelephoneFin(): boolean {
+  return useSyncExternalStore(
+    (rappel) => {
+      const mq = window.matchMedia("(max-width: 860px)");
+      mq.addEventListener("change", rappel);
+      return () => mq.removeEventListener("change", rappel);
+    },
+    () => window.matchMedia("(max-width: 860px)").matches,
+    () => false
+  );
+}
 
 const rien = () => () => {};
 const TRACE_ENVOYER = "M4 12l16-8-6 16-3-7z";

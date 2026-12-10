@@ -3008,8 +3008,8 @@ titre("— T-182 / D25 : le responsable termine la collecte, l'atelier voit la s
       && /ecrireMessage\(supabase, edition\.id, "client"/.test(route) && /journaliser\(supabase, \{ editionId: edition\.id \}, "geste", \{ cle: "terminer_collecte"/.test(route) && !/envoyerMail|brevo/i.test(route));
   const carte = lire("src/app/edition/[token]/CartePhotos.tsx");
   const finTsx = lire("src/app/edition/_composants/FinCollecte.tsx");
-  ok("le tableau de bord : « Toutes les photos sont là ? » pour le responsable seulement, en DEUX temps (« Oui, terminer », dans la fenetre PARTAGEE avec la page Photos : FinCollecte.tsx porte l'appel)",
-    /p\.terminer && ouverte/.test(carte) && /Toutes les photos sont là \?/.test(carte) && /<FenetreTerminerCollecte/.test(carte) && !/\/api\/collectif\/collecte\/terminer/.test(carte) && (carte.match(/<Fenetre /g) ?? []).length === 1 && /<Fenetre titre="Inviter"/.test(carte)
+  ok("le tableau de bord : « Toutes les photos sont là ? » pour le responsable seulement, en DEUX temps, dans la feuille a deux choix PARTAGEE avec la page Photos (recette Agicap 10/12 ; FinCollecte.tsx porte l'appel)",
+    /p\.terminer && ouverte/.test(carte) && /Toutes les photos sont là \?/.test(carte) && /<ChoixFinCollecte/.test(carte) && !/\/api\/collectif\/collecte\/terminer/.test(carte) && (carte.match(/<Fenetre /g) ?? []).length === 1 && /<Fenetre titre="Inviter"/.test(carte)
       && /Terminer\n/.test(finTsx) && /\/api\/collectif\/collecte\/terminer/.test(finTsx) && /Terminer la collecte \?/.test(finTsx)
       && /terminer=\{peut\(role, 'terminer_collecte'\)\}/.test(lire("src/app/edition/[token]/page.tsx")));
   const lot = lire("src/app/api/admin/collectif/editions/[id]/lot/route.ts");
@@ -3266,8 +3266,8 @@ titre("— T-192 : le moteur tient une mauvaise connexion —");
   const moteur = lire("src/app/edition/_composants/depot/moteur.ts");
   ok("le retour du reseau relance TOUT DE SUITE (evenement online), et une coupure ne brule aucun essai",
     /window\.addEventListener\("online", this\.auRetourDuReseau\)/.test(moteur) && /else if \(!enLigne\(\)\) \{[\s\S]{0,200}await attendreEnLigne\(\);/.test(moteur));
-  ok("seul un refus du COFFRE (une reponse HTTP) compte comme essai ; sans reponse en ligne (wifi filtre), un compteur a part, et deux mots (« Envoi bloqué. ») a cote de « Réessayer » (textes courts, 26/10)",
-    /if \(r\.status > 0\) \{[\s\S]{0,120}it\.essais\+\+;/.test(moteur) && /it\.essaisReseau\+\+;/.test(moteur) && /export const RESEAU_BLOQUE = "Envoi bloqué\.";/.test(moteur)
+  ok("seul un refus du COFFRE (une reponse HTTP) compte comme essai ; sans reponse en ligne (wifi filtre), un compteur a part, et une phrase courte (« Envoi bloqué. Essayez en 4G. ») a cote de « Réessayer » (textes courts, 26/10 ; recette Agicap 10/12)",
+    /if \(r\.status > 0\) \{[\s\S]{0,120}it\.essais\+\+;/.test(moteur) && /it\.essaisReseau\+\+;/.test(moteur) && /export const RESEAU_BLOQUE = "Envoi bloqué\. Essayez en 4G\.";/.test(moteur)
       && /this\.finir\(it, "erreur", RESEAU_BLOQUE\);/.test(moteur) && /\? RESEAU_BLOQUE\n/.test(moteur) && !/wifi filtré \?\)/.test(moteur.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")));
   ok("la vignette repart comme la photo (T-171), quatre essais au plus, sans jamais faire echouer la photo (28/10 : avec la moyenne, en meme temps, apres l'original)",
     /for \(let k = 0; k < 4; k\+\+\) \{\s*if \(\(await this\.put\(url, corps, type\)\)\.ok\) return;/.test(moteur) && /pousser\(it\.urlVignette, it\.vignette, "image\/jpeg"\)/.test(moteur));
@@ -7899,8 +7899,8 @@ async function verifDejaLa() {
       /phraseDejaSurLien\(reconnu\.surCeLien, lien\)/.test(depot) && /phraseDejaSurLien\(accueilSurCeLien, lienNom\)/.test(album) && !/déjà arrivée\$\{|photos déjà arrivées/.test(depot)
         && /comptesDeLaPersonne\(supabase, edition\.id, participant\.id, appareil, \{ provenanceId: lien\?\.id \?\? null \}\)/.test(rParticipant) && /surCeLien: comptes\.surCeLien,/.test(rParticipant)
         && /comptesDeLaPersonne\(sb, edition\.id, qui\.participant\.id, telephone, \{ provenanceId: provenance\?\.id \?\? null \}\)/.test(pageF) && /surCeLien: nombre\(json\.surCeLien\)/.test(appelsF));
-    ok("le bilan de l'envoi : les « deja la » dits par cas dans la barre du bas (pendant l'envoi aussi) ; une suppression efface le bilan precedent ; le moteur oublie les photos supprimees d'ici",
-      /const phrasesLot = bilanVisible \? phrasesDuLot\(bilan, \{ tu \}\) : \[\];/.test(album) && /\{phrasesLot\.map\(\(t\) => \(/.test(album) && /if \(parties\.size\) setBilanEfface\(lot\.numero\);/.test(album)
+    ok("le bilan de l'envoi : les « deja la » dits par cas dans la barre du bas (pendant l'envoi aussi) ; une suppression efface le bilan precedent ; le merci et les « deja la » s'effacent seuls apres MERCI_MS (10/12) ; le moteur oublie les photos supprimees d'ici",
+      /const merciVisible = bilanVisible && lot\.numero !== merciLu;/.test(album) && /const phrasesLot = merciVisible \? phrasesDuLot\(bilan, \{ tu \}\) : \[\];/.test(album) && /setTimeout\(\(\) => setMerciLu\(merciNumero\), MERCI_MS\)/.test(album) && /\{phrasesLot\.map\(\(t\) => \(/.test(album) && /if \(parties\.size\) setBilanEfface\(lot\.numero\);/.test(album)
         && /props\.moteur\?\.oublier\(parties\);/.test(album) && /oublier\(photoIds: Iterable<string>\): void/.test(moteur) && /const termine = lot\.total > 0 && lot\.enCours === 0 && lot\.erreurs === 0;/.test(album)
         && /\{lien \? `Dans l'album de \$\{lien\}\.` : "Dans l'album\."\}/.test(album));
     ok("un lot commence quand rien ne part (« Ajouter d'autres photos » pendant l'envoi s'y ajoute) ; une photo arrivee par un envoi precedent est dite « deja la » ; le moteur du responsable aussi",
@@ -8044,8 +8044,8 @@ async function verifFinCollecte() {
     const carte = code("src/app/edition/[token]/CartePhotos.tsx");
     const pagePhotos = code("src/app/edition/[token]/photos/page.tsx");
     const tableau = code("src/app/edition/[token]/page.tsx");
-    ok("UN seul appel à la route : le tableau de bord monte `FenetreTerminerCollecte` (la fenêtre d'avant), la page Photos monte la feuille à deux choix (`ChoixFinCollecte`) ; l'appel n'existe qu'à un endroit (`terminerLaCollecte`) et les trois chemins (la fenêtre, « Envoyer toutes les photos », « Envoyer ma sélection ») y passent",
-      /<FenetreTerminerCollecte/.test(carte) && /export function FenetreTerminerCollecte/.test(fin) && /<ChoixFinCollecte/.test(collecte) && /ActionsFinCollecte/.test(collecte)
+    ok("UN seul appel à la route : le tableau de bord ET la page Photos montent la feuille à deux choix (`ChoixFinCollecte`, recette Agicap 10/12 : « Choisir d'abord mes préférées » mène à la page Photos par `?fin=preferees`) ; l'appel n'existe qu'à un endroit (`terminerLaCollecte`) et les trois chemins (la fenêtre, « Envoyer toutes les photos », « Envoyer ma sélection ») y passent",
+      /<ChoixFinCollecte/.test(carte) && /\?fin=preferees/.test(carte) && !/<FenetreTerminerCollecte/.test(carte) && /fin === .preferees. && fin\.terminer && ouverte/.test(pagePhotos) && /<ChoixFinCollecte/.test(collecte) && /ActionsFinCollecte/.test(collecte)
         && [carte, collecte, fin].filter((c) => /\/api\/collectif\/collecte\/terminer/.test(c)).length === 1 && (fin.match(/export async function terminerLaCollecte/g) ?? []).length === 1 && (fin.match(/await terminerLaCollecte\(token\)/g) ?? []).length === 2
         && /terminer: \(\) => terminerLaCollecte\(p\.token\)/.test(collecte) && !/Terminer la collecte maintenant|Oui, terminer/.test(fin + carte + collecte));
     ok("la page Photos : « Terminer la collecte » est dans le « … » (la dernière ligne, après un filet), réservé au droit `terminer_collecte` (jamais l'équipe) ; plus de bouton posé dans l'en-tête",

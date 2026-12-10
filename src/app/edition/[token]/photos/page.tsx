@@ -30,7 +30,7 @@ export default async function PagePhotos({
   searchParams,
 }: {
   params: Promise<{ token: string }>
-  searchParams: Promise<{ dossier?: string; onglet?: string; mode?: string }>
+  searchParams: Promise<{ dossier?: string; onglet?: string; mode?: string; fin?: string }>
 }) {
   const { token } = await params
   const recherche = await searchParams
@@ -71,6 +71,7 @@ export default async function PagePhotos({
       max={plafondLienMax(edition)}
       dossierInitial={recherche.onglet === 'liens' ? 'liens' : typeof recherche.dossier === 'string' && recherche.dossier.length <= 400 ? recherche.dossier : 'tout'}
       modeTout={recherche.mode === 'tout'}
+      prefereesInitiales={recherche.fin === 'preferees' && fin.terminer && ouverte}
       organisation={edition.organisation}
       evenement={edition.evenement}
       cloture={edition.cloture_le ? formaterJour(edition.cloture_le) : ''}

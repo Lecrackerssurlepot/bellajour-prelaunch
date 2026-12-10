@@ -39,7 +39,7 @@ export type Acces =
   | { statut: "ferme" }
   | { statut: "introuvable" }
   | { statut: "migration_absente" }
-  | { statut: "ok"; edition: EditionLigne; role: Exclude<Role, "atelier">; appareilInconnu?: boolean; placeLibre?: boolean };
+  | { statut: "ok"; edition: EditionLigne; role: Exclude<Role, "atelier">; appareilInconnu?: boolean; placeLibre?: boolean; vueAtelier?: boolean };
 
 export type AccesOk = Extract<Acces, { statut: "ok" }>;
 
@@ -107,6 +107,12 @@ async function idDuCookie(): Promise<string | null> {
 export async function accesPourEcrire(acces: AccesOk, action: Action): Promise<AccesOk>;
 export async function accesPourEcrire(acces: Acces, action: Action): Promise<Acces>;
 export async function accesPourEcrire(acces: Acces, action: Action): Promise<Acces> {
+  /* Recette Agicap (10/12) : la « Vue du responsable » de l'atelier LIT l'espace du client, elle n'y écrit
+     rien en son nom (BAT, fin de collecte, goûts, liens, photos…). Toutes les routes d'écriture passent ici :
+     l'atelier connecté y redevient lecteur, et `peut` répond 403 comme au lien d'équipe. Il écrit depuis sa fiche. */
+  if (acces.statut === "ok" && acces.role === "responsable" && (await quiEstConnecte())) {
+    return { statut: "ok", edition: acces.edition, role: "equipe", vueAtelier: true };
+  }
   if (acces.statut !== "ok" || !acces.placeLibre) return acces;
   const reste: AccesOk = { statut: "ok", edition: acces.edition, role: acces.role };
   if (!prendLaPlace("place_libre", action)) return reste;

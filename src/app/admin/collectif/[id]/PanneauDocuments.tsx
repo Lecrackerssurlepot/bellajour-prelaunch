@@ -17,7 +17,8 @@ export default function PanneauDocuments({ id, documents }: { id: string; docume
   /* D26 : une proposition acceptée n'engage pas ; le devis signé, si. Tant qu'aucun devis
      n'est déposé après elle, la ligne le rappelle. */
   const aEnvoyer = new Set(devisAEnvoyer(documents).map((d) => d.id));
-  const [type, setType] = useState<string>("devis");
+  /* Recette Agicap (10/12) : AUCUN type d'office. « Devis signé » présélectionné faisait passer n'importe quel fichier pour un devis signé chez le client. */
+  const [type, setType] = useState<string>("");
   const [libelle, setLibelle] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
@@ -26,6 +27,10 @@ export default function PanneauDocuments({ id, documents }: { id: string; docume
   async function deposer(e: React.FormEvent) {
     e.preventDefault();
     const f = fichier.current?.files?.[0];
+    if (!type) {
+      setMessage({ ok: false, texte: "Choisir le type du document." });
+      return;
+    }
     if (!f) {
       setMessage({ ok: false, texte: "Choisir un fichier." });
       return;
@@ -49,6 +54,7 @@ export default function PanneauDocuments({ id, documents }: { id: string; docume
         return;
       }
       setLibelle("");
+      setType("");
       if (fichier.current) fichier.current.value = "";
       setMessage({ ok: true, texte: "Déposé : le client le voit dans son dossier." });
       router.refresh();
@@ -88,6 +94,9 @@ export default function PanneauDocuments({ id, documents }: { id: string; docume
       )}
       <form className="eca-form eca-form--serre" onSubmit={deposer}>
         <select className="eca-select" value={type} onChange={(e) => setType(e.target.value)} aria-label="Type du document">
+          <option value="" disabled>
+            Type du document…
+          </option>
           {TYPES_DOCUMENT.map((t) => (
             <option key={t.cle} value={t.cle}>
               {t.libelle}
