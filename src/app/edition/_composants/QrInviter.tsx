@@ -78,10 +78,14 @@ export function BoutonPartager({ lien, contexte, clair }: { lien: LienPartage; c
 }
 
 /** Le QR du lien, ou, sans lien, le seul geste « Créer le QR code » dans un cadre de la même taille (rien ne saute à l'écran). */
-export function CadreQr({ qr, taille = 188 }: { qr: QrDuLien; taille?: number }) {
+export function CadreQr({ qr, taille = 188, onAgrandir }: { qr: QrDuLien; taille?: number; /** Le QR touché s'ouvre en grand (10/12). */ onAgrandir?: () => void }) {
   return (
     <div className="ec-qri">
-      {qr.lien ? (
+      {qr.lien && onAgrandir ? (
+        <button type="button" className="ec-qri-code ec-qri-code--bouton" onClick={onAgrandir} aria-label={`Agrandir le QR code du lien « ${qr.lien.libelle} »`}>
+          <QrCode texte={qr.lien.url} taille={taille} etiquette={`QR code du lien « ${qr.lien.libelle} »`} />
+        </button>
+      ) : qr.lien ? (
         <div className="ec-qri-code">
           <QrCode texte={qr.lien.url} taille={taille} etiquette={`QR code du lien « ${qr.lien.libelle} »`} />
         </div>

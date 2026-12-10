@@ -19,6 +19,25 @@
   display: block;
   max-width: 100%;
   height: auto;
+  /* Un seul trait (10/12, retour de Mathias) : le liseré propre du QR (`espace.css`) doublait celui du cadre. */
+  border-radius: 0;
+  box-shadow: none;
+}
+/* Le QR touché s'ouvre en grand (10/12) : le cadre est un bouton, sans rien de plus à l'œil. */
+.ec-espace .ec-qri-code--bouton {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms ease;
+}
+.ec-espace .ec-qri-code--bouton:active {
+  transform: scale(0.98);
+}
+.ec-espace .ec-qri-code--bouton:focus-visible {
+  outline: 2px solid var(--ec-encre);
+  outline-offset: 3px;
 }
 /* Sans lien : un cadre de la taille du QR, avec le seul geste qui en crée un (rien ne saute à l'écran). */
 .ec-espace .ec-qri-vide {

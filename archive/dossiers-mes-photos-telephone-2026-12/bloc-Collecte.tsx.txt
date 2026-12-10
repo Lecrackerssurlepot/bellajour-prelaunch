@@ -1,0 +1,28 @@
+                {/* Téléphone : « Mes photos » ouvert : ses dossiers, en liste. */}
+                {telLienOuvert && !dossierCompact && ouvertNoeud && ouvertNoeud.cle === "vous" && ouvertNoeud.enfants.length ? (
+                  <div className="ec-ph-liste-verre ec-ph-tel">
+                    <button type="button" className={!f.dossier ? "ec-ph-rangee ec-ph-rangee--on ec-ph-rangee--court" : "ec-ph-rangee ec-ph-rangee--court"} onClick={() => appliquer({ ...f, dossier: null })}>
+                      <span className="ec-ph-ini ec-ph-ini--grand" aria-hidden="true">
+                        <Trace d={TRACE.dossier} taille={16} epais={1.8} />
+                      </span>
+                      <span className="ec-ph-rangee-txt">
+                        <b>{p.ecrire ? v("Tous vos dossiers", "Tous tes dossiers") : "Tous ses dossiers"}</b>
+                      </span>
+                      <span className="ec-ph-n">{nombre(ouvertNoeud.n)}</span>
+                      <Trace d={TRACE.chev} taille={16} epais={2} />
+                    </button>
+                    {ouvertNoeud.enfants.flatMap((d) => [d, ...d.enfants]).map((x) => (
+                      <button key={x.cle} type="button" className={f.dossier === x.cle ? "ec-ph-rangee ec-ph-rangee--on ec-ph-rangee--court" : "ec-ph-rangee ec-ph-rangee--court"} onClick={() => appliquer({ ...f, dossier: x.cle })}>
+                        <span className="ec-ph-ini ec-ph-ini--grand" aria-hidden="true">
+                          <Trace d={TRACE.dossier} taille={16} epais={1.8} />
+                        </span>
+                        <span className="ec-ph-rangee-txt">
+                          <b>{nomPersonne(x)}</b>
+                        </span>
+                        <span className="ec-ph-n">{nombre(x.n)}</span>
+                        <Trace d={TRACE.chev} taille={16} epais={2} />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+

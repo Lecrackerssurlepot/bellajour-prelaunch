@@ -90,11 +90,13 @@ const INSECABLE = " ";
 
 export function messagePartage(p: Partage): { texte: string; objet: string } {
   const nom = p.groupe?.trim() ?? "";
+  const evenement = p.evenement.trim();
+  /* Le premier lien porte le nom de l'événement (10/12) : son titre ne le répète pas (« Noël · Noël »). */
+  const memeNom = nom.toLocaleLowerCase("fr") === evenement.toLocaleLowerCase("fr");
   const general = !nom || nom === GROUPE_GENERAL || nom === GROUPE_SANS_GROUPE;
   const tu = p.tu && !general;
-  const evenement = p.evenement.trim();
   /* 1. L'événement, puis le groupe. */
-  const titre = general ? evenement : `${evenement}${INSECABLE}· ${nom}`;
+  const titre = general || memeNom ? evenement : `${evenement}${INSECABLE}· ${nom}`;
   /* 2. Le geste et la date limite. */
   const quand = p.cloture ? `, jusqu'au ${p.cloture}` : "";
   const geste = `${tu ? "Dépose tes photos ici" : "Déposez vos photos ici"}${quand}.`;

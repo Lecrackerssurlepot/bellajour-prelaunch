@@ -434,7 +434,7 @@ const rien = () => () => {};
  * (un objet imprimé se scanne sur fond clair, jour comme nuit). Rien d'autre : « Télécharger le QR » reste à l'ordinateur
  * (`FenetreQr`) et à l'atelier ; sur téléphone, on montre l'écran.
  */
-export function FeuilleQr({ lien, contexte, onFermer }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void }) {
+export function FeuilleQr({ lien, contexte, onFermer, partager }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void; /** « Partager » sous le code (10/12, QR touché au tableau de bord). */ partager?: boolean }) {
   const client = useSyncExternalStore(rien, () => true, () => false);
   useRetourFerme(onFermer, !lien.general);
   useVerrouDefilement();
@@ -455,8 +455,30 @@ export function FeuilleQr({ lien, contexte, onFermer }: { lien: LienPartage; con
         <div className="ec-s-qr-grand">
           <QrCode texte={lien.url} taille={240} etiquette={`QR code du lien « ${lien.libelle} »`} />
         </div>
+        {partager ? <PartagerDepuisLeQr lien={lien} contexte={contexte} /> : null}
       </div>
     </div>,
     hote
+  );
+}
+
+/** « Partager » sous le grand QR (10/12, demande de Mathias : « qu'il puisse se mettre en grand et qu'on puisse partager ») :
+    la feuille de partage du téléphone, le même message que partout ; si elle ne s'ouvre pas, le message est copié. */
+function PartagerDepuisLeQr({ lien, contexte }: { lien: LienPartage; contexte: ContexteMessage }) {
+  const [copie, setCopie] = useState(false);
+  async function partager() {
+    const issue = await partagerSurLeTelephone(typeof navigator === "undefined" ? undefined : navigator, true, donneesDePartage(lien, contexte));
+    if (issue !== "repli") return;
+    if (await copierLeMessage(lien, contexte)) {
+      setCopie(true);
+      setTimeout(() => setCopie(false), 2000);
+    }
+  }
+  return (
+    <div className="ec-s-qr-partager">
+      <button type="button" className="ec-bouton" onClick={() => void partager()}>
+        {copie ? "Message copié" : "Partager"}
+      </button>
+    </div>
   );
 }

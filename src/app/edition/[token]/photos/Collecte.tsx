@@ -307,7 +307,14 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       const rep = await fetch("/api/collectif/photos", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token: p.token, dossier: dossier ?? r.dossier, vue: r.vue, page }),
+        /* « Mes photos » au téléphone (10/12) : toutes ses photos en grille, sans la liste des dossiers (archivée). */
+        body: JSON.stringify({
+          token: p.token,
+          dossier: dossier ?? r.dossier,
+          vue: r.vue,
+          page,
+          ...((dossier ?? r.dossier) === "vous" && window.matchMedia("(max-width: 860px)").matches ? { grille: true } : {}),
+        }),
       });
       if (!rep.ok) throw new Error(String(rep.status));
       return (await rep.json()) as Reponse;
@@ -381,7 +388,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
     void charger(0, f);
   };
   /* Le QR d'invitation (04/12, téléphone) : celui du lien de groupe le plus récent ; sans lien, UN geste « Créer le QR code » (jamais à l'affichage). */
-  const dernierLien = liens && liens.liens.length ? liens.liens[liens.liens.length - 1] : null;
+  const dernierLien = liens && liens.liens.length ? liens.liens[0] : null; /* le premier lien, celui de l'événement (10/12) */
   const qr = useQrDuLien({
     token: p.token,
     max: p.max,
@@ -1312,7 +1319,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
           }}
         />
       ) : null}
-      {grandQr ? telephone ? <FeuilleQr lien={grandQr} contexte={contexte} onFermer={() => setGrandQr(null)} /> : <FenetreQr lien={grandQr} contexte={contexte} onFermer={() => setGrandQr(null)} /> : null}
+      {grandQr ? telephone ? <FeuilleQr lien={grandQr} contexte={contexte} partager onFermer={() => setGrandQr(null)} /> : <FenetreQr lien={grandQr} contexte={contexte} onFermer={() => setGrandQr(null)} /> : null}
       {modifier ? (
         <FenetreModifierLien
           nom={modifier.nom}
@@ -1405,7 +1412,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
       {inviter ? (
         <Fenetre titre="Inviter" onFermer={() => setInviter(false)}>
           <div className="ec-ph-inviter">
-            <CadreQr qr={qr} />
+            <CadreQr qr={qr} onAgrandir={() => qr.lien && setGrandQr(qr.lien)} />
             {qr.lien ? <strong className="ec-ph-inviter-nom">{qr.lien.libelle}</strong> : null}
             {qr.lien ? (
               <div className="ec-ph-vide-gestes">
@@ -1940,34 +1947,8 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                   </div>
                 ) : null}
 
-                {/* Téléphone : « Mes photos » ouvert : ses dossiers, en liste. */}
-                {telLienOuvert && !dossierCompact && ouvertNoeud && ouvertNoeud.cle === "vous" && ouvertNoeud.enfants.length ? (
-                  <div className="ec-ph-liste-verre ec-ph-tel">
-                    <button type="button" className={!f.dossier ? "ec-ph-rangee ec-ph-rangee--on ec-ph-rangee--court" : "ec-ph-rangee ec-ph-rangee--court"} onClick={() => appliquer({ ...f, dossier: null })}>
-                      <span className="ec-ph-ini ec-ph-ini--grand" aria-hidden="true">
-                        <Trace d={TRACE.dossier} taille={16} epais={1.8} />
-                      </span>
-                      <span className="ec-ph-rangee-txt">
-                        <b>{p.ecrire ? v("Tous vos dossiers", "Tous tes dossiers") : "Tous ses dossiers"}</b>
-                      </span>
-                      <span className="ec-ph-n">{nombre(ouvertNoeud.n)}</span>
-                      <Trace d={TRACE.chev} taille={16} epais={2} />
-                    </button>
-                    {ouvertNoeud.enfants.flatMap((d) => [d, ...d.enfants]).map((x) => (
-                      <button key={x.cle} type="button" className={f.dossier === x.cle ? "ec-ph-rangee ec-ph-rangee--on ec-ph-rangee--court" : "ec-ph-rangee ec-ph-rangee--court"} onClick={() => appliquer({ ...f, dossier: x.cle })}>
-                        <span className="ec-ph-ini ec-ph-ini--grand" aria-hidden="true">
-                          <Trace d={TRACE.dossier} taille={16} epais={1.8} />
-                        </span>
-                        <span className="ec-ph-rangee-txt">
-                          <b>{nomPersonne(x)}</b>
-                        </span>
-                        <span className="ec-ph-n">{nombre(x.n)}</span>
-                        <Trace d={TRACE.chev} taille={16} epais={2} />
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-
+                {/* Téléphone : « Mes photos » ouvert montre directement ses photos (10/12, retour de Mathias) ; la liste « Tous vos dossiers » est dans
+                    archive/dossiers-mes-photos-telephone-2026-12. */}
                 {/* « Par lien » : une mosaïque, une tuile par lien, « Nouveau lien » en dernière tuile. Sa taille et sa place sont celles de l'OUVERTURE de la page ;
                     « Mes photos » et l'atelier, qui ne sont pas des liens, sont deux lignes dessous. Sans aucun lien de groupe : l'état vide (5B). */}
                 {albums && arbre && !vide ? (
@@ -2000,7 +1981,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                 {/* Téléphone, aucune photo (04/12, planche « Jamais de vide ») : le QR code au centre et « Partager » ; l'ordinateur et la lecture seule gardent l'accueil d'avant. */}
                 {videQr ? (
                   <div className="ec-ph-vide-qr ec-ph-tel">
-                    <CadreQr qr={qr} taille={200} />
+                    <CadreQr qr={qr} taille={200} onAgrandir={() => qr.lien && setGrandQr(qr.lien)} />
                     <strong className="ec-ph-vide-titre">Scannez pour déposer</strong>
                     <span className="ec-note">Ou envoyez le lien</span>
                     {qr.lien ? (

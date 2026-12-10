@@ -238,6 +238,21 @@ export function plafondLienMax(r: Pick<ReglagesPlafond, "plafond_participant_ate
   return atelier === null ? CURSEUR_LIEN.max : Math.max(1, Math.min(CURSEUR_LIEN.max, atelier));
 }
 
+/**
+ * Le premier lien, écrit d'office à la création de l'édition (10/12, demande de Mathias : « quand ils arrivent, ils ont
+ * directement le QR code avec le partage »). Son nombre : « Photos par personne » de l'atelier s'il est réglé, sinon le
+ * nombre par défaut de la fenêtre de création d'un lien (30, ou le plus haut permis), le même que « Créer le QR code ».
+ */
+export function plafondPremierLien(r: Pick<ReglagesPlafond, "plafond_participant_atelier">): number {
+  const max = plafondLienMax(r);
+  return r.plafond_participant_atelier === null ? Math.min(30, max) : max;
+}
+
+/** Le nom du premier lien : l'événement (80 caractères), comme « Créer le QR code ». */
+export function nomPremierLien(evenement: string): string {
+  return evenement.trim().slice(0, 80) || "Les participants";
+}
+
 export type PlafondLien =
   | { ok: true; sans_plafond: boolean; plafond_par_personne: number | null }
   | { ok: false; message: string };
