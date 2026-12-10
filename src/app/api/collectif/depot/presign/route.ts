@@ -290,6 +290,8 @@ export async function POST(request: Request) {
         role_deposant: role,
         deposant,
         appareil_id: appareil,
+        /* Prise sur le moment (10/12) : l'heure du téléphone ; une date dans la photo la remplacera à la lecture. */
+        ...(f.prise ? { prise_le: f.prise } : {}),
         /* La personne (20261023) : seulement quand elle est connue, donc la migration passée. */
         ...(participant ? { participant_id: participant.id } : {}),
       };

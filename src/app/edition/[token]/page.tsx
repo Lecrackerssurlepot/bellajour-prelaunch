@@ -30,7 +30,7 @@ import { TEXTES_GOUTS, TOTAL_QUESTIONS, avancementGouts, lireGouts, lignesGoutsA
 import { stylesOuverts } from '@/lib/collectif/interrupteur'
 import { TEXTES_PROPOSITION, estPubliee, type EtatProposition } from '@/lib/collectif/propositionStyle'
 import { origineDepuis } from '@/lib/collectif/liens'
-import { plafondLienMax } from '@/lib/collectif/plafonds'
+import { plafondLienMax, sansLimitePermise } from '@/lib/collectif/plafonds'
 import { phrasePhotosEffacees } from '@/lib/collectif/retention'
 import { cheminSection } from '@/lib/collectif/verrous'
 import { EnTeteEcran } from '../_composants/Ecran'
@@ -127,6 +127,7 @@ export default async function TableauDeBord({ params, searchParams }: { params: 
             mosaique={tableau.mosaique}
             liens={tableau.liens}
             max={plafondLienMax(edition)}
+            sansLimite={sansLimitePermise(edition)}
             organisation={edition.organisation}
             evenement={edition.evenement}
             cloture={cloture}

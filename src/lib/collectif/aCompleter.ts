@@ -23,7 +23,6 @@
  */
 
 import type { EtatEdition } from "./etats";
-import { plafondLienMax } from "./plafonds";
 import type { CleEtape } from "./saisie";
 
 export type NiveauACompleter = "bloque" | "conseille" | "facultatif";
@@ -137,17 +136,7 @@ export function aCompleter(edition: EditionACompleter, liens: readonly LienAComp
     });
   }
 
-  if (collecteOuverte(options.etat) && edition.plafond_participant_atelier === null) {
-    lignes.push({
-      cle: "par_personne",
-      niveau: "facultatif",
-      titre: "Photos par personne",
-      pourquoi: `Sans ce nombre, un lien peut porter jusqu'à ${plafondLienMax({ plafond_participant_atelier: null })} photos par personne ; il ne bloque plus aucun dépôt.`,
-      puce: "facultatif",
-      bouton: "Compléter",
-      ouvre: { onglet: "reglages", etape: "photos" },
-    });
-  }
+  /* « Photos par personne » vide = « Sans limite », un choix de l'atelier (10/12) : plus une ligne à compléter (archive/sans-limite-atelier-2026-12/). */
 
   const sansDates = vide(edition.dates_texte);
   const sansLivraison = vide(edition.livraison?.prevue_le);

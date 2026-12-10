@@ -125,6 +125,8 @@ type Props = {
   /** L'adresse complète du lien général des participants ; un lien de contribution y ajoute `?p=`. */
   lienParticipants: string;
   max: number;
+  /** « Sans limite » laissé au client par l'atelier (`sansLimitePermise`). */
+  sansLimite: boolean;
   organisation: string;
   evenement: string;
   cloture: string;
@@ -1307,11 +1309,24 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
   const lignesDessous = arbre ? liensDansLOrdre(arbre, avecVous).filter((n) => n.cle === "atelier" && n.n > 0) : [];
   const fenetres = (
     <>
-      {creerLien !== null ? <FenetreCreerLien token={p.token} max={p.max} tu={p.tu} nomInitial={creerLien} onCree={quandCree} onFermer={() => setCreerLien(null)} /> : null}
+      {creerLien !== null ? <FenetreCreerLien token={p.token} max={p.max} sansLimitePossible={p.sansLimite} tu={p.tu} nomInitial={creerLien} onCree={quandCree} onFermer={() => setCreerLien(null)} /> : null}
       {partage ? (
         <FenetrePartage
           lien={partage}
           contexte={contexte}
+          reglage={(() => {
+            /* « Modifier » règle aussi le nombre de photos de CE lien (10/12). */
+            const d = liens?.liens.find((x) => partage.url.endsWith(`/l/${x.cle}`));
+            return d
+              ? {
+                  lien: { id: d.id, nom: d.nom, plafondNombre: d.plafondNombre, sansPlafond: d.sansPlafond, max: maxPlafond, sansLimitePossible: p.sansLimite },
+                  onModifie: () => {
+                    setPartage(null);
+                    relire();
+                  },
+                }
+              : null;
+          })()}
           onFermer={() => setPartage(null)}
           onQr={() => {
             setGrandQr(partage);
@@ -1325,6 +1340,7 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
           nom={modifier.nom}
           general={modifier.id === null}
           max={maxPlafond}
+          sansLimitePossible={p.sansLimite}
           valeurInitiale={modifier.valeur}
           sansLimiteInitial={modifier.sansLimite}
           occupe={occupe}
@@ -1424,7 +1440,10 @@ function CollecteEcran(p: Props & { onTermine: (termineLe: string) => void }) {
                 Nouveau lien
               </button>
             ) : null}
-            <ModifierLeMessage />
+            <ModifierLeMessage
+              lien={dernierLien ? { id: dernierLien.id, nom: dernierLien.nom, plafondNombre: dernierLien.plafondNombre, sansPlafond: dernierLien.sansPlafond, max: maxPlafond, sansLimitePossible: p.sansLimite } : null}
+              onModifie={relire}
+            />
           </div>
         </Fenetre>
       ) : null}

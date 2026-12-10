@@ -30,6 +30,8 @@ type Props = {
   libelle: string;
   invalide?: boolean;
   rapides?: readonly number[];
+  /** 10/12 : une pastille « Sans limite » à côté des raccourcis ; choisie, la valeur est le texte "sans". */
+  sansLimite?: boolean;
 };
 
 /** Au plus neuf chiffres : la colonne est un entier, et 2 milliards la ferait déborder. */
@@ -39,8 +41,9 @@ const grouper = (t: string) => t.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
 export default function Pastille(p: Props) {
   const [focus, setFocus] = useState(false);
-  const n = p.valeur === "" ? null : Number(p.valeur);
-  const affiche = focus ? p.valeur : grouper(p.valeur);
+  const sans = p.valeur === "sans";
+  const n = p.valeur === "" || sans ? null : Number(p.valeur);
+  const affiche = sans ? "" : focus ? p.valeur : grouper(p.valeur);
   const plancher = Math.max(p.min, 0);
   const moins = () => {
     if (n !== null && n > plancher) p.onChange(String(n - 1));
@@ -55,7 +58,7 @@ export default function Pastille(p: Props) {
     const c = chiffres(t);
     return c !== "" && Number(c) > plafond ? String(plafond) : c;
   };
-  const largeur = { "--eca-fm-chiffres": Math.max(1, (affiche || p.vide).length) } as CSSProperties;
+  const largeur = { "--eca-fm-chiffres": Math.max(1, (affiche || (sans ? "sans limite" : p.vide)).length) } as CSSProperties;
 
   return (
     <>
@@ -70,7 +73,7 @@ export default function Pastille(p: Props) {
             inputMode="numeric"
             autoComplete="off"
             value={affiche}
-            placeholder={p.vide}
+            placeholder={sans ? "sans limite" : p.vide}
             style={largeur}
             aria-invalid={p.invalide ? true : undefined}
             onFocus={() => setFocus(true)}
@@ -92,13 +95,18 @@ export default function Pastille(p: Props) {
           +
         </button>
       </span>
-      {p.rapides?.length ? (
+      {p.rapides?.length || p.sansLimite ? (
         <span className="eca-fm-rapides" role="group" aria-label={`Valeurs fréquentes, ${p.libelle}`}>
-          {p.rapides.map((r) => (
+          {(p.rapides ?? []).map((r) => (
             <button key={r} type="button" aria-pressed={n === r} onClick={() => p.onChange(String(r))}>
               {r}
             </button>
           ))}
+          {p.sansLimite ? (
+            <button type="button" aria-pressed={sans} onClick={() => p.onChange("sans")}>
+              Sans limite
+            </button>
+          ) : null}
         </span>
       ) : null}
     </>

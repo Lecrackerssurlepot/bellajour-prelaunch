@@ -2097,7 +2097,7 @@ titre("— revision 14.3 / 14.7 : photos et livraison —");
   ok("Photos : le chargement par pages observe SA zone de defilement (root), nul sur telephone",
     /root: racine/.test(collecte) && /matchMedia\(REQUETE_TELEPHONE\)\.matches \? null : zone\.current/.test(collecte));
   ok("Photos : « Créer un lien » ouvre la fenetre du lien de contribution (plafond PAR LIEN), plus de formulaire « photographe » en dur",
-    /<FenetreCreerLien token=\{p\.token\} max=\{p\.max\} tu=\{p\.tu\} nomInitial=\{creerLien\}/.test(collecte) && !/type: "photographe"/.test(collecte));
+    /<FenetreCreerLien token=\{p\.token\} max=\{p\.max\} sansLimitePossible=\{p\.sansLimite\} tu=\{p\.tu\} nomInitial=\{creerLien\}/.test(collecte) && !/type: "photographe"/.test(collecte));
   ok("Photos : le depot s'ouvre dans une fenetre en verre (celle de la coquille), sur le dossier ouvert, ou le LIEN ouvert (28/10)",
     /<Fenetre titre="Déposer des photos"/.test(lire("src/app/edition/_composants/depot/FenetreEnvoi.tsx")) && /envoi\.ouvrir\?\.\(\{\s*dossier:[\s\S]{0,200}lien: f\.lien\?\.startsWith\("lien:"\) \? f\.lien\.slice\(5\) : null,/.test(collecte)
       && (collecte.match(/onClick=\{ouvrirDepot\}/g) ?? []).length === 2);
@@ -2507,7 +2507,7 @@ titre("— T-152 : les photos rangees en dossiers, les liens a part —");
   ok("supprimer un lien : un marqueur (retire_le), jamais un DELETE ; 503 nomme sans la migration ; ses photos restent",
     /update\(\{ retire_le: new Date\(\)\.toISOString\(\) \}\)/.test(prov) && !/\.delete\(/.test(prov) && /ERREUR_LIENS_ABSENTE/.test(prov) && /"provenance_supprimee"/.test(prov));
   ok("changer le nombre de photos d'un lien : la meme regle qu'a la creation (lirePlafondLien), journalise",
-    /async function modifierLien[\s\S]*lirePlafondLien\(corps, edition\)/.test(prov) && /"provenance_plafond"/.test(prov));
+    /async function modifierLien[\s\S]*lirePlafondLien\(corps, edition, \{ dejaSansLimite: lien\.sans_plafond === true \}\)/.test(prov) && /"provenance_plafond"/.test(prov));
   ok("un lien supprime ne recoit plus rien : la page de depot est introuvable, la route refuse",
     /lu\.data\.retire_le\) notFound\(\)/.test(lire("src/app/depot/[token]/page.tsx")) && /!prov \|\| prov\.retire_le/.test(lire("src/app/api/collectif/depot/presign/route.ts")));
   const mig = lire("supabase/migrations/20261018_collectif_liens_reponses.sql");
@@ -8493,8 +8493,8 @@ function verifCreationEdition() {
   ok("l'etape « Le devis » ouvre sur l'encart rassurant : « Rien n'est obligatoire dans cette étape… la fiche de l'édition liste ce qui manque, et le devis se complète quand le client a répondu »",
     /Rien n'est obligatoire dans cette étape\. Remplissez ce que vous savez : /.test(formulaire) && /<b>la fiche de l&apos;édition liste ce qui manque<\/b>/.test(formulaire) && /, et le devis se complète quand le client a répondu\./.test(formulaire)
       && /\.eca-root \.eca-encart\.eca-encart--doux \{/.test(lire("src/app/admin/collectif/formulaire.css")));
-  ok("« Photos par personne » est facultatif : vide dit « facultatif », l'aide parle d'un plafond de securite et son chiffre (100) vient de `plafondLienMax`, jamais d'un litteral ; la saisie le garde a null",
-    /"photos par personne",\s*`Facultatif, un plafond de sécurité : sans lui, un lien porte jusqu'à \$\{plafondLienMax\(\{ plafond_participant_atelier: null \}\)\} photos par personne\./.test(formulaire) && /1,\s*"facultatif"\s*\)\}/.test(formulaire)
+  ok("« Photos par personne » (10/12 : un nombre ou « Sans limite », toujours choisi) : l'aide dit les deux et son chiffre (100) vient de `plafondLienMax`, jamais d'un litteral ; la saisie le garde a null",
+    /"photos par personne",\s*`Un nombre : le maximum par lien, le responsable choisit en dessous\. « Sans limite » : le responsable peut aussi l'offrir \(sinon jusqu'à \$\{plafondLienMax\(\{ plafond_participant_atelier: null \}\)\}\)\.`,\s*1\s*\)\}/.test(formulaire)
       && mini.ok && mini.edition.plafond_participant_atelier === null && mini.edition.plafond_participant_client === null && plafondLienMax({ plafond_participant_atelier: null }) === CURSEUR_LIEN.max);
   ok("les feuilles : la pastille, la ligne de tete (`eca-oblig-ligne` : `eca-legende` est pris par les <legend> de l'editeur de styles), le rail annote, les deux boutons du pied, et l'encart « À compléter » existent, tous sous `.eca-root`",
     ["\\.eca-facultatif", "\\.eca-oblig-ligne", "\\.eca-pas-txt", "\\.eca-form-actions"].every((c) => new RegExp(`\\.eca-root ${c} \\{`).test(lire("src/app/admin/collectif/formulaire.css")))
@@ -8517,22 +8517,21 @@ function verifCreationEdition() {
   };
   const ouverte = { etat: "preparation" as const, archivee: false };
   const toutes = ACompleter.aCompleter(neuve, [], ouverte);
-  ok("une edition ouverte avec les quatre champs : SIX lignes, dans l'ordre ou ca compte (les liens, la cloture, le devis, le plafond par personne, les dates et la livraison, le rendez-vous)",
-    toutes.map((l) => l.cle).join() === "liens,cloture,devis,par_personne,dates,rdv");
+  ok("une edition ouverte avec les quatre champs : CINQ lignes, dans l'ordre ou ca compte (les liens, la cloture, le devis, les dates et la livraison, le rendez-vous) ; « Photos par personne » vide = « Sans limite », un choix (10/12), plus une ligne",
+    toutes.map((l) => l.cle).join() === "liens,cloture,devis,dates,rdv");
   ok("trois niveaux : « bloque les dépôts » (aucun lien de groupe), « conseillé » (la cloture), « facultatif » (le reste, le devis disant « 4 champs ») ; seul le premier bloque",
-    toutes.map((l) => l.niveau).join() === "bloque,conseille,facultatif,facultatif,facultatif,facultatif" && toutes.map((l) => l.puce).join("|") === "bloque les dépôts|conseillé|4 champs|facultatif|facultatif|facultatif");
+    toutes.map((l) => l.niveau).join() === "bloque,conseille,facultatif,facultatif,facultatif" && toutes.map((l) => l.puce).join("|") === "bloque les dépôts|conseillé|4 champs|facultatif|facultatif");
   ok("les titres et les « pourquoi » sont ceux de la planche 7B, mot pour mot (le prenom du responsable, pas le mot « responsable »)",
     toutes[0].titre === "Les liens des participants"
       && toutes[0].pourquoi === "Aucun lien de groupe pour l'instant : il n'y a encore rien à envoyer aux participants. Mathilde les crée dans son espace, vous pouvez les préparer ici."
       && toutes[1].titre === "Clôture de la collecte" && toutes[1].pourquoi === "Sans date, la collecte reste ouverte jusqu'à ce que quelqu'un la ferme."
       && toutes[2].titre === "Le devis : pagination, tirage, tours de corrections, propositions de couverture"
       && toutes[2].pourquoi === "Quatre champs à fixer quand le devis est arrêté. Le client lit le tirage dans ses documents."
-      && toutes[3].titre === "Photos par personne" && toutes[3].pourquoi === "Sans ce nombre, un lien peut porter jusqu'à 100 photos par personne ; il ne bloque plus aucun dépôt."
-      && toutes[4].titre === "Dates de l'événement et livraison souhaitée" && toutes[4].pourquoi === "Elles apparaissent dans la frise et dans l'onglet « Livraison »."
-      && toutes[5].titre === "Lien de rendez-vous" && toutes[5].pourquoi === "Sans lui, le client ne peut pas prendre rendez-vous depuis son espace.");
+      && toutes[3].titre === "Dates de l'événement et livraison souhaitée" && toutes[3].pourquoi === "Elles apparaissent dans la frise et dans l'onglet « Livraison »."
+      && toutes[4].titre === "Lien de rendez-vous" && toutes[4].pourquoi === "Sans lui, le client ne peut pas prendre rendez-vous depuis son espace.");
   ok("chaque ligne porte son bouton : « Préparer » pour les liens, « Compléter » pour le reste ; chacun ouvre le bon reglage (l'etape du formulaire, ou l'onglet Livraison)",
-    toutes.map((l) => l.bouton).join() === "Préparer,Compléter,Compléter,Compléter,Compléter,Compléter"
-      && toutes.map((l) => ACompleter.hrefACompleter(l.ouvre)).join(" ") === "?onglet=reglages ?onglet=reglages&etape=calendrier ?onglet=reglages&etape=devis ?onglet=reglages&etape=photos ?onglet=reglages&etape=calendrier ?onglet=reglages&etape=client"
+    toutes.map((l) => l.bouton).join() === "Préparer,Compléter,Compléter,Compléter,Compléter"
+      && toutes.map((l) => ACompleter.hrefACompleter(l.ouvre)).join(" ") === "?onglet=reglages ?onglet=reglages&etape=calendrier ?onglet=reglages&etape=devis ?onglet=reglages&etape=calendrier ?onglet=reglages&etape=client"
       && toutes.every((l) => !l.ouvre.etape || Saisie.rangEtape(l.ouvre.etape) !== null));
   ok("la phrase de tete dit « sauf le premier point » SEULEMENT quand le premier point bloque",
     ACompleter.introACompleter(toutes) === "Rien n'empêche d'avancer, sauf le premier point. Chaque ligne disparaît dès que le champ est rempli ; l'encart disparaît quand tout est fait."
@@ -8549,11 +8548,11 @@ function verifCreationEdition() {
   ok("tout est rempli (et un lien actif) : l'encart disparait (liste vide, rien a afficher)", ACompleter.aCompleter(complet, [{ retire: false }], ouverte).length === 0);
   ok("un lien de groupe actif fait partir la ligne des liens ; un lien RETIRE ne compte pas",
     sans1("liens", complet, []) && !sans1("liens", complet, [{ retire: false }]) && sans1("liens", complet, [{ retire: true }, { retire: true }]) && !sans1("liens", complet, [{ retire: true }, { retire: false }]));
-  ok("la cloture, le plafond par personne et le rendez-vous partent chacun avec LEUR champ, sans toucher aux autres lignes",
+  ok("la cloture et le rendez-vous partent chacun avec LEUR champ, sans toucher aux autres lignes ; « Sans limite » (par personne vide) n'en ajoute aucune",
     (() => {
       const un = { ...complet, cloture_le: null, plafond_participant_atelier: null, rdv_url: null };
       const l = (e: ACompleter.EditionACompleter) => ACompleter.aCompleter(e, [{ retire: false }], ouverte).map((x) => x.cle).join();
-      return l(un) === "cloture,par_personne,rdv" && l({ ...un, cloture_le: complet.cloture_le }) === "par_personne,rdv" && l({ ...un, plafond_participant_atelier: 1 }) === "cloture,rdv" && l({ ...un, rdv_url: "https://x.fr/a" }) === "cloture,par_personne"
+      return l(un) === "cloture,rdv" && l({ ...un, cloture_le: complet.cloture_le }) === "rdv" && l({ ...un, plafond_participant_atelier: 1 }) === "cloture,rdv" && l({ ...un, rdv_url: "https://x.fr/a" }) === "cloture"
         && l({ ...complet, rdv_url: "   " }) === "rdv";
     })());
   ok("le devis : un champ rempli sort de la liste et du compte (« 3 champs »), le tirage seul manquant garde « Le client lit le tirage », un devis complet part",
@@ -8588,11 +8587,11 @@ function verifCreationEdition() {
     ACompleter.aCompleter(recette2, [{ retire: false }], ouverte).map((l) => `${l.cle}:${l.puce}`).join() === "devis:4 champs,rdv:facultatif"
       && ACompleter.aCompleter(recette1, [{ retire: false }, { retire: false }], { etat: "composition", archivee: false }).map((l) => `${l.cle}:${l.puce}`).join() === "devis:4 champs,rdv:facultatif");
   const sourceACompleter = lire("src/lib/collectif/aCompleter.ts");
-  ok("le module est PUR (ni base, ni reseau, ni environnement, ni horloge) ; aucun tiret cadratin ni demi-cadratin dans ses phrases ; aucune valeur d'office (le seul nombre vient de `plafondLienMax`)",
+  ok("le module est PUR (ni base, ni reseau, ni environnement, ni horloge) ; aucun tiret cadratin ni demi-cadratin dans ses phrases ; aucune valeur d'office",
     !/process\.env|fetch\(|supabase|new Date\(|Date\.now|from "node:/.test(sourceACompleter) && !/[—–]/.test(sourceACompleter.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, ""))
-      && /plafondLienMax\(\{ plafond_participant_atelier: null \}\)/.test(sourceACompleter) && !/100/.test(sourceACompleter.replace(/\/\*[\s\S]*?\*\//g, "")));
+      && !/100/.test(sourceACompleter.replace(/\/\*[\s\S]*?\*\//g, "")));
   ok("aucune ligne ne propose une valeur : ni « fixez à », ni « par défaut », ni un nombre hors du compte des champs et du plafond de securite",
-    toutes.every((l) => !/par défaut|fixez à|mettez/i.test(`${l.titre} ${l.pourquoi}`)) && toutes.flatMap((l) => `${l.titre} ${l.pourquoi}`.match(/\d+/g) ?? []).join() === "100");
+    toutes.every((l) => !/par défaut|fixez à|mettez/i.test(`${l.titre} ${l.pourquoi}`)) && toutes.flatMap((l) => `${l.titre} ${l.pourquoi}`.match(/\d+/g) ?? []).join() === "");
 
   titre("— planche 7B : la fiche (vue d'ensemble) —");
   ok("l'encart est rendu en tete de la vue d'ensemble, APRES la bande des etapes et l'alerte « devis à envoyer », AVANT les trois cartes ; l'alerte « Photos par personne : à régler » est partie",
@@ -8795,7 +8794,7 @@ function verifPartageLiensMail() {
         && /className="ec-bouton ec-bouton--plein ec-ph-large" onClick=\{\(\) => o\.creer\(""\)\}/.test(ongletLiens) && /Pour commencer :/.test(ongletLiens) && /NOMS_POUR_COMMENCER\.map\(\(nom\) =>/.test(ongletLiens) && /onClick=\{\(\) => o\.creer\(nom\)\}/.test(ongletLiens)
         && JSON.stringify(PartageLiens.NOMS_POUR_COMMENCER) === JSON.stringify(["Bateau 1", "Équipe Lyon", "Le photographe"]));
     ok("une pastille PRÉREMPLIT le nom de la fenêtre « Créer un lien » (`nomInitial`, UNE seule fenêtre pour l'en-tête, la vue « Par lien » et l'état vide) ; le lien créé s'affiche aussitôt (la page se relit), puis « Partager » s'ouvre sur lui ; collecte close : « Créer un lien » éteint, avec la raison",
-      /<FenetreCreerLien token=\{p\.token\} max=\{p\.max\} tu=\{p\.tu\} nomInitial=\{creerLien\}/.test(collecteCode) && /useState\(nomInitial \?\? ""\)/.test(code("src/app/edition/_composants/LienContribution.tsx"))
+      /<FenetreCreerLien token=\{p\.token\} max=\{p\.max\} sansLimitePossible=\{p\.sansLimite\} tu=\{p\.tu\} nomInitial=\{creerLien\}/.test(collecteCode) && /useState\(nomInitial \?\? ""\)/.test(code("src/app/edition/_composants/LienContribution.tsx"))
         && /setPartage\(l\.id && l\.cle \? lienDe\(l\.libelle, l\.cle, l\.plafond, 0\)/.test(collecteCode) && /const quandCree = \(l: LienCree\) => \{[\s\S]{0,300}relire\(\);/.test(collecteCode) && /disabled title=\{RAISON_COLLECTE_TERMINEE\}/.test(ongletLiens));
     const fenetre = code("src/app/edition/_composants/LienContribution.tsx");
     ok("l'exemple du champ « nom » ne cite plus « Tous les participants » : « Bateau 1, Équipe Lyon, Le photographe… »",
@@ -11084,8 +11083,8 @@ async function verifInvitation0612() {
   const lc = codeSeul("src/app/edition/_composants/LienContribution.tsx");
   ok("le partage part avec le texte EN MÉMOIRE : CartePhotos et Collecte le mettent dans leur contexte, texteDuLien le passe à messagePartage ; « Modifier le message » dans les fenêtres d'invitation et de partage",
     /tu: c\.tu, invitation: c\.invitation \}\)/.test(lc) && /<ModifierLeMessage \/>/.test(lc)
-      && ["src/app/edition/[token]/CartePhotos.tsx", "src/app/edition/[token]/photos/Collecte.tsx"].every((f) => { const c = codeSeul(f); return /const invitation = useInvitation\(\)\.texte;/.test(c) && /tu: p\.tu, invitation \};/.test(c) && /<ModifierLeMessage \/>/.test(c); })
-      && /if \(!peutModifier\) return null;/.test(inv) && /Modifier le message/.test(inv));
+      && ["src/app/edition/[token]/CartePhotos.tsx", "src/app/edition/[token]/photos/Collecte.tsx"].every((f) => { const c = codeSeul(f); return /const invitation = useInvitation\(\)\.texte;/.test(c) && /tu: p\.tu, invitation \};/.test(c) && /<ModifierLeMessage\s+lien=/.test(c); })
+      && /if \(!inv\.peutModifier\) return null;/.test(inv) && /Modifier le message/.test(inv));
 }
 
 async function verifTrameLettres0912() {
@@ -11238,7 +11237,63 @@ async function verifLienUnique1012(): Promise<void> {
   ok("de l'air sous « Partager · QR code » dans un album de lien", /\.ec-espace \.ec-ph-partage \{[^}]*padding: var\(--m-espace-3\) var\(--m-espace-4\) var\(--m-espace-4\);/.test(lire("src/app/edition/[token]/photos/photos.css")));
 }
 
-void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(verifTrameLettres0912).then(verifMailsCharteV2).then(verifParcours0912).then(verifLienUnique1012).then(() => {
+async function verifNombreLibre1012(): Promise<void> {
+  titre("— 10/12 : le nombre libre par lien, « Sans limite » réservé à l'atelier, « Modifier » sous le QR, la photo prise sur le moment —");
+  const { sansLimitePermise, lirePlafondLien, RACCOURCIS_LIEN } = await import("../src/lib/collectif/plafonds");
+  ok("raccourcis 10, 20, 30, 50", RACCOURCIS_LIEN.join() === "10,20,30,50");
+  ok("« Sans limite » laissé au client seulement si l'atelier n'a fixé aucun nombre",
+    sansLimitePermise({ plafond_participant_atelier: null }) && !sansLimitePermise({ plafond_participant_atelier: 30 }));
+  const a30 = { plafond_participant_atelier: 30 };
+  const refus = lirePlafondLien({ sansPlafond: true }, a30, { dejaSansLimite: false });
+  const garde = lirePlafondLien({ sansPlafond: true }, a30, { dejaSansLimite: true });
+  const atelier = lirePlafondLien({ sansPlafond: true }, a30);
+  const libre = lirePlafondLien({ plafond: 23 }, a30, { dejaSansLimite: false });
+  const trop = lirePlafondLien({ plafond: 31 }, a30, { dejaSansLimite: false });
+  ok("le client ne contourne plus le nombre de l'atelier par « Sans limite » ; un lien déjà « Sans limite » le reste ; l'atelier le peut",
+    !refus.ok && garde.ok && garde.sans_plafond && atelier.ok);
+  ok("un nombre libre (23) passe, au-delà du nombre de l'atelier non", libre.ok && libre.plafond_par_personne === 23 && !trop.ok);
+  const route = lire("src/app/api/collectif/provenances/route.ts");
+  ok("les routes du client passent par la règle (création, modification, nombre seul)",
+    /lirePlafondLien\(corps, acces\.edition, \{ dejaSansLimite: false \}\)/.test(route) && /dejaSansLimite: lien\.sans_plafond === true/.test(route)
+    && /dejaSansLimite: lien\.sans_plafond \}/.test(lire("src/lib/collectif/modifierLien.ts")));
+  const nombre = lire("src/app/edition/_composants/NombreParPersonne.tsx");
+  ok("le nombre se règle au − / + et au clavier, « Sans limite » n'apparaît que permis ou déjà choisi",
+    /ec-nombre-pas/.test(nombre) && /p\.sansLimitePossible \|\| p\.sansLimite \?/.test(nombre));
+  ok("création et modification d'un lien utilisent ce choix", /<NombreParPersonne/.test(lire("src/app/edition/_composants/LienContribution.tsx")) && /<NombreParPersonne/.test(lire("src/app/edition/[token]/photos/Liens.tsx")));
+  const inv = lire("src/app/edition/_composants/Invitation.tsx");
+  ok("« Modifier » sous le QR règle le message ET le nombre du lien, dans le tableau de bord et dans Photos",
+    /Modifier\n\s*<\/button>/.test(inv) && /corpsModifierLien\(lien\.id/.test(inv) && /<NombreParPersonne/.test(inv)
+    && /<ModifierLeMessage\s+lien=\{dernier \?/.test(lire("src/app/edition/[token]/CartePhotos.tsx")) && /<ModifierLeMessage\s+lien=\{dernierLien \?/.test(lire("src/app/edition/[token]/photos/Collecte.tsx")));
+  const form = lire("src/app/admin/collectif/FormulaireEdition.tsx");
+  ok("à l'atelier : « Sans limite » à côté des nombres, et un choix obligatoire",
+    /sansLimite=\{champ === "plafond_participant_atelier"\}/.test(form) && /Choisir un nombre de photos, ou « Sans limite »/.test(form)
+    && /e\.plafond_participant_atelier === null \? "sans"/.test(lire("src/app/admin/collectif/[id]/page.tsx")) && existsSync("archive/sans-limite-atelier-2026-12/README.md"));
+
+  const { priseSurLeMoment } = await import("../src/lib/collectif/cleDepot");
+  const { lirePriseSurLeMoment } = await import("../src/lib/collectif/depot");
+  const { lieuxDuMoment, estPriseSurLeMoment } = await import("../src/lib/collectif/lieuDuMoment");
+  const now = Date.UTC(2026, 11, 11, 21, 4, 10);
+  const prise = priseSurLeMoment({ name: "image.jpg", lastModified: now }, "sel~image.jpg|2000|0", now);
+  ok("une photo prise sur le moment (« image.jpg », date fraîche) reçoit l'heure du téléphone ; une photo de la photothèque, non",
+    typeof prise === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(prise)
+    && priseSurLeMoment({ name: "IMG_3390.jpeg", lastModified: now }, "sel~IMG_3390.jpeg|2000|0", now) === null
+    && priseSurLeMoment({ name: "image.jpg", lastModified: now - 86_400_000 * 30 }, "sel~image.jpg|2000|1793000000000", now) === null);
+  ok("le serveur ne garde cette heure que pour une clé fraîche et à un jour près",
+    lirePriseSurLeMoment("2026-12-11T21:04:10", "x|1|0", now) === "2026-12-11T21:04:10" && lirePriseSurLeMoment("2026-12-11T21:04:10", "x|1|17", now) === null
+    && lirePriseSurLeMoment("2026-11-01T21:04:10", "x|1|0", now) === null && lirePriseSurLeMoment("n'importe quoi", "x|1|0", now) === null);
+  ok("une date dans la photo l'emporte, et son absence n'efface plus l'heure du dépôt", /\.\.\.\(lu\.priseLe \? \{ prise_le: lu\.priseLe \} : \{\}\)/.test(lire("src/lib/collectif/enrichissement.ts"))
+    && /\.\.\.\(f\.prise \? \{ prise_le: f\.prise \} : \{\}\)/.test(lire("src/app/api/collectif/depot/presign/route.ts")));
+  const lieux = lieuxDuMoment(
+    [{ id: "a", prise_le: "2026-12-11T21:04:10" }, { id: "b", prise_le: "2026-12-12T09:00:00" }],
+    [{ prise_le: "2026-12-11T18:00:00", gps_lat: 1, gps_lon: 1 }, { prise_le: "2026-12-11T20:50:00", gps_lat: 38.7, gps_lon: -9.1 }, { prise_le: "2026-12-10T21:00:00", gps_lat: 2, gps_lon: 2 }]
+  );
+  ok("le lieu : celui de la photo du même jour la plus proche ; aucune ce jour-là, rien",
+    lieux.length === 1 && lieux[0].id === "a" && lieux[0].gps_lat === 38.7
+    && estPriseSurLeMoment({ nom_origine: "image.jpg", cle_fichier: "s~image.jpg|1|0" }) && !estPriseSurLeMoment({ nom_origine: "IMG_1.jpg", cle_fichier: "s~IMG_1.jpg|1|0" }));
+  ok("l'enrichissement situe ces photos avant le géocodage", /await situerLesPrisesDuMoment\(supabase, editionId\);[\s\S]*Les lieux : un appel Geoapify/.test(lire("src/lib/collectif/enrichissement.ts")));
+}
+
+void sondeT191().then(verifLot1RudeEpreuve).then(sondeT167).then(gardeT159).then(sondeT194).then(verifT193).then(sondeT172).then(sondeLotA4).then(verifPersonnesCorbeille).then(verifDurcissement).then(verifAtelierCorbeillePersonnes).then(verifPhotosW2).then(verifDepotParticipant).then(verifRetention30).then(verifDejaLa).then(verifFinCollecte).then(verifTempsReel).then(verifChevauchements).then(verifCreationEdition).then(verifPartageLiensMail).then(verifBarreFiltres).then(verifMosaique).then(verifPhotosSimples).then(verifFicheResume).then(verifDecisions26).then(verifMemePersonne28).then(verifPremierAppareil28).then(verifLienCourt28).then(verifDepotResponsable28).then(verifPersonneResponsable28).then(verifGouts0112).then(verifPropositionStyle0112).then(verifGoutsEditeur0412).then(verifInvitation0612).then(verifTrameLettres0912).then(verifMailsCharteV2).then(verifParcours0912).then(verifLienUnique1012).then(verifNombreLibre1012).then(() => {
   console.log(ko === 0 ? "\nTOUT PASSE\n" : `\n${ko} ECHEC(S)\n`);
   process.exit(ko === 0 ? 0 : 1);
 });

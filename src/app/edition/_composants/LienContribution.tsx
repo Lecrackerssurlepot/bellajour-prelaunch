@@ -25,10 +25,10 @@ import { createPortal } from "react-dom";
 import { useState, useSyncExternalStore } from "react";
 import { messagePartage, NOMS_POUR_COMMENCER } from "@/lib/collectif/partage";
 import { partagerSurLeTelephone, type DonneesPartage } from "@/lib/collectif/photosSimples";
-import { RACCOURCIS_LIEN } from "@/lib/collectif/plafonds";
 import { nomFichierQr, svgQr } from "@/lib/collectif/qr";
 import Fenetre from "./Fenetre";
-import { ModifierLeMessage } from "./Invitation";
+import { ModifierLeMessage, type LienDuQr } from "./Invitation";
+import NombreParPersonne from "./NombreParPersonne";
 import QrCode from "./QrCode";
 import { useEchap } from "@/components/couche/useEchap";
 import { useRetourFerme } from "@/components/couche/useRetourFerme";
@@ -178,6 +178,7 @@ export function CarteLien({ lien, contexte }: { lien: LienPartage; contexte: Con
 export default function FenetreLien({
   token,
   max,
+  sansLimitePossible,
   contexte,
   nomInitial,
   onFermer,
@@ -185,6 +186,8 @@ export default function FenetreLien({
   token: string;
   /** Le plafond le plus haut pour un lien (`plafondLienMax`). */
   max: number;
+  /** « Sans limite » laissé au client par l'atelier (`sansLimitePermise`). */
+  sansLimitePossible: boolean;
   contexte: ContexteMessage;
   /** Un nom déjà écrit dans le champ (une pastille de l'état vide). */
   nomInitial?: string;
@@ -219,7 +222,7 @@ export default function FenetreLien({
     );
   }
 
-  return <FenetreCreerLien token={token} max={max} tu={contexte.tu} nomInitial={nomInitial} onCree={setCree} onFermer={fermer} />;
+  return <FenetreCreerLien token={token} max={max} sansLimitePossible={sansLimitePossible} tu={contexte.tu} nomInitial={nomInitial} onCree={setCree} onFermer={fermer} />;
 }
 
 /**
@@ -232,12 +235,14 @@ export default function FenetreLien({
 export function FenetreCreerLien({
   token,
   max,
+  sansLimitePossible,
   nomInitial,
   onCree,
   onFermer,
 }: {
   token: string;
   max: number;
+  sansLimitePossible: boolean;
   tu?: boolean;
   nomInitial?: string;
   onCree: (lien: LienCree) => void;
@@ -296,31 +301,16 @@ export function FenetreCreerLien({
         Le nom du lien
         <input className="ec-champ" value={nom} maxLength={80} placeholder={EXEMPLE_NOM_LIEN} onChange={(e) => setNom(e.target.value)} />
       </label>
-      <div className="ec-lien-plafond">
-        <div className="ec-lien-plafond-tete">
-          <span className="ec-texte">Photos par personne</span>
-          <strong className="ec-lien-valeur">{sansLimite ? "Sans limite" : `${valeur} photo${valeur > 1 ? "s" : ""}`}</strong>
-        </div>
-        <div className="ec-puces">
-          {RACCOURCIS_LIEN.filter((n) => n <= max).map((n) => (
-            <button
-              key={n}
-              type="button"
-              className="ec-onglet"
-              aria-pressed={!sansLimite && valeur === n}
-              onClick={() => {
-                setValeur(n);
-                setSansLimite(false);
-              }}
-            >
-              {n}
-            </button>
-          ))}
-          <button type="button" className="ec-onglet" aria-pressed={sansLimite} onClick={() => setSansLimite(true)}>
-            Sans limite
-          </button>
-        </div>
-      </div>
+      <NombreParPersonne
+        valeur={valeur}
+        sansLimite={sansLimite}
+        max={max}
+        sansLimitePossible={sansLimitePossible}
+        onChange={(n, sans) => {
+          setValeur(n);
+          setSansLimite(sans);
+        }}
+      />
       {erreur ? (
         <p className="ec-note ec-note--erreur" role="alert">
           {erreur}
@@ -358,11 +348,14 @@ function FenetreSansPartage({ tu, onFermer }: { tu: boolean; onFermer: () => voi
  * et « QR code ». La zone de texte à retoucher, WhatsApp, Mail, « Télécharger le QR » et le texte « Le mail reprend le même texte… » ont
  * disparu : le message de la planche 4 suffit, et l'ordinateur colle où il veut. L'ancienne fenêtre est dans `archive/photos-simple-2026-10/`.
  */
-export function FenetrePartage({ lien, contexte, onFermer, onQr }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void; onQr: () => void }) {
-  return lien.general ? <FenetreSansPartage tu={contexte.tu} onFermer={onFermer} /> : <FenetrePartageDuLien lien={lien} contexte={contexte} onFermer={onFermer} onQr={onQr} />;
+/** `reglage` (10/12) : de quoi régler le nombre de photos de CE lien depuis « Modifier » ; absent, « Modifier le message » seul. */
+type ReglageDuLien = { lien: LienDuQr; onModifie: () => void };
+
+export function FenetrePartage({ lien, contexte, onFermer, onQr, reglage }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void; onQr: () => void; reglage?: ReglageDuLien | null }) {
+  return lien.general ? <FenetreSansPartage tu={contexte.tu} onFermer={onFermer} /> : <FenetrePartageDuLien lien={lien} contexte={contexte} onFermer={onFermer} onQr={onQr} reglage={reglage ?? null} />;
 }
 
-function FenetrePartageDuLien({ lien, contexte, onFermer, onQr }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void; onQr: () => void }) {
+function FenetrePartageDuLien({ lien, contexte, onFermer, onQr, reglage }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void; onQr: () => void; reglage: ReglageDuLien | null }) {
   const [copie, setCopie] = useState<"" | "ok" | "non">("");
   const telephone = useTelephonePartageur();
   async function copier() {
@@ -396,7 +389,7 @@ function FenetrePartageDuLien({ lien, contexte, onFermer, onQr }: { lien: LienPa
           QR code
         </button>
       </div>
-      <ModifierLeMessage />
+      <ModifierLeMessage lien={reglage?.lien ?? null} onModifie={reglage?.onModifie} />
     </Fenetre>
   );
 }

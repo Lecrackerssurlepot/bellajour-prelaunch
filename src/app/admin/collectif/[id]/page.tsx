@@ -184,7 +184,8 @@ export default async function PageFiche({ params, searchParams }: { params: Prom
     cloture_local: versChampParis(e.cloture_le),
     ouverture_local: versChampParis(e.ouverture_le ?? null),
     livraison_prevue_le: e.livraison?.prevue_le ?? "",
-    plafond_participant_atelier: s(e.plafond_participant_atelier),
+    /* `null` = « Sans limite » (10/12) : la pastille la montre choisie. */
+    plafond_participant_atelier: e.plafond_participant_atelier === null ? "sans" : s(e.plafond_participant_atelier),
     plafond_total: s(e.plafond_total),
     preselection_max: s(e.preselection_max),
     pagination_prevue: s(e.pagination_prevue),

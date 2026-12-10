@@ -91,7 +91,7 @@ import { apercusHeic } from "./heic";
 import { DEJA_CONNUE, DEMANDE_MOYENNE, estVideo, MIME_MOYENNE, lireDejaLa, LOT_CONFIRMATION, LOT_DECLARATION, LOT_VERIFICATION, type DejaLa } from "@/lib/collectif/depot";
 import { compterLot, type CompteLot } from "@/lib/collectif/depotParticipant";
 import { lienMort } from "@/lib/collectif/liens";
-import { cleDuFichier } from "@/lib/collectif/cleDepot";
+import { cleDuFichier, priseSurLeMoment } from "@/lib/collectif/cleDepot";
 import { ERREUR_ACCORD } from "@/lib/collectif/accord";
 import { ERREUR_PAS_OUVERT } from "@/lib/collectif/ouverture";
 
@@ -975,6 +975,8 @@ export class MoteurDepot {
           tailleVignette: i.vignette?.size ?? null,
           tailleMoyenne: i.moyenne?.size ?? null,
           ordre: i.n,
+          /* Prise sur le moment (10/12) : l'heure du téléphone, que le serveur écrit faute de date dans la photo. */
+          prise: priseSurLeMoment(i.fichier, i.cle, Date.now()),
         })),
       });
       if (status === 409 && json.error === "depot_ferme") {

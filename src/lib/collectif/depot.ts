@@ -102,7 +102,16 @@ export type FichierDeclare = {
   /** Taille de la version moyenne (5A), si le navigateur en a produit une (absente : aucune). */
   tailleMoyenne?: number | null;
   ordre: number | null;
+  /** Prise sur le moment (`priseSurLeMoment`, 10/12) : l'heure du téléphone, sinon absente. */
+  prise?: string | null;
 };
+
+/** L'heure d'une photo prise sur le moment, relue : le format de `prise_le`, une clé « fraîche », à un jour au plus de maintenant. */
+export function lirePriseSurLeMoment(v: unknown, cle: string, maintenant: number): string | null {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(v) || !cle.endsWith("|0")) return null;
+  const t = Date.parse(`${v}Z`);
+  return Number.isFinite(t) && Math.abs(t - maintenant) < 36 * 3_600_000 ? v : null;
+}
 
 export type ErreurDeclaration = { nom: string; erreur: "format" | "taille" | "cle" };
 
@@ -133,6 +142,7 @@ export function lireDeclaration(v: unknown): { fichiers: FichierDeclare[]; refus
         tailleVignette: Number.isFinite(tv) && tv > 0 ? Math.floor(tv) : null,
         tailleMoyenne: Number.isFinite(tm) && tm > 0 ? Math.floor(tm) : null,
         ordre: Number.isInteger(f.ordre) ? (f.ordre as number) : null,
+        prise: lirePriseSurLeMoment(f.prise, f.cle, Date.now()),
       });
     }
   }

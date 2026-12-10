@@ -13,7 +13,7 @@ import { makeSupabase } from '@/lib/supabase'
 import { peut } from '@/lib/collectif/droits'
 import { collecteOuverte, etatEffectif } from '@/lib/collectif/etats'
 import { liensEdition, origineDepuis } from '@/lib/collectif/liens'
-import { plafondLienMax } from '@/lib/collectif/plafonds'
+import { plafondLienMax, sansLimitePermise } from '@/lib/collectif/plafonds'
 import { phrasePhotosEffacees } from '@/lib/collectif/retention'
 import { Verrou } from '../../_composants/EnPreparation'
 import { chargerEspace } from '../donnees'
@@ -69,6 +69,7 @@ export default async function PagePhotos({
       tu={edition.registre === 'ecole_tu'}
       lienParticipants={ecrire ? liensEdition(origine, edition).depot : ''}
       max={plafondLienMax(edition)}
+      sansLimite={sansLimitePermise(edition)}
       dossierInitial={recherche.onglet === 'liens' ? 'liens' : typeof recherche.dossier === 'string' && recherche.dossier.length <= 400 ? recherche.dossier : 'tout'}
       modeTout={recherche.mode === 'tout'}
       prefereesInitiales={recherche.fin === 'preferees' && fin.terminer && ouverte}

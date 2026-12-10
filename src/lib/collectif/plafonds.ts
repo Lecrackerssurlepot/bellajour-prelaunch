@@ -225,8 +225,18 @@ export function trancherLot(demandees: number, place: Place): Tranche {
 
 /** Le curseur de la fenêtre « lien de contribution » : de 5 à 100 (maquette Espace). */
 export const CURSEUR_LIEN = { min: 5, max: 100 } as const;
-/** Les raccourcis de la maquette ; « Sans limite » est à part. */
-export const RACCOURCIS_LIEN = [10, 30, 50] as const;
+/** Les raccourcis de la maquette ; « Sans limite » est à part. 10/12 : 20 s'ajoute (« ça pourrait être 20 »), et tout autre nombre se règle au − / +. */
+export const RACCOURCIS_LIEN = [10, 20, 30, 50] as const;
+
+/**
+ * Le client peut-il mettre un lien en « Sans limite » (10/12, Mathias : « si on ne met pas le sans limite, de ne pas
+ * avoir de sans limite ») ? Seulement quand l'atelier n'a fixé AUCUN nombre par personne : « Sans limite » à l'atelier,
+ * c'est ce champ laissé vide (la règle d'avant, inchangée pour les éditions déjà créées). Un nombre fixé par l'atelier
+ * est un plafond que le client ne contourne plus par « Sans limite ». Un lien déjà en « Sans limite » le reste.
+ */
+export function sansLimitePermise(r: Pick<ReglagesPlafond, "plafond_participant_atelier">): boolean {
+  return r.plafond_participant_atelier === null;
+}
 
 /**
  * Le plus haut plafond qu'un lien peut porter : 100, ou le plafond de
@@ -258,8 +268,18 @@ export type PlafondLien =
   | { ok: false; message: string };
 
 /** `{ plafond }` (un entier) ou `{ sansPlafond: true }`, relu par le serveur. */
-export function lirePlafondLien(corps: Record<string, unknown>, r: Pick<ReglagesPlafond, "plafond_participant_atelier">): PlafondLien {
-  if (corps.sansPlafond === true) return { ok: true, sans_plafond: true, plafond_par_personne: null };
+export function lirePlafondLien(
+  corps: Record<string, unknown>,
+  r: Pick<ReglagesPlafond, "plafond_participant_atelier">,
+  /** Le CLIENT (et non l'atelier) : « Sans limite » seulement si `sansLimitePermise`, ou pour un lien qui l'est déjà. */
+  client?: { dejaSansLimite: boolean }
+): PlafondLien {
+  if (corps.sansPlafond === true) {
+    if (client && !client.dejaSansLimite && !sansLimitePermise(r)) {
+      return { ok: false, message: `${plafondLienMax(r)} photos au plus par personne pour cette édition.` };
+    }
+    return { ok: true, sans_plafond: true, plafond_par_personne: null };
+  }
   const n = Number(corps.plafond);
   const max = plafondLienMax(r);
   if (!Number.isInteger(n) || n < 1) return { ok: false, message: "Choisir un nombre de photos, ou « Sans limite »." };

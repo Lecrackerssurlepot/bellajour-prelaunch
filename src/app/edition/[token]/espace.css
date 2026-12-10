@@ -3432,6 +3432,46 @@
   width: 100%;
   accent-color: var(--ec-accent);
 }
+/* Le nombre libre d'un lien (10/12) : « − 20 + », en pastille. */
+.ec-espace .ec-nombre-pas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-espace-2);
+  padding: 4px;
+  border: 1px solid var(--ec-line);
+  border-radius: 999px;
+}
+.ec-espace .ec-nombre-pas button {
+  appearance: none;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ec-creux);
+  color: var(--ec-text);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ec-espace .ec-nombre-pas button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ec-espace .ec-nombre-pas input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ec-text);
+  outline: none;
+}
 
 /* La zone de dépôt, déjà ouverte : glisser, ou choisir. */
 .ec-espace .ec-zone-depot {

@@ -320,7 +320,8 @@ export default function FormulaireEdition(props: Props) {
       evenement: v.evenement,
       dates_texte: v.dates_texte,
       registre: v.registre,
-      plafond_participant_atelier: v.plafond_participant_atelier,
+      /* « Sans limite » (10/12) part vide : la base garde `null`, que le client lit comme « Sans limite » permis. */
+      plafond_participant_atelier: v.plafond_participant_atelier === "sans" ? "" : v.plafond_participant_atelier,
       plafond_total: v.plafond_total,
       preselection_max: v.preselection_max,
       pagination_prevue: v.pagination_prevue,
@@ -339,6 +340,9 @@ export default function FormulaireEdition(props: Props) {
     if (clotureChangee) corps.cloture_le = cloture_le;
     if (ouvertureChangee) corps.ouverture_le = ouverture_le;
     if (creation) corps.livraison_prevue_le = v.livraison_prevue_le;
+
+    /* 10/12 : « Par personne » se choisit toujours, un nombre ou « Sans limite » ; vide, le client ne saurait pas lequel. */
+    if (v.plafond_participant_atelier === "") locales.plafond_participant_atelier = "Choisir un nombre de photos, ou « Sans limite ».";
 
     /* La même règle que la route, avant de rien envoyer : le champ fautif ramène à son étape. */
     if (creation && !Object.keys(locales).length) {
@@ -458,6 +462,7 @@ export default function FormulaireEdition(props: Props) {
         libelle={label}
         invalide={Boolean(erreurs[champ])}
         rapides={VALEURS_RAPIDES[champ]}
+        sansLimite={champ === "plafond_participant_atelier"}
       />
       {aide ? <span className="eca-champ-aide">{aide}</span> : null}
       {erreur(champ)}
@@ -994,9 +999,8 @@ export default function FormulaireEdition(props: Props) {
           "plafond_participant_atelier",
           "Par personne",
           "photos par personne",
-          `Facultatif, un plafond de sécurité : sans lui, un lien porte jusqu'à ${plafondLienMax({ plafond_participant_atelier: null })} photos par personne. Le responsable peut baisser ce nombre, jamais le dépasser.`,
-          1,
-          "facultatif"
+          `Un nombre : le maximum par lien, le responsable choisit en dessous. « Sans limite » : le responsable peut aussi l'offrir (sinon jusqu'à ${plafondLienMax({ plafond_participant_atelier: null })}).`,
+          1
         )}
         {/* D27 (T-195, Mathias le 20/10) : vide = pas de limite pour toute l'édition, jamais un chiffre deviné. */}
         {chiffre("plafond_total", "Pour toute l'édition", "photos au total", "Compte tout le monde, sauf l'atelier. Laisser vide : pas de limite pour toute l'édition.", 1, "sans limite")}
@@ -1004,7 +1008,7 @@ export default function FormulaireEdition(props: Props) {
       {props.mode === "modification" ? (
         <p className="eca-champ-aide">
           Réglé par le responsable au curseur :{" "}
-          {props.plafondClient === null ? `pas encore${v.plafond_participant_atelier.trim() ? " (le plafond de l'atelier s'applique)" : ""}` : `${props.plafondClient} photos par personne`}.
+          {props.plafondClient === null ? `pas encore${/^\d+$/.test(v.plafond_participant_atelier) ? " (le plafond de l'atelier s'applique)" : ""}` : `${props.plafondClient} photos par personne`}.
         </p>
       ) : null}
       {chiffre(

@@ -1,0 +1,12 @@
+
+  if (collecteOuverte(options.etat) && edition.plafond_participant_atelier === null) {
+    lignes.push({
+      cle: "par_personne",
+      niveau: "facultatif",
+      titre: "Photos par personne",
+      pourquoi: `Sans ce nombre, un lien peut porter jusqu'à ${plafondLienMax({ plafond_participant_atelier: null })} photos par personne ; il ne bloque plus aucun dépôt.`,
+      puce: "facultatif",
+      bouton: "Compléter",
+      ouvre: { onglet: "reglages", etape: "photos" },
+    });
+  }
