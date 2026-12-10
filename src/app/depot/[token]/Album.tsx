@@ -92,6 +92,9 @@ import Regard from "./Regard";
 
 export type Onglet = "album" | "miennes";
 
+/** Le merci d'un envoi reste ce temps-là, puis s'efface (10/12). */
+const MERCI_MS = 6_000;
+
 export type Tete = { organisation: string; evenement: string; lien: string | null; tu: boolean };
 
 type Props = {
@@ -291,6 +294,16 @@ export default function Album(props: Props) {
     enCoursAvant.current = vue.enCours;
   }, [vue.enCours, charger]);
 
+  /* Le merci s'efface seul (retour de Mathias du 10/12) : il a été lu, la barre redevient « Ajouter des photos ».
+     Les refus et les erreurs, eux, restent : ils demandent un geste. */
+  const [merciLu, setMerciLu] = useState<number | null>(null);
+  const merciNumero = vue.lot.total > 0 && vue.lot.enCours === 0 && vue.lot.erreurs === 0 ? vue.lot.numero : null;
+  useEffect(() => {
+    if (merciNumero === null) return;
+    const t = setTimeout(() => setMerciLu(merciNumero), MERCI_MS);
+    return () => clearTimeout(t);
+  }, [merciNumero]);
+
   /* L'annonce de retour s'efface seule. */
   useEffect(() => {
     if (!annonce) return;
@@ -333,7 +346,8 @@ export default function Album(props: Props) {
   const recues = bilan.recues;
   /* Une suppression d'ici rend faux le bilan de l'envoi précédent : il ne se dit plus. */
   const bilanVisible = lot.numero !== bilanEfface;
-  const phrasesLot = bilanVisible ? phrasesDuLot(bilan, { tu }) : [];
+  const merciVisible = bilanVisible && lot.numero !== merciLu;
+  const phrasesLot = merciVisible ? phrasesDuLot(bilan, { tu }) : [];
   const ignores = phrasesIgnores(vue.ignores, vue.videos, vue.premiereVideo);
   /* Pendant un envoi ou pendant qu'une photo est ouverte, la grille ne bouge pas : les photos arrivées des autres attendent. */
   const grilleFigee = enCours || ouverte !== null;
@@ -583,6 +597,9 @@ export default function Album(props: Props) {
             </button>
           </div>
         ) : listeCourante.photos.length ? (
+          <>
+          {/* Un nouvel envoi passe en haut : les photos d'avant sont dessous, et on le dit (retour du 10/12). */}
+          {vueAffichee === "miennes" && envoi.length ? <p className="ec-dp-al-avant">Envoyées avant</p> : null}
           <ul className="ec-dp-g">
             {listeCourante.photos.map((x) => {
               const neuve = vueAffichee === "album" && (nouvelles.has(x.id) || arriveesVues.has(x.id));
@@ -597,6 +614,7 @@ export default function Album(props: Props) {
               );
             })}
           </ul>
+          </>
         ) : !(vueAffichee === "miennes" && envoi.length) ? (
           <div className="ec-dp-al-vide">
             {vueAffichee === "album" ? (
@@ -654,7 +672,7 @@ export default function Album(props: Props) {
                     {v("Gardez la page ouverte.", "Garde la page ouverte.")}
                   </p>
                 </>
-              ) : termine && recues > 0 && bilanVisible ? (
+              ) : termine && recues > 0 && merciVisible ? (
                 <div className="ec-dp-merci">
                   <b>
                     Merci{props.qui ? ` ${props.qui.prenom}` : ""}, {recues} photo{recues > 1 ? "s" : ""} reçue{recues > 1 ? "s" : ""}.

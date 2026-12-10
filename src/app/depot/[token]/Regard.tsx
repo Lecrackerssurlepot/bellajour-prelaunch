@@ -17,9 +17,14 @@
    liée à la grille du responsable (favoris, personnes, filtres).
 
    Passer d'une photo à l'autre : balayer (le doigt), les flèches du clavier, ou les deux boutons à
-   l'ordinateur. Échap, le geste « retour » et la croix ferment. */
+   l'ordinateur. Échap, le geste « retour », la croix et (10/12) GLISSER VERS LE BAS ferment : la photo
+   suit le doigt, le fond s'éclaircit, relâchée au-delà du seuil elle se ferme, sinon elle revient.
 
-import { useRef, useState } from "react";
+   Rapidité (10/12) : les versions moyennes des photos voisines (deux de chaque côté) se chargent dès
+   qu'une photo est ouverte ; balayer montre alors la suivante sans attente. Les adresses sont stables
+   une heure et gardées en cache par le navigateur (`signerLectureMoyenne`) : rien n'est chargé deux fois. */
+
+import { useEffect, useRef, useState } from "react";
 import { useEchap } from "@/components/couche/useEchap";
 import { useRetourFerme } from "@/components/couche/useRetourFerme";
 import { useVerrouDefilement } from "@/components/couche/useVerrouDefilement";
@@ -39,6 +44,10 @@ type Props = {
 
 /** Au-delà de ce glissement horizontal (px), le doigt change de photo. */
 const SEUIL_BALAYAGE = 50;
+/** Au-delà de ce glissement vers le bas (px), la photo se ferme. */
+const SEUIL_FERMER = 90;
+/** Les voisines chargées d'avance, de chaque côté. */
+const VOISINES = 2;
 
 export default function Regard({ photos, index, changer, fermer, supprimer, enPause }: Props) {
   const photo = photos[index] ?? null;
@@ -48,7 +57,21 @@ export default function Regard({ photos, index, changer, fermer, supprimer, enPa
   useVerrouDefilement(Boolean(photo));
   /* La grande image est-elle arrivée ? (sinon la vignette reste visible dessous). */
   const [chargee, setChargee] = useState<string | null>(null);
-  const depart = useRef<{ x: number; y: number } | null>(null);
+  const depart = useRef<{ x: number; y: number; sens: "h" | "v" | null } | null>(null);
+  /* Le glissement vers le bas en cours (px), `null` au repos. */
+  const [tire, setTire] = useState<number | null>(null);
+
+  /* Les voisines d'avance : un `Image()` suffit, le navigateur garde la réponse. */
+  useEffect(() => {
+    for (let d = -VOISINES; d <= VOISINES; d++) {
+      const x = d === 0 ? null : photos[index + d];
+      if (x?.grande) {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = x.grande;
+      }
+    }
+  }, [photos, index]);
 
   if (!photo) return null;
   const avant = index > 0 ? index - 1 : null;
@@ -61,7 +84,16 @@ export default function Regard({ photos, index, changer, fermer, supprimer, enPa
   };
 
   return (
-    <div className="ec-dp-vu" role="dialog" aria-modal="true" aria-label="Photo" tabIndex={-1} onKeyDown={clavier} ref={(n) => n?.focus()}>
+    <div
+      className="ec-dp-vu"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Photo"
+      tabIndex={-1}
+      onKeyDown={clavier}
+      ref={(n) => n?.focus()}
+      style={tire ? { backgroundColor: `color-mix(in srgb, var(--m-couleur-nuit-fond) ${Math.round(100 - Math.min(tire / 4, 60))}%, transparent)` } : undefined}
+    >
       <div className="ec-dp-vu-haut">
         <button type="button" className="ec-dp-vu-rond" onClick={fermer} aria-label="Fermer">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -74,7 +106,16 @@ export default function Regard({ photos, index, changer, fermer, supprimer, enPa
       <div
         className="ec-dp-vu-scene"
         onPointerDown={(e) => {
-          if (e.pointerType !== "mouse") depart.current = { x: e.clientX, y: e.clientY };
+          if (e.pointerType !== "mouse" && e.isPrimary) depart.current = { x: e.clientX, y: e.clientY, sens: null };
+        }}
+        onPointerMove={(e) => {
+          const d = depart.current;
+          if (!d || !e.isPrimary) return;
+          const dx = e.clientX - d.x;
+          const dy = e.clientY - d.y;
+          /* Le sens se décide aux premiers 10 px, puis ne change plus. */
+          if (!d.sens && Math.hypot(dx, dy) > 10) d.sens = Math.abs(dy) > Math.abs(dx) ? "v" : "h";
+          if (d.sens === "v") setTire(Math.max(0, dy));
         }}
         onPointerUp={(e) => {
           const d = depart.current;
@@ -82,14 +123,27 @@ export default function Regard({ photos, index, changer, fermer, supprimer, enPa
           if (!d) return;
           const dx = e.clientX - d.x;
           const dy = e.clientY - d.y;
+          if (d.sens === "v") {
+            if (dy > SEUIL_FERMER) {
+              fermer();
+              return;
+            }
+            setTire(null);
+            return;
+          }
           if (Math.abs(dx) < SEUIL_BALAYAGE || Math.abs(dx) < Math.abs(dy)) return;
           if (dx < 0 && apres !== null) changer(apres);
           if (dx > 0 && avant !== null) changer(avant);
         }}
         onPointerCancel={() => {
           depart.current = null;
+          setTire(null);
         }}
       >
+        <div
+          className={`ec-dp-vu-glisse${tire !== null ? " tire" : ""}`}
+          style={tire ? { transform: `translateY(${tire}px) scale(${1 - Math.min(tire / 1500, 0.15)})` } : undefined}
+        >
         {photo.vignette ? <img key={`v-${photo.id}`} className="ec-dp-vu-img" src={photo.vignette} alt="" decoding="async" draggable={false} /> : <span className="ec-dp-vu-prep">En préparation</span>}
         {photo.grande ? (
           <img
@@ -102,6 +156,7 @@ export default function Regard({ photos, index, changer, fermer, supprimer, enPa
             onLoad={() => setChargee(photo.id)}
           />
         ) : null}
+        </div>
         {avant !== null ? (
           <button type="button" className="ec-dp-vu-fleche ec-dp-vu-fleche--avant" onClick={() => changer(avant)} aria-label="Photo précédente">
             ‹

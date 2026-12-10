@@ -7899,8 +7899,8 @@ async function verifDejaLa() {
       /phraseDejaSurLien\(reconnu\.surCeLien, lien\)/.test(depot) && /phraseDejaSurLien\(accueilSurCeLien, lienNom\)/.test(album) && !/déjà arrivée\$\{|photos déjà arrivées/.test(depot)
         && /comptesDeLaPersonne\(supabase, edition\.id, participant\.id, appareil, \{ provenanceId: lien\?\.id \?\? null \}\)/.test(rParticipant) && /surCeLien: comptes\.surCeLien,/.test(rParticipant)
         && /comptesDeLaPersonne\(sb, edition\.id, qui\.participant\.id, telephone, \{ provenanceId: provenance\?\.id \?\? null \}\)/.test(pageF) && /surCeLien: nombre\(json\.surCeLien\)/.test(appelsF));
-    ok("le bilan de l'envoi : les « deja la » dits par cas dans la barre du bas (pendant l'envoi aussi) ; une suppression efface le bilan precedent ; le moteur oublie les photos supprimees d'ici",
-      /const phrasesLot = bilanVisible \? phrasesDuLot\(bilan, \{ tu \}\) : \[\];/.test(album) && /\{phrasesLot\.map\(\(t\) => \(/.test(album) && /if \(parties\.size\) setBilanEfface\(lot\.numero\);/.test(album)
+    ok("le bilan de l'envoi : les « deja la » dits par cas dans la barre du bas (pendant l'envoi aussi) ; une suppression efface le bilan precedent ; le merci et les « deja la » s'effacent seuls apres MERCI_MS (10/12) ; le moteur oublie les photos supprimees d'ici",
+      /const merciVisible = bilanVisible && lot\.numero !== merciLu;/.test(album) && /const phrasesLot = merciVisible \? phrasesDuLot\(bilan, \{ tu \}\) : \[\];/.test(album) && /setTimeout\(\(\) => setMerciLu\(merciNumero\), MERCI_MS\)/.test(album) && /\{phrasesLot\.map\(\(t\) => \(/.test(album) && /if \(parties\.size\) setBilanEfface\(lot\.numero\);/.test(album)
         && /props\.moteur\?\.oublier\(parties\);/.test(album) && /oublier\(photoIds: Iterable<string>\): void/.test(moteur) && /const termine = lot\.total > 0 && lot\.enCours === 0 && lot\.erreurs === 0;/.test(album)
         && /\{lien \? `Dans l'album de \$\{lien\}\.` : "Dans l'album\."\}/.test(album));
     ok("un lot commence quand rien ne part (« Ajouter d'autres photos » pendant l'envoi s'y ajoute) ; une photo arrivee par un envoi precedent est dite « deja la » ; le moteur du responsable aussi",

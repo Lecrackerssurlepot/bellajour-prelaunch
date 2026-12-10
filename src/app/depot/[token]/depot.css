@@ -736,6 +736,13 @@ html:has(.bj-atelier.ec-depot) {
 .bj-atelier .ec-dp-al-autres {
   padding: var(--m-espace-2) var(--m-espace-1) 0;
 }
+/* « Envoyées avant » : entre l'envoi en cours (en haut) et les photos d'avant (10/12). */
+.bj-atelier .ec-dp-al-avant {
+  margin: var(--m-espace-3) var(--m-espace-1) 0;
+  font-size: var(--m-taille-petit);
+  font-weight: 600;
+  color: var(--dp-doux);
+}
 .bj-atelier .ec-dp-al-grille {
   display: flex;
   flex-direction: column;
@@ -954,8 +961,18 @@ html:has(.bj-atelier.ec-depot) {
   position: relative;
   flex: 1;
   min-height: 0;
-  touch-action: pan-y;
+  /* Le doigt est à nous dans les deux sens (10/12) : de côté on change de photo, vers le bas on ferme. */
+  touch-action: none;
   user-select: none;
+}
+/* Glisser vers le bas : la photo suit le doigt, le fond s'éclaircit ; relâchée trop tôt, elle revient. */
+.bj-atelier .ec-dp-vu-glisse {
+  position: absolute;
+  inset: 0;
+  transition: transform var(--m-duree-standard) ease;
+}
+.bj-atelier .ec-dp-vu-glisse.tire {
+  transition: none;
 }
 .bj-atelier .ec-dp-vu-img {
   position: absolute;
