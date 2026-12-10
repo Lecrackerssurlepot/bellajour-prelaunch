@@ -7207,6 +7207,17 @@ async function verifDepotParticipant() {
       && !/\d.*\d/.test(PD.ligneReste(3, 51, false)) && PD.libellePasMoi(true) === "Ce n'est pas toi ?" && PD.libellePasMoi(false) === "Ce n'est pas vous ?"
       && PD.limiteDeCarte({ coupees: 3, reconnu: true, place: 51, plafond: 60, sansPlafond: false, tu: false }) === ""
       && PD.piedDeCarte("Photos seulement", PD.limiteDeCarte({ coupees: 0, reconnu: false, place: undefined, plafond: 60, sansPlafond: false, tu: false }), "15 novembre") === "Photos seulement · 60 max · jusqu'au 15 novembre");
+  {
+    const D = (o: Partial<Parameters<typeof PD.droitDeLaPersonne>[0]>) => PD.droitDeLaPersonne({ coupees: 0, reconnu: false, place: undefined, plafond: null, sansPlafond: false, tu: false, ...o });
+    const dit = (d: ReturnType<typeof PD.droitDeLaPersonne>) => (d ? `${d.avant}[${d.gras}]${d.apres}` : null);
+    ok("10/12 : le droit dit en gras dès l'arrivée (plafond du lien, puis la place qui reste) ; rien pendant une reprise ni sans place ; le pied ne le redit pas",
+      dit(D({ plafond: 20 })) === "Jusqu'à [20 photos] par personne" && dit(D({ reconnu: true, place: 2, plafond: 20 })) === "Encore [2 photos] à envoyer"
+        && dit(D({ reconnu: true, place: 1 })) === "Encore [1 photo] à envoyer" && dit(D({ sansPlafond: true })) === "[Sans limite] de photos"
+        && dit(D({ reconnu: true, place: 995, sansPlafond: true })) === "[Sans limite] de photos" && dit(D({ reconnu: true, place: 12, sansPlafond: true })) === "Encore [12 photos] à envoyer"
+        && D({ coupees: 3, plafond: 20 }) === null && D({ reconnu: true, place: 0, plafond: 20 }) === null && D({}) === null
+        && /const limite = droit \? "" : limiteDeCarte/.test(lire("src/app/depot/[token]/Depot.tsx")) && /coupees \|\| droit \? "" : ligneReste\(0, place, tu\)/.test(albumW2)
+        && !/ · \$\{nbAlbum\}| · \$\{nbMiennes\}/.test(albumW2));
+  }
   ok("les initiales : « LM » pour un nom tape ici, « L » pour une personne retrouvee", DP.initiales("Léa", "Martin") === "LM" && DP.initiales("léa", null) === "L" && DP.initiales(null) === "?");
   ok("une photo sans vignette n'a pas d'adresse d'image : la case dit « En préparation » (jamais l'original)",
     /vignette: typeof x\.vignette === "string" \? x\.vignette : null,/.test(lire("src/app/depot/[token]/appels.ts")) && /x\.vignette \? <img src=\{x\.vignette\}[^>]*\/> : <span className="ec-dp-t-prep">En préparation<\/span>/.test(albumW2));

@@ -9,15 +9,16 @@
    « Réduire et continuer » la ferme sans rien arrêter, et la pastille
    « Envoi en cours » de l'en-tête la rouvre. */
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { BOUTON_REPRENDRE, coupeesADire, phraseCoupees, progression } from "@/lib/collectif/depotParticipant";
+import { DOSSIER_RESPONSABLE } from "@/lib/collectif/dossiers";
 import FenetreEnvoi from "./FenetreEnvoi";
 import { MoteurDepot } from "./moteur";
 import { useMoteur } from "./useMoteur";
-import { useSelecteur, useSelecteurInterrompu } from "./useSelecteur";
+import { useSelecteur, useSelecteurInterrompu, type Silence } from "./useSelecteur";
 
 /** Ce que la fenêtre sait en s'ouvrant : le dossier ou le LIEN (son id, 28/10) où l'on est (proposé d'emblée, avec « Changer »), ou « un nouveau dossier ». */
-export type OuvertureEnvoi = { dossier?: string | null; lien?: string | null; nouveau?: boolean; interrompu?: boolean };
+export type OuvertureEnvoi = { dossier?: string | null; lien?: string | null; nouveau?: boolean; interrompu?: boolean; silence?: Silence };
 
 type Envoi = {
   moteur: MoteurDepot | null;
@@ -25,6 +26,8 @@ type Envoi = {
   tu: boolean;
   ouvert: OuvertureEnvoi | null;
   ouvrir: (o?: OuvertureEnvoi) => void;
+  /** « Déposer des photos » : la photothèque s'ouvre TOUT DE SUITE, vers « Mes photos » ou le dossier où l'on est. */
+  deposer: (o?: OuvertureEnvoi) => void;
   fermer: () => void;
   /** Combien de fois la fenêtre s'est fermée : une page qui montre les photos se relit à chaque fermeture. */
   fermetures: number;
@@ -32,16 +35,19 @@ type Envoi = {
   coupees: number;
 };
 
-const Contexte = createContext<Envoi>({ moteur: null, token: "", tu: false, ouvert: null, ouvrir: () => {}, fermer: () => {}, fermetures: 0, coupees: 0 });
+const Contexte = createContext<Envoi>({ moteur: null, token: "", tu: false, ouvert: null, ouvrir: () => {}, deposer: () => {}, fermer: () => {}, fermetures: 0, coupees: 0 });
 
 export function useMoteurDepot(): MoteurDepot | null {
   return useContext(Contexte).moteur;
 }
 
-/** Ouvrir la fenêtre d'envoi, et savoir quand elle s'est refermée. `ouvrir` est nul sans droit de déposer. */
+/** « Déposer des photos », et savoir quand la fenêtre s'est refermée. `ouvrir` est nul sans droit de déposer.
+    10/12 (Mathias : « pas logique de devoir cliquer sur Mes photos ») : sans lien visé ni nouveau dossier, la
+    photothèque s'ouvre directement et les photos partent dans « Mes photos » (ou le dossier ouvert) ; un autre
+    lien reste au choix ensuite (« Ajouter », puis « Changer »). Dans la page d'un lien : la fenêtre, ce lien proposé. */
 export function useFenetreEnvoi(): { ouvrir: ((o?: OuvertureEnvoi) => void) | null; fermetures: number } {
   const c = useContext(Contexte);
-  return { ouvrir: c.moteur ? c.ouvrir : null, fermetures: c.fermetures };
+  return { ouvrir: c.moteur ? c.deposer : null, fermetures: c.fermetures };
 }
 
 export function DepotFournisseur({ token, actif, tu, coupees = 0, children }: { token: string; actif: boolean; tu: boolean; coupees?: number; children: React.ReactNode }) {
@@ -50,7 +56,24 @@ export function DepotFournisseur({ token, actif, tu, coupees = 0, children }: { 
   /* La page s'est relancée pendant un choix de photos (iPhone, grande sélection) : la fenêtre s'ouvre et le dit, une fois. */
   const interrompu = useSelecteurInterrompu();
   const [interruptionVue, setInterruptionVue] = useState(false);
-  const ouvert = useMemo(() => choix ?? (moteur && interrompu && !interruptionVue ? { interrompu: true } : null), [choix, moteur, interrompu, interruptionVue]);
+  /* Le dépôt direct (10/12) : la destination posée au clic, lue au retour de la photothèque ; l'envoi lancé,
+     la fenêtre s'ouvre sur lui. */
+  const viseeDirecte = useRef<string>("");
+  const direct = useSelecteur((fichiers) => {
+    if (!moteur) return;
+    moteur.definirProvenance({ type: "organisateur", libelle: viseeDirecte.current });
+    moteur.ajouter(fichiers);
+    setInterruptionVue(true);
+    setOuvert({});
+  });
+  /* Un dépôt direct revenu vide (iPhone, grande sélection) : la fenêtre s'ouvre et le dit, avec son repère, jusqu'à sa fermeture. */
+  const [silenceVu, setSilenceVu] = useState(false);
+  const silenceDirect = direct.silence;
+  const ouvert = useMemo(
+    () =>
+      choix ?? (silenceDirect && !silenceVu ? { silence: silenceDirect } : null) ?? (moteur && interrompu && !interruptionVue ? { interrompu: true } : null),
+    [choix, silenceDirect, silenceVu, moteur, interrompu, interruptionVue]
+  );
   const [fermetures, setFermetures] = useState(0);
   const ouvrir = useCallback((o?: OuvertureEnvoi) => {
     setInterruptionVue(true);
@@ -58,11 +81,31 @@ export function DepotFournisseur({ token, actif, tu, coupees = 0, children }: { 
   }, []);
   const fermer = useCallback(() => {
     setInterruptionVue(true);
+    setSilenceVu(true);
     setOuvert(null);
     setFermetures((n) => n + 1);
   }, []);
-  const valeur = useMemo(() => ({ moteur, token, tu, ouvert, ouvrir, fermer, fermetures, coupees }), [moteur, token, tu, ouvert, ouvrir, fermer, fermetures, coupees]);
-  return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
+  const ouvrirDirect = direct.ouvrir;
+  const deposer = useCallback(
+    (o?: OuvertureEnvoi) => {
+      if (o?.lien || o?.nouveau) {
+        ouvrir(o);
+        return;
+      }
+      setInterruptionVue(true);
+      setSilenceVu(false);
+      viseeDirecte.current = !o?.dossier || o.dossier === DOSSIER_RESPONSABLE ? "" : o.dossier;
+      ouvrirDirect();
+    },
+    [ouvrir, ouvrirDirect]
+  );
+  const valeur = useMemo(() => ({ moteur, token, tu, ouvert, ouvrir, deposer, fermer, fermetures, coupees }), [moteur, token, tu, ouvert, ouvrir, deposer, fermer, fermetures, coupees]);
+  return (
+    <Contexte.Provider value={valeur}>
+      {children}
+      {moteur ? <input type="file" multiple accept="image/*,.heic,.heif" hidden {...direct.champ} /> : null}
+    </Contexte.Provider>
+  );
 }
 
 /** La fenêtre d'envoi, posée DANS la colonne de contenu (elle la couvre, pas le menu). */

@@ -81,7 +81,7 @@ import {
   SONDAGE_ALBUM_MS,
   SONDAGES_AVANT_RELECTURE,
 } from "@/lib/collectif/depotParticipant";
-import { ligneReste, phraseDejaSurLien } from "@/lib/collectif/phrasesDepot";
+import { droitDeLaPersonne, ligneReste, phraseDejaSurLien } from "@/lib/collectif/phrasesDepot";
 import type { MoteurDepot } from "../../edition/_composants/depot/moteur";
 import { useApercus, useMoteur } from "../../edition/_composants/depot/useMoteur";
 import { useSondage } from "../../edition/_composants/useSondage";
@@ -108,6 +108,8 @@ type Props = {
   ajouter?: (() => void) | null;
   /** La place connue à l'ouverture (serveur) : nombre, `null` sans limite, `undefined` inconnue. */
   place: number | null | undefined;
+  /** Le lien n'a pas de plafond par personne : le droit dit « Sans limite » tant que le reste du total est large. */
+  sansPlafond?: boolean;
   ongletInitial: Onglet;
   /** Le retour sur le même appareil (8A) : « Content de te revoir, Léa », une fois ; `surCeLien` : ses photos sur CE lien. */
   accueil: { prenom: string; surCeLien: number } | null;
@@ -344,6 +346,8 @@ export default function Album(props: Props) {
   const place = (vue.placeLe ?? 0) > placeServeur.le ? vue.place : placeServeur.valeur;
   const plein = typeof place === "number" && place <= 0;
   const coupees = props.lectureSeule ? 0 : (props.coupees ?? 0);
+  /* 10/12 : le droit, en gras sous le titre (« Encore 2 photos à envoyer ») ; le pied ne le redit pas. */
+  const droit = props.lectureSeule ? null : droitDeLaPersonne({ coupees, reconnu: true, place, plafond: null, sansPlafond: Boolean(props.sansPlafond), tu });
 
   /* La feuille de suppression : Échap, le geste « retour » et le fond verrouillé (appelés avant tout retour anticipé). */
   const fermerFeuille = () => (suppression.enCours ? null : (setASupprimer(null), setSuppression({ enCours: false, erreur: null })));
@@ -511,15 +515,23 @@ export default function Album(props: Props) {
               ? `${compte.personnes ? `${compte.personnes} personne${compte.personnes > 1 ? "s" : ""} · ` : ""}${nbAlbum} photo${nbAlbum > 1 ? "s" : ""}`
               : "Aucune photo pour l'instant"}
         </p>
+        {droit ? (
+          <p className="ec-dp-droit">
+            {droit.avant}
+            <b>{droit.gras}</b>
+            {droit.apres}
+          </p>
+        ) : null}
       </header>
 
       {deuxVues ? (
         <div className="ec-dp-al-onglets" role="tablist" aria-label="Les photos">
           <button type="button" role="tab" aria-selected={onglet === "album"} className={onglet === "album" ? "on" : ""} onClick={() => setOnglet("album")}>
-            Tout l&apos;album{compte !== null ? ` · ${nbAlbum}` : ""}
+            {/* 10/12 (Mathias : « pourquoi les deux points ? ») : le nombre dans sa pastille, plus de « · ». */}
+            Tout l&apos;album{compte !== null ? <span className="ec-dp-al-n">{nbAlbum}</span> : null}
           </button>
           <button type="button" role="tab" aria-selected={onglet === "miennes"} className={onglet === "miennes" ? "on" : ""} onClick={() => setOnglet("miennes")}>
-            Mes photos{miennes.charge ? ` · ${nbMiennes}` : ""}
+            Mes photos{miennes.charge ? <span className="ec-dp-al-n">{nbMiennes}</span> : null}
           </button>
         </div>
       ) : null}
@@ -714,7 +726,7 @@ export default function Album(props: Props) {
                     </button>
                   ) : null}
                   <p className="ec-dp-reste">
-                    {[PHOTOS_SEULEMENT.split(" : ")[0].replace(/\.$/, ""), coupees ? "" : ligneReste(0, place, tu)].filter(Boolean).join(" · ")}
+                    {[PHOTOS_SEULEMENT.split(" : ")[0].replace(/\.$/, ""), coupees || droit ? "" : ligneReste(0, place, tu)].filter(Boolean).join(" · ")}
                   </p>
                 </>
               )}
