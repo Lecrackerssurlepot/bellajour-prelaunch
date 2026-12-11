@@ -194,6 +194,7 @@ export default function Depot(props: Props) {
 
   const accordInitial = Boolean(props.moi?.accordAJour);
   const [accord, setAccord] = useState(accordInitial);
+  const [accordDeplie, setAccordDeplie] = useState(false);
   const moteur = useMemo(() => {
     const m = new MoteurDepot({ token, p, tu, apercus: TAILLE_PAGE_ALBUM });
     /* Ce téléphone a déjà accepté le texte d'aujourd'hui pour cette personne (8A) : il n'est pas redemandé. */
@@ -544,6 +545,7 @@ export default function Depot(props: Props) {
       <div className="ec-dp-in">
         <TeteCarte
           tete={tete}
+          sansSurtitre
           haut={
             avant && !repli && !reconnu ? (
               <button type="button" className="ec-dp-lien ec-dp-lien--retour" onClick={retour} disabled={etatEmail.etat === "cherche"}>
@@ -552,9 +554,7 @@ export default function Depot(props: Props) {
             ) : undefined
           }
         />
-        {props.invitationEcrite ? (
-          <p className="ec-dp-texte">{props.invitation}</p>
-        ) : null}
+        {/* 11/12 (Agicap) : le message d'invitation ne s'affiche plus sur la carte ; il part dans le message de partage. */}
         {droit ? (
           <p className="ec-dp-droit">
             {droit.avant}
@@ -594,16 +594,15 @@ export default function Depot(props: Props) {
                   />
                 </label>
               )}
-              {reconnu ? null : (
+              {/* 11/12 (Agicap) : la note sous l'adresse ne parle plus que pour un refus ; « Pour vous reconnaître… » est parti. */}
+              {reconnu || !(messageEmail || (etatEmail.etat === "erreur" && etatEmail.message)) ? null : (
                 <p className="ec-dp-note" id="ec-dp-email-note">
                   {messageEmail ? (
                     <span className="ec-dp-note--refus" role="alert">
                       {messageEmail}
                     </span>
-                  ) : etatEmail.etat === "erreur" && etatEmail.message ? (
-                    <span className="ec-dp-note--refus">{tr(etatEmail.message)}</span>
                   ) : (
-                    en ? "So we recognize you. Only your first name is shown." : v("Pour vous reconnaître. Seul le prénom se voit.", "Pour te reconnaître. Seul le prénom se voit.")
+                    <span className="ec-dp-note--refus">{tr(etatEmail.message ?? "")}</span>
                   )}
                 </p>
               )}
@@ -628,6 +627,9 @@ export default function Depot(props: Props) {
             </>
           )}
 
+          {/* 11/12 : l'accord se lit replié (le début du texte), la flèche le déroule en entier, phrase de l'album comprise.
+             Le texte reste celui de `texteAccord`, entier dans la page : seul l'affichage est replié. */}
+          <div className="ec-dp-accord-ligne" data-deplie={accordDeplie ? "" : undefined}>
           <label className="ec-dp-accord">
             <input
               id="ec-dp-f-accord"
@@ -652,6 +654,18 @@ export default function Depot(props: Props) {
               </span>
             )}
           </label>
+          <button
+            type="button"
+            className="ec-dp-accord-fleche"
+            aria-expanded={accordDeplie}
+            aria-label={accordDeplie ? (en ? "Fold the text" : "Replier le texte") : en ? "Read the full text" : "Lire tout le texte"}
+            onClick={() => setAccordDeplie((d) => !d)}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          </div>
           {manque === "accord" ? (
             <p className="ec-dp-note ec-dp-note--refus" role="alert">
               {en ? messageManquantEn("accord") : messageManquant("accord", tu)}
@@ -670,7 +684,8 @@ export default function Depot(props: Props) {
           </button>
           {erreur ? <p className="ec-dp-note ec-dp-note--refus">{tr(erreur)}</p> : null}
 
-          <p className="ec-dp-pied">{en ? piedDeCarteEn(limite, props.clotureEn) : piedDeCarte("", limite, props.cloture)}</p>
+          {/* 11/12 : plus de « jusqu'au … » sous le bouton (l'invitation le dit) ; le pied ne parle que s'il reste une limite à dire. */}
+          {limite ? <p className="ec-dp-pied">{en ? piedDeCarteEn(limite, "") : piedDeCarte("", limite, "")}</p> : null}
         </div>
       </div>
     </div>

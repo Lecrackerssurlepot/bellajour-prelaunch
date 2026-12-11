@@ -56,10 +56,12 @@ function texteDuLien(lien: LienPartage, c: ContexteMessage) {
   return messagePartage({ groupe: lien.general ? null : lien.libelle, organisation: c.organisation, evenement: c.evenement, url: lien.url, plafond: lien.plafond, cloture: c.cloture, tu: c.tu, invitation: c.invitation });
 }
 
-/** Ce que la feuille de partage de l'iPhone reçoit (`navigator.share`) : l'objet, le message écrit pour ce groupe (planche 4) et l'adresse. */
+/** Ce que la feuille de partage de l'iPhone reçoit (`navigator.share`) : le message écrit pour ce groupe (planche 4), l'adresse DEDANS.
+ *  Sans `title` depuis le 11/12 (Agicap) : des applications l'ajoutent devant le message, et l'événement se lisait deux fois
+ *  (« Vos photos : Noël » puis « Noël »). L'objet ne sert plus qu'au mail (`mailtoDuLien`). */
 export function donneesDePartage(lien: LienPartage, c: ContexteMessage): DonneesPartage {
-  const { texte, objet } = texteDuLien(lien, c);
-  return { title: objet, text: texte };
+  const { texte } = texteDuLien(lien, c);
+  return { text: texte };
 }
 
 /** « Par mail » (09/12) : un `mailto:` avec l'objet et le message écrits pour ce groupe, encodés. Rien ne part par le serveur : c'est la messagerie de la personne qui s'ouvre. */

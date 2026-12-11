@@ -1059,7 +1059,7 @@ ok("a la creation, tout s'ajoute a partir du rang 1",
   ok("l'apercu suit la frappe (les valeurs du formulaire, rien lu en base), avec le nom, l'invitation S'IL EST ECRIT, l'e-mail, le prenom, le nom, l'accord, le bouton (06/12 : plus de « prénom et nom (facultatif) »), et le message qui part avec un lien",
     /<ApercuDepot organisation=\{v\.organisation\} evenement=\{v\.evenement\} message=\{v\.invitation_texte\} registre=\{v\.registre\} \/>/.test(formP)
       && (() => { const a = lire("src/app/admin/collectif/ApercuDepot.tsx"); return /vous invite/.test(a) && /t’invite/.test(a) && /"Votre email"/.test(a) && /"Votre prénom"/.test(a) && /"Votre nom"/.test(a) && /eca-fm-tel-case/.test(a) && !/facultatif\)/.test(a.replace(/\/\*[\s\S]*?\*\//g, "")) && /\{texte \? <span className="eca-fm-tel-msg">/.test(a) && /messagePartage\(\{/.test(a) && /invitation: texte/.test(a) && /eca-fm-tel-bouton/.test(a) && !/supabase|fetch\(/.test(a) && !/#[0-9a-f]{3,8}\b/i.test(a); })()
-      && (() => { const d = lire("src/app/depot/[token]/Depot.tsx"); return /v\("Votre email", "Ton email"\)/.test(d) && /v\("Votre prénom", "Ton prénom"\)/.test(d) && /v\("Votre nom", "Ton nom"\)/.test(d) && /className="ec-dp-accord"/.test(d) && /props\.invitationEcrite \?/.test(d); })());
+      && (() => { const d = lire("src/app/depot/[token]/Depot.tsx"); return /v\("Votre email", "Ton email"\)/.test(d) && /v\("Votre prénom", "Ton prénom"\)/.test(d) && /v\("Votre nom", "Ton nom"\)/.test(d) && /className="ec-dp-accord"/.test(d) && !/props\.invitation\}/.test(d); })());
 }
 
 /* ═══════════════════════════ PHASE 1 : LES STYLES ═══════════════════════════ */
@@ -3705,8 +3705,8 @@ titre("— T-200 : les videos ne partent pas, la page le dit avant, et le refus 
       && D.phrasesIgnores(1, 5, null).length === 1);
   const depotTsx = lire("src/app/depot/[token]/Depot.tsx");
   const albumTsx = lire("src/app/depot/[token]/Album.tsx");
-  ok("la page : plus de « Photos seulement » (10/12 : le sélecteur n'accepte que des photos), ni sous le bouton de la carte ni dans la barre de l'album ; la place n'y est dite que s'il y a une limite ; plus de « fichier(s) ignoré(s) »",
-    /<button type="button" className="ec-dp-bouton" onClick=\{continuer\}[^>]*>[\s\S]*?piedDeCarte\("", limite, props\.cloture\)/.test(depotTsx) && !/PHOTOS_SEULEMENT/.test(depotTsx + albumTsx)
+  ok("la page : plus de « Photos seulement » (10/12 : le sélecteur n'accepte que des photos), ni sous le bouton de la carte ni dans la barre de l'album ; la place n'y est dite que s'il y a une limite, sans « jusqu'au » (11/12) ; plus de « fichier(s) ignoré(s) »",
+    /<button type="button" className="ec-dp-bouton" onClick=\{continuer\}[^>]*>[\s\S]*?piedDeCarte\("", limite, ""\)/.test(depotTsx) && !/props\.cloture\)/.test(depotTsx) && !/PHOTOS_SEULEMENT/.test(depotTsx + albumTsx)
       && /typeof place !== "number" \? null : <p className="ec-dp-reste">/.test(albumTsx)
       && /phrasesIgnores\(vue\.ignores, vue\.videos, vue\.premiereVideo\)/.test(albumTsx) && !/fichier\(s\) ignoré\(s\)/.test(depotTsx + albumTsx));
   const moteurV = lire("src/app/edition/_composants/depot/moteur.ts");
@@ -7127,9 +7127,8 @@ async function verifDepotParticipant() {
   const moteurW2 = lire("src/app/edition/_composants/depot/moteur.ts");
 
   titre("— w2 : se presenter par son adresse (planches 6 et 8) —");
-  ok("la phrase sous l'adresse dit a quoi elle sert, et a rien d'autre (tu et vous)",
-    depotW2.includes("Pour te reconnaître. Seul le prénom se voit.")
-      && depotW2.includes("Pour vous reconnaître. Seul le prénom se voit."));
+  ok("11/12 : plus de phrase sous l'adresse (« Pour vous reconnaître… » retiree a la demande de Mathias) ; la note ne parle que pour un refus",
+    !depotW2.includes("Seul le prénom se voit.") && /id="ec-dp-email-note"/.test(depotW2));
   ok("l'adresse complete est demandee au serveur SANS nom (rien n'est ecrit pour une adresse inconnue) ; inconnue, prenom ET nom",
     /const r = await presenter\(token, p, emailLu\);/.test(depotW2) && /r\.json\.statut === "connu"/.test(depotW2) && /autoComplete="email"/.test(depotW2) && /type="email"/.test(depotW2));
   const iPresenter = depotW2.indexOf("presenter(token, p, adresse, prenomSaisi, nomSaisi)");
@@ -8673,8 +8672,8 @@ function verifPartageLiensMail() {
     ok("le registre « tu » (école) : « Dépose tes photos ici… », « Tes photos : » ; le nom du groupe tel quel après « · »",
       toi.texte.startsWith(`Week-end en mer${NB}· La classe de CM2\n`) && toi.texte.includes("\nDépose tes photos ici, jusqu'au 15 novembre.\n") && toi.objet === "Tes photos : Week-end en mer");
     const fenetre = code("src/app/edition/_composants/LienContribution.tsx");
-    ok("le MÊME message part partout : `texteDuLien` (venu de `messagePartage`) alimente la feuille de l'iPhone (`donneesDePartage` : objet et message, l'adresse DANS le message, jamais en `url` qui la doublerait) et « Copier le message » (`copierLeMessage`) ; plus de zone à retoucher dans la fenêtre de partage de Photos",
-      /function texteDuLien\(/.test(fenetre) && /messagePartage\(\{/.test(fenetre) && /return \{ title: objet, text: texte \};/.test(fenetre) && /navigator\.clipboard\.writeText\(texteDuLien\(lien, c\)\.texte\)/.test(fenetre) && !/useState\(propose\.texte\)/.test(fenetre)
+    ok("le MÊME message part partout : `texteDuLien` (venu de `messagePartage`) alimente la feuille de l'iPhone (`donneesDePartage` : le message seul, sans titre depuis le 11/12, l'adresse DANS le message, jamais en `url` qui la doublerait) et « Copier le message » (`copierLeMessage`) ; plus de zone à retoucher dans la fenêtre de partage de Photos",
+      /function texteDuLien\(/.test(fenetre) && /messagePartage\(\{/.test(fenetre) && /return \{ text: texte \};/.test(fenetre) && /navigator\.clipboard\.writeText\(texteDuLien\(lien, c\)\.texte\)/.test(fenetre) && !/useState\(propose\.texte\)/.test(fenetre)
         && /partagerSurLeTelephone\(/.test(code("src/app/edition/[token]/photos/Collecte.tsx")) && /donneesDePartage\(l, contexte\)/.test(code("src/app/edition/[token]/photos/Collecte.tsx")));
     {
       /* 28/10 (recette iPhone) : un seul « Partager » au téléphone ; « Retour » en haut de la carte du participant ; le logo ramène au tableau de bord. */
@@ -9380,7 +9379,7 @@ async function verifPhotosSimples() {
   const lienPartage = codeSeul("src/app/edition/_composants/LienContribution.tsx");
   const m = messagePartage({ organisation: "Audencia", evenement: "Week-end en mer", url: "https://x.test/depot/T?p=c", plafond: "30 photos par personne", cloture: "15 novembre", tu: false, groupe: "Bateau 1" });
   ok("ce que la feuille reçoit : l'objet et le message de `messagePartage` (l'adresse y est SEULE sur sa ligne), plus l'adresse ; « Partager » du « … » d'un lien et de la tuile appelle `partagerSurLeTelephone`, et la petite fenêtre ne s'ouvre que sur `repli`",
-    /return \{ title: objet, text: texte \};/.test(lienPartage) && m.texte.split("\n").includes("https://x.test/depot/T?p=c") && /const issue = await partagerSurLeTelephone\(typeof navigator === "undefined" \? undefined : navigator, window\.matchMedia\(REQUETE_TELEPHONE\)\.matches, donneesDePartage\(l, contexte\)\);\s*if \(issue === "repli"\) \{\s*fermerAvis\(\);\s*setPartage\(l\);\s*\}/.test(collecte)
+    /return \{ text: texte \};/.test(lienPartage) && m.texte.split("\n").includes("https://x.test/depot/T?p=c") && /const issue = await partagerSurLeTelephone\(typeof navigator === "undefined" \? undefined : navigator, window\.matchMedia\(REQUETE_TELEPHONE\)\.matches, donneesDePartage\(l, contexte\)\);\s*if \(issue === "repli"\) \{\s*fermerAvis\(\);\s*setPartage\(l\);\s*\}/.test(collecte)
       && /partager: \(\) => void partager\(lienDe\(l\.nom, l\.cle, l\.plafond, l\.n\)\)/.test(collecte));
 
   /* ── 7. Ce qui a quitté l'espace du client ── */

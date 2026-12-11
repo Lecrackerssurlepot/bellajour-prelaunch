@@ -206,7 +206,7 @@ export function messageManquantEn(champ: ChampManquant): string {
 
 export function phraseSilenceEn(s: string): string {
   const constat = s === "recharge" ? "Page reloaded, nothing was sent." : "No photos received.";
-  return `${constat} Choose fewer photos at a time. (code: ${s})`;
+  return `${constat} Choose fewer photos at a time.`;
 }
 
 /* ───────────────────────────── l'album ───────────────────────────── */

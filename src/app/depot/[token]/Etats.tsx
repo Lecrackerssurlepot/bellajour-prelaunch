@@ -22,7 +22,7 @@ import { ChoixLangue, useEn } from "./Langue";
 
 /** Le haut de la carte : la marque, « Audencia t'invite · Bateau 1 », le nom de l'événement.
     `haut` (28/10) : un geste de retour, tout en haut, À LA PLACE de la marque (un retour d'application). */
-export function TeteCarte({ tete, haut }: { tete: Tete; haut?: React.ReactNode }) {
+export function TeteCarte({ tete, haut, sansSurtitre }: { tete: Tete; haut?: React.ReactNode; /** 11/12 : la carte de dépôt ne dit plus « X vous invite · lien » (le titre suffit). */ sansSurtitre?: boolean }) {
   const en = useEn();
   return (
     <>
@@ -35,10 +35,12 @@ export function TeteCarte({ tete, haut }: { tete: Tete; haut?: React.ReactNode }
         )}
         <ChoixLangue />
       </div>
-      <p className="ec-dp-surtitre">
-        {tete.organisation} {en ? "invites you" : tete.tu ? "t’invite" : "vous invite"}
-        {tete.lien ? ` · ${tete.lien}` : ""}
-      </p>
+      {sansSurtitre ? null : (
+        <p className="ec-dp-surtitre">
+          {tete.organisation} {en ? "invites you" : tete.tu ? "t’invite" : "vous invite"}
+          {tete.lien ? ` · ${tete.lien}` : ""}
+        </p>
+      )}
       <h1 className="ec-dp-titre">{tete.evenement}</h1>
     </>
   );

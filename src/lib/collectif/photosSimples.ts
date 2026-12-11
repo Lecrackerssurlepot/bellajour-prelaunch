@@ -153,7 +153,7 @@ export async function envoyerMaSelection(o: { plan: { aPoser: readonly string[];
 
 /** Sans `url` : l'adresse est DANS le texte, seule sur sa ligne (planche 4). Passer aussi `url` la ferait coller une seconde fois
     à la fin du message par Messages et WhatsApp. */
-export type DonneesPartage = { title: string; text: string };
+export type DonneesPartage = { title?: string; text: string };
 /** Ce qu'il faut du navigateur : `navigator.share` quand il existe (Safari sur iPhone). */
 export type Partageur = { share?: (donnees: DonneesPartage) => Promise<void> };
 
