@@ -8,7 +8,7 @@
    qui n'en rend aucun. Quatre façons, que l'écran distingue désormais par un
    repère à recopier dans le ticket :
    - « vide » : l'événement arrive avec zéro fichier ;
-   - « annule » : l'iPhone annule le choix après une longue attente ;
+   - « annule » : n'est plus dit depuis le 11/12 (une annulation est le geste du client) ;
    - « rien » : la page revient au premier plan et aucun événement ne suit ;
    - « recharge » : la page s'est relancée pendant le choix (la marque posée
      au clic, en sessionStorage, survit au rechargement).
@@ -64,7 +64,8 @@ export function phraseSilence(s: Silence, tu: boolean): string {
     "Choisis moins de photos à la fois."
   );
   const constat = s === "recharge" ? "Page relancée, rien n'est parti." : "Aucune photo reçue.";
-  return `${constat} ${conseil} (repère : ${s})`;
+  /* 11/12 : plus de code technique à l'écran (« repère : annule ») : la phrase seule. */
+  return `${constat} ${conseil}`;
 }
 
 export function useSelecteur(recevoir: (fichiers: File[]) => void, { rechargement = false }: { rechargement?: boolean } = {}) {
@@ -132,14 +133,16 @@ export function useSelecteur(recevoir: (fichiers: File[]) => void, { rechargemen
     (el: HTMLInputElement | null) => {
       champ.current = el;
       if (!el) return;
+      /* 11/12 (Agicap) : « Annuler » touché par le client, même après une longue attente, ne dit plus rien. Mathias l'a vu
+         sur un envoi réussi : la photo était arrivée, puis la photothèque rouverte et refermée affichait « Aucune photo reçue ».
+         Le cas « vide » (la photothèque rend une liste vide) parle toujours. */
       const annule = () => {
-        if (longue()) setSilence("annule");
         finir();
       };
       el.addEventListener("cancel", annule);
       return () => el.removeEventListener("cancel", annule);
     },
-    [finir, longue]
+    [finir]
   );
 
   /** À étaler sur le champ : `<input type="file" {...champ} />`. */
