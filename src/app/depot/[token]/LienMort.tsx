@@ -16,6 +16,8 @@
 import { createContext, useContext } from 'react'
 import { lienMort } from '@/lib/collectif/liens'
 import { IcoLienCasse } from './icones'
+import { useEn } from './Langue'
+import { lienMortEn } from '@/lib/collectif/depotAnglais'
 
 const RegistreDuLien = createContext<string | null>(null)
 
@@ -27,12 +29,15 @@ export function FournisseurRegistre({ registre, children }: { registre: string |
    la suppression ou de la présentation) la montre à la place de TOUTE la page, déjà dans son
    `<main>` ; le même texte que la 404 du serveur. */
 export function CarteLienMort() {
-  const { titre, suite } = lienMort(useContext(RegistreDuLien) === 'ecole_tu')
+  const fr = lienMort(useContext(RegistreDuLien) === 'ecole_tu')
+  const en = useEn()
+  /* 11/12 : en anglais si la page l'est (`depotAnglais.ts`), sinon le texte d'avant. */
+  const { titre, suite } = en ? lienMortEn() : fr
   return (
     <div className="ec-dp-etat">
       <div className="ec-dp-in">
         <p className="ec-dp-marque">
-          Bellajour <span>Édition collective</span>
+          Bellajour <span>{en ? 'Group magazine' : 'Édition collective'}</span>
         </p>
         <span className="ec-dp-etat-ico" aria-hidden="true">
           <IcoLienCasse taille={22} />

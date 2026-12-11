@@ -7,8 +7,9 @@
 
 import type { Metadata } from 'next'
 import { metaDeLEdition, metaNeutre } from '@/lib/collectif/partageMeta'
+import { FournisseurLangue } from './Langue'
 import { FournisseurRegistre } from './LienMort'
-import { accesDepot, registreDuLien } from './lecture'
+import { accesDepot, langueDeLaRequete, registreDuLien } from './lecture'
 /* La feuille est aussi importée par la page, mais `not-found.tsx` (« Ce lien ne
    fonctionne plus ») ne reçoit que la CSS du LAYOUT : sans cette ligne, le lien
    mort restait sombre sur un téléphone en clair (vu le 20/10). Next la dédouble. */
@@ -21,7 +22,11 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
     const { token } = await params
     const acces = await accesDepot(token)
     if (acces.statut !== 'ok') return metaNeutre()
-    return metaDeLEdition({ evenement: acces.edition.evenement, registre: acces.edition.registre }, true)
+    const meta = metaDeLEdition({ evenement: acces.edition.evenement, registre: acces.edition.registre }, true)
+    /* Un aperçu demandé en anglais (11/12) : seule la phrase change, le titre est le nom de l'événement. */
+    if ((await langueDeLaRequete()) !== 'en') return meta
+    const description = 'Upload your photos for the magazine.'
+    return { ...meta, description, openGraph: { ...meta.openGraph, description }, twitter: { ...meta.twitter, description } }
   } catch {
     return metaNeutre()
   }
@@ -29,5 +34,9 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 
 export default async function LayoutLienDepot({ children, params }: { children: React.ReactNode; params: Promise<{ token: string }> }) {
   const { token } = await params
-  return <FournisseurRegistre registre={await registreDuLien(token)}>{children}</FournisseurRegistre>
+  return (
+    <FournisseurLangue initiale={await langueDeLaRequete()}>
+      <FournisseurRegistre registre={await registreDuLien(token)}>{children}</FournisseurRegistre>
+    </FournisseurLangue>
+  )
 }
