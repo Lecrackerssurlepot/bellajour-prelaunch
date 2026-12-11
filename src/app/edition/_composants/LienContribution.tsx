@@ -348,12 +348,12 @@ function FenetreSansPartage({ tu, onFermer }: { tu: boolean; onFermer: () => voi
  * et « QR code ». La zone de texte à retoucher, WhatsApp, Mail, « Télécharger le QR » et le texte « Le mail reprend le même texte… » ont
  * disparu : le message de la planche 4 suffit, et l'ordinateur colle où il veut. L'ancienne fenêtre est dans `archive/photos-simple-2026-10/`.
  */
-/** `reglage` (10/12) : de quoi régler le nombre de photos de CE lien depuis « Modifier » ; absent, « Modifier le message » seul. */
-type ReglageDuLien = { lien: LienDuQr; onModifie: () => void };
-
 export function FenetrePartage({ lien, contexte, onFermer, onQr, reglage }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void; onQr: () => void; reglage?: ReglageDuLien | null }) {
   return lien.general ? <FenetreSansPartage tu={contexte.tu} onFermer={onFermer} /> : <FenetrePartageDuLien lien={lien} contexte={contexte} onFermer={onFermer} onQr={onQr} reglage={reglage ?? null} />;
 }
+
+/** `reglage` (10/12) : de quoi régler le nombre de photos de CE lien depuis « Modifier » ; absent, « Modifier le message » seul. */
+type ReglageDuLien = { lien: LienDuQr; onModifie: () => void };
 
 function FenetrePartageDuLien({ lien, contexte, onFermer, onQr, reglage }: { lien: LienPartage; contexte: ContexteMessage; onFermer: () => void; onQr: () => void; reglage: ReglageDuLien | null }) {
   const [copie, setCopie] = useState<"" | "ok" | "non">("");

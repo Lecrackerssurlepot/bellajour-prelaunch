@@ -11082,7 +11082,7 @@ async function verifInvitation0612() {
       && /parler\(registre\)/.test(inv) && !/—/.test(inv) && !/#[0-9a-f]{3,8}\b/i.test(lire("src/app/edition/_composants/invitation.css")));
   const lc = codeSeul("src/app/edition/_composants/LienContribution.tsx");
   ok("le partage part avec le texte EN MÉMOIRE : CartePhotos et Collecte le mettent dans leur contexte, texteDuLien le passe à messagePartage ; « Modifier le message » dans les fenêtres d'invitation et de partage",
-    /tu: c\.tu, invitation: c\.invitation \}\)/.test(lc) && /<ModifierLeMessage \/>/.test(lc)
+    /tu: c\.tu, invitation: c\.invitation \}\)/.test(lc) && /<ModifierLeMessage lien=\{reglage\?\.lien \?\? null\} onModifie=\{reglage\?\.onModifie\} \/>/.test(lc)
       && ["src/app/edition/[token]/CartePhotos.tsx", "src/app/edition/[token]/photos/Collecte.tsx"].every((f) => { const c = codeSeul(f); return /const invitation = useInvitation\(\)\.texte;/.test(c) && /tu: p\.tu, invitation \};/.test(c) && /<ModifierLeMessage\s+lien=/.test(c); })
       && /if \(!inv\.peutModifier\) return null;/.test(inv) && /Modifier le message/.test(inv));
 }
