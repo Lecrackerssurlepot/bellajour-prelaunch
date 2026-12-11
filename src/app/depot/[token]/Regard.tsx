@@ -24,6 +24,7 @@
    qu'une photo est ouverte ; balayer montre alors la suivante sans attente. Les adresses sont stables
    une heure et gardées en cache par le navigateur (`signerLectureMoyenne`) : rien n'est chargé deux fois. */
 
+import { useEn } from "./Langue";
 import { useEffect, useRef, useState } from "react";
 import { useEchap } from "@/components/couche/useEchap";
 import { useRetourFerme } from "@/components/couche/useRetourFerme";
@@ -50,6 +51,7 @@ const SEUIL_FERMER = 90;
 const VOISINES = 2;
 
 export default function Regard({ photos, index, changer, fermer, supprimer, enPause }: Props) {
+  const en = useEn();
   const photo = photos[index] ?? null;
   const actif = Boolean(photo) && !enPause;
   useEchap(fermer, actif);
@@ -95,7 +97,7 @@ export default function Regard({ photos, index, changer, fermer, supprimer, enPa
       style={tire ? { backgroundColor: `color-mix(in srgb, var(--m-couleur-nuit-fond) ${Math.round(100 - Math.min(tire / 4, 60))}%, transparent)` } : undefined}
     >
       <div className="ec-dp-vu-haut">
-        <button type="button" className="ec-dp-vu-rond" onClick={fermer} aria-label="Fermer">
+        <button type="button" className="ec-dp-vu-rond" onClick={fermer} aria-label={en ? "Close" : "Fermer"}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -144,7 +146,7 @@ export default function Regard({ photos, index, changer, fermer, supprimer, enPa
           className={`ec-dp-vu-glisse${tire !== null ? " tire" : ""}`}
           style={tire ? { transform: `translateY(${tire}px) scale(${1 - Math.min(tire / 1500, 0.15)})` } : undefined}
         >
-        {photo.vignette ? <img key={`v-${photo.id}`} className="ec-dp-vu-img" src={photo.vignette} alt="" decoding="async" draggable={false} /> : <span className="ec-dp-vu-prep">En préparation</span>}
+        {photo.vignette ? <img key={`v-${photo.id}`} className="ec-dp-vu-img" src={photo.vignette} alt="" decoding="async" draggable={false} /> : <span className="ec-dp-vu-prep">{en ? "Processing" : "En préparation"}</span>}
         {photo.grande ? (
           <img
             key={`g-${photo.id}`}
@@ -158,12 +160,12 @@ export default function Regard({ photos, index, changer, fermer, supprimer, enPa
         ) : null}
         </div>
         {avant !== null ? (
-          <button type="button" className="ec-dp-vu-fleche ec-dp-vu-fleche--avant" onClick={() => changer(avant)} aria-label="Photo précédente">
+          <button type="button" className="ec-dp-vu-fleche ec-dp-vu-fleche--avant" onClick={() => changer(avant)} aria-label={en ? "Previous photo" : "Photo précédente"}>
             ‹
           </button>
         ) : null}
         {apres !== null ? (
-          <button type="button" className="ec-dp-vu-fleche ec-dp-vu-fleche--apres" onClick={() => changer(apres)} aria-label="Photo suivante">
+          <button type="button" className="ec-dp-vu-fleche ec-dp-vu-fleche--apres" onClick={() => changer(apres)} aria-label={en ? "Next photo" : "Photo suivante"}>
             ›
           </button>
         ) : null}
@@ -173,7 +175,7 @@ export default function Regard({ photos, index, changer, fermer, supprimer, enPa
         {supprimer && photo.supprimable ? (
           <button type="button" className="ec-dp-vu-supprimer" onClick={() => supprimer(photo)}>
             <IcoCorbeille />
-            Supprimer
+            {en ? "Delete" : "Supprimer"}
           </button>
         ) : null}
       </div>

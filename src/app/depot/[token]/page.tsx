@@ -34,11 +34,12 @@ import { depotOuvert } from '@/lib/collectif/ouverture'
 import { premierMot } from '@/lib/collectif/participant'
 import { comptesDeLaPersonne } from '@/lib/collectif/personnesServeur'
 import { depotRegle, phrasesDepotPasOuvert, plafondParticipant } from '@/lib/collectif/plafonds'
+import { formaterJourEn } from '@/lib/collectif/depotAnglais'
 import { VERSION_ACCORD } from '@/lib/collectif/accord'
 import type { TypeProvenance } from '@/lib/collectif/types'
 import Porte from '../../edition/_composants/Porte'
 import Depot from './Depot'
-import { CarteEtat, CollecteTerminee, EtatPasOuvert } from './Etats'
+import { CollecteTerminee, EtatPasOuvert, EtatPlafondNonRegle } from './Etats'
 import { accesDepot, quiEstCeTelephone } from './lecture'
 import './depot.css'
 
@@ -145,6 +146,7 @@ export default async function PageDepot({
           p={p ?? null}
           tete={tete}
           fermeLe={edition.cloture_le && new Date(edition.cloture_le).getTime() <= maintenant.getTime() ? formaterJour(edition.cloture_le) : ''}
+          fermeLeEn={edition.cloture_le && new Date(edition.cloture_le).getTime() <= maintenant.getTime() ? formaterJourEn(edition.cloture_le) : ''}
           recu={recu && recu.photos > 0 ? recu : null}
         />
       </main>
@@ -184,15 +186,7 @@ export default async function PageDepot({
       {!ouvertureOk ? (
         <EtatPasOuvert tete={tete} ouvertureLe={edition.ouverture_le ?? null} registre={edition.registre} />
       ) : ouvert && !regle ? (
-        <CarteEtat tete={tete}>
-          <div className="ec-dp-ferme">
-            {phrasesDepotPasOuvert(edition.registre).map((t) => (
-              <p key={t} className="ec-dp-texte">
-                {t}
-              </p>
-            ))}
-          </div>
-        </CarteEtat>
+        <EtatPlafondNonRegle tete={tete} phrases={phrasesDepotPasOuvert(edition.registre)} />
       ) : (
         <Depot
           token={token}
@@ -203,6 +197,7 @@ export default async function PageDepot({
           plafond={provenance?.plafond_par_personne ?? plafondParticipant(edition)}
           sansPlafond={Boolean(provenance?.sans_plafond)}
           cloture={edition.cloture_le ? formaterJour(edition.cloture_le) : ''}
+          clotureEn={edition.cloture_le ? formaterJourEn(edition.cloture_le) : ''}
           personnes={qui.personnes}
           moi={moi}
           place={place}

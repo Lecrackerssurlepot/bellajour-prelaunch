@@ -55,7 +55,16 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { texteAccord, VERSION_ACCORD } from "@/lib/collectif/accord";
 import { TAILLE_PAGE_ALBUM } from "@/lib/collectif/album";
 import { BOUTON_REPRENDRE, cleDeVisite, coupeesADire, decouperAccord, initiales } from "@/lib/collectif/depotParticipant";
-import { type ChampManquant, droitDeLaPersonne, libellePasMoi, ligneReste, limiteDeCarte, messageManquant, phraseDejaSurLien, piedDeCarte } from "@/lib/collectif/phrasesDepot";
+import {
+  type ChampManquant,
+  droitDeLaPersonne as droitDeLaPersonneFr,
+  libellePasMoi,
+  ligneReste,
+  limiteDeCarte as limiteDeCarteFr,
+  messageManquant,
+  phraseDejaSurLien as phraseDejaSurLienFr,
+  piedDeCarte,
+} from "@/lib/collectif/phrasesDepot";
 import { useMoteur } from "../../edition/_composants/depot/useMoteur";
 import { deNom } from "@/lib/collectif/espace";
 import { NOM_MAX, nettoyerMorceau, nomComplet, premierMot } from "@/lib/collectif/participant";
@@ -67,6 +76,20 @@ import { lirePersonne, presenter } from "./appels";
 import { TeteCarte } from "./Etats";
 import { IcoAppareil } from "./icones";
 import { CarteLienMort } from "./LienMort";
+import { useEn } from "./Langue";
+import {
+  accordEn,
+  BOUTON_REPRENDRE_EN,
+  droitDeLaPersonneEn,
+  LIBELLE_PAS_MOI_EN,
+  ligneResteEn,
+  limiteDeCarteEn,
+  messageManquantEn,
+  phraseDejaSurLienEn,
+  phraseSilenceEn,
+  piedDeCarteEn,
+  traduireEn,
+} from "@/lib/collectif/depotAnglais";
 
 type Props = {
   token: string;
@@ -79,6 +102,8 @@ type Props = {
   plafond: number | null;
   sansPlafond: boolean;
   cloture: string;
+  /** La même date en anglais (« December 20 »), pour la page en anglais (11/12). */
+  clotureEn: string;
   /** La migration 20261023 est-elle là (adresse, « Ce n'est pas toi ? », supprimer) ? */
   personnes: boolean;
   /** La personne pour qui CE téléphone parle déjà (lue au serveur) : son prénom seulement ; `surCeLien` : ses photos sur CE lien. */
@@ -121,6 +146,14 @@ export default function Depot(props: Props) {
   const { token, p, tete } = props;
   const { tu, lien } = tete;
   const v = (vous: string, toi: string) => (tu ? toi : vous);
+  /* 11/12 : la page en anglais (`depotAnglais.ts`) ; le français reste mot pour mot, `tr` ne traduit qu'une phrase connue. */
+  const en = useEn();
+  const tr = (phrase: string) => (en ? traduireEn(phrase) : phrase);
+  /* Les mêmes noms qu'avant : la règle est la même, seule la langue change. */
+  type Regles = Parameters<typeof droitDeLaPersonneFr>[0];
+  const droitDeLaPersonne = (o: Regles) => (en ? droitDeLaPersonneEn(o) : droitDeLaPersonneFr(o));
+  const limiteDeCarte = (o: Regles) => (en ? limiteDeCarteEn(o) : limiteDeCarteFr(o));
+  const phraseDejaSurLien = (n: number, l: string | null) => (en ? phraseDejaSurLienEn(n, l) : phraseDejaSurLienFr(n, l));
 
   /* ── la règle d'avant (sans la migration) : le nom gardé sur le téléphone ── */
   const cle = clePrenom(token, p);
@@ -326,7 +359,7 @@ export default function Depot(props: Props) {
       } else if ((r.status === 200 || r.status === 201) && (r.json.statut === "cree" || r.json.statut === "connu")) {
         const lu = lirePersonne(r.json, nettoyerMorceau(nomSaisi));
         if (!lu) {
-          setErreur(v("Échec. Réessayez.", "Échec. Réessaie."));
+          setErreur(en ? "Something went wrong. Try again." : v("Échec. Réessayez.", "Échec. Réessaie."));
           return;
         }
         qui = { prenom: lu.prenom, nom: lu.nom };
@@ -335,12 +368,12 @@ export default function Depot(props: Props) {
       } else {
         setErreur(
           typeof r.json.message === "string"
-            ? r.json.message
+            ? tr(r.json.message)
             : r.status === 429
-              ? v("Trop de demandes. Réessayez dans une minute.", "Trop de demandes. Réessaie dans une minute.")
+              ? en ? "Too many requests. Try again in a minute." : v("Trop de demandes. Réessayez dans une minute.", "Trop de demandes. Réessaie dans une minute.")
               : r.status === 0
-                ? v("Connexion perdue. Réessayez.", "Connexion perdue. Réessaie.")
-                : v("Échec. Réessayez.", "Échec. Réessaie.")
+                ? en ? "Connection lost. Try again." : v("Connexion perdue. Réessayez.", "Connexion perdue. Réessaie.")
+                : en ? "Something went wrong. Try again." : v("Échec. Réessayez.", "Échec. Réessaie.")
         );
         return;
       }
@@ -370,7 +403,7 @@ export default function Depot(props: Props) {
   const entree = (
     <>
       <input type="file" accept="image/*,.heic,.heif" multiple hidden {...selecteur.champ} />
-      {selecteur.silence ? <p className="ec-dp-note ec-dp-note--refus" role="alert">{phraseSilence(selecteur.silence, tu)}</p> : null}
+      {selecteur.silence ? <p className="ec-dp-note ec-dp-note--refus" role="alert">{en ? phraseSilenceEn(selecteur.silence) : phraseSilence(selecteur.silence, tu)}</p> : null}
     </>
   );
 
@@ -409,6 +442,8 @@ export default function Depot(props: Props) {
   /* ── la carte : se présenter, l'accord, choisir (planches 6, 8B, 8C) ── */
   const texte = texteAccord(VERSION_ACCORD, { evenement: tete.evenement, deOrganisation: deNom(tete.organisation), lien });
   const accordTexte = decouperAccord(texte ?? "", lien);
+  /* L'anglais est la TRADUCTION de la même version (celle qui part avec les photos) ; sans traduction, le français. */
+  const accordAnglais = en ? accordEn(VERSION_ACCORD, { evenement: tete.evenement, organisation: tete.organisation, lien }) : null;
   const lireAdresse = lireIdentite({ email }, tu);
 
   /* Le bouton reste actif : au clic, le premier champ manquant prend le focus et dit son message à côté de lui. */
@@ -431,13 +466,13 @@ export default function Depot(props: Props) {
     if (suite) document.getElementById(suite)?.focus();
     else continuer();
   };
-  const messageEmail = manque === "email" ? (email.trim() && !lireAdresse.ok ? lireAdresse.message : messageManquant("email", tu)) : null;
-  const messageNom = manque === "prenom" || manque === "nom" ? messageManquant(manque, tu) : null;
+  const messageEmail = manque === "email" ? (email.trim() && !lireAdresse.ok ? tr(lireAdresse.message) : en ? messageManquantEn("email") : messageManquant("email", tu)) : null;
+  const messageNom = manque === "prenom" || manque === "nom" ? (en ? messageManquantEn(manque) : messageManquant(manque, tu)) : null;
   const champsNom = (note: string) => (
     <div className="ec-dp-nom">
       <div className="ec-dp-duo">
         <label className="ec-dp-champ">
-          <span>{v("Votre prénom", "Ton prénom")}</span>
+          <span>{en ? "First name" : v("Votre prénom", "Ton prénom")}</span>
           <input
             id="ec-dp-f-prenom"
             className="ec-dp-input"
@@ -455,7 +490,7 @@ export default function Depot(props: Props) {
           />
         </label>
         <label className="ec-dp-champ">
-          <span>{v("Votre nom", "Ton nom")}</span>
+          <span>{en ? "Last name" : v("Votre nom", "Ton nom")}</span>
           <input
             id="ec-dp-f-nom"
             className="ec-dp-input"
@@ -490,16 +525,18 @@ export default function Depot(props: Props) {
   const formuleAvant = nomFixe ? (
     <div className="ec-dp-qui">
       <p>
-        {v("Vous envoyez en tant que", "Tu envoies en tant que")} <strong>{nomFixe}</strong>
+        {en ? "Sending as" : v("Vous envoyez en tant que", "Tu envoies en tant que")} <strong>{nomFixe}</strong>
       </p>
       {props.dejaArrivees ? (
         <p className="ec-dp-note">
-          {props.dejaArrivees} photo{props.dejaArrivees > 1 ? "s" : ""} déjà reçue{props.dejaArrivees > 1 ? "s" : ""} depuis cet appareil.
+          {en
+            ? `${props.dejaArrivees} photo${props.dejaArrivees > 1 ? "s" : ""} already received from this device.`
+            : `${props.dejaArrivees} photo${props.dejaArrivees > 1 ? "s" : ""} déjà reçue${props.dejaArrivees > 1 ? "s" : ""} depuis cet appareil.`}
         </p>
       ) : null}
     </div>
   ) : (
-    champsNom(v("Définitif : écrivez-le bien.", "Définitif : écris-le bien."))
+    champsNom(en ? "Final: type it carefully." : v("Définitif : écrivez-le bien.", "Définitif : écris-le bien."))
   );
 
   return (
@@ -510,7 +547,7 @@ export default function Depot(props: Props) {
           haut={
             avant && !repli && !reconnu ? (
               <button type="button" className="ec-dp-lien ec-dp-lien--retour" onClick={retour} disabled={etatEmail.etat === "cherche"}>
-                <span aria-hidden="true">‹</span> Retour
+                <span aria-hidden="true">‹</span> {en ? "Back" : "Retour"}
               </button>
             ) : undefined
           }
@@ -533,7 +570,7 @@ export default function Depot(props: Props) {
             <>
               {reconnu?.par === "telephone" ? null : (
                 <label className="ec-dp-champ">
-                  <span>{v("Votre email", "Ton email")}</span>
+                  <span>{en ? "Your email" : v("Votre email", "Ton email")}</span>
                   <input
                     id="ec-dp-f-email"
                     className={`ec-dp-input${etatEmail.etat === "connu" ? " ec-dp-input--actif" : ""}`}
@@ -542,10 +579,10 @@ export default function Depot(props: Props) {
                     value={email}
                     onChange={(e) => changerEmail(e.target.value)}
                     onBlur={() => {
-                      if (email.trim() && !lireAdresse.ok) setEtatEmail({ etat: "erreur", message: lireAdresse.message });
+                      if (email.trim() && !lireAdresse.ok) setEtatEmail({ etat: "erreur", message: tr(lireAdresse.message) });
                     }}
                     onKeyDown={entrer(reconnu ? "ec-dp-f-accord" : "ec-dp-f-prenom")}
-                    placeholder="prenom.nom@exemple.fr"
+                    placeholder={en ? "first.last@example.com" : "prenom.nom@exemple.fr"}
                     autoComplete="email"
                     autoCapitalize="none"
                     autoCorrect="off"
@@ -564,9 +601,9 @@ export default function Depot(props: Props) {
                       {messageEmail}
                     </span>
                   ) : etatEmail.etat === "erreur" && etatEmail.message ? (
-                    <span className="ec-dp-note--refus">{etatEmail.message}</span>
+                    <span className="ec-dp-note--refus">{tr(etatEmail.message)}</span>
                   ) : (
-                    v("Pour vous reconnaître. Seul le prénom se voit.", "Pour te reconnaître. Seul le prénom se voit.")
+                    en ? "So we recognize you. Only your first name is shown." : v("Pour vous reconnaître. Seul le prénom se voit.", "Pour te reconnaître. Seul le prénom se voit.")
                   )}
                 </p>
               )}
@@ -577,12 +614,12 @@ export default function Depot(props: Props) {
                       {initiales(identite.prenom)}
                     </span>
                     <span>
-                      <b>{v(`Content de vous revoir, ${identite.prenom}`, `Content de te revoir, ${identite.prenom}`)}</b>
+                      <b>{en ? `Welcome back, ${identite.prenom}` : v(`Content de vous revoir, ${identite.prenom}`, `Content de te revoir, ${identite.prenom}`)}</b>
                       {dejaSurLien ? <span>{dejaSurLien}</span> : null}
                     </span>
                   </div>
                   <button type="button" className="ec-dp-lien ec-dp-lien--doux" onClick={pasMoi}>
-                    {libellePasMoi(tu)}
+                    {en ? LIBELLE_PAS_MOI_EN : libellePasMoi(tu)}
                   </button>
                 </>
               ) : (
@@ -603,30 +640,37 @@ export default function Depot(props: Props) {
               }}
             />
             {/* Le texte LÉGAL, tel que `texteAccord` le rend ; seule la phrase de l'album est encadrée. */}
-            <span>
-              {accordTexte.principal}
-              {accordTexte.album ? <span className="ec-dp-accord-album">{accordTexte.album}</span> : null}
-            </span>
+            {accordAnglais ? (
+              <span>
+                {accordAnglais.principal}
+                {accordAnglais.album ? <span className="ec-dp-accord-album">{accordAnglais.album}</span> : null}
+              </span>
+            ) : (
+              <span>
+                {accordTexte.principal}
+                {accordTexte.album ? <span className="ec-dp-accord-album">{accordTexte.album}</span> : null}
+              </span>
+            )}
           </label>
           {manque === "accord" ? (
             <p className="ec-dp-note ec-dp-note--refus" role="alert">
-              {messageManquant("accord", tu)}
+              {en ? messageManquantEn("accord") : messageManquant("accord", tu)}
             </p>
           ) : null}
 
           {coupees ? (
             <p className="ec-dp-note ec-dp-note--refus" role="status">
-              {ligneReste(coupees, place, tu)}
+              {en ? ligneResteEn(coupees, place) : ligneReste(coupees, place, tu)}
             </p>
           ) : null}
           {entree}
           <button type="button" className="ec-dp-bouton" onClick={continuer} aria-busy={!pret} data-attente={pret ? undefined : ""}>
             <IcoAppareil />
-            {coupees ? BOUTON_REPRENDRE : "Choisir mes photos"}
+            {en ? <>{coupees ? BOUTON_REPRENDRE_EN : "Choose my photos"}</> : <>{coupees ? BOUTON_REPRENDRE : "Choisir mes photos"}</>}
           </button>
-          {erreur ? <p className="ec-dp-note ec-dp-note--refus">{erreur}</p> : null}
+          {erreur ? <p className="ec-dp-note ec-dp-note--refus">{tr(erreur)}</p> : null}
 
-          <p className="ec-dp-pied">{piedDeCarte("", limite, props.cloture)}</p>
+          <p className="ec-dp-pied">{en ? piedDeCarteEn(limite, props.clotureEn) : piedDeCarte("", limite, props.cloture)}</p>
         </div>
       </div>
     </div>

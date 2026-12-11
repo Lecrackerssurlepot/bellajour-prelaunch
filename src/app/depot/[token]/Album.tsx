@@ -64,7 +64,17 @@ import { useVerrouDefilement } from "@/components/couche/useVerrouDefilement";
 import { useEchap } from "@/components/couche/useEchap";
 import { useAndroid } from "@/hooks/useClient";
 import { TAILLE_PAGE_ALBUM } from "@/lib/collectif/album";
-import { phrasesIgnores } from "@/lib/collectif/depot";
+import { phrasesIgnores as phrasesIgnoresFr } from "@/lib/collectif/depot";
+import {
+  BOUTON_REPRENDRE_EN,
+  droitDeLaPersonneEn,
+  ligneResteEn,
+  phraseAutresAppareilsEn,
+  phraseDejaSurLienEn,
+  phrasesDuLotEn,
+  phrasesIgnoresEn,
+  traduireEn,
+} from "@/lib/collectif/depotAnglais";
 import {
   bilanDuLot,
   cleDeVisite,
@@ -74,14 +84,15 @@ import {
   nouvellesDepuis,
   grilleDesMiennes,
   photosDeLEnvoi,
-  phraseAutresAppareils,
-  BOUTON_REPRENDRE,
-  phrasesDuLot,
+  phraseAutresAppareils as phraseAutresAppareilsFr,
+  BOUTON_REPRENDRE as BOUTON_REPRENDRE_FR,
+  phrasesDuLot as phrasesDuLotFr,
   progression,
   SONDAGE_ALBUM_MS,
   SONDAGES_AVANT_RELECTURE,
 } from "@/lib/collectif/depotParticipant";
-import { droitDeLaPersonne, ligneReste, phraseDejaSurLien } from "@/lib/collectif/phrasesDepot";
+import { droitDeLaPersonne as droitDeLaPersonneFr, ligneReste as ligneResteFr, phraseDejaSurLien as phraseDejaSurLienFr } from "@/lib/collectif/phrasesDepot";
+import { ChoixLangue, useEn } from "./Langue";
 import type { MoteurDepot } from "../../edition/_composants/depot/moteur";
 import { useApercus, useMoteur } from "../../edition/_composants/depot/useMoteur";
 import { useSondage } from "../../edition/_composants/useSondage";
@@ -145,6 +156,16 @@ function garderRepere(cle: string, v: string) {
 export default function Album(props: Props) {
   const { tu } = props.tete;
   const v = (vous: string, toi: string) => (tu ? toi : vous);
+  /* 11/12, la page en anglais (`depotAnglais.ts`) : les mêmes noms qu'avant, l'anglais derrière ; le français reste mot pour mot. */
+  const en = useEn();
+  const t = (fr: string, anglais: string) => (en ? anglais : fr);
+  const tr = (phrase: string) => (en ? traduireEn(phrase) : phrase);
+  const BOUTON_REPRENDRE = en ? BOUTON_REPRENDRE_EN : BOUTON_REPRENDRE_FR;
+  const ligneReste = (c: number, pl: number | null | undefined, toi: boolean) => (en ? ligneResteEn(c, pl) : ligneResteFr(c, pl, toi));
+  const phraseAutresAppareils = (n: number | null | undefined, toi: boolean) => (en ? phraseAutresAppareilsEn(n) : phraseAutresAppareilsFr(n, toi));
+  const phrasesDuLot = (b: Parameters<typeof phrasesDuLotFr>[0], o: { tu: boolean }) => (en ? phrasesDuLotEn(b) : phrasesDuLotFr(b, o));
+  const phrasesIgnores = (i: number, vi: number, pv: string | null) => (en ? phrasesIgnoresEn(i, vi, pv) : phrasesIgnoresFr(i, vi, pv));
+  const droitDeLaPersonne = (o: Parameters<typeof droitDeLaPersonneFr>[0]) => (en ? droitDeLaPersonneEn(o) : droitDeLaPersonneFr(o));
   const vue = useMoteur(props.moteur);
   const apercus = useApercus(props.moteur);
   /* Le verre (`backdrop-filter`) sur une barre FIXE rame sur Chrome Android : un fond plein à la place (src/app/CLAUDE.md, piège 3). */
@@ -221,20 +242,21 @@ export default function Album(props: Props) {
         const derniere = derniereArrivee(lu.photos);
         if (derniere) garderRepere(cle, derniere);
         if (premierChargement.current && accueilPrenom) {
+          const phraseDejaSurLien = en ? phraseDejaSurLienEn : phraseDejaSurLienFr;
           /* Ce qui est sur CE lien et ce qui reste (21/10), plus le total de l'édition. */
           /* La place ne se redit pas ici : elle est au pied du bouton (une seule fois). Rien à ajouter : pas de carte de plus. */
           const texte = [
             phraseDejaSurLien(accueilSurCeLien, lienNom),
-            neuves.size ? `${neuves.size} nouvelle${neuves.size > 1 ? "s" : ""} depuis ${tu ? "ta" : "votre"} visite.` : "",
+            neuves.size ? (en ? `${neuves.size} new since your last visit.` : `${neuves.size} nouvelle${neuves.size > 1 ? "s" : ""} depuis ${tu ? "ta" : "votre"} visite.`) : "",
           ]
             .filter(Boolean)
             .join(" ");
-          if (texte) setAnnonce({ titre: tu ? `Content de te revoir, ${accueilPrenom}` : `Content de vous revoir, ${accueilPrenom}`, texte });
+          if (texte) setAnnonce({ titre: en ? `Welcome back, ${accueilPrenom}` : tu ? `Content de te revoir, ${accueilPrenom}` : `Content de vous revoir, ${accueilPrenom}`, texte });
         }
         premierChargement.current = false;
       }
     },
-    [token, p, accueilPrenom, accueilSurCeLien, lienNom, tu]
+    [token, p, accueilPrenom, accueilSurCeLien, lienNom, tu, en]
   );
 
   const charger = useCallback(
@@ -402,12 +424,12 @@ export default function Album(props: Props) {
     if (r.status !== 200) {
       const message =
         typeof r.json.message === "string" && r.status !== 503
-          ? r.json.message
+          ? tr(r.json.message)
           : r.status === 429
-            ? v("Trop de demandes. Réessayez.", "Trop de demandes. Réessaie.")
+            ? t(v("Trop de demandes. Réessayez.", "Trop de demandes. Réessaie."), "Too many requests. Try again.")
             : r.status === 0
-            ? v("Connexion perdue. Réessayez.", "Connexion perdue. Réessaie.")
-            : "Suppression impossible.";
+            ? t(v("Connexion perdue. Réessayez.", "Connexion perdue. Réessaie."), "Connection lost. Try again.")
+            : t("Suppression impossible.", "Couldn't delete.");
       setSuppression({ enCours: false, erreur: message });
       return;
     }
@@ -427,12 +449,12 @@ export default function Album(props: Props) {
     setASupprimer(null);
     setSuppression({ enCours: false, erreur: null });
     if (!parties.size) {
-      setAnnonce({ titre: "Photo non supprimée", texte: "" });
+      setAnnonce({ titre: t("Photo non supprimée", "Photo not deleted"), texte: "" });
       return;
     }
     /* La photo partie, la visionneuse passe à la suivante (la précédente si c'était la dernière), ou se ferme. */
     setOuverte(parties.has(photo.id) ? ensuite : photo.id);
-    setAnnonce({ titre: "Photo supprimée", texte: "" });
+    setAnnonce({ titre: t("Photo supprimée", "Photo deleted"), texte: "" });
   };
 
   const lien = props.tete.lien;
@@ -472,10 +494,11 @@ export default function Album(props: Props) {
         <div className="ec-dp-al-marque">
           <b>Bellajour</b>
           <span>{marque}</span>
+          <ChoixLangue />
         </div>
         {props.retour ? (
           <button type="button" className="ec-dp-lien ec-dp-al-retour" onClick={props.retour}>
-            Retour
+            {t("Retour", "Back")}
           </button>
         ) : null}
         <div className="ec-dp-al-titre-l">
@@ -486,7 +509,7 @@ export default function Album(props: Props) {
               <button
                 type="button"
                 className="ec-dp-al-menu-bouton"
-                aria-label="Plus d'options"
+                aria-label={t("Plus d'options", "More options")}
                 aria-haspopup="menu"
                 aria-expanded={menu}
                 onClick={() => setMenu((m) => !m)}
@@ -500,7 +523,15 @@ export default function Album(props: Props) {
                     <p className="ec-dp-al-menu-qui">
                       <i aria-hidden="true">{initiales(props.qui.prenom, props.qui.nom)}</i>
                       <span>
-                        Envoi au nom de <b>{props.qui.nom ? `${props.qui.prenom} ${props.qui.nom}` : props.qui.prenom}</b>
+                        {en ? (
+                          <>
+                            Sending as <b>{props.qui.nom ? `${props.qui.prenom} ${props.qui.nom}` : props.qui.prenom}</b>
+                          </>
+                        ) : (
+                          <>
+                            Envoi au nom de <b>{props.qui.nom ? `${props.qui.prenom} ${props.qui.nom}` : props.qui.prenom}</b>
+                          </>
+                        )}
                       </span>
                     </p>
                     {props.pasMoi && !enCours && !props.lectureSeule ? (
@@ -513,7 +544,7 @@ export default function Album(props: Props) {
                           props.pasMoi?.();
                         }}
                       >
-                        Ce n&apos;est pas moi
+                        {en ? "Not me" : <>Ce n&apos;est pas moi</>}
                       </button>
                     ) : null}
                   </div>
@@ -526,8 +557,8 @@ export default function Album(props: Props) {
           {compte === null
             ? " "
             : nbAlbum
-              ? `${compte.personnes ? `${compte.personnes} personne${compte.personnes > 1 ? "s" : ""} · ` : ""}${nbAlbum} photo${nbAlbum > 1 ? "s" : ""}`
-              : "Aucune photo pour l'instant"}
+              ? `${compte.personnes ? (en ? `${compte.personnes} ${compte.personnes > 1 ? "people" : "person"} · ` : `${compte.personnes} personne${compte.personnes > 1 ? "s" : ""} · `) : ""}${nbAlbum} photo${nbAlbum > 1 ? "s" : ""}`
+              : t("Aucune photo pour l'instant", "No photos yet")}
         </p>
         {droit ? (
           <p className="ec-dp-droit">
@@ -539,13 +570,13 @@ export default function Album(props: Props) {
       </header>
 
       {deuxVues ? (
-        <div className="ec-dp-al-onglets" role="tablist" aria-label="Les photos">
+        <div className="ec-dp-al-onglets" role="tablist" aria-label={t("Les photos", "Photos")}>
           <button type="button" role="tab" aria-selected={onglet === "album"} className={onglet === "album" ? "on" : ""} onClick={() => setOnglet("album")}>
             {/* 10/12 (Mathias : « pourquoi les deux points ? ») : le nombre dans sa pastille, plus de « · ». */}
-            Tout l&apos;album{compte !== null ? <span className="ec-dp-al-n">{nbAlbum}</span> : null}
+            {t("Tout l'album", "All photos")}{compte !== null ? <span className="ec-dp-al-n">{nbAlbum}</span> : null}
           </button>
           <button type="button" role="tab" aria-selected={onglet === "miennes"} className={onglet === "miennes" ? "on" : ""} onClick={() => setOnglet("miennes")}>
-            Mes photos{miennes.charge ? <span className="ec-dp-al-n">{nbMiennes}</span> : null}
+            {t("Mes photos", "My photos")}{miennes.charge ? <span className="ec-dp-al-n">{nbMiennes}</span> : null}
           </button>
         </div>
       ) : null}
@@ -567,16 +598,16 @@ export default function Album(props: Props) {
                     <span className="ec-dp-anneau" style={{ ["--p" as string]: `${Math.round(e.progres * 100)}%` }} />
                   </span>
                 ) : e.etat === "arrivee" ? (
-                  <span className="ec-dp-t-arrivee" aria-label="Arrivée">
+                  <span className="ec-dp-t-arrivee" aria-label={t("Arrivée", "Arrived")}>
                     <IcoCoche taille={12} />
                   </span>
                 ) : (
-                  <span className="ec-dp-t-arrivee ec-dp-t-arrivee--refus" title={e.raison ?? undefined} aria-label={e.raison ?? "Pas partie"}>
+                  <span className="ec-dp-t-arrivee ec-dp-t-arrivee--refus" title={e.raison ? tr(e.raison) : undefined} aria-label={e.raison ? tr(e.raison) : t("Pas partie", "Not sent")}>
                     <IcoAttention taille={12} />
                   </span>
                 )}
                 {props.qui ? <span className="ec-dp-t-qui">{props.qui.prenom}</span> : null}
-                {ouvrable ? <button type="button" className="ec-dp-t-ouvrir" aria-label="Ouvrir la photo" onClick={() => ouvrir(ouvrable)} /> : null}
+                {ouvrable ? <button type="button" className="ec-dp-t-ouvrir" aria-label={t("Ouvrir la photo", "Open photo")} onClick={() => ouvrir(ouvrable)} /> : null}
               </li>
               );
             })}
@@ -591,25 +622,25 @@ export default function Album(props: Props) {
           </ul>
         ) : listeCourante.erreur && !listeCourante.photos.length ? (
           <div className="ec-dp-al-vide">
-            <p>Chargement impossible.</p>
+            <p>{t("Chargement impossible.", "Couldn't load.")}</p>
             <button type="button" className="ec-dp-bouton ec-dp-bouton--clair" onClick={() => void charger(vueAffichee, 0)}>
-              Réessayer
+              {t("Réessayer", "Try again")}
             </button>
           </div>
         ) : listeCourante.photos.length ? (
           <>
           {/* Un nouvel envoi passe en haut : les photos d'avant sont dessous, et on le dit (retour du 10/12). */}
-          {vueAffichee === "miennes" && envoi.length ? <p className="ec-dp-al-avant">Envoyées avant</p> : null}
+          {vueAffichee === "miennes" && envoi.length ? <p className="ec-dp-al-avant">{t("Envoyées avant", "Sent earlier")}</p> : null}
           <ul className="ec-dp-g">
             {listeCourante.photos.map((x) => {
               const neuve = vueAffichee === "album" && (nouvelles.has(x.id) || arriveesVues.has(x.id));
               return (
                 <li key={x.id} className={`ec-dp-t${neuve ? " ec-dp-t--neuve" : ""}${x.vignette ? "" : " ec-dp-t--prep"}`}>
-                  {x.vignette ? <img src={x.vignette} alt="" loading="lazy" decoding="async" /> : <span className="ec-dp-t-prep">En préparation</span>}
-                  {neuve ? <span className="ec-dp-t-neuve">nouvelle</span> : null}
+                  {en && !x.vignette ? <span className="ec-dp-t-prep">Processing</span> : x.vignette ? <img src={x.vignette} alt="" loading="lazy" decoding="async" /> : <span className="ec-dp-t-prep">En préparation</span>}
+                  {neuve ? <span className="ec-dp-t-neuve">{t("nouvelle", "new")}</span> : null}
                   <span className="ec-dp-t-qui">{x.prenom}</span>
                   {/* Toute la case ouvre la photo en grand (09/12) ; supprimer se fait là, plus d'ici. */}
-                  <button type="button" className="ec-dp-t-ouvrir" aria-label="Ouvrir la photo" onClick={() => ouvrir(x.id)} />
+                  <button type="button" className="ec-dp-t-ouvrir" aria-label={t("Ouvrir la photo", "Open photo")} onClick={() => ouvrir(x.id)} />
                 </li>
               );
             })}
@@ -618,16 +649,16 @@ export default function Album(props: Props) {
         ) : !(vueAffichee === "miennes" && envoi.length) ? (
           <div className="ec-dp-al-vide">
             {vueAffichee === "album" ? (
-              <p className="ec-dp-al-vide-titre">Album vide.</p>
+              en ? <p className="ec-dp-al-vide-titre">Empty album.</p> : <p className="ec-dp-al-vide-titre">Album vide.</p>
             ) : (
-              <p>Aucune photo envoyée.</p>
+              <p>{t("Aucune photo envoyée.", "No photos sent.")}</p>
             )}
           </div>
         ) : null}
 
         {listeCourante.suivante !== null && (listeCourante.photos.length || (vueAffichee === "miennes" && envoi.length)) ? (
           <button type="button" className="ec-dp-bouton ec-dp-bouton--clair ec-dp-al-plus" onClick={() => void charger(vueAffichee, listeCourante.suivante as number)}>
-            Voir plus
+            {t("Voir plus", "See more")}
           </button>
         ) : null}
       </div>
@@ -648,9 +679,9 @@ export default function Album(props: Props) {
               {vue.reseauBloque ? (
                 /* Rien ne part : l'état et « Réessayer », sans consigne qui le contredit ni autre geste. */
                 <>
-                  <p className="ec-dp-note ec-dp-note--refus">{vue.reseauBloque}</p>
+                  <p className="ec-dp-note ec-dp-note--refus">{tr(vue.reseauBloque)}</p>
                   <button type="button" className="ec-dp-bouton ec-dp-bouton--clair" onClick={() => props.moteur?.reessayer()}>
-                    Réessayer
+                    {t("Réessayer", "Try again")}
                   </button>
                 </>
               ) : (
@@ -658,28 +689,45 @@ export default function Album(props: Props) {
               {enCours ? (
                 <>
                   <div className="ec-dp-progres-l">
-                    <b>
-                      {prog.envoyees} <small>sur {prog.total} envoyée{prog.total > 1 ? "s" : ""}</small>
-                    </b>
+                    {en ? (
+                      <b>
+                        {prog.envoyees} <small>of {prog.total} sent</small>
+                      </b>
+                    ) : (
+                      <b>
+                        {prog.envoyees} <small>sur {prog.total} envoyée{prog.total > 1 ? "s" : ""}</small>
+                      </b>
+                    )}
                     <span>
-                      il en reste {prog.restent}
+                      {en ? `${prog.restent} to go` : `il en reste ${prog.restent}`}
                     </span>
                   </div>
                   <div className="ec-dp-jauge" aria-hidden="true">
                     <i style={{ width: `${prog.part}%` }} />
                   </div>
                   <p className="ec-dp-note">
-                    {v("Gardez la page ouverte.", "Garde la page ouverte.")}
+                    {t(v("Gardez la page ouverte.", "Garde la page ouverte."), "Keep this page open.")}
                   </p>
                 </>
               ) : termine && recues > 0 && merciVisible ? (
                 <div className="ec-dp-merci">
-                  <b>
-                    Merci{props.qui ? ` ${props.qui.prenom}` : ""}, {recues} photo{recues > 1 ? "s" : ""} reçue{recues > 1 ? "s" : ""}.
-                  </b>
-                  <span>
-                    {lien ? `Dans l'album de ${lien}.` : "Dans l'album."}
-                  </span>
+                  {en ? (
+                    <>
+                      <b>
+                        Thank you{props.qui ? ` ${props.qui.prenom}` : ""}, {recues} photo{recues > 1 ? "s" : ""} received.
+                      </b>
+                      <span>{lien ? `In the ${lien} album.` : "In the album."}</span>
+                    </>
+                  ) : (
+                    <>
+                      <b>
+                        Merci{props.qui ? ` ${props.qui.prenom}` : ""}, {recues} photo{recues > 1 ? "s" : ""} reçue{recues > 1 ? "s" : ""}.
+                      </b>
+                      <span>
+                        {lien ? `Dans l'album de ${lien}.` : "Dans l'album."}
+                      </span>
+                    </>
+                  )}
                 </div>
               ) : null}
               {/* Ce qui était déjà là, par cas, dès que le serveur l'a dit (pendant l'envoi aussi). */}
@@ -690,21 +738,23 @@ export default function Album(props: Props) {
               ))}
               {!enCours && vue.erreurs ? (
                 <p className="ec-dp-note ec-dp-note--refus">
-                  {vue.erreurs} photo{vue.erreurs > 1 ? "s" : ""} n&apos;{vue.erreurs > 1 ? "ont" : "a"} pas pu partir.
+                  {en
+                    ? `${vue.erreurs} photo${vue.erreurs > 1 ? "s" : ""} couldn’t be sent.`
+                    : `${vue.erreurs} photo${vue.erreurs > 1 ? "s" : ""} n'${vue.erreurs > 1 ? "ont" : "a"} pas pu partir.`}
                 </p>
               ) : null}
               {bilanVisible && lot.refusees ? (
                 <p className="ec-dp-note">
-                  {lot.refusees} photo{lot.refusees > 1 ? "s" : ""} refusée{lot.refusees > 1 ? "s" : ""} :
+                  {en ? `${lot.refusees} photo${lot.refusees > 1 ? "s" : ""} not accepted:` : `${lot.refusees} photo${lot.refusees > 1 ? "s" : ""} refusée${lot.refusees > 1 ? "s" : ""} :`}
                 </p>
               ) : null}
               {(bilanVisible ? lot.raisons : []).map((r) => (
                 <p key={r} className="ec-dp-note ec-dp-note--refus">
-                  {r}
+                  {tr(r)}
                 </p>
               ))}
-              {vue.horsLigne ? <p className="ec-dp-note">Connexion perdue. Reprise automatique.</p> : null}
-              {vue.serveurLent ? <p className="ec-dp-note">Serveur lent. Reprise automatique.</p> : null}
+              {vue.horsLigne ? <p className="ec-dp-note">{t("Connexion perdue. Reprise automatique.", "Connection lost. Resuming automatically.")}</p> : null}
+              {vue.serveurLent ? <p className="ec-dp-note">{t("Serveur lent. Reprise automatique.", "Server slow. Resuming automatically.")}</p> : null}
               {/* Les vidéos écartées se disent pendant l'envoi (planche 7B) ; le merci (7C) ne les redit pas. */}
               {(enCours || !termine ? ignores : []).map((t) => (
                 <p key={t} className="ec-dp-note ec-dp-note--refus">
@@ -712,18 +762,18 @@ export default function Album(props: Props) {
                 </p>
               ))}
               {vue.ferme ? (
-                <p className="ec-dp-note ec-dp-note--refus">{vue.ferme}</p>
+                <p className="ec-dp-note ec-dp-note--refus">{tr(vue.ferme)}</p>
               ) : enCours ? (
                 props.ajouter ? (
                   <button type="button" className="ec-dp-lien ec-dp-bas-ajout" onClick={ajouter}>
-                    Ajouter d&apos;autres photos
+                    {t("Ajouter d'autres photos", "Add more photos")}
                   </button>
                 ) : null
               ) : (
                 <>
                   {vue.erreurs ? (
                     <button type="button" className="ec-dp-bouton ec-dp-bouton--clair" onClick={() => props.moteur?.reessayer()}>
-                      Réessayer ({vue.erreurs})
+                      {t("Réessayer", "Try again")} ({vue.erreurs})
                     </button>
                   ) : null}
                   {/* 2A : l'envoi coupé, dit en quatre mots ; « Reprendre » rouvre le choix (les mêmes photos repartent
@@ -740,7 +790,7 @@ export default function Album(props: Props) {
                       }}
                     >
                       <IcoPlus />
-                      {coupees ? BOUTON_REPRENDRE : "Ajouter des photos"}
+                      {en ? <>{coupees ? BOUTON_REPRENDRE : "Add photos"}</> : <>{coupees ? BOUTON_REPRENDRE : "Ajouter des photos"}</>}
                     </button>
                   ) : null}
                   {/* « Photos seulement » est parti (10/12) : le sélecteur n'accepte que des photos de toute façon. Reste la place, s'il y a une limite (« sans limite » est déjà dit en haut). */}
@@ -773,16 +823,16 @@ export default function Album(props: Props) {
           <div className="ec-dp-feuille" role="dialog" aria-modal="true" aria-labelledby="ec-dp-feuille-titre" onClick={(e) => e.stopPropagation()}>
             <span className="ec-dp-poignee" aria-hidden="true" />
             <h2 id="ec-dp-feuille-titre" className="ec-dp-feuille-titre">
-              Supprimer cette photo ?
+              {t("Supprimer cette photo ?", "Delete this photo?")}
             </h2>
-            <p className="ec-dp-texte">Hors album et magazine.</p>
+            {en ? <p className="ec-dp-texte">Removed from the album and the magazine.</p> : <p className="ec-dp-texte">Hors album et magazine.</p>}
             {suppression.erreur ? <p className="ec-dp-note ec-dp-note--refus">{suppression.erreur}</p> : null}
             <button type="button" className="ec-dp-bouton ec-dp-bouton--plein-danger" disabled={suppression.enCours} onClick={() => void supprimer()}>
               <IcoCorbeille />
-              {suppression.enCours ? "Suppression…" : "Supprimer la photo"}
+              {suppression.enCours ? t("Suppression…", "Deleting…") : t("Supprimer la photo", "Delete photo")}
             </button>
             <button type="button" className="ec-dp-bouton ec-dp-bouton--clair" disabled={suppression.enCours} onClick={fermerFeuille}>
-              Garder
+              {t("Garder", "Keep")}
             </button>
           </div>
         </div>

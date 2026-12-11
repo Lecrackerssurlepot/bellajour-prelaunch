@@ -8,7 +8,9 @@
    de plus. Le code HTTP reste 404 dans tous les cas (not-found.tsx) :
    retrouver l'édition ne change que le tutoiement, jamais la réponse. */
 
+import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
+import { COOKIE_LANGUE_DEPOT, langueDepot, type Langue } from '@/lib/collectif/depotAnglais'
 import { isValidNumeroToken } from '@/lib/atelier/tokenForme'
 import { makeSupabase } from '@/lib/supabase'
 import { chargerAcces } from '@/lib/collectif/acces'
@@ -19,6 +21,16 @@ import type { LigneParticipant } from '@/lib/collectif/personnes'
 import { participantDeLAppareil } from '@/lib/collectif/personnesServeur'
 
 export const accesDepot = cache((token: string) => chargerAcces(token, 'depot'))
+
+/** La langue de la page (11/12, `depotAnglais.ts`) : le choix gardé sur ce téléphone, sinon sa langue. Jamais d'erreur : français. */
+export const langueDeLaRequete = cache(async (): Promise<Langue> => {
+  try {
+    const [c, h] = await Promise.all([cookies(), headers()])
+    return langueDepot(c.get(COOKIE_LANGUE_DEPOT)?.value, h.get('accept-language'))
+  } catch {
+    return 'fr'
+  }
+})
 
 /**
  * Le registre de l'édition derrière ce lien, même mort : `ecole_tu`,
