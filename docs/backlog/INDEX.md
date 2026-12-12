@@ -24,6 +24,12 @@ exactement l'écart que la passe du 01/09/2026 a corrigé, sur 36 lignes.
 Semé le 29/08/2026 par l'audit de structure. Tous les tickets ci-dessous sont **prouvés dans le
 code** (chemin + ligne dans chaque fiche), aucun n'est une intuition.
 
+## Où on en est (12/12/2026 : la méthode du moteur de composition)
+
+Le moteur ne se développe plus règle par règle : il suit la feuille de route de `docs/moteur/METHODE.md` (D38, proposée).
+**Case en cours : Phase 1, valider les 8 étapes dans Notion. Aucun développement du moteur.** Les constats de la passation
+sont en pause : T-223 à T-234. **Un seul n'attend pas : T-235** (un token de numéro dans l'historique d'un dépôt public).
+
 ## Où on en est (16/11/2026 : l'éditeur de mise en page)
 
 Les lots E, F et G sont en production : dernière page seule, tranche saisie, premier jet (#362) ; ce que la machine
@@ -435,4 +441,17 @@ templates Brevo appellent leurs images par URL absolue, et deux fichiers « non 
 | T-220 | Les freins du dépôt des participants refusaient un événement de 300 à 500 personnes derrière une même adresse | collectif | serieux | libre | en cours (04/12) : seuils calculés pour 500 personnes, seuil par heure sur `presenter`, banc local à zéro 429 ; restent les durées sur la vraie base (accord de Mathias) et la charge réelle sur Vercel |
 | T-221 | Sur la couverture, le titre cache un sujet de la photo (la statue de Madère) ou quitte la photo, au lieu de se déplacer pour l'éviter | atelier | serieux | libre | nouveau (07/12) : CG-144 (PR #439, clé éteinte) voit la zone chaude ; reste à DÉPLACER le titre (gauche, droite, hauteur, corps, année) avant tout repli sur le papier |
 | T-222 | La couverture choisie par le client n'est pas reprise comme une forme à adapter, et un client ne peut pas « compléter sa série » avec la même disposition | produit | confort | libre | nouveau (07/12) : méthode énoncée par Mathias (la forme du choix, puis les adaptations) ; niveau artistique plus tard ; « compléter votre série » à long terme, information |
+| T-223 | La carte du moteur et le CLAUDE.md racine disent « pas de CI » alors qu'elle existe | exploitation | confort | libre | en pause (12/12) : passation du moteur, D38 |
+| T-224 | La lecture IA v7 n'est pas produite en production : le tri tourne surtout sur ses replis | atelier | serieux | avis-requis | en pause (12/12) : passation du moteur, D38 |
+| T-225 | La fiche de l'atelier, les mesures et la lecture IA ne vivent que dans le navigateur | atelier | serieux | avis-requis | en pause (12/12) : passation du moteur, D38 |
+| T-226 | Le registre des règles et le code divergent | atelier | confort | libre | en pause (12/12) : passation du moteur, D38 |
+| T-227 | 41 objets REGLAGES_* dans 21 fichiers, des décisions en dur, des réglages jamais lus | atelier | confort | libre | en pause (12/12) : passation du moteur, D38 |
+| T-228 | Le socle (7 moteurs, 1 234 règles) n'est lu par aucun module : cible datée ou abandon | atelier | serieux | avis-requis | en pause (12/12) : passation du moteur, D38 |
+| T-229 | Le pli a trois définitions, aucune confirmée par l'imprimeur | atelier | serieux | avis-requis | en pause (12/12) : passation du moteur, D38 |
+| T-230 | Les CLAUDE.md de dossier sont devenus des journaux datés | exploitation | confort | libre | en pause (12/12) : passation du moteur, D38 |
+| T-231 | Trop de sources de vérité pour le moteur | atelier | serieux | avis-requis | en pause (12/12) : passation du moteur, D38 |
+| T-232 | Trois dossiers .claude/worktrees sont suivis par git, et archive/ pèse 22 Mo | exploitation | confort | avis-requis | en pause (12/12) : passation du moteur, D38 |
+| T-233 | Le dépôt est public : le passer en privé, avec gitleaks en pré-commit et en CI | exploitation | serieux | avis-requis | en pause (12/12) : passation du moteur, D38 |
+| T-234 | Il n'existe aucun corpus de référence : rien ne dit si un magazine entier a changé | atelier | serieux | libre | en pause (12/12) : passation du moteur, D38 |
+| T-235 | Un token de numéro est lisible dans l'historique d'un dépôt public | donnees | bloquant | avis-requis | en pause (12/12) : passation du moteur, D38 |
 
