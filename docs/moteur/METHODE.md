@@ -1,21 +1,21 @@
 # La méthode du moteur de composition
 
 > Passation du 11-12/12/2026 (conversation de cadrage hors dépôt), relue et corrigée contre `origin/main` le 12/12.
-> **À lire avant toute séance sur le moteur.** Décision : D38 (`docs/DECISIONS.md`), statut « proposée ».
-> Ce qui vient de Claude et n'a pas encore le oui de Mathias est marqué **[proposé]**.
+> **À lire avant toute séance sur le moteur.** Décision : D38 (`docs/DECISIONS.md`), **tranchée le 13/12/2026** (Phase 1 close).
+> Les mentions **[proposé]** datent du 12/12 : elles sont entrées dans la feuille de route que Mathias a approuvée (plan du 12/12, Phase 1 du 13/12).
 
 ## La feuille de route : où on en est, quoi faire ensuite
 
 On ne développe plus « par-ci par-là ». On suit cette liste dans l'ordre, une case à la fois.
-Une case n'est cochée que quand sa sortie existe. **La case en cours : 1.**
+Une case n'est cochée que quand sa sortie existe. **La case en cours : 3.**
 
 | # | Case | Qui | Où | Sortie attendue | État |
 |---|---|---|---|---|---|
 | 0 | Enregistrer la méthode, la décision, les tickets | Claude | dépôt | ce fichier, D38, T-223 à T-234 | fait le 12/12 |
-| 1 | **Phase 1 : valider les 8 étapes** | Mathias, avis de Claude | Notion | chaque étape en 2 lignes (rôle + sortie), sans chevauchement ; les 3 questions ouvertes tranchées | **en cours** |
-| 2 | Écrire la décision de la Phase 1 | Claude | `docs/DECISIONS.md` | D38 passe de « proposée » à « tranchée », les 8 étapes figées | à faire |
-| 3 | Poser le filet : le corpus de référence | Claude (mode Plan d'abord) | dépôt, T-234 | `npm run golden`, 15 à 20 projets figés, branché à la CI | à faire |
-| 4 | Poser le garde-fou des étapes **[proposé]** | Claude | dépôt | un contrôle à chaque PR : chaque module déclare son étape, aucun ne lit une étape d'après | à faire |
+| 1 | Phase 1 : valider les 8 étapes | Mathias, avis de Claude | Notion | chaque étape en 2 lignes (rôle + sortie), sans chevauchement ; les 3 questions ouvertes tranchées | fait le 13/12 |
+| 2 | Écrire la décision de la Phase 1 | Claude | `docs/DECISIONS.md` | D38 « tranchée », les 8 étapes figées | fait le 13/12 |
+| 3 | **Poser le filet : le corpus de référence** | Claude (mode Plan d'abord) | dépôt, T-234 | `npm run golden`, 15 à 20 projets figés, branché à la CI | **en cours** |
+| 4 | Installer la base sur l'éditeur : la traversée et le garde-fou | Claude | dépôt | (a) la traversée : le résultat d'un vrai magazine composé par le moteur actuel est rangé dans les huit paquets de `contrats.ts`, sans changer aucune décision, avec le rapport de ce qui n'entre pas ; (b) le garde-fou : à chaque PR, chaque module déclare son étape et aucun ne lit une étape d'après | à faire |
 | 5 | Étape 1 Lecture : les huit portes (voir plus bas) | les deux | Notion puis dépôt | étape « posée » | à faire |
 | 6 | Étape 2 Tri : les huit portes | les deux | idem | étape « posée » | à faire |
 | 7 | Étape 3 Récit | les deux | idem | étape « posée » | à faire |
@@ -109,7 +109,34 @@ Les 3 principes (déjà dans `contrats.ts`) :
 - l'habillage est éclaté en trois endroits ;
 - `pose.ts` (3 688 lignes) mêle mise en page, habillage et tri.
 
-**Questions à trancher en Phase 1**, avec l'avis de Claude :
+**Tranché par Mathias le 13/12/2026 (Phase 1 close)**
+
+- **A. Regrouper, trier, raconter.** Le découpage par dates et lieux (moments, journées) se fait avant le Tri et appartient à la
+  Lecture ; le Récit (chapitres définitifs, nombre de pages) vient après le Tri. C'est ce que le code fait déjà : `chapitrer`
+  (`compositeur/fiche.ts`) coupe au temps avant le tri, qui ne s'en sert que pour rattacher une photo sans date
+  (`selectionV2.ts`, étape 5) ; fondre un chapitre trop petit (N-61) et fixer le nombre de pages (N-62) viennent après.
+- **B. Les passes de reprise deviennent une boucle bornée** (`PROCESSUS.md` §7.4) : l'étape d'après demande, l'étape d'avant décide ;
+  3 essais par faute, 5 tours au plus.
+- **C. Les 8 étapes sont gardées telles quelles.** Le questionnaire n'est pas une étape : c'est une entrée lue par toutes.
+- **Convention 1 : une règle appartient à l'étape qui DÉCIDE.** La Revérification recontrôle toutes les règles dures sans en être
+  propriétaire. Une règle qui a deux décideurs se coupe en deux (« page presque vide » : Assortiment si la double a trop peu de
+  photos, Mise en page si le gabarit laisse un trou).
+- **Convention 2 : le partage de la taille.** Le Tri dit ce que la photo SUPPORTE (taille possible) ; l'Assortiment dit ce qu'elle
+  MÉRITE dans sa double, sans dépasser ce plafond ; la Mise en page donne les millimètres, sans dépasser non plus.
+
+**Corrections à porter dans les textes du plan** (à la case 4, avec la traversée ; `contrats.ts` et `PROCESSUS.md` ne sont pas
+touchés avant) :
+1. `TriPhoto.tailleMeritee` sort du Tri (convention 2) : le Tri ne rend que `taillePossible`.
+2. Le découpage par dates et lieux est nommé dans la sortie de la Lecture (`Ensembles.moments`, `jours`).
+3. La couverture suit la boucle B : quand la couverture choisie retire une photo de l'intérieur, l'Habillage demande et
+   l'Assortiment refait.
+4. « Une enseigne n'est jamais un titre » appartient à l'Annonce des textes, pas à l'Habillage (`PROCESSUS.md` §7.4, première ligne
+   du tableau des réparations). `PROCESSUS.md` est écrit par `scripts/socle-import.ts` : il se corrige par sa source, pas à la main.
+
+**Pas prouvé le 13/12 :** la chaîne est logique sur le papier (test de classement réussi), elle n'a pas été confrontée à un vrai
+magazine. C'est l'objet de la traversée (case 4).
+
+**Les questions telles qu'elles étaient posées le 12/12**, avec l'avis de Claude :
 - **Récit avant ou après le Tri ?** [proposé] Après. Dans les contrats, la Lecture rend déjà les moments et les jours : le Tri
   peut équilibrer sans chapitres. NON VÉRIFIÉ : pourquoi le code fait l'inverse (`compositeur/index.ts`, vers la ligne 620).
   À lire, en lecture seule, avant de trancher.

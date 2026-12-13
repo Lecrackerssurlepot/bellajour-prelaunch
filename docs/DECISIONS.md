@@ -892,7 +892,7 @@ message » dans une fenêtre d'invitation ; droit `modifier_invitation` (respons
 (`invitationModifiable` : figé dès le bon à tirer). L'atelier le règle dans ses réglages, sous le libellé « Message d'invitation ».
 **Pas tranché :** le réglage « dans la conversation » (un geste du menu « + » de « Parler à l'atelier ») n'est pas codé.
 
-D38 (12/12/2026, **PROPOSÉE** : passation de cadrage des 11-12/12, pas encore le oui de Mathias sur la Phase 1) : **Le moteur de
+D38 (12/12/2026, proposée ; **TRANCHÉE le 13/12/2026**, oui de Mathias dans la conversation et dans la page Notion « Phase 1 : valider les 8 étapes ») : **Le moteur de
 composition se construit par phases, en huit étapes, et on n'y déroge pas.**
 *Contexte.* Le moteur a grandi règle par règle ; Mathias ne savait plus où on en était. La structure cible existe sur papier
 (`src/lib/mise-en-page/moteurs/contrats.ts`, `docs/moteur/tunnel/socle/PROCESSUS.md`) mais le compositeur qui tourne ne la suit pas
@@ -905,5 +905,15 @@ composition se construit par phases, en huit étapes, et on n'y déroge pas.**
 avant le premier code ; la soupape (une panne se répare tout de suite si elle ne change aucune décision du moteur) ; les écarts relus
 par Mathias en image, pas en JSON ; un contrôle automatique des étapes à chaque PR.
 *Conséquences.* La feuille de route de `METHODE.md` est la seule liste à suivre. Les constats de la passation sont en tickets
-`en pause` (T-223 à T-234). **Pas tranché :** Récit avant ou après le Tri ; passes de reprise en boucle bornée (`PROCESSUS.md` §7.4)
-ou supprimées ; les huit étapes sont-elles les bonnes.
+`en pause` (T-223 à T-234).
+*Tranché le 13/12/2026 (Phase 1 close).* Les 8 étapes sont gardées telles quelles ; le questionnaire est une entrée, pas une étape.
+**A :** regrouper, trier, raconter : le découpage par dates et lieux appartient à la Lecture et précède le Tri, le Récit vient après
+(c'est déjà l'ordre du code, vérifié dans `compositeur/index.ts`, `fiche.ts` et `selectionV2.ts`). **B :** les passes de reprise
+deviennent la boucle bornée de `PROCESSUS.md` §7.4 (l'aval demande, l'amont décide ; 3 essais par faute, 5 tours). **Convention 1 :**
+une règle appartient à l'étape qui décide, la Revérification recontrôle sans posséder. **Convention 2 :** le Tri dit ce qu'une photo
+supporte, l'Assortiment ce qu'elle mérite, la Mise en page donne les millimètres ; `TriPhoto.tailleMeritee` sortira donc du Tri.
+« Une enseigne n'est jamais un titre » appartient à l'Annonce des textes. La couverture suit la boucle B. **Ajouté à la feuille de
+route, case 4 : la traversée** (le résultat d'un vrai magazine rangé dans les huit paquets des contrats, sans changer aucune décision),
+qui est la preuve que la base tient ; elle n'est pas faite. Les ajustements proposés par Claude le 12/12 (étape par étape, corpus avant
+le premier code, soupape, écarts relus en image, garde-fou) sont entrés dans la feuille de route approuvée par Mathias.
+**Pas tranché :** rien de la Phase 1. **Suite :** case 3, le corpus de référence (T-234), en mode Plan d'abord.
