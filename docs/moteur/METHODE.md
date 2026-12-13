@@ -14,8 +14,8 @@ Une case n'est cochée que quand sa sortie existe. **La case en cours : 3.**
 | 0 | Enregistrer la méthode, la décision, les tickets | Claude | dépôt | ce fichier, D38, T-223 à T-234 | fait le 12/12 |
 | 1 | Phase 1 : valider les 8 étapes | Mathias, avis de Claude | Notion | chaque étape en 2 lignes (rôle + sortie), sans chevauchement ; les 3 questions ouvertes tranchées | fait le 13/12 |
 | 2 | Écrire la décision de la Phase 1 | Claude | `docs/DECISIONS.md` | D38 « tranchée », les 8 étapes figées | fait le 13/12 |
-| 3 | **Poser le filet : le corpus de référence** | Claude (mode Plan d'abord) | dépôt, T-234 | `npm run golden`, 15 à 20 projets figés, branché à la CI | **en cours** |
-| 4 | Installer la base sur l'éditeur : la traversée et le garde-fou | Claude | dépôt | (a) la traversée : le résultat d'un vrai magazine composé par le moteur actuel est rangé dans les huit paquets de `contrats.ts`, sans changer aucune décision, avec le rapport de ce qui n'entre pas ; (b) le garde-fou : à chaque PR, chaque module déclare son étape et aucun ne lit une étape d'après | à faire |
+| 3 | **Installer la base sur l'éditeur : la traversée** | Claude (mode Plan d'abord) | dépôt | sur UN vrai projet, le résultat du moteur actuel rangé dans les huit paquets de `contrats.ts` et montré étape par étape, sans changer aucune décision ; le rapport de ce qui n'entre pas | **en cours** |
+| 4 | Poser le filet et le garde-fou | Claude (mode Plan d'abord) | dépôt, T-234 | (a) le corpus de référence : `npm run golden`, 15 à 20 projets figés (le projet de la traversée est le premier), branché à la CI ; (b) le garde-fou : à chaque PR, chaque module déclare son étape et aucun ne lit une étape d'après | à faire |
 | 5 | Étape 1 Lecture : les huit portes (voir plus bas) | les deux | Notion puis dépôt | étape « posée » | à faire |
 | 6 | Étape 2 Tri : les huit portes | les deux | idem | étape « posée » | à faire |
 | 7 | Étape 3 Récit | les deux | idem | étape « posée » | à faire |
@@ -25,6 +25,10 @@ Une case n'est cochée que quand sa sortie existe. **La case en cours : 3.**
 | 11 | Étape 7 Habillage | les deux | idem | étape « posée » | à faire |
 | 12 | Étape 8 Revérification | les deux | idem | étape « posée » | à faire |
 | 13 | Critère d'arrêt | Mathias | atelier | 3 à 5 magazines d'affilée sans règle nouvelle | à faire |
+
+**Ordre des cases 3 et 4 inversé le 13/12 (oui de Mathias).** La traversée ne change aucune décision du moteur : elle n'a pas besoin du
+filet, et elle montre tout de suite ce que chaque étape rend sur un vrai projet. Le filet reste obligatoire avant la case 5,
+c'est-à-dire avant de modifier la première règle.
 
 Après la case 13, le moteur vit : une règle nouvelle repasse par les portes 2 à 8 de son étape, rien d'autre.
 
@@ -124,7 +128,7 @@ Les 3 principes (déjà dans `contrats.ts`) :
 - **Convention 2 : le partage de la taille.** Le Tri dit ce que la photo SUPPORTE (taille possible) ; l'Assortiment dit ce qu'elle
   MÉRITE dans sa double, sans dépasser ce plafond ; la Mise en page donne les millimètres, sans dépasser non plus.
 
-**Corrections à porter dans les textes du plan** (à la case 4, avec la traversée ; `contrats.ts` et `PROCESSUS.md` ne sont pas
+**Corrections à porter dans les textes du plan** (à la case 3, avec la traversée ; `contrats.ts` et `PROCESSUS.md` ne sont pas
 touchés avant) :
 1. `TriPhoto.tailleMeritee` sort du Tri (convention 2) : le Tri ne rend que `taillePossible`.
 2. Le découpage par dates et lieux est nommé dans la sortie de la Lecture (`Ensembles.moments`, `jours`).
@@ -134,7 +138,7 @@ touchés avant) :
    du tableau des réparations). `PROCESSUS.md` est écrit par `scripts/socle-import.ts` : il se corrige par sa source, pas à la main.
 
 **Pas prouvé le 13/12 :** la chaîne est logique sur le papier (test de classement réussi), elle n'a pas été confrontée à un vrai
-magazine. C'est l'objet de la traversée (case 4).
+magazine. C'est l'objet de la traversée (case 3).
 
 **Les questions telles qu'elles étaient posées le 12/12**, avec l'avis de Claude :
 - **Récit avant ou après le Tri ?** [proposé] Après. Dans les contrats, la Lecture rend déjà les moments et les jours : le Tri
