@@ -139,3 +139,10 @@ par `scripts/socle-doc.ts` et `scripts/regles-doc.ts`. Comment ajouter : `docs/m
 Câbler une règle du socle dans le compositeur = la jouer au banc d'abord (rejeu identique hors de ce qu'elle change), comme toute règle.
 Le navigateur n'importe jamais `regles/socle/index.ts` (un mégaoctet de règles).
 
+
+## La vue « Étapes » (13/12, D38, case 3 de `docs/moteur/METHODE.md`)
+`etapes/lecture.ts` : le rapport de l'étape 1 pour le projet ouvert (quel outil a fait quoi, le traitement de chaque photo, ce qui part au
+Tri, ce qui manque). **Il ne décide rien et ne recopie aucun seuil** : il appelle `tagsDeLecture`, `entonnoirA`, `photosLues`, `decoupage` et
+`entreeDepuisEditeur` tels qu'ils sont ; une information absente reste `null` (l'écran écrit « non mesuré », jamais un zéro). Les huit onglets
+suivent `ORDRE_MOTEURS` ; un onglet n'est `visible` que quand son étape sait se montrer seule. Écran : `[id]/Etapes.tsx` (bouton « Étapes »).
+Test : `scripts/verif-mep-etape-lecture.ts`. Un onglet de plus = un module `etapes/<étape>.ts` de la même sorte, jamais une règle nouvelle.
