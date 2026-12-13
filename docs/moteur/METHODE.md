@@ -58,6 +58,12 @@ du moteur. Une étape qu'on ne peut pas montrer séparément n'est pas encore un
    posé avant la première règle modifiée.
 6. **Clôturer.** L'onglet N montre le nouveau comportement ; on passe à N+1, qui reçoit ce que N rend.
 
+**Séparer les étapes : une à la fois, jamais d'un bloc (dit à Mathias le 13/12).** Le moteur fait le travail des huit étapes, mais
+le code les mêle. On ne réécrit pas tout : pour chaque étape, à son tour, (1) on la MONTRE (son onglet), (2) le FILET est posé (corpus de
+référence), (3) on DÉPLACE son code à sa place SANS RIEN CHANGER (le filet prouve qu'aucun magazine n'a bougé), (4) seulement ensuite on
+AMÉLIORE, règle par règle. Entre-temps le moteur est moitié rangé, moitié comme avant : les onglets disent où on en est. Ordre : la
+Lecture d'abord, la Mise en page et l'Habillage (les plus mêlés) en dernier.
+
 **Les sources admises pour une règle** (au moins une, écrite dans la fiche de la règle) :
 
 - un **cas réel** du projet pilote ou d'un autre projet (la photo, la double, le numéro) ;
