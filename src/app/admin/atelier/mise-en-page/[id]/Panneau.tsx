@@ -13,6 +13,7 @@ import { Ico } from "./icones";
 import { BoutonPremierJet } from "./PremierJet";
 import { BoutonLireLesPhotos, TagsLus } from "./LireLesPhotos";
 import { BoutonComposer } from "./Composer";
+import { BoutonEtapes } from "./Etapes";
 import { grandeDe, precharger, vignetteDe } from "./images";
 import Tri from "./Tri";
 import { BoutonsTri, BullesTri, COEUR, CROIX, DEMI, ETIQUETTE_UI, ETINCELLE, ETOILE, JaugeTri, MARQUE_UI, OngletsTri, PaletteTri, VuesBarre } from "./TriBulles";
@@ -419,6 +420,7 @@ function PanneauOuvert() {
             {imp ? <BoutonPremierJet /> : null}
             <BoutonLireLesPhotos />
             <BoutonComposer />
+            <BoutonEtapes />
             <PaletteTri /><JaugeTri />
           </>
         ) : (
@@ -428,6 +430,7 @@ function PanneauOuvert() {
               {imp ? <BoutonPremierJet /> : null}
               <BoutonLireLesPhotos />
               <BoutonComposer />
+            <BoutonEtapes />
               <span className="ed-menu-t">Vignettes</span>
               <span className="ed-seg" role="group" aria-label="Taille des vignettes">
                 {(["S", "M", "L"] as const).map((t) => (

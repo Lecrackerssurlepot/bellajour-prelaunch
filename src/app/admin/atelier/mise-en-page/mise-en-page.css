@@ -2822,3 +2822,55 @@
 .mep-editeur .ed-ana-reglages th, .mep-editeur .ed-ana-reglages td { padding: var(--m-espace-1) var(--m-espace-2); text-align: right; border-bottom: 1px solid var(--m-couleur-papier-survol); font-weight: 400; }
 .mep-editeur .ed-ana-reglages th[scope="row"], .mep-editeur .ed-ana-reglages thead th:first-child { text-align: left; color: var(--m-couleur-papier-texte-doux); }
 .mep-editeur .ed-ana-reglages .ed-ana-reglages--choisie { font-weight: 600; color: var(--m-couleur-papier-texte); }
+
+/* ─────────────────────────── la vue « Étapes » (13/12, D38) : ce que chaque étape du moteur a fait ─────────────────────────── */
+.mep-editeur .ed-etp { width: min(1180px, 100%); height: calc(var(--app-height, 100vh) - 32px); overflow: hidden; }
+.mep-editeur .ed-etp > * { flex-shrink: 0; }
+.mep-editeur .ed-etp-actions { display: inline-flex; gap: var(--m-espace-2); }
+.mep-editeur .ed-etp-onglets { display: flex; gap: var(--m-espace-1); overflow-x: auto; padding-bottom: var(--m-espace-1); border-bottom: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-etp-onglet {
+  display: inline-flex; align-items: center; gap: var(--m-espace-2); flex: none; padding: var(--m-espace-2) var(--m-espace-3); border: 0; border-radius: var(--m-rayon-champ);
+  background: transparent; color: var(--m-couleur-papier-texte-doux); font: inherit; font-size: var(--m-taille-petit); cursor: pointer;
+}
+.mep-editeur .ed-etp-onglet:hover { background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-etp-onglet[aria-pressed="true"] { background: var(--m-couleur-papier-survol); color: var(--m-couleur-papier-texte); font-weight: 600; }
+.mep-editeur .ed-etp-onglet--avenir { opacity: 0.6; }
+.mep-editeur .ed-etp-num { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); font-size: var(--m-taille-etiquette); font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-etp-onglet[aria-pressed="true"] .ed-etp-num { border-color: var(--m-couleur-accent); color: var(--m-couleur-accent); }
+.mep-editeur .ed-etp-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--m-espace-3); font-size: var(--m-taille-petit); }
+.mep-editeur .ed-etp-vide { display: grid; place-items: center; align-content: center; gap: var(--m-espace-2); flex: 1 1 auto; text-align: center; }
+.mep-editeur .ed-etp-vide p { margin: 0; }
+.mep-editeur .ed-etp > .ed-etp-table, .mep-editeur .ed-etp > .ed-etp-colonne, .mep-editeur .ed-etp > .ed-etp-deux { flex: 1 1 auto; min-height: 0; }
+.mep-editeur .ed-etp > .ed-etp-table { display: block; overflow: auto; }
+.mep-editeur .ed-etp-table { width: 100%; border-collapse: collapse; font-size: var(--m-taille-petit); font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-etp-table th, .mep-editeur .ed-etp-table td { padding: var(--m-espace-2) var(--m-espace-3); text-align: left; vertical-align: top; border-bottom: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
+.mep-editeur .ed-etp-table thead th { position: sticky; top: 0; background: var(--m-couleur-papier-fond); color: var(--m-couleur-papier-texte-doux); font-weight: 400; font-size: var(--m-taille-etiquette); }
+.mep-editeur .ed-etp-table th[scope="row"] { font-weight: 600; white-space: nowrap; }
+.mep-editeur .ed-etp-ligne--non { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-etp-ligne--non th[scope="row"] { font-weight: 400; }
+.mep-editeur .ed-etp-colonne { display: flex; flex-direction: column; gap: var(--m-espace-3); overflow: auto; font-size: var(--m-taille-petit); }
+.mep-editeur .ed-etp-colonne p, .mep-editeur .ed-etp-colonne h4, .mep-editeur .ed-etp-bloc h4 { margin: 0; }
+.mep-editeur .ed-etp-colonne h4, .mep-editeur .ed-etp-bloc h4 { font-size: var(--m-taille-etiquette); font-weight: 600; font-style: normal; color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-etp-deux { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--m-espace-4); }
+.mep-editeur .ed-etp-gauche { display: flex; flex-direction: column; gap: var(--m-espace-3); min-height: 0; overflow: auto; }
+.mep-editeur .ed-etp-filtres { display: flex; flex-wrap: wrap; gap: var(--m-espace-1); }
+.mep-editeur .ed-etp-filtre {
+  padding: var(--m-espace-1) var(--m-espace-3); border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); border-radius: var(--m-rayon-pilule);
+  background: transparent; color: var(--m-couleur-papier-texte-doux); font: inherit; font-size: var(--m-taille-etiquette); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.mep-editeur .ed-etp-filtre[aria-pressed="true"] { border-color: var(--m-couleur-accent); color: var(--m-couleur-papier-texte); font-weight: 600; }
+.mep-editeur .ed-etp-filtre:disabled { opacity: 0.45; cursor: default; }
+.mep-editeur .ed-etp-apercu { display: block; width: 100%; max-height: 200px; object-fit: contain; border-radius: var(--m-rayon-champ); background: var(--m-couleur-papier-survol); }
+.mep-editeur .ed-etp-bloc { display: flex; flex-direction: column; gap: var(--m-espace-2); }
+.mep-editeur .ed-etp-dl { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: var(--m-espace-1) var(--m-espace-3); margin: 0; font-size: var(--m-taille-etiquette); font-variant-numeric: tabular-nums; }
+.mep-editeur .ed-etp-dl--large { grid-template-columns: minmax(0, 16em) minmax(0, 1fr); font-size: var(--m-taille-petit); }
+.mep-editeur .ed-etp-dl dt { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-etp-dl dd { margin: 0; overflow-wrap: anywhere; }
+.mep-editeur .ed-etp-absent { color: var(--m-couleur-papier-texte-doux); font-style: italic; }
+.mep-editeur .ed-etp-fort { font-weight: 600; }
+.mep-editeur .ed-etp-palette { display: inline-flex; gap: 2px; vertical-align: middle; }
+.mep-editeur .ed-etp-palette span { width: 18px; height: 18px; border-radius: 3px; border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
+@media (max-width: 860px) {
+  .mep-editeur .ed-etp-deux { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+  .mep-editeur .ed-etp-gauche { overflow: visible; }
+}
