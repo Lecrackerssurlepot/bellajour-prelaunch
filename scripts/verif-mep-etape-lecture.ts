@@ -91,8 +91,21 @@ export function verifierMepEtapeLecture(ok: Rapporter, titre: (t: string) => voi
     R.manques.find((m) => m.libelle === "Sans date de prise")?.photos === 1 && R.manques.find((m) => m.libelle === "Sans mesure locale")?.photos === 1 && R.manques.find((m) => m.libelle === "Pas lues par l'IA")?.photos === 16);
 
   const o = (k: string) => R.outils.find((x) => x.outil === k)!;
-  ok("le tableau des outils : 9 outils ; mesure sur 19 photos ; IA par planches 4 lues ; regard fin 1 ; voyage et lieux pas demandés ; atelier 1 écartée",
-    R.outils.length === 9 && o("mesure").photos === 19 && o("ia_planche").photos === 4 && o("ia_planche").fait && o("ia_regard").photos === 1 && !o("ia_voyage").fait && !o("ia_lieux").fait && o("atelier").fait);
+  ok("le tableau des outils : 10 outils ; mesure sur 19 photos ; IA par planches 4 lues ; regard fin 1 ; complément, voyage et lieux pas demandés ; atelier 1 écartée",
+    R.outils.length === 10 && !o("ia_complement").fait && o("ia_complement").photos === 0 && o("mesure").photos === 19 && o("ia_planche").photos === 4 && o("ia_planche").fait && o("ia_regard").photos === 1 && !o("ia_voyage").fait && !o("ia_lieux").fait && o("atelier").fait);
+  /* 13/12 (fiche complète) : tout ce que la fiche d'une photo lue peut porter est montré, avec l'outil qui l'a donné ; absent reste absent */
+  ok("la fiche montre aussi le complément de planche, le regard complémentaire, le classement, le motif et le détail du regard fin, et rien quand ce n'est pas lu", (() => {
+    const riche = { ...d.lectureIA!.source, photos: { ...d.lectureIA!.source.photos, [nom(1)]: { ...d.lectureIA!.source.photos[nom(1)], force_image: 0.7, pose: "spontane", geste: true, insolite: false, sujet_special: "animal", motif: "azulejos",
+      expression: "sourire", yeux_fermes: "non", point_accroche: true, accroche: "le chien", regard_vers: "objectif", couverture_classee: { rang: 2, type: "portrait", raison: "r" } } } } as unknown as LectureIA;
+    const S = rapportDeLecture({ ...d, lectureIA: relierLectureIA(riche, d.catalogue) });
+    const v = (id: string, cle: string) => S.traitements.find((t) => t.id === id)!.infos.find((i) => i.cle === cle)!;
+    return v("p1", "force_image").valeur === "0,7" && v("p1", "pose").valeur === "spontane" && v("p1", "geste").valeur === "oui" && v("p1", "insolite").valeur === "non" && v("p1", "motif").valeur === "azulejos"
+      && v("p1", "expression").valeur === "sourire" && v("p1", "expression").outil === "ia_complement" && v("p1", "point_accroche").valeur === "le chien" && v("p1", "couverture_classee").valeur === "2 (portrait)"
+      && S.outils.find((x) => x.outil === "ia_complement")!.fait && S.outils.find((x) => x.outil === "ia_complement")!.photos === 1
+      && v("p0", "regard_moment").valeur === "m" && v("p0", "regard_plat").valeur === "aucun" && v("p0", "couverture").valeur === "non" && v("p1", "regard_moment").valeur === null
+      && ["force_image", "expression", "motif", "flore", "type_endroit", "recadrage_propose", "aplats", "texte_lignes"].every((c) => v("p5", c).valeur === null)
+      && new Set(S.traitements[0].infos.map((i) => i.cle)).size === S.traitements[0].infos.length;
+  })());
   ok("le coût et le modèle de la lecture IA viennent de la lecture elle-même", R.lot.ia?.dollars === 0.12 && R.lot.ia.modeles.join() === "modele-essai" && R.lot.ia.chapitres === null);
   ok("sans lecture IA : aucune photo lue, aucun coût, l'outil est dit « pas fait »", (() => { const s = rapportDeLecture({ ...d, lectureIA: null }); return s.lot.ia === null && !s.outils.find((x) => x.outil === "ia_planche")!.fait && s.traitements.every((t) => !t.ia.lue); })());
   ok("les réglages montrés sont ceux de REGLAGES, tous, avec leur règle", R.reglages.length === Object.keys(REGLAGES).length && R.reglages.every((x) => x.valeur === REGLAGES[x.nom as keyof typeof REGLAGES].valeur && !!x.regle));

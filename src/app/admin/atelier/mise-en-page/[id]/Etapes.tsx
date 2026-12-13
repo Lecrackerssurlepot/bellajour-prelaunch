@@ -23,7 +23,7 @@ const FILTRES: readonly FiltreLecture[] = ["toutes", "mesurees", "non_mesurees",
 /** Où l'écran s'ouvre (facultatif) : une partie de la Lecture, une photo déjà choisie. Sert aussi aux captures de recette. */
 export type DepartEtapes = { partie?: Partie; photo?: string; etape?: NomMoteur };
 const ABSENT: Readonly<Record<Outil, string>> = {
-  base: "inconnu", cartes: "inconnu", mesure: "non mesuré", groupes: "non calculé", ia_planche: "pas lu", ia_regard: "pas lu", ia_voyage: "pas lu", ia_lieux: "pas lu", atelier: "non",
+  base: "inconnu", cartes: "inconnu", mesure: "non mesuré", groupes: "non calculé", ia_planche: "pas lu", ia_regard: "pas lu", ia_complement: "pas lu", ia_voyage: "pas lu", ia_lieux: "pas lu", atelier: "non",
 };
 
 export function BoutonEtapes() {
@@ -151,7 +151,7 @@ function Photos({ r, adresses, depart }: { r: RapportLecture; adresses: Readonly
   );
 }
 
-const ORDRE_OUTILS: readonly Outil[] = ["base", "cartes", "mesure", "ia_planche", "ia_regard", "atelier"];
+const ORDRE_OUTILS: readonly Outil[] = ["base", "cartes", "mesure", "ia_planche", "ia_regard", "ia_complement", "atelier"];
 
 function Fiche({ t, src }: { t: TraitementPhoto; src: string | null }) {
   const parOutil = (o: Outil): InfoPhoto[] => t.infos.filter((i) => i.outil === o);
