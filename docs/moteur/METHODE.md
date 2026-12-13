@@ -11,7 +11,7 @@ Une case n'est cochée que quand sa sortie existe. **La case en cours : 1.**
 
 | # | Case | Qui | Où | Sortie attendue | État |
 |---|---|---|---|---|---|
-| 0 | Enregistrer la méthode, la décision, les tickets | Claude | dépôt | ce fichier, D38, T-223 à T-235 | fait le 12/12 |
+| 0 | Enregistrer la méthode, la décision, les tickets | Claude | dépôt | ce fichier, D38, T-223 à T-234 | fait le 12/12 |
 | 1 | **Phase 1 : valider les 8 étapes** | Mathias, avis de Claude | Notion | chaque étape en 2 lignes (rôle + sortie), sans chevauchement ; les 3 questions ouvertes tranchées | **en cours** |
 | 2 | Écrire la décision de la Phase 1 | Claude | `docs/DECISIONS.md` | D38 passe de « proposée » à « tranchée », les 8 étapes figées | à faire |
 | 3 | Poser le filet : le corpus de référence | Claude (mode Plan d'abord) | dépôt, T-234 | `npm run golden`, 15 à 20 projets figés, branché à la CI | à faire |
@@ -158,7 +158,7 @@ non → universel ; oui mais moins Bellajour → style maison ; oui et tout auss
 
 ## 6. Ce qui attend, en tickets `en pause`
 
-T-223 à T-235 (`docs/backlog/`). Aucun n'est à traiter avant sa case de la feuille de route, sauf T-235 (sécurité).
+T-223 à T-234 (`docs/backlog/`). Aucun n'est à traiter avant sa case de la feuille de route. T-235 (token dans l'historique public) a été contrôlé le 13/12 et infirmé : le token n'existe pas en production.
 
 ## 7. Le rôle de chacun
 

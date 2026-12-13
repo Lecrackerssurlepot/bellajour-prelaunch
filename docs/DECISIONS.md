@@ -905,5 +905,5 @@ composition se construit par phases, en huit étapes, et on n'y déroge pas.**
 avant le premier code ; la soupape (une panne se répare tout de suite si elle ne change aucune décision du moteur) ; les écarts relus
 par Mathias en image, pas en JSON ; un contrôle automatique des étapes à chaque PR.
 *Conséquences.* La feuille de route de `METHODE.md` est la seule liste à suivre. Les constats de la passation sont en tickets
-`en pause` (T-223 à T-235). **Pas tranché :** Récit avant ou après le Tri ; passes de reprise en boucle bornée (`PROCESSUS.md` §7.4)
+`en pause` (T-223 à T-234). **Pas tranché :** Récit avant ou après le Tri ; passes de reprise en boucle bornée (`PROCESSUS.md` §7.4)
 ou supprimées ; les huit étapes sont-elles les bonnes.

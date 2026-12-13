@@ -28,7 +28,7 @@ code** (chemin + ligne dans chaque fiche), aucun n'est une intuition.
 
 Le moteur ne se développe plus règle par règle : il suit la feuille de route de `docs/moteur/METHODE.md` (D38, proposée).
 **Case en cours : Phase 1, valider les 8 étapes dans Notion. Aucun développement du moteur.** Les constats de la passation
-sont en pause : T-223 à T-234. **Un seul n'attend pas : T-235** (un token de numéro dans l'historique d'un dépôt public).
+sont en pause : T-223 à T-234. T-235 (un token de numéro dans l'historique du dépôt public) est infirmé le 13/12 : il n'existe pas en production.
 
 ## Où on en est (16/11/2026 : l'éditeur de mise en page)
 
@@ -453,5 +453,5 @@ templates Brevo appellent leurs images par URL absolue, et deux fichiers « non 
 | T-232 | Trois dossiers .claude/worktrees sont suivis par git, et archive/ pèse 22 Mo | exploitation | confort | avis-requis | en pause (12/12) : passation du moteur, D38 |
 | T-233 | Le dépôt est public : le passer en privé, avec gitleaks en pré-commit et en CI | exploitation | serieux | avis-requis | en pause (12/12) : passation du moteur, D38 |
 | T-234 | Il n'existe aucun corpus de référence : rien ne dit si un magazine entier a changé | atelier | serieux | libre | en pause (12/12) : passation du moteur, D38 |
-| T-235 | Un token de numéro est lisible dans l'historique d'un dépôt public | donnees | bloquant | avis-requis | en pause (12/12) : passation du moteur, D38 |
+| T-235 | Un token de numéro est lisible dans l'historique d'un dépôt public | donnees | confort | avis-requis | **refuse** (13/12) : le token n'existe pas dans `numeros` en production, 0 ligne |
 
