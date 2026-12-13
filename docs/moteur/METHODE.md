@@ -14,7 +14,7 @@ Une case n'est cochée que quand sa sortie existe. **La case en cours : 3.**
 | 0 | Enregistrer la méthode, la décision, les tickets | Claude | dépôt | ce fichier, D38, T-223 à T-234 | fait le 12/12 |
 | 1 | Phase 1 : valider les 8 étapes | Mathias, avis de Claude | Notion | chaque étape en 2 lignes (rôle + sortie), sans chevauchement ; les 3 questions ouvertes tranchées | fait le 13/12 |
 | 2 | Écrire la décision de la Phase 1 | Claude | `docs/DECISIONS.md` | D38 « tranchée », les 8 étapes figées | fait le 13/12 |
-| 3 | **Installer la base sur l'éditeur : la traversée** | Claude (mode Plan d'abord) | dépôt | sur UN vrai projet, le résultat du moteur actuel rangé dans les huit paquets de `contrats.ts` et montré étape par étape, sans changer aucune décision ; le rapport de ce qui n'entre pas | **en cours** |
+| 3 | **La vue « Étapes » dans l'éditeur, onglet par onglet, sur le projet pilote** | Claude construit, Mathias lit | dépôt + Notion | l'onglet de chaque étape montre ce qu'elle fait et ce qu'elle rend, sans changer aucune décision ; premier onglet : Lecture | **en cours (Lecture)** |
 | 4 | Poser le filet et le garde-fou | Claude (mode Plan d'abord) | dépôt, T-234 | (a) le corpus de référence : `npm run golden`, 15 à 20 projets figés (le projet de la traversée est le premier), branché à la CI ; (b) le garde-fou : à chaque PR, chaque module déclare son étape et aucun ne lit une étape d'après | à faire |
 | 5 | Étape 1 Lecture : les huit portes (voir plus bas) | les deux | Notion puis dépôt | étape « posée » | à faire |
 | 6 | Étape 2 Tri : les huit portes | les deux | idem | étape « posée » | à faire |
@@ -24,13 +24,49 @@ Une case n'est cochée que quand sa sortie existe. **La case en cours : 3.**
 | 10 | Étape 6 Mise en page | les deux | idem | étape « posée » | à faire |
 | 11 | Étape 7 Habillage | les deux | idem | étape « posée » | à faire |
 | 12 | Étape 8 Revérification | les deux | idem | étape « posée » | à faire |
-| 13 | Critère d'arrêt | Mathias | atelier | 3 à 5 magazines d'affilée sans règle nouvelle | à faire |
+| 13 | Le magazine entier du projet pilote, par les 8 étapes | les deux | éditeur | Madrid des doudous recomposé de bout en bout, comparé au magazine livré | à faire |
+| 14 | Rejouer sur d'autres magazines | les deux | éditeur + corpus | d'autres thèmes et tailles ; les règles qui manquent sont définies une par une | à faire |
+| 15 | Critère d'arrêt | Mathias | atelier | 3 à 5 magazines d'affilée sans règle nouvelle | à faire |
 
 **Ordre des cases 3 et 4 inversé le 13/12 (oui de Mathias).** La traversée ne change aucune décision du moteur : elle n'a pas besoin du
 filet, et elle montre tout de suite ce que chaque étape rend sur un vrai projet. Le filet reste obligatoire avant la case 5,
 c'est-à-dire avant de modifier la première règle.
 
-Après la case 13, le moteur vit : une règle nouvelle repasse par les portes 2 à 8 de son étape, rien d'autre.
+Après la case 15, le moteur vit : une règle nouvelle repasse par les portes 2 à 8 de son étape, rien d'autre.
+
+### Le projet pilote et la boucle par étape (demande de Mathias, 13/12)
+
+**Projet pilote : « Madrid des doudous »** (dossier livré, 100 photos, 44 pages, 4 jours, 3 villes). On le fait traverser les huit
+étapes, une par une, jusqu'à un magazine entier. Ce magazine ne sera peut-être pas celui d'aujourd'hui : ce n'est pas grave, c'est le
+point de départ qu'on améliore. Ensuite on rejoue tout le processus sur d'autres magazines (autres thèmes, autres tailles), qui
+imposeront d'autres règles : on les définit au fur et à mesure.
+
+**Mathias supervise, Claude aide.** Claude n'invente rien : il montre ce qui existe, propose, contredit ; Mathias décide.
+
+**L'outil : la vue « Étapes » de l'éditeur** (`/admin/atelier/mise-en-page`, bouton « Étapes »). Un onglet par étape. Un onglet montre,
+pour le projet ouvert : quel outil a fait quoi, comment chaque photo a été traitée, les informations tirées, et exactement ce qui part
+à l'étape d'après. C'est un outil interne de travail ; il reste, pour itérer. Il ne recalcule rien à sa façon : il appelle les fonctions
+du moteur. Une étape qu'on ne peut pas montrer séparément n'est pas encore une étape fiable : l'onglet le dit.
+
+**La boucle, identique pour chaque étape N :**
+
+1. **Voir.** Claude construit l'onglet N. Aucune règle ne change.
+2. **Lire ensemble** sur le projet pilote : ce qui marche, ce qui manque, les failles. La liste va dans la fiche Notion de l'étape.
+3. **Sourcer.** Toute amélioration proposée porte sa source (liste ci-dessous). Sans source, pas de règle.
+4. **Décider.** Mathias tranche ; une entrée dans `docs/DECISIONS.md`.
+5. **Encoder.** Le code, le test, l'écart relu en image. La règle cite son identifiant et son étape. Le filet (corpus de référence) est
+   posé avant la première règle modifiée.
+6. **Clôturer.** L'onglet N montre le nouveau comportement ; on passe à N+1, qui reçoit ce que N rend.
+
+**Les sources admises pour une règle** (au moins une, écrite dans la fiche de la règle) :
+
+- un **cas réel** du projet pilote ou d'un autre projet (la photo, la double, le numéro) ;
+- le **magazine livré** fait par Mathias pour ce même projet (ce que l'humain a choisi, face à ce que la machine propose) ;
+- une **parole de Mathias datée** (`docs/moteur/tunnel/RETOURS-MATHIAS.md`, une décision, une comparaison A/B et son pourquoi) ;
+- une **règle de métier citée** (mise en page, typographie, impression : l'ouvrage ou la référence est nommé) ;
+- une **mesure** (le corpus de référence, une contrainte de l'imprimeur avec sa pièce).
+
+On enregistre tout au fil de l'eau (fiche Notion de l'étape, décision, ticket) : rien ne reste dans une conversation.
 
 ### Les huit portes d'une étape **[proposé]**
 
