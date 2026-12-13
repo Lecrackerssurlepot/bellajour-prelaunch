@@ -917,3 +917,6 @@ route, case 4 : la traversée** (le résultat d'un vrai magazine rangé dans les
 qui est la preuve que la base tient ; elle n'est pas faite. Les ajustements proposés par Claude le 12/12 (étape par étape, corpus avant
 le premier code, soupape, écarts relus en image, garde-fou) sont entrés dans la feuille de route approuvée par Mathias.
 **Pas tranché :** rien de la Phase 1. **Suite :** case 3, le corpus de référence (T-234), en mode Plan d'abord.
+*Amendé le 13/12/2026 (oui de Mathias) :* les cases 3 et 4 de la feuille de route sont inversées. La traversée (la base sur l'éditeur, sur un
+vrai projet, étape par étape) passe AVANT le corpus de référence : elle ne change aucune décision du moteur. Le corpus et le garde-fou
+restent obligatoires avant de modifier la première règle (case 5).

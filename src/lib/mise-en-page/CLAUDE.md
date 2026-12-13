@@ -1,8 +1,8 @@
 # Mise en page interne : les modules purs
 
 > **MÉTHODE DU MOTEUR (D38, 12/12/2026). À lire avant tout geste sur le compositeur : `docs/moteur/METHODE.md`.**
-> Phase 1 CLOSE le 13/12 (8 étapes gardées, D38 tranchée). **Case en cours : 3, le corpus de référence (T-234), en mode Plan d'abord.**
-> **Aucune règle du moteur ne change avant que le corpus et la case 4 (traversée + garde-fou) soient posés.**
+> Phase 1 CLOSE le 13/12 (8 étapes gardées, D38 tranchée). **Case en cours : 3, la traversée (la base sur l'éditeur), en mode Plan d'abord.**
+> **La traversée ne change AUCUNE décision du moteur. Aucune règle ne change avant la case 4 (corpus de référence T-234 + garde-fou).**
 > Tout ce qui change une décision du moteur (règle, seuil, ordre) passe par les huit portes de son étape.
 > Soupape : une panne qui touche un client se répare tout de suite SI elle ne change aucune décision du moteur.
 > Ajouter une étape = modifier `ORDRE_MOTEURS` (`moteurs/contrats.ts`) + une décision. Jamais du code à côté.
