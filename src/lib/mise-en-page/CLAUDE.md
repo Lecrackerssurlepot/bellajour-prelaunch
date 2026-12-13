@@ -1,5 +1,12 @@
 # Mise en page interne : les modules purs
 
+> **MÉTHODE DU MOTEUR (D38, 12/12/2026). À lire avant tout geste sur le compositeur : `docs/moteur/METHODE.md`.**
+> Phase en cours : **Phase 1** (valider les 8 étapes, dans Notion). **Aucun développement du moteur de composition.**
+> Tout ce qui change une décision du moteur (règle, seuil, ordre) passe par les huit portes de son étape.
+> Soupape : une panne qui touche un client se répare tout de suite SI elle ne change aucune décision du moteur.
+> Ajouter une étape = modifier `ORDRE_MOTEURS` (`moteurs/contrats.ts`) + une décision. Jamais du code à côté.
+> La case en cours et la suivante sont dans la feuille de route en tête de `METHODE.md`.
+
 Chargé dès qu'on touche `src/lib/mise-en-page/**`. Le moteur de l'outil interne qui compose un
 magazine à partir de photos et l'exporte vers Affinity (IDML). Référence : `brief-outil-mise-en-page-interne.md`.
 

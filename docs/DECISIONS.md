@@ -891,3 +891,19 @@ message » dans une fenêtre d'invitation ; droit `modifier_invitation` (respons
 `POST /api/collectif/invitation`, même saisie que l'atelier (`lireInvitation`), modifiable en préparation et en composition seulement
 (`invitationModifiable` : figé dès le bon à tirer). L'atelier le règle dans ses réglages, sous le libellé « Message d'invitation ».
 **Pas tranché :** le réglage « dans la conversation » (un geste du menu « + » de « Parler à l'atelier ») n'est pas codé.
+
+D38 (12/12/2026, **PROPOSÉE** : passation de cadrage des 11-12/12, pas encore le oui de Mathias sur la Phase 1) : **Le moteur de
+composition se construit par phases, en huit étapes, et on n'y déroge pas.**
+*Contexte.* Le moteur a grandi règle par règle ; Mathias ne savait plus où on en était. La structure cible existe sur papier
+(`src/lib/mise-en-page/moteurs/contrats.ts`, `docs/moteur/tunnel/socle/PROCESSUS.md`) mais le compositeur qui tourne ne la suit pas
+(`docs/ENGINE-MAP.md` §2).
+*Décision.* (1) Huit étapes : Lecture, Tri, Récit, Assortiment, Annonce des textes, Mise en page, Habillage, Revérification.
+(2) Phase 1 : les valider dans Notion, aucun code. (3) Ensuite, étape par étape, les huit portes de `docs/moteur/METHODE.md`
+(cadrage, base, avis, décision, filet, code, test, clôture). (4) Aucun développement du moteur avant la fin de la Phase 1.
+(5) Tout ce qui change une décision du moteur passe par les portes de son étape ; ajouter une étape = modifier `ORDRE_MOTEURS` + une décision.
+*Proposé par Claude, à valider avec la Phase 1.* Papier puis code étape par étape (pas tout le papier d'abord) ; le corpus de référence
+avant le premier code ; la soupape (une panne se répare tout de suite si elle ne change aucune décision du moteur) ; les écarts relus
+par Mathias en image, pas en JSON ; un contrôle automatique des étapes à chaque PR.
+*Conséquences.* La feuille de route de `METHODE.md` est la seule liste à suivre. Les constats de la passation sont en tickets
+`en pause` (T-223 à T-234). **Pas tranché :** Récit avant ou après le Tri ; passes de reprise en boucle bornée (`PROCESSUS.md` §7.4)
+ou supprimées ; les huit étapes sont-elles les bonnes.
