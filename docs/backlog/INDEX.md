@@ -26,8 +26,8 @@ code** (chemin + ligne dans chaque fiche), aucun n'est une intuition.
 
 ## Où on en est (12/12/2026 : la méthode du moteur de composition)
 
-Le moteur ne se développe plus règle par règle : il suit la feuille de route de `docs/moteur/METHODE.md` (D38, proposée).
-**Case en cours : Phase 1, valider les 8 étapes dans Notion. Aucun développement du moteur.** Les constats de la passation
+Le moteur ne se développe plus règle par règle : il suit la feuille de route de `docs/moteur/METHODE.md` (D38).
+**Phase 1 close le 13/12 : les 8 étapes sont validées, D38 est tranchée. Case en cours : 3, le corpus de référence (T-234), en mode Plan d'abord. Aucune règle du moteur ne change avant le corpus et la case 4.** Les constats de la passation
 sont en pause : T-223 à T-234. T-235 (un token de numéro dans l'historique du dépôt public) est infirmé le 13/12 : il n'existe pas en production.
 
 ## Où on en est (16/11/2026 : l'éditeur de mise en page)
