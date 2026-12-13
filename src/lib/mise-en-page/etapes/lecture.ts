@@ -30,10 +30,10 @@ export const ETAPES: readonly { cle: NomMoteur; numero: number; nom: string; vis
 
 /* ─────────────────────────── les outils de la Lecture ─────────────────────────── */
 
-export type Outil = "base" | "cartes" | "mesure" | "groupes" | "ia_planche" | "ia_regard" | "ia_voyage" | "ia_lieux" | "atelier";
+export type Outil = "base" | "cartes" | "mesure" | "groupes" | "ia_planche" | "ia_regard" | "ia_complement" | "ia_voyage" | "ia_lieux" | "atelier";
 export const NOM_OUTIL: Readonly<Record<Outil, string>> = {
   base: "La base, au dépôt", cartes: "Le service de cartes, au dépôt", mesure: "La mesure locale, dans le navigateur", groupes: "Le calcul des groupes",
-  ia_planche: "L'IA, par planches", ia_regard: "L'IA, le regard fin", ia_voyage: "L'IA, le voyage", ia_lieux: "L'IA, les lieux", atelier: "L'atelier",
+  ia_planche: "L'IA, par planches", ia_regard: "L'IA, le regard fin", ia_complement: "L'IA, le complément (au bouton Composer)", ia_voyage: "L'IA, le voyage", ia_lieux: "L'IA, les lieux", atelier: "L'atelier",
 };
 export type LigneOutil = { outil: Outil; nom: string; fait: boolean; photos: number | null; sur: number; detail: string };
 
@@ -102,6 +102,8 @@ function infosDe(p: { l: number; h: number; date: string | null; ville?: string 
     i("blancs", "Part de blancs brûlés", m?.lumi ? `${Math.round(m.lumi.blancs * 100)} %` : null, "mesure"),
     i("palette", "Couleurs", m?.palette?.length ? m.palette.join(" ") : null, "mesure"),
     i("chaleur", "Carte de chaleur", m ? (m.chaleur ? "présente" : null) : null, "mesure"),
+    i("aplats", "Part d'aplats", typeof m?.aplats === "number" ? `${Math.round(m.aplats * 100)} %` : null, "mesure"),
+    i("texte_lignes", "Lignes de texte comptées", nb(m?.texte), "mesure"),
     i("role", "Rôle", mot(ia?.role?.role), "ia_planche"),
     i("interet", "Intérêt", nb(ia?.role?.interet, 2), "ia_planche"),
     i("raison", "Raison du rôle", mot(ia?.role?.raison), "ia_planche"),
@@ -113,6 +115,15 @@ function infosDe(p: { l: number; h: number; date: string | null; ville?: string 
     i("ambiance", "Ambiance", mot(ia?.ambiance), "ia_planche"),
     i("candidate", "Pressentie pour", mot(ia?.candidate), "ia_planche"),
     i("texte", "Texte lisible", ouiNon(ia?.texte), "ia_planche"),
+    i("sujet_special", "Sujet à part (animal, document)", mot(ia?.sujet_special), "ia_planche"),
+    i("force_image", "Force de l'image", nb(ia?.force_image, 2), "ia_planche"),
+    i("pose", "Posée ou spontanée", mot(ia?.pose), "ia_planche"),
+    i("geste", "Geste", ouiNon(ia?.geste), "ia_planche"),
+    i("insolite", "Insolite", ouiNon(ia?.insolite), "ia_planche"),
+    i("motif", "Motif", mot(ia?.motif), "ia_planche"),
+    i("couverture", "Couverture confirmée", ia?.regard ? (ia.role?.couverture ?? "non") : null, "ia_regard"),
+    i("regard_moment", "Regard fin : ce que la photo raconte", ia?.regard ? ia.regard.moment.trim() || "rien" : null, "ia_regard"),
+    i("regard_plat", "Regard fin : le plat", ia?.regard ? ia.regard.plat.trim() || "aucun" : null, "ia_regard"),
     i("regard_idee", "Regard fin : l'idée", mot(ia?.regard?.idee), "ia_regard"),
     i("regard_recadrage", "Regard fin : recadrage conseillé", mot(ia?.regard?.recadrage), "ia_regard"),
     i("lieu", "Lieu nommé", ia?.lieu ? `${ia.lieu.nom} (${ia.lieu.statut === "sur" ? "sûr" : "à vérifier"}, ${ia.lieu.source === "gps" ? "GPS" : "IA"})` : null, "ia_regard"),
@@ -120,7 +131,21 @@ function infosDe(p: { l: number; h: number; date: string | null; ville?: string 
     i("lumiere_ia", "Lumière lue", mot(ia?.lumiere), "ia_planche"),
     i("garder", "Boîtes à ne pas couper", ia?.garder ? String(ia.garder.length) : null, "ia_planche"),
     i("defauts", "Défauts vus", ia?.defauts ? String(ia.defauts.length) : null, "ia_planche"),
+    i("flore", "Plantes ou fleurs d'abord", ouiNon(ia?.flore), "ia_planche"),
+    i("personnes_voyage", "Personnes du premier plan", nb(ia?.personnes_voyage), "ia_planche"),
+    i("de_dos", "Personnes de dos", nb(ia?.de_dos), "ia_planche"),
+    i("type_endroit", "Type d'endroit", mot(ia?.type_endroit), "ia_planche"),
+    i("activite", "Activité", mot(ia?.activite), "ia_planche"),
+    i("meme_endroit_que", "Même vue qu'une autre photo", mot(ia?.meme_endroit_que), "ia_planche"),
     i("lieu_vu", "Lieu vu", ia?.lieu_vu === undefined ? null : ia.lieu_vu ? ia.lieu_vu.nom : "aucun", "ia_regard"),
+    i("recadrage_propose", "Recadrage proposé (boîte)", ia?.recadrage_propose === undefined ? null : ia.recadrage_propose ? `retire : ${ia.recadrage_propose.raison}` : "rien à retirer", "ia_regard"),
+    i("taille_personne", "Hauteur du plus grand corps", ia?.taille_personne === undefined ? null : ia.taille_personne === null ? "personne" : `${Math.round(ia.taille_personne * 100)} %`, "ia_regard"),
+    i("textes_lieu", "Textes qui nomment un lieu", ia?.textes_lieu ? String(ia.textes_lieu.length) : null, "ia_regard"),
+    i("expression", "Expression", mot(ia?.expression), "ia_complement"),
+    i("yeux_fermes", "Yeux fermés", mot(ia?.yeux_fermes), "ia_complement"),
+    i("point_accroche", "Point d'accroche", ia?.point_accroche === undefined ? null : ia.point_accroche ? mot(ia.accroche) ?? "oui" : "non", "ia_complement"),
+    i("regard_vers", "Direction du regard", mot(ia?.regard_vers), "ia_complement"),
+    i("couverture_classee", "Rang parmi les couvertures", ia?.couverture_classee ? `${ia.couverture_classee.rang} (${ia.couverture_classee.type})` : null, "ia_complement"),
     i("corrige", "Corrigé par l'atelier", ia?.corrige ? "oui" : null, "atelier"),
   ];
 }
@@ -167,6 +192,7 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
   const nLues = compte((t) => t.ia.lue);
   const nRegard = compte((t) => t.ia.regard);
   const nCorrigees = avec("corrige");
+  const nComplement = compte((t) => t.infos.some((x) => x.outil === "ia_complement" && x.valeur !== null));
   const sous = d.lecture.piles.reduce((n, p) => n + p.autres.length, 0);
   const moments = new Set([...dec.moment.values()].map((r) => r.cle)).size;
   const sejours = new Set([...dec.lieu.values()].map((r) => r.cle)).size;
@@ -178,6 +204,7 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
     { outil: "groupes", nom: NOM_OUTIL.groupes, fait: mesurees > 0, photos: mesurees, sur: total, detail: `${d.lecture.floues.length} floue(s) ; ${d.lecture.piles.length} pile(s), ${sous} photo(s) dessous ; ${d.lecture.similaires ? `${d.lecture.similaires.length} groupe(s) de similaires` : "similaires non calculés"} ; ${moments} moment(s) ; ${sejours} séjour(s)` },
     { outil: "ia_planche", nom: NOM_OUTIL.ia_planche, fait: nLues > 0, photos: nLues, sur: A.lues.length, detail: src ? `lecture version ${src.version}${src.lecture ? ` ; ${src.lecture.modeles.join(", ")}` : ""} ; ${total - A.lues.length} photo(s) retenue(s) avant l'envoi` : `aucune lecture ; ${A.lues.length} photo(s) partiraient, ${total - A.lues.length} retenue(s) avant l'envoi` },
     { outil: "ia_regard", nom: NOM_OUTIL.ia_regard, fait: nRegard > 0, photos: nRegard, sur: nLues, detail: "une idée et un recadrage conseillé, photo par photo" },
+    { outil: "ia_complement", nom: NOM_OUTIL.ia_complement, fait: nComplement > 0, photos: nComplement, sur: nLues, detail: `expression, yeux fermés, point d'accroche, direction du regard sur ${avec("expression")} ; ${avec("couverture_classee")} couverture(s) classée(s)` },
     { outil: "ia_voyage", nom: NOM_OUTIL.ia_voyage, fait: !!src?.voyage, photos: null, sur: total, detail: src?.voyage ? `${src.voyage.chapitres.length} chapitre(s) proposé(s) ; ${src.voyage.type_voyage} ; ${src.voyage.duree_jours} jour(s)` : "pas demandé" },
     { outil: "ia_lieux", nom: NOM_OUTIL.ia_lieux, fait: !!src?.lieux, photos: null, sur: total, detail: src?.lieux ? `${src.lieux.chapitres.length} lieu(x) de chapitre ; ${src.lieux.noms.length} nom(s) lu(s), dont ${src.lieux.noms.filter((n) => n.sorte === "enseigne").length} enseigne(s)` : "pas demandé" },
     { outil: "atelier", nom: NOM_OUTIL.atelier, fait: d.ecarteesAtelier.size > 0 || nCorrigees > 0, photos: d.ecarteesAtelier.size + nCorrigees, sur: total, detail: `${d.ecarteesAtelier.size} photo(s) écartée(s) à la main ; ${nCorrigees} lecture(s) corrigée(s)` },
@@ -202,6 +229,8 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
     manque("Sans rôle dans l'histoire", "role_narratif", "ia_planche"), manque("Sans lumière lue", "lumiere_ia", "ia_planche"),
     manque("Sans boîtes à ne pas couper", "garder", "ia_planche"), manque("Sans défauts relevés", "defauts", "ia_planche"),
     manque("Sans lieu vu", "lieu_vu", "ia_regard"),
+    manque("Sans force d'image", "force_image", "ia_planche"), manque("Sans motif", "motif", "ia_planche"),
+    manque("Sans expression lue", "expression", "ia_complement"), manque("Sans type d'endroit", "type_endroit", "ia_planche"),
   ].filter((m) => m.photos > 0);
 
   return {
