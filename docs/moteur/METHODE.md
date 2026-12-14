@@ -16,7 +16,7 @@ Une case n'est cochée que quand sa sortie existe. **La case en cours : 3.**
 | 2 | Écrire la décision de la Phase 1 | Claude | `docs/DECISIONS.md` | D38 « tranchée », les 8 étapes figées | fait le 13/12 |
 | 3 | **La vue « Étapes » dans l'éditeur, onglet par onglet, sur le projet pilote** | Claude construit, Mathias lit | dépôt + Notion | l'onglet de chaque étape montre ce qu'elle fait et ce qu'elle rend, sans changer aucune décision ; premier onglet : Lecture | **en cours (Lecture)** |
 | 4 | Poser le filet et le garde-fou | Claude (mode Plan d'abord) | dépôt, T-234 | (a) le corpus de référence : `npm run golden`, 15 à 20 projets figés (le projet de la traversée est le premier), branché à la CI ; (b) le garde-fou : à chaque PR, chaque module déclare son étape et aucun ne lit une étape d'après | à faire |
-| 5 | Étape 1 Lecture : les huit portes (voir plus bas) | les deux | Notion puis dépôt | étape « posée » | à faire |
+| 5 | Étape 1 Lecture : les huit portes (voir plus bas) | les deux | Notion puis dépôt | étape « posée » | porte 4 passée le 14/12 (D39) ; code après le filet (case 4) |
 | 6 | Étape 2 Tri : les huit portes | les deux | idem | étape « posée » | à faire |
 | 7 | Étape 3 Récit | les deux | idem | étape « posée » | à faire |
 | 8 | Étape 4 Assortiment | les deux | idem | étape « posée » | à faire |
