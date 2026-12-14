@@ -12,6 +12,7 @@ import { carteSaillance, chaleurCompacte, lireMesures, mesurerGris, paletteDePix
 import type { FaceDetector } from "@mediapipe/tasks-vision";
 import { TUILES_SCORE_MIN, fusionnerVisages, tuilesDe, type VisageNote } from "@/lib/mise-en-page/editeur/visagesTuiles";
 import type { Adresse } from "./contexte";
+import { chargerOctets } from "./chargerImage";
 
 const COTE = 256;
 const EN_VOL_MAX = 4;
@@ -98,9 +99,10 @@ async function visagesDe(im: ImageBitmap): Promise<Boite[] | null> {
 async function mesurer(source: string): Promise<Mesure | null> {
   let im: ImageBitmap;
   try {
-    const r = await fetch(source);
-    if (!r.ok) return null;
-    im = await createImageBitmap(await r.blob(), { imageOrientation: "from-image" });
+    /* 14/12 : hors cache si le cache rend une réponse sans autorisation entre origines (voir chargerImage.ts) */
+    const octets = await chargerOctets(source);
+    if (!octets) return null;
+    im = await createImageBitmap(octets, { imageOrientation: "from-image" });
   } catch { return null; }
   try {
     const k = Math.min(1, COTE / Math.max(im.width, im.height));

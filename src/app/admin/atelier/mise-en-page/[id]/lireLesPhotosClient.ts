@@ -7,6 +7,7 @@
 
 import { CASE_PLANCHE_PX, COLONNES_PLANCHE, PLANCHE_MAX_PX, QUALITE_JPEG, REGARD_MAX_PX, type LuPlanche, type LuRegard, type PourquoiRegard } from "@/lib/mise-en-page/editeur";
 import type { Adresse } from "./contexte";
+import { chargerOctets } from "./chargerImage";
 
 const ROUTE = "/api/admin/atelier/mise-en-page/lecture-ia";
 
@@ -14,9 +15,9 @@ const ROUTE = "/api/admin/atelier/mise-en-page/lecture-ia";
 async function bitmap(url: string | null, signal: AbortSignal): Promise<ImageBitmap | null> {
   if (!url) return null;
   try {
-    const r = await fetch(url, { signal });
-    if (!r.ok) return null;
-    return await createImageBitmap(await r.blob(), { imageOrientation: "from-image" });
+    const octets = await chargerOctets(url, signal);
+    if (!octets) return null;
+    return await createImageBitmap(octets, { imageOrientation: "from-image" });
   } catch { return null; }
 }
 
