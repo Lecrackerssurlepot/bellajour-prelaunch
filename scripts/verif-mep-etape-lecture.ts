@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ETAPES, exportDuRapport, filtrerTraitements, rapportDeLecture, type DonneesLecture } from "@/lib/mise-en-page/etapes/lecture";
+import { donneesDepuisEntrees, ecritureStable, exportDesEntrees, figerEntrees, lireEntrees } from "@/lib/mise-en-page/etapes/entrees";
 import { ORDRE_MOTEURS } from "@/lib/mise-en-page/moteurs/contrats";
 import { REGLAGES, lireMesures, tagsDeLecture, type Mesure } from "@/lib/mise-en-page/editeur";
 import { entonnoirA } from "@/lib/mise-en-page/editeur/lireLesPhotos";
@@ -126,6 +127,28 @@ export function verifierMepEtapeLecture(ok: Rapporter, titre: (t: string) => voi
     return /essai\("no-store"\)/.test(charge) && /chargerOctets\(source\)/.test(mesure) && !/await fetch\(source/.test(mesure)
       && /chargerOctets\(url, signal\)/.test(planche) && !/await fetch\(url, \{ signal \}\)/.test(planche);
   })());
+  /* ── Filet, lot 1 (14/12) : les entrées figées pour le corpus de référence ── */
+  {
+    const dF = lot();
+    const avecAdresse = new Map(dF.catalogue);
+    const p0 = avecAdresse.get("p0")!;
+    avecAdresse.set("p0", { ...p0, vignette: "https://exemple.test/v.jpg?signature=secret", lien: "blob:abc" });
+    const f = figerEntrees({ ...dF, catalogue: avecAdresse }, "Essai", "2026-12-14T10:00:00.000Z");
+    const texte = exportDesEntrees(f);
+    ok("entrées figées : le fichier relu rend le même rapport de Lecture (aller-retour prouvé à l'écriture)", f.allerRetour === true);
+    ok("entrées figées : aucune adresse dans le fichier (http, blob, data)", !/https?:|blob:|data:/.test(texte));
+    const relu = lireEntrees(texte);
+    ok("entrées figées : le fichier se relit, et le rapport rejoué égale le rapport attendu", relu.ok && ecritureStable(rapportDeLecture(donneesDepuisEntrees(relu.valeur))) === ecritureStable(relu.valeur.attendu.lecture));
+    ok("entrées figées : un rapport attendu faussé se voit (le filet attrape un écart)", (() => {
+      if (!relu.ok) return false;
+      const faux = JSON.parse(texte) as { lecture: { floues: string[] } };
+      faux.lecture.floues = [];
+      const r2 = lireEntrees(JSON.stringify(faux));
+      return r2.ok && ecritureStable(rapportDeLecture(donneesDepuisEntrees(r2.valeur))) !== ecritureStable(r2.valeur.attendu.lecture);
+    })());
+    ok("entrées figées : un autre format, une autre version ou un fichier abîmé sont refusés", !lireEntrees("{").ok && !lireEntrees(JSON.stringify({ ...f, format: "autre" })).ok && !lireEntrees(JSON.stringify({ ...f, version: 2 })).ok && !lireEntrees(JSON.stringify({ ...f, attendu: null })).ok);
+    ok("entrées figées : sans lecture IA, le fichier porte null et se relit", (() => { const g = figerEntrees({ ...dF, lectureIA: null }, "Essai", "2026-12-14T10:00:00.000Z"); return g.lectureIA === null && g.allerRetour && lireEntrees(exportDesEntrees(g)).ok; })());
+  }
   ok("le module ne décide rien : il n'importe ni le tri ni la composition du moteur", !/selection|selectionV2|trame|pose"|compositeur\/index|composer\b/.test(code.split("\n").filter((l) => l.startsWith("import")).join("\n")));
 }
 

@@ -12,6 +12,7 @@ import {
   ETAPES, MOT_FILTRE, NOM_OUTIL, exportDuRapport, filtrerTraitements, rapportDeLecture,
   type FiltreLecture, type InfoPhoto, type Outil, type RapportLecture, type TraitementPhoto,
 } from "@/lib/mise-en-page/etapes/lecture";
+import { exportDesEntrees, figerEntrees } from "@/lib/mise-en-page/etapes/entrees";
 import type { NomMoteur } from "@/lib/mise-en-page/moteurs/contrats";
 import { cls, pluriel, useEd, type Adresse } from "./contexte";
 import { vignetteDe } from "./images";
@@ -55,6 +56,17 @@ export function FeuilleEtapes({ fermer, depart }: { fermer: () => void; depart?:
     a.href = url; a.download = `etape-1-lecture-${quand.slice(0, 10)}.json`; a.click();
     URL.revokeObjectURL(url);
   };
+  /* Filet, lot 1 (14/12) : les entrées du moteur figées pour le corpus de référence. Le fichier reste sur le poste (dépôt public). */
+  const [fige, setFige] = useState<string | null>(null);
+  const figer = () => {
+    const quand = new Date().toISOString();
+    const e = figerEntrees({ catalogue: etat.catalogue, lecture: etat.lecture, lectureIA: etat.lectureIA, ecarteesAtelier: new Set(triDe(etat.magazine).ecartees) }, titre, quand);
+    const url = URL.createObjectURL(new Blob([exportDesEntrees(e)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `entrees-moteur-${quand.slice(0, 10)}.json`; a.click();
+    URL.revokeObjectURL(url);
+    setFige(e.allerRetour ? "Figé, relecture identique" : "Figé, relecture différente");
+  };
   const courante = ETAPES.find((e) => e.cle === etape)!;
   return (
     <div className="ed-compo-fond" onPointerDown={(e) => { if (e.target === e.currentTarget) fermer(); }}>
@@ -63,6 +75,7 @@ export function FeuilleEtapes({ fermer, depart }: { fermer: () => void; depart?:
           <h3>Étapes · {titre}</h3>
           <span className="ed-etp-actions">
             {courante.visible ? <button type="button" className="ed-bt" onClick={telecharger}>Télécharger</button> : null}
+            {courante.visible ? <button type="button" className="ed-bt" title="Les entrées du moteur, pour le corpus de référence. Sans image." onClick={figer}>{fige ?? "Figer"}</button> : null}
             <button type="button" className="ed-bt" onClick={fermer}>Fermer</button>
           </span>
         </header>
