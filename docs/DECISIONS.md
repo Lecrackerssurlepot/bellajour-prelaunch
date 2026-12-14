@@ -920,3 +920,27 @@ le premier code, soupape, écarts relus en image, garde-fou) sont entrés dans l
 *Amendé le 13/12/2026 (oui de Mathias) :* les cases 3 et 4 de la feuille de route sont inversées. La traversée (la base sur l'éditeur, sur un
 vrai projet, étape par étape) passe AVANT le corpus de référence : elle ne change aucune décision du moteur. Le corpus et le garde-fou
 restent obligatoires avant de modifier la première règle (case 5).
+
+D39 (14/12/2026, **TRANCHÉE**, réponses de Mathias dans la conversation, cochées sur la page « Le moteur, étape par étape ») : **Les frontières
+de la Lecture (étape 1), porte 4.**
+*Contexte.* La Lecture a été relue ligne par ligne sur le projet pilote « Madrid des doudous » (100 photos, lues dans la base et dans le
+rapport de l'écran « Étapes » du 14/12). Onze questions de frontière, chacune avec son fait et sa source dans le code.
+*Décision.* **D1 :** tout ce qui LIT est lancé depuis la Lecture ; « Composer » ne lit plus rien (aujourd'hui le voyage, les lieux et le
+complément ne partent que de `Composer.tsx`). **D2 :** la Lecture SIGNALE (doublon, floue, rafale) ; seul le Tri écrit « écart »
+(aujourd'hui `compositeur/depuisEditeur.ts` pose S-020, S-023, S-027 avant le Tri). **D5 :** la Lecture rend des moments SANS NOM (jour,
+heure de début, heure de fin) ; le Récit nomme. **D7 :** toutes les étiquettes de la Lecture partent au Tri (capture, sombre, brûlée,
+visage flou, similaire comprises) ; ce que le Tri en fait sera une règle du Tri. **D8 :** le résultat de la Lecture est gardé sur le
+serveur (une table, donc une migration : préparée, montrée, appliquée seulement sur l'accord explicite de Mathias, T-225).
+**D6 :** une photo sans lieu prend le lieu de la photo la plus proche dans le temps : règle PROPOSÉE, tirée d'un seul cas (Madrid,
+19/12 à 8 h 32), à prouver sur le corpus avant d'être écrite.
+*À décider sur preuve.* **D3** (le filtre avant l'IA) : après avoir vu quelles photos de Madrid sont retenues, mesure complète.
+**D4** (la pause entre deux moments) : Mathias donne ses coupes des quatre jours ; elles deviennent le corrigé du corpus ; la valeur de
+2 heures ne change pas d'ici là, elle est seulement rangée avec les autres seuils (nom, date, raison). **D9** (occasion et histoire du
+client données à l'IA) : un essai côte à côte sur Madrid d'abord. **D11** (la consigne « v3-garder » du 03/12) : un essai À PART sur
+Madrid pour mesurer sa précision ; payant, lancé sur le oui de Mathias au vu du coût.
+*Constaté.* **D10** : Mathias voulait valider d'abord les stations sans IA ; une lecture par IA de Madrid a été faite le 14/12 à 10 h 04
+(99 photos, 34 regards fins, 0,27 $) alors que la mesure locale était bloquée à 33 photos sur 100 (panne réparée le 14/12, PR #473) :
+cette lecture a donc contourné le filtre et sera à refaire une fois la mesure complète, sur décision de Mathias.
+*Conséquences, dans l'ordre de la méthode.* Aucune de ces décisions ne se code avant le filet (case 4 de `docs/moteur/METHODE.md` :
+corpus de référence et garde-fou) : D1, D2, D5 et D7 sont des déplacements « sans rien changer », prouvés identiques par le filet.
+*Pas tranché :* D3, D4, D9, D11 (voir ci-dessus).
