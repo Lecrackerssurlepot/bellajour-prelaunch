@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "eslint",
     "verif": "tsc --noEmit && eslint",
+    "golden": "tsx --tsconfig tsconfig.json scripts/golden.ts",
     "verif:atelier": "tsx --tsconfig tsconfig.json scripts/verif-atelier.ts",
     "verif:collectif": "tsx --tsconfig tsconfig.json scripts/verif-collectif.ts",
     "verif:tout": "npm run verif && npm run verif:atelier && next build",

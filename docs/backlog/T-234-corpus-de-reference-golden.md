@@ -1,7 +1,7 @@
 ---
 id: T-234
 titre: Il n'existe aucun corpus de référence : rien ne dit si un magazine entier a changé
-etat: en pause
+etat: en cours
 domaine: atelier
 gravite: serieux
 autonomie: libre
@@ -18,3 +18,5 @@ Les 38 `verif-mep-*` testent des morceaux. `docs/ENGINE-MAP.md` §5 : `construir
 Case 3 de la feuille de route (`docs/moteur/METHODE.md` §5, avec le prompt prévu) : 15 à 20 projets réels, sortie figée en JSON, `npm run golden`, branché à la CI, écarts montrés à Mathias en image. À lancer en mode Plan, APRÈS la fin de la Phase 1. Ne modifie aucune règle.
 
 ## Ce qui a été fait
+- 14/12/2026, lot 1 : décision de Mathias, le corpus vit HORS GIT sur son poste (`design-explorations/corpus-moteur/`), parce que le dépôt est public. Bouton « Figer » dans la vue Étapes (`etapes/entrees.ts`) : il écrit les entrées du moteur (catalogue, mesures, lecture IA, photos écartées) et le rapport de Lecture attendu, sans image ni adresse, et prouve l'aller-retour à l'écriture. `npm run golden` (`scripts/golden.ts`) rejoue chaque fichier et liste ce qui a bougé ; il ne rejoue aujourd'hui que l'étape 1. Conséquence assumée : la CI ne peut pas lancer le corpus, il se lance à la main avant chaque PR du moteur.
+- Reste : figer Madrid puis d'autres projets ; rejouer les étapes suivantes ; l'écart montré en image ; le garde-fou des étapes (lui ira en CI).
