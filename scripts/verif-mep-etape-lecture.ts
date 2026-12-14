@@ -119,6 +119,13 @@ export function verifierMepEtapeLecture(ok: Rapporter, titre: (t: string) => voi
   const source = readFileSync(join(process.cwd(), "src/lib/mise-en-page/etapes/lecture.ts"), "utf8");
   const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
   ok("le module ne recopie aucun seuil : pas un nombre de décision dans son code (hors mise en forme)", !/[<>]=?\s*\d{2,}|\b0\.\d+\b/.test(code));
+  /* 14/12 : la mesure bloquée à 33 photos sur 100 (cache du navigateur sans autorisation entre origines) */
+  ok("la mesure et la lecture IA chargent leurs images par `chargerOctets` (reprise hors cache), jamais par un fetch nu", (() => {
+    const lire = (f: string) => readFileSync(join(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]", f), "utf8");
+    const charge = lire("chargerImage.ts"), mesure = lire("mesuresClient.ts"), planche = lire("lireLesPhotosClient.ts");
+    return /essai\("no-store"\)/.test(charge) && /chargerOctets\(source\)/.test(mesure) && !/await fetch\(source/.test(mesure)
+      && /chargerOctets\(url, signal\)/.test(planche) && !/await fetch\(url, \{ signal \}\)/.test(planche);
+  })());
   ok("le module ne décide rien : il n'importe ni le tri ni la composition du moteur", !/selection|selectionV2|trame|pose"|compositeur\/index|composer\b/.test(code.split("\n").filter((l) => l.startsWith("import")).join("\n")));
 }
 
