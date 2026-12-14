@@ -933,7 +933,12 @@ visage flou, similaire comprises) ; ce que le Tri en fait sera une règle du Tri
 serveur (une table, donc une migration : préparée, montrée, appliquée seulement sur l'accord explicite de Mathias, T-225).
 **D6 :** une photo sans lieu prend le lieu de la photo la plus proche dans le temps : règle PROPOSÉE, tirée d'un seul cas (Madrid,
 19/12 à 8 h 32), à prouver sur le corpus avant d'être écrite.
-*À décider sur preuve.* **D3** (le filtre avant l'IA) : après avoir vu quelles photos de Madrid sont retenues, mesure complète.
+**D3 (tranchée le 14/12 au vu des 13 photos retenues de Madrid) :** l'IA lit TOUT, sauf les photos écartées à la main par l'atelier et
+les captures d'écran ; floues, sombres, brûlées et photos sous une pile sont lues. Preuve : la lecture du 14/12 avait contourné le filtre
+(mesure en panne) ; sur les 12 photos que le filtre aurait retenues, 4 ont un intérêt de 0,70 ou plus, une floue est pressentie pour une
+pleine page, et dans 3 piles sur 6 l'IA préfère la photo du dessous à la tête (rapport `etape-1-lecture` du 14/12 à 10 h 47). Coût sur
+Madrid : 7 planches au lieu de 6. Réserve : un seul projet. C'est un changement de comportement (`entonnoirA`), codé après le filet.
+*À décider sur preuve.*
 **D4** (la pause entre deux moments) : Mathias donne ses coupes des quatre jours ; elles deviennent le corrigé du corpus ; la valeur de
 2 heures ne change pas d'ici là, elle est seulement rangée avec les autres seuils (nom, date, raison). **D9** (occasion et histoire du
 client données à l'IA) : un essai côte à côte sur Madrid d'abord. **D11** (la consigne « v3-garder » du 03/12) : un essai À PART sur
@@ -943,4 +948,6 @@ Madrid pour mesurer sa précision ; payant, lancé sur le oui de Mathias au vu d
 cette lecture a donc contourné le filtre et sera à refaire une fois la mesure complète, sur décision de Mathias.
 *Conséquences, dans l'ordre de la méthode.* Aucune de ces décisions ne se code avant le filet (case 4 de `docs/moteur/METHODE.md` :
 corpus de référence et garde-fou) : D1, D2, D5 et D7 sont des déplacements « sans rien changer », prouvés identiques par le filet.
-*Pas tranché :* D3, D4, D9, D11 (voir ci-dessus).
+*Pas tranché :* D4, D9, D11 (voir ci-dessus).
+*Constaté le 14/12, à instruire :* le détecteur de visages de la mesure locale compte 1 visage sur les 100 photos de Madrid, quand l'IA voit des
+personnes sur 41 ; cause inconnue.
