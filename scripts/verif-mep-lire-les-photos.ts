@@ -37,11 +37,11 @@ export async function verifierMepLireLesPhotos(ok: (nom: string, reussi: boolean
   ]);
   const lecture: Lecture = { floues: ["b"], piles: [{ tete: "c", autres: ["d"], raison: "rafale" }], mesurees: 7, zones: {} };
   const A = O.entonnoirA(cat, lecture, new Set(["f"]));
-  ok("A : ne partent que les photos non écartées, UNE par pile (sa tête), dans l'ordre du temps ; floue, autre de la pile, trop petite (< 1 600 px), écartée par l'atelier restent",
-    JSON.stringify(A.lues) === JSON.stringify(["g", "a", "c"]) && A.ecartees.get("b") === "floue" && A.ecartees.get("d") === "pile"
-      && A.ecartees.get("e") === "petite" && A.ecartees.get("f") === "ecartee" && O.TROP_PETITE_PX === 1600);
+  ok("A (D3, D39) : l'IA lit tout, dans l'ordre du temps, sauf la photo écartée par l'atelier et la capture ; la floue et celle sous une pile PARTENT ; la trop petite (< 1 600 px) reste, hors décision",
+    JSON.stringify(A.lues) === JSON.stringify(["g", "a", "b", "c", "d"]) && !A.ecartees.has("b") && !A.ecartees.has("d")
+      && A.ecartees.get("e") === "petite" && A.ecartees.get("f") === "ecartee" && A.ecartees.size === 2 && O.TROP_PETITE_PX === 1600);
   ok("R192 : une photo déjà lue n'est jamais renvoyée ; « Relire tout » la renvoie",
-    JSON.stringify(O.aEnvoyer(A.lues, new Set(["a"]), false)) === JSON.stringify(["g", "c"]) && O.aEnvoyer(A.lues, new Set(["a"]), true).length === 3);
+    JSON.stringify(O.aEnvoyer(A.lues, new Set(["a"]), false)) === JSON.stringify(["g", "b", "c", "d"]) && O.aEnvoyer(A.lues, new Set(["a"]), true).length === 5);
   const quarante = Array.from({ length: 40 }, (_, i) => `p${i}`);
   const pl = O.planchesDe(quarante);
   ok("B : des planches de 16, numérotées à la suite (1, 17, 33), la dernière incomplète ; 4 colonnes, cases de 384 px, 1 536 px au plus",

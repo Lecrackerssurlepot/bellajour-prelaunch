@@ -161,8 +161,9 @@ et dit « Photos de clients : accord à venir » (T-203 ; la route refuse aussi,
 1. **Avant de lancer**, une ligne, par exemple « 57 photos · 57 lues par l'IA · ≈ 0,09 $ » (l'estimation d'après l'essai du 17/11 : 0,061 $ pour
    57 photos en planche, 0,034 $ pour 17 photos regardées). Un clic sur « Lancer » lance. « Relire tout » (seulement si une lecture
    existe) relit aussi ce qui l'est déjà.
-2. **A, local, gratuit** : ne partent que les photos que la lecture de l'éditeur n'écarte pas (floues, autres photos d'une pile,
-   captures, sombres, brûlées, sous 1 600 px de grand côté, écartées par l'atelier), UNE par pile (sa tête), et jamais une photo
+2. **A, local, gratuit** : depuis le 15/12/2026 (D3 de D39), TOUT part, sauf les captures d'écran, les photos écartées à la main par
+   l'atelier et celles sous 1 600 px de grand côté (hors décision, inchangé). Les floues, les sombres, les brûlées et toutes les
+   photos d'une pile partent. Avant : une seule photo par pile et aucune floue, sombre ou brûlée. Jamais une photo
    déjà lue (le cache = la lecture du projet, par nom de fichier).
 3. **B, les planches** : 16 vignettes numérotées par planche (le navigateur les compose : 4 colonnes, cases de 384 px, numéro blanc
    sur pavé noir, JPEG de 1 536 px au plus), lues par **gpt-5.4** (effort « low », image en détail « high », schéma JSON strict).
