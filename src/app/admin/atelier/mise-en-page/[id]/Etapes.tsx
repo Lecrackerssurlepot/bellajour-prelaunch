@@ -12,6 +12,7 @@ import {
   ETAPES, MOT_FILTRE, NOM_OUTIL, exportDuRapport, filtrerTraitements, rapportDeLecture,
   type FiltreLecture, type InfoPhoto, type Outil, type RapportLecture, type TraitementPhoto,
 } from "@/lib/mise-en-page/etapes/lecture";
+import { titreImprimable } from "@/lib/mise-en-page/compositeur/fiche";
 import { exportDesEntrees, figerEntrees } from "@/lib/mise-en-page/etapes/entrees";
 import type { NomMoteur } from "@/lib/mise-en-page/moteurs/contrats";
 import { cls, pluriel, useEd, type Adresse } from "./contexte";
@@ -60,7 +61,8 @@ export function FeuilleEtapes({ fermer, depart }: { fermer: () => void; depart?:
   const [fige, setFige] = useState<string | null>(null);
   const figer = () => {
     const quand = new Date().toISOString();
-    const e = figerEntrees({ catalogue: etat.catalogue, lecture: etat.lecture, lectureIA: etat.lectureIA, ecarteesAtelier: new Set(triDe(etat.magazine).ecartees) }, titre, quand);
+    const e = figerEntrees({ catalogue: etat.catalogue, lecture: etat.lecture, lectureIA: etat.lectureIA, ecarteesAtelier: new Set(triDe(etat.magazine).ecartees) }, titre, quand,
+      { titre: titreImprimable(etat.projet?.nom), pagesCommandees: etat.projet?.nbPagesCible ?? null });
     const url = URL.createObjectURL(new Blob([exportDesEntrees(e)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `entrees-moteur-${quand.slice(0, 10)}.json`; a.click();

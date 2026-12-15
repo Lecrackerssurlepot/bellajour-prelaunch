@@ -10,7 +10,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ETAPES, exportDuRapport, filtrerTraitements, rapportDeLecture, type DonneesLecture } from "@/lib/mise-en-page/etapes/lecture";
-import { donneesDepuisEntrees, ecritureStable, exportDesEntrees, figerEntrees, lireEntrees } from "@/lib/mise-en-page/etapes/entrees";
+import { compositionDeReference } from "@/lib/mise-en-page/etapes/composition";
+import { donneesDepuisEntrees, ecritureStable, exportDesEntrees, figerEntrees, lireEntrees, projetDesEntrees } from "@/lib/mise-en-page/etapes/entrees";
 import { ORDRE_MOTEURS } from "@/lib/mise-en-page/moteurs/contrats";
 import { REGLAGES, lireMesures, tagsDeLecture, type Mesure } from "@/lib/mise-en-page/editeur";
 import { entonnoirA } from "@/lib/mise-en-page/editeur/lireLesPhotos";
@@ -148,6 +149,19 @@ export function verifierMepEtapeLecture(ok: Rapporter, titre: (t: string) => voi
     })());
     ok("entrées figées : un autre format, une autre version ou un fichier abîmé sont refusés", !lireEntrees("{").ok && !lireEntrees(JSON.stringify({ ...f, format: "autre" })).ok && !lireEntrees(JSON.stringify({ ...f, version: 2 })).ok && !lireEntrees(JSON.stringify({ ...f, attendu: null })).ok);
     ok("entrées figées : sans lecture IA, le fichier porte null et se relit", (() => { const g = figerEntrees({ ...dF, lectureIA: null }, "Essai", "2026-12-14T10:00:00.000Z"); return g.lectureIA === null && g.allerRetour && lireEntrees(exportDesEntrees(g)).ok; })());
+  }
+  /* ── Filet, lot 2 (15/12) : la composition de référence (le Tri et la mise en page sur les entrées figées) ── */
+  {
+    const dC = lot();
+    const pr = { titre: "Essai", pagesCommandees: null };
+    const c1 = compositionDeReference(dC, pr);
+    ok("composition de référence : deux rejeux du même projet sont identiques (date fixe, aucun hasard)", ecritureStable(c1) === ecritureStable(compositionDeReference(dC, pr)));
+    ok("composition de référence : elle aboutit sur le lot fabriqué et rend ses doubles, sa sélection et ses gabarits", c1.ok && Array.isArray(c1.planches) && c1.planches.length > 0 && c1.gabarits.length > 0 && !!c1.selection);
+    ok("composition de référence : une photo écartée par l'atelier change le magazine (le filet le verrait)", ecritureStable(c1) !== ecritureStable(compositionDeReference({ ...dC, ecarteesAtelier: new Set(["p0", "p1", "p5"]) }, pr)));
+    const f2 = figerEntrees(dC, "Essai", "2026-12-15T10:00:00.000Z", { titre: "Essai", pagesCommandees: 24 });
+    const r2 = lireEntrees(exportDesEntrees(f2));
+    ok("entrées figées : le projet (titre, pages commandées) est porté et relu ; un fichier du lot 1 prend le titre du fichier et des pages inconnues",
+      r2.ok && projetDesEntrees(r2.valeur).pagesCommandees === 24 && projetDesEntrees(figerEntrees(dC, "Ancien", "2026-12-14T10:00:00.000Z")).titre === "Ancien" && projetDesEntrees(figerEntrees(dC, "Ancien", "2026-12-14T10:00:00.000Z")).pagesCommandees === null);
   }
   ok("le module ne décide rien : il n'importe ni le tri ni la composition du moteur", !/selection|selectionV2|trame|pose"|compositeur\/index|composer\b/.test(code.split("\n").filter((l) => l.startsWith("import")).join("\n")));
 }
