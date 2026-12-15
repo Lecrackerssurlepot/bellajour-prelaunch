@@ -103,18 +103,21 @@ export const MOT_RAISON_A: Readonly<Record<RaisonA, string>> = {
 };
 
 /**
- * A : ce qui part à l'IA (dans l'ordre du temps) et ce qui reste à la maison, avec sa raison. Une pile (rafale ou doublons, mesurée
- * ou venue d'une lecture) n'envoie que sa TÊTE ; une photo écartée par l'atelier ne part jamais.
+ * A : ce qui part à l'IA (dans l'ordre du temps) et ce qui reste à la maison, avec sa raison.
+ *
+ * D3 (D39, tranchée par Mathias le 14/12/2026 au vu des 13 photos retenues de Madrid, codée le 15/12) : l'IA lit TOUT, sauf les photos
+ * écartées à la main par l'atelier et les captures d'écran. Les floues, les sombres, les brûlées et les photos sous une pile PARTENT :
+ * sur Madrid, 4 des 12 photos que l'ancien filtre retenait avaient un intérêt de 0,70 ou plus, et dans 3 piles sur 6 l'IA préférait la
+ * photo du dessous. Les raisons « pile », « floue », « sombre » et « brulee » ne sont donc plus posées ici ; elles restent dans le type
+ * pour relire une trace ancienne. « petite » (trop petite pour imprimer) n'est pas dans la décision : elle ne change pas.
  */
 export function entonnoirA(cat: Catalogue, lecture: Lecture, ecarteesAtelier: ReadonlySet<string>): { lues: string[]; ecartees: Map<string, RaisonA> } {
   const ecartees = new Map<string, RaisonA>();
-  const sous = new Set(lecture.piles.flatMap((p) => p.autres));
-  const floues = new Set(lecture.floues);
   const tags = tagsDeLecture(cat, lecture);
   for (const p of cat.values()) {
     const t = tags.get(p.id) ?? [];
-    const r: RaisonA | null = ecarteesAtelier.has(p.id) ? "ecartee" : sous.has(p.id) ? "pile" : floues.has(p.id) ? "floue" : t.includes("capture") ? "capture"
-      : t.includes("sombre") ? "sombre" : t.includes("brulee") ? "brulee" : p.l > 1 && p.h > 1 && Math.max(p.l, p.h) < TROP_PETITE_PX ? "petite" : null;
+    const r: RaisonA | null = ecarteesAtelier.has(p.id) ? "ecartee" : t.includes("capture") ? "capture"
+      : p.l > 1 && p.h > 1 && Math.max(p.l, p.h) < TROP_PETITE_PX ? "petite" : null;
     if (r) ecartees.set(p.id, r);
   }
   const lues = [...cat.values()].filter((p) => !ecartees.has(p.id)).sort(comparerChrono).map((p) => p.id);

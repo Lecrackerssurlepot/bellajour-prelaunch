@@ -73,8 +73,8 @@ export function verifierMepEtapeLecture(ok: Rapporter, titre: (t: string) => voi
   ok("l'entonnoir avant l'IA est celui du moteur (entonnoirA) : mêmes photos envoyables, mêmes raisons de retenue",
     R.traitements.every((t) => t.ia.envoyable === A.lues.includes(t.id) && (t.ia.retenue ?? null) === (A.ecartees.get(t.id) ?? null)));
   const de = (id: string) => R.traitements.find((t) => t.id === id)!;
-  ok("la photo écartée par l'atelier, la floue, celle sous une pile et la trop petite sont retenues, chacune avec sa raison",
-    de("p9").ia.retenue === "ecartee" && de("p4").ia.retenue === "floue" && de("p7").ia.retenue === "petite" && [de("p2"), de("p3")].some((t) => t.ia.retenue === "pile"));
+  ok("D3 (D39) : seules la photo écartée par l'atelier et la trop petite sont retenues avant l'IA ; la floue et les deux photos de la pile partent",
+    de("p9").ia.retenue === "ecartee" && de("p7").ia.retenue === "petite" && de("p4").ia.retenue === null && de("p4").ia.envoyable && [de("p2"), de("p3")].every((t) => t.ia.retenue === null && t.ia.envoyable));
   ok("les étiquettes sont celles du moteur (tagsDeLecture)", (() => { const t = tagsDeLecture(d.catalogue, d.lecture); return R.traitements.every((x) => x.tags.join() === (t.get(x.id) ?? []).join()); })());
   ok("la pile du doublon : une tête, une photo dessous, comptée dans le lot", de("p2").pile !== null && de("p3").pile !== null && [de("p2").pile!.place, de("p3").pile!.place].sort().join() === "sous,tete" && R.lot.piles.sous === 1);
 
