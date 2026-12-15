@@ -14,6 +14,7 @@
 import { lireLectureIA, relierLectureIA, type LectureIA } from "../editeur/lectureIA";
 import type { Lecture } from "../editeur/mesures";
 import type { PhotoMaq } from "../editeur/types";
+import type { ProjetFige } from "./composition";
 import { rapportDeLecture, type DonneesLecture, type RapportLecture } from "./lecture";
 
 export const FORMAT_ENTREES = "bj-moteur-entrees";
@@ -27,7 +28,10 @@ export type EntreesFigees = {
   lecture: Lecture;
   lectureIA: LectureIA | null;
   ecarteesAtelier: string[];
-  attendu: { lecture: RapportLecture };
+  /** Lot 2 (15/12) : ce que la composition de référence lit du projet. Absent d'un fichier du lot 1 : le titre du fichier, pages inconnues. */
+  projet?: ProjetFige;
+  /** `composition` (lot 2) : posée par `npm run golden -- --accepter`, jamais par l'écran (la composition gèlerait l'éditeur). */
+  attendu: { lecture: RapportLecture; composition?: unknown };
 };
 
 const estAdresse = (v: unknown): boolean => typeof v === "string" && /^(https?:|blob:|data:)/i.test(v);
@@ -51,7 +55,7 @@ export function ecritureStable(v: unknown): string {
 }
 
 /** Fige les entrées et prouve l'aller-retour : le fichier relu doit rendre le rapport de l'écran. */
-export function figerEntrees(d: DonneesLecture, titre: string, quand: string): EntreesFigees {
+export function figerEntrees(d: DonneesLecture, titre: string, quand: string, projet?: ProjetFige): EntreesFigees {
   const base = {
     catalogue: [...d.catalogue].map(([id, p]): [string, PhotoMaq] => [id, sansAdresses(p)]),
     lecture: d.lecture,
@@ -62,7 +66,7 @@ export function figerEntrees(d: DonneesLecture, titre: string, quand: string): E
   /* relu comme le fera le corpus : après un passage par le texte */
   const relu = JSON.parse(JSON.stringify(base)) as typeof base;
   const allerRetour = ecritureStable(rapportDeLecture(donneesDepuisEntrees(relu))) === ecritureStable(attendu);
-  return { format: FORMAT_ENTREES, version: VERSION_ENTREES, titre, quand, allerRetour, ...base, attendu: { lecture: attendu } };
+  return { format: FORMAT_ENTREES, version: VERSION_ENTREES, titre, quand, allerRetour, ...base, ...(projet ? { projet } : {}), attendu: { lecture: attendu } };
 }
 
 export type EntreesLues = { ok: true; valeur: EntreesFigees } | { ok: false; phrase: string };
@@ -82,6 +86,9 @@ export function lireEntrees(texte: string): EntreesLues {
   }
   return { ok: true, valeur: x as EntreesFigees };
 }
+
+/** Le projet d'un fichier : le sien, sinon le titre du fichier et un nombre de pages inconnu (fichier du lot 1). */
+export const projetDesEntrees = (e: EntreesFigees): ProjetFige => e.projet ?? { titre: e.titre, pagesCommandees: null };
 
 /** Le texte à télécharger. */
 export const exportDesEntrees = (e: EntreesFigees): string => JSON.stringify(e, null, 1);

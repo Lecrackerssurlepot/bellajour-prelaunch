@@ -6,14 +6,19 @@
  *
  * Le corpus vit HORS GIT (le dépôt est public, décision du 14/12) : par défaut `design-explorations/corpus-moteur/`, un fichier
  * `*.json` par projet, écrit par le bouton « Figer » de la vue Étapes (`etapes/entrees.ts`). Ce script ne lit que ces fichiers : aucun
- * réseau, aucune base, aucun appel d'IA. Il ne réécrit jamais un fichier : une sortie de référence ne change que si Mathias refige.
+ * réseau, aucune base, aucun appel d'IA. Sans `--accepter`, il n'écrit rien.
  *
- * Aujourd'hui il rejoue l'étape 1 (Lecture). Chaque étape suivante s'y ajoute à son tour.
+ *   npm run golden -- --accepter   pose (ou remplace) la composition de référence de chaque projet : SEULEMENT sur l'ordre de Mathias,
+ *                                  depuis une copie à jour de main ; c'est la seule écriture de ce script
+ *
+ * Il rejoue l'étape 1 (le rapport de Lecture, dont la référence vient de l'écran) et, depuis le 15/12, la composition de référence
+ * (`etapes/composition.ts` : le Tri et la mise en page du moteur de l'éditeur sur les entrées figées, fiche vide).
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import { donneesDepuisEntrees, ecritureStable, lireEntrees } from "@/lib/mise-en-page/etapes/entrees";
+import { compositionDeReference } from "@/lib/mise-en-page/etapes/composition";
+import { donneesDepuisEntrees, ecritureStable, lireEntrees, projetDesEntrees } from "@/lib/mise-en-page/etapes/entrees";
 import { rapportDeLecture } from "@/lib/mise-en-page/etapes/lecture";
 
 /** Les chemins où deux valeurs diffèrent, les premiers seulement. */
@@ -31,18 +36,36 @@ export function ecarts(attendu: unknown, rendu: unknown, chemin = "", max = 20, 
 
 if (process.argv[1]?.endsWith("golden.ts")) {
   const dossier = process.env.BJ_CORPUS || path.join(process.cwd(), "design-explorations", "corpus-moteur");
+  const accepter = process.argv.includes("--accepter");
   const fichiers = fs.existsSync(dossier) ? fs.readdirSync(dossier).filter((f) => f.endsWith(".json")).sort() : [];
   if (!fichiers.length) { console.log(`Aucun projet figé dans ${dossier}. Rien à rejouer.`); process.exit(0); }
   let bouges = 0;
   for (const f of fichiers) {
-    const lu = lireEntrees(fs.readFileSync(path.join(dossier, f), "utf8"));
+    const chemin = path.join(dossier, f);
+    const lu = lireEntrees(fs.readFileSync(chemin, "utf8"));
     if (!lu.ok) { bouges++; console.log(`KO  ${f} : ${lu.phrase}`); continue; }
-    const e = ecarts(lu.valeur.attendu.lecture, JSON.parse(JSON.stringify(rapportDeLecture(donneesDepuisEntrees(lu.valeur)))));
-    if (!e.length) { console.log(`ok  ${f} · Lecture identique (${lu.valeur.catalogue.length} photos, figé le ${lu.valeur.quand.slice(0, 10)})`); continue; }
+    const e = lu.valeur;
+    const d = donneesDepuisEntrees(e);
+    const propre = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+    const eL = ecarts(e.attendu.lecture, propre(rapportDeLecture(d)));
+    const compo = propre(compositionDeReference(d, projetDesEntrees(e)));
+    if (accepter) {
+      /* la référence de la composition : posée ici, sur l'ordre de Mathias. La Lecture attendue, elle, ne vient que de l'écran. */
+      const avant = e.attendu.composition === undefined ? null : ecarts(e.attendu.composition, compo, "", 1000).length;
+      fs.writeFileSync(chemin, JSON.stringify({ ...e, attendu: { ...e.attendu, composition: compo } }, null, 1));
+      console.log(`écrit  ${f} · composition de référence ${avant === null ? "posée" : avant ? `remplacée (${avant} écart(s) acceptés)` : "inchangée"}`);
+      continue;
+    }
+    const eC = e.attendu.composition === undefined ? null : ecarts(e.attendu.composition, compo);
+    const tete = `${f} (${e.catalogue.length} photos, figé le ${e.quand.slice(0, 10)})`;
+    if (!eL.length && eC !== null && !eC.length) { console.log(`ok  ${tete} · Lecture identique · composition identique`); continue; }
+    if (!eL.length && eC === null) { console.log(`ok  ${tete} · Lecture identique · composition PAS ENCORE FIGÉE (npm run golden -- --accepter)`); continue; }
     bouges++;
-    console.log(`KO  ${f} · la Lecture a bougé :`);
-    for (const l of e) console.log(`      ${l}`);
+    console.log(`KO  ${tete}`);
+    if (eL.length) { console.log("    la Lecture a bougé :"); for (const l of eL) console.log(`      ${l}`); }
+    if (eC?.length) { console.log("    la composition a bougé :"); for (const l of eC) console.log(`      ${l}`); }
   }
+  if (accepter) process.exit(0);
   console.log(bouges ? `\n${bouges} PROJET(S) ONT BOUGÉ sur ${fichiers.length}` : `\nAUCUN PROJET N'A BOUGÉ (${fichiers.length})`);
   process.exit(bouges ? 1 : 0);
 }
