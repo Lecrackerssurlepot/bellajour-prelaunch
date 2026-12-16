@@ -2118,3 +2118,10 @@ blanc.
   chez Google. Personne n'est connecté : `/partenaires` montrerait la brochure et contact@bellajour.com.
 - **Jamais essayé contre Google** : l'échange du code, la visio Meet, l'invitation au client.
 
+
+## 16/12/2026 : la Lecture photo par photo, gardée sur le serveur
+
+- **#478 et #479 en ligne** (D40). Bouton « Lire le projet » essayé en production sur Madrid : 31 s, 0,05 $, 99 fiches envoyées.
+- **Migration `20261216_mep_lectures.sql` : APPLIQUÉE le 16/12 via le MCP Supabase, sur accord explicite de Mathias, vérifiée en SQL**
+  (6 colonnes, RLS activée, zéro politique, fermée à anon et authenticated, cascade depuis `numeros`). Une ligne : Madrid, 100 fiches,
+  relue par l'éditeur sans copie dans le navigateur.

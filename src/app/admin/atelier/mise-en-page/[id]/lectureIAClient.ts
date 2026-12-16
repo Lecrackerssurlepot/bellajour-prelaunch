@@ -7,6 +7,7 @@
 
 import { useEffect, useRef } from "react";
 import { cleDeRoute, estCleDossier, lireLectureIA, type Geste, type LectureIA } from "@/lib/mise-en-page/editeur";
+import { laPlusRecente } from "@/lib/mise-en-page/etapes/assembler";
 
 const BASE = "bj-mep-lecture-ia";
 const MAGASIN = "lectures";
@@ -32,7 +33,7 @@ async function garderAuServeur(cle: string, lecture: LectureIA): Promise<void> {
   if (!estCleDossier(c)) return;
   try { await fetch(ROUTE_GARDE, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cle: c, lecture }) }); } catch { /* le navigateur la garde */ }
 }
-/** Rien dans ce navigateur : la lecture faite sur un autre poste, si le serveur l'a. */
+/** La lecture faite sur un autre poste, si le serveur l'a. */
 async function lireDuServeur(cle: string): Promise<LectureIA | null> {
   const c = cleDeRoute(cle);
   if (!estCleDossier(c)) return null;
@@ -75,6 +76,6 @@ export function useLectureIAGardee(cle: string, pret: boolean, envoyer: (g: Gest
   useEffect(() => {
     if (!pret || fait.current === cle) return;
     fait.current = cle;
-    void lireGardee(cle).then((l) => l ?? lireDuServeur(cle)).then((l) => { if (l) envoyerRef.current({ type: "poserLectureIA", lecture: l }); });
+    void Promise.all([lireGardee(cle), lireDuServeur(cle)]).then(([ici, serveur]) => laPlusRecente(ici, serveur)).then((l) => { if (l) envoyerRef.current({ type: "poserLectureIA", lecture: l }); });
   }, [cle, pret]);
 }

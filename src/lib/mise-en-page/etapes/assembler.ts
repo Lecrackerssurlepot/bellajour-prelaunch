@@ -25,6 +25,12 @@ export function assemblerLecture(cat: Catalogue, lu: Lu): LectureIA {
   };
 }
 
+/** Deux postes : la lecture la plus récente gagne ; à date égale (une correction de l'atelier ne change pas la date), celle du navigateur. */
+export function laPlusRecente(ici: LectureIA | null, serveur: LectureIA | null): LectureIA | null {
+  if (!ici || !serveur) return ici ?? serveur;
+  return (serveur.lecture?.quand ?? "") > (ici.lecture?.quand ?? "") ? serveur : ici;
+}
+
 /** Les fiches d'une lecture, rendues aux photos du catalogue ; vide si la lecture est d'avant. */
 export function fichesDe(l: LectureIA | null, cat: Catalogue): Map<string, FichePhoto> {
   const m = new Map<string, FichePhoto>();
