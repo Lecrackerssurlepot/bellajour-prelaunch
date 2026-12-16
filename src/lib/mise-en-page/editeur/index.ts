@@ -105,7 +105,7 @@ export {
   CASE_PLANCHE_PX, CLE_LIBRE, COLONNES_PLANCHE, CONFIANCE_LIEU_LU, CONSIGNE_B, ESSAI_17_11, MODELE_PLANCHE, MODELE_REGARD, MOT_RAISON_A, PAR_PLANCHE, PART_REGARD,
   PLANCHE_MAX_PX, POURQUOI_REGARD, PRIX_LUS_LE, PRIX_MODELES, PRIX_SOURCE, QUALITE_JPEG, REGARD_MAX_PX, SCHEMA_B, SCHEMA_C, TAILLE_MAX_DEMANDE, TROP_PETITE_PX,
   TYPES_COUVERTURE_REGARD, aEnvoyer, choisirPourRegard, cleDeRoute, consigneRegard, corpsPlanche, corpsRegard, corrigerTag, couperMots, coutDollars,
-  dimensionsJpeg, entonnoirA, estCleLibre, estModeleLecture, estimer, gardeLecture, indiceDuProjet, indicePropre, lireDemande, lireEnveloppe, lireReponsePlanche,
+  dimensionsJpeg, entonnoirA, estCleDossier, estCleLibre, estModeleLecture, estimer, gardeLecture, indiceDuProjet, indicePropre, lireDemande, lireEnveloppe, lireReponsePlanche,
   lireReponseRegard, motDollars, photosLues, plafondRegard, planchesDe, repliEffort, versLectureIA,
 } from "./lireLesPhotos";
 export type {
@@ -163,3 +163,6 @@ export type { ChampsComplement, DemandeComplement, LuComplement, LuRegardComplem
 /* habillage (01/12 soir) : bord, image tournée ou floutée, doublons voulus, contour de texte */
 export { bordDuDetourage, cibleDetourage, coupleDe, detourer, texteDerriereSujet, texteEtSujet } from "./habillage";
 export { COULEUR_BORD_DEFAUT, REGLAGES_HABILLAGE, cadreLie, contourTexte, doublerPhoto, formerTexte, planDuTexte, type PlanTexte, type ReglageFormeTexte, estFenetre, flouBorne, habillerPhotos, photosSuperposees, PORTEES_HABILLAGE, CHEVAUCHEMENT_MIN_MM, avecRegles, avecReglesApres, reglerRegle, regleDuReglage, reglerImage, bordApplique, type ActionImage, type ModeDoublon, type PorteeHabillage, type ReglageBord } from "./habillage";
+
+/* 16/12 (D40) : la Lecture photo par photo */
+export type { FichesLecture, TempsEtage } from "./lectureIA";

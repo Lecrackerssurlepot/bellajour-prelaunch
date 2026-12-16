@@ -221,14 +221,16 @@ export async function verifierMepLireLesPhotos(ok: (nom: string, reussi: boolean
       && a37.arreter && a37.phrase === "37 photos ne se chargent pas. Recharge la page, puis relance." && !O.arretIllisibles(0, 0).arreter);
   const client = readFileSync(resolve(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]/lireLesPhotosClient.ts"), "utf8");
   const ecranCompo = readFileSync(resolve(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]/Composer.tsx"), "utf8");
-  const ecranLire = readFileSync(resolve(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]/LireLesPhotos.tsx"), "utf8");
+  const ecranLire = readFileSync(resolve(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]/lireLeProjet.ts"), "utf8");
   const avantPaiement = (src: string) => src.indexOf("controlerImages(") > 0 && src.indexOf("controlerImages(") < src.indexOf("lirePlanche(")
     && src.indexOf("plancheSansVide(") < src.indexOf("lirePlanche(") && src.indexOf("arretIllisibles(lot.ids.length") < src.indexOf("lirePlanche(")
     && /if \(!image\) \{ illisibles \+= 1/.test(src);
   ok("M-13 : case illisible JAMAIS envoyée : la planche ne se compose qu'avec des images chargées (`composerPlanche(ims: readonly ImageBitmap[]`), chaque image essayée à toutes ses tailles (moyenne, vignette, original), adresses relues avant ; les deux écrans contrôlent les images, retirent les illisibles et s'arrêtent AVANT `lirePlanche` ; le regard fin ne part jamais sans image",
     /export function composerPlanche\(ims: readonly ImageBitmap\[\], n0: number\)/.test(client) && !/fillRect\(0, 0[^]*?if \(im\)/.test(client.slice(client.indexOf("composerPlanche")))
       && /\[a\?\.moyenne, a\?\.vignette, a\?\.original\]/.test(client) && client.includes("await rafraichir(true)")
-      && avantPaiement(ecranCompo) && avantPaiement(ecranLire));
+      && avantPaiement(ecranCompo)
+      /* 16/12 (D40) : le bouton « Lire les photos » est archivé ; le pilote de la Lecture n'envoie jamais une image absente */
+      && /ecran = await imageEcran\([^)]*\)[^;]*;\s*if \(!ecran\) return false;/.test(ecranLire));
   const ed = readFileSync(resolve(process.cwd(), "src/app/admin/atelier/mise-en-page/[id]/EditeurMagazine.tsx"), "utf8");
   ok("M-13 : l'éditeur relit ses adresses signées (périmées après une à deux heures) quand elles ne sont plus sûres (`adressesEncoreValables`) ; une création libre n'en a pas besoin",
     ed.includes("adressesEncoreValables(c, Date.now())") && ed.includes("rafraichirAdresses,") && ed.includes("projet.source === \"libre\""));
@@ -258,7 +260,8 @@ export async function verifierMepLireLesPhotos(ok: (nom: string, reussi: boolean
     rejouee.length === 2 && rejouee[0].length === 16 && rejouee[1].length === 4 && O.lectureSuspecte(rejouee).toute);
   ok("M-13 : « Composer le magazine » propose de RELIRE une lecture douteuse au lieu de composer sur du faux (« Lecture douteuse », « Relire N photos · ≈ X $ », « Relire tout » toujours là) ; une lecture qui vient d'être lue douteuse ne paie ni regard, ni voyage, ni lieux",
     ecranCompo.includes("Lecture douteuse") && /Relire \{pluriel\(aRelire, "photo"\)\} · ≈ \{motDollars\(est\.dollars\)\}/.test(ecranCompo) && ecranCompo.includes(">Relire tout<")
-      && ecranCompo.includes("!douteuseLue && (!base?.voyage") && ecranLire.includes("Lecture douteuse"));
+      /* 16/12 (D40) : le second écran (« Lire les photos ») est archivé ; lue photo par photo, une lecture n'a pas de planche à soupçonner */
+      && ecranCompo.includes("!douteuseLue && (!base?.voyage"));
 
 
   /* ── 7. la consigne « v3-garder » (03/12, refonte du moteur, lot C) : absente = la production à l'octet ── */

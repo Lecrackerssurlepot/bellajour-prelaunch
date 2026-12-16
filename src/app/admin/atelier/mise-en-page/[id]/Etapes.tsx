@@ -17,10 +17,12 @@ import { exportDesEntrees, figerEntrees } from "@/lib/mise-en-page/etapes/entree
 import type { NomMoteur } from "@/lib/mise-en-page/moteurs/contrats";
 import { cls, pluriel, useEd, type Adresse } from "./contexte";
 import { vignetteDe } from "./images";
+import { groupesDe, fichesDe } from "@/lib/mise-en-page/etapes/assembler";
+import { ApercuSujet, Entonnoir, FicheCourte, Projet, useLireLeProjet } from "./EtapeLecture";
 
-type Partie = "outils" | "photos" | "lot" | "tri" | "manques" | "reglages";
-const MOT_PARTIE: Readonly<Record<Partie, string>> = { outils: "Outils", photos: "Photos", lot: "Le lot", tri: "Vers le Tri", manques: "Manques", reglages: "Seuils" };
-const PARTIES: readonly Partie[] = ["outils", "photos", "lot", "tri", "manques", "reglages"];
+type Partie = "entonnoir" | "projet" | "outils" | "photos" | "lot" | "tri" | "manques" | "reglages";
+const MOT_PARTIE: Readonly<Record<Partie, string>> = { entonnoir: "Entonnoir", projet: "Projet", outils: "Outils", photos: "Photos", lot: "Le lot", tri: "Vers le Tri", manques: "Manques", reglages: "Seuils" };
+const PARTIES: readonly Partie[] = ["entonnoir", "photos", "projet", "tri", "outils", "lot", "manques", "reglages"];
 const FILTRES: readonly FiltreLecture[] = ["toutes", "mesurees", "non_mesurees", "floues", "piles", "retenues", "lues", "non_lues", "ecart"];
 /** Où l'écran s'ouvre (facultatif) : une partie de la Lecture, une photo déjà choisie. Sert aussi aux captures de recette. */
 export type DepartEtapes = { partie?: Partie; photo?: string; etape?: NomMoteur };
@@ -100,7 +102,8 @@ export function FeuilleEtapes({ fermer, depart }: { fermer: () => void; depart?:
 }
 
 function OngletLecture({ r, adresses, depart }: { r: RapportLecture; adresses: ReadonlyMap<string, Adresse>; depart?: DepartEtapes }) {
-  const [partie, setPartie] = useState<Partie>(depart?.partie ?? "outils");
+  const [partie, setPartie] = useState<Partie>(depart?.partie ?? "entonnoir");
+  const pilote = useLireLeProjet();
   return (
     <>
       <div className="ed-etp-barre">
@@ -109,7 +112,7 @@ function OngletLecture({ r, adresses, depart }: { r: RapportLecture; adresses: R
         </span>
         <span className="ed-compo-sous">{pluriel(r.photos, "photo")} · réglages {r.versionReglages}</span>
       </div>
-      {partie === "outils" ? <Outils r={r} /> : partie === "photos" ? <Photos r={r} adresses={adresses} depart={depart?.photo} /> : partie === "lot" ? <Lot r={r} />
+      {partie === "entonnoir" ? <Entonnoir pilote={pilote} /> : partie === "projet" ? <Projet adresses={adresses} /> : partie === "outils" ? <Outils r={r} /> : partie === "photos" ? <Photos r={r} adresses={adresses} depart={depart?.photo} /> : partie === "lot" ? <Lot r={r} />
         : partie === "tri" ? <VersLeTri r={r} /> : partie === "manques" ? <Manques r={r} /> : <Seuils r={r} />}
     </>
   );
@@ -169,11 +172,17 @@ function Photos({ r, adresses, depart }: { r: RapportLecture; adresses: Readonly
 const ORDRE_OUTILS: readonly Outil[] = ["base", "cartes", "mesure", "ia_planche", "ia_regard", "ia_complement", "atelier"];
 
 function Fiche({ t, src }: { t: TraitementPhoto; src: string | null }) {
+  const { etat } = useEd();
+  const l = etat.lectureIA?.source ?? null;
+  const f = useMemo(() => fichesDe(l, etat.catalogue), [l, etat.catalogue]).get(t.id);
+  const g = useMemo(() => groupesDe(l, etat.catalogue), [l, etat.catalogue]).find((x) => x.photos.includes(t.id));
   const parOutil = (o: Outil): InfoPhoto[] => t.infos.filter((i) => i.outil === o);
   return (
     <aside className="ed-ana-fiche">
       <div className="ed-ana-fiche-tete"><strong>{t.nom}</strong></div>
-      {src ? <img className="ed-etp-apercu" src={src} alt="" /> : null}
+      {src ? (f ? <ApercuSujet src={src} f={f} /> : <img className="ed-etp-apercu" src={src} alt="" />) : null}
+      {f ? <FicheCourte id={t.id} f={f} moment={t.moment} reprise={g ? { type: g.type, n: g.photos.length, meilleure: g.meilleure === t.id } : null} /> : null}
+      <details className="ed-etp-detail" open={!f}><summary>Détail technique</summary>
       <section className="ed-etp-bloc">
         <h4>Traitement</h4>
         <dl className="ed-etp-dl">
@@ -208,6 +217,7 @@ function Fiche({ t, src }: { t: TraitementPhoto; src: string | null }) {
           </dl>
         ) : <p className="ed-compo-sous">Rien : le pont ne la transmet pas.</p>}
       </section>
+      </details>
     </aside>
   );
 }

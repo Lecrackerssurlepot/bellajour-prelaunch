@@ -27,6 +27,11 @@
  *   - regard_complement : { cle, etape: "regard_complement", image (≤ 1 024 px) } : gpt-5.1 (effort « none », même repli) ; relu par
  *     `lireReponseRegardComplement`.
  *
+ * 16/12 (D40, la Lecture photo par photo) : trois étapes de plus, sous LA MÊME garde, toutes en gpt-6-luna (`etapes/`) :
+ *   - fiche : { cle, etape: "fiche", photo: id } (le serveur lit l'original du dossier) ou { …, image (≤ 1 024 px) } : toute la fiche d'une photo en un appel ; valeurs hors bornes bornées, jamais jetées ;
+ *   - paire : { cle, etape: "paire", images: [a, b] (≤ 512 px) } : est-ce la même photo refaite ?
+ *   - projet : { cle, etape: "projet", releve } : le récit du projet, texte seul, aucune image, aucun nom de fichier.
+ *
  * Rien n'est écrit en base, aucune image n'est gardée : l'image traverse la route vers OpenAI et n'est jamais journalisée.
  */
 
@@ -39,6 +44,12 @@ import {
   lireReponseComplement, lireReponseRegardComplement,
   type CorpsCompo, type Jetons,
 } from "@/lib/mise-en-page/editeur";
+import { estEtapeLecture, lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
+import { FICHE_MAX_PX, corpsFiche, lireReponseFiche } from "@/lib/mise-en-page/etapes/fichePhoto";
+import { PAIRE_MAX_PX, corpsPaire, lireReponsePaire } from "@/lib/mise-en-page/etapes/reprises";
+import { corpsProjet, lireReponseProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
+import { estCleDossier } from "@/lib/mise-en-page/editeur/lireLesPhotos";
+import { photoDuDossier, type ImageLue } from "./images";
 import { SANS_CACHE, lireCorpsBorne, refus, refusCorps } from "../magazines/commun";
 
 export const runtime = "nodejs";
@@ -103,6 +114,7 @@ export async function POST(request: Request) {
   if (!lu.ok) return refusCorps(lu.raison);
   const garde = gardeLecture(lu.corps.cle, { OPENAI_API_KEY: process.env.OPENAI_API_KEY, MEP_LECTURE_IA_CLIENTS: process.env.MEP_LECTURE_IA_CLIENTS });
   if (!garde.ok) return refus(garde.statut, garde.erreur);
+  if (estEtapeLecture(lu.corps)) return etapeLecture(lu.corps, garde.cle);
   if (estEtapeCompo(lu.corps)) return etapeCompo(lu.corps);
   if (estEtapeComplement(lu.corps)) return etapeComplement(lu.corps);
   const d = lireDemande(lu.corps);
@@ -169,4 +181,32 @@ async function etapeComplement(corps: Record<string, unknown>): Promise<Response
   /* une réponse hors contrat est payée quand même : le coût est rendu pour que l'écran le compte */
   if (!relu.ok) return refus(502, "reponse_hors_contrat", { phrase: relu.phrase, jetons: r.jetons, dollars, modele: r.modele });
   return NextResponse.json({ ok: true, resultat: relu.valeur, jetons: r.jetons, dollars, modele: r.modele }, { status: 200, headers: SANS_CACHE });
+}
+
+/** La Lecture photo par photo (16/12, D40), APRÈS la garde : la fiche d'une photo, deux photos comparées, le récit du projet. */
+async function etapeLecture(corps: Record<string, unknown>, cle: string): Promise<Response> {
+  const t0 = Date.now();
+  const d = lireDemandeLecture(corps);
+  if (!d.ok) return refus(400, d.phrase);
+  const dem = d.valeur;
+  /* un dossier : le serveur lit la vraie photo ; sinon l'écran a envoyé l'image */
+  let lue: ImageLue | null = null;
+  if (dem.etape === "fiche" && dem.photo !== null) {
+    if (!estCleDossier(cle)) return refus(400, "photo_hors_dossier");
+    lue = await photoDuDossier(cle, dem.photo);
+    if (!lue) return refus(415, "photo_illisible");
+  }
+  const image1 = dem.etape === "fiche" ? lue?.image ?? dem.image ?? "" : "";
+  for (const image of dem.etape === "fiche" ? [image1] : dem.etape === "paire" ? dem.images : []) {
+    const octets = Buffer.from(image.slice(image.indexOf(",") + 1), "base64");
+    const dim = dimensionsJpeg(new Uint8Array(octets.buffer, octets.byteOffset, octets.byteLength));
+    if (!dim || dim.l < 1 || dim.h < 1 || Math.max(dim.l, dim.h) > (dem.etape === "fiche" ? FICHE_MAX_PX : PAIRE_MAX_PX)) return refus(400, "image_hors_bornes");
+  }
+  const c = dem.etape === "fiche" ? corpsFiche(image1) : dem.etape === "paire" ? corpsPaire(dem.images[0], dem.images[1]) : corpsProjet(dem.releve);
+  const r = await appeler(c, process.env.OPENAI_API_KEY as string, t0 + BUDGET_MS);
+  if (!r.ok) return refus(r.statut, r.erreur);
+  const dollars = coutDollars(r.modele, r.jetons);
+  const relu = dem.etape === "fiche" ? lireReponseFiche(r.reponse) : dem.etape === "paire" ? lireReponsePaire(r.reponse) : lireReponseProjet(r.reponse);
+  if (!relu.ok) return refus(502, "reponse_hors_contrat", { phrase: relu.phrase, jetons: r.jetons, dollars, modele: r.modele });
+  return NextResponse.json({ ok: true, resultat: relu.valeur, jetons: r.jetons, dollars, modele: r.modele, ms: Date.now() - t0, ...(lue ? { mini: lue.mini, gris: lue.gris, nettete: lue.nettete } : {}) }, { status: 200, headers: SANS_CACHE });
 }

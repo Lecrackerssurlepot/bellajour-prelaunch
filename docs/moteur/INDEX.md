@@ -9,6 +9,8 @@ pour entraîner un modèle plus tard.
 
 **La méthode et la feuille de route du moteur de composition (D38, 12/12)** : [METHODE.md](METHODE.md). À lire avant toute séance.
 
+**Étape 1, la Lecture (D40, 16/12)** : [LECTURE.md](LECTURE.md) : la chaîne, qui lit quoi, les preuves, ce qui n'est pas prouvé.
+
 **L'historique daté de tout l'éditeur** (ce qui est actif, remplacé, jamais branché, et ce qui reste fragile) : [HISTORIQUE.md](HISTORIQUE.md).
 
 ## La règle (aucune exception)

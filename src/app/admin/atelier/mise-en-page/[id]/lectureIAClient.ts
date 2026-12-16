@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import { lireLectureIA, type Geste, type LectureIA } from "@/lib/mise-en-page/editeur";
+import { cleDeRoute, estCleDossier, lireLectureIA, type Geste, type LectureIA } from "@/lib/mise-en-page/editeur";
 
 const BASE = "bj-mep-lecture-ia";
 const MAGASIN = "lectures";
@@ -25,8 +25,28 @@ function base(): Promise<IDBDatabase | null> {
   return basePromise;
 }
 
+const ROUTE_GARDE = "/api/admin/atelier/mise-en-page/lecture-gardee";
+/** D8 (16/12) : la lecture photo par photo d'un dossier est aussi gardée sur le serveur. Best-effort : sans la table, le navigateur suffit. */
+async function garderAuServeur(cle: string, lecture: LectureIA): Promise<void> {
+  const c = cleDeRoute(cle);
+  if (!estCleDossier(c)) return;
+  try { await fetch(ROUTE_GARDE, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ cle: c, lecture }) }); } catch { /* le navigateur la garde */ }
+}
+/** Rien dans ce navigateur : la lecture faite sur un autre poste, si le serveur l'a. */
+async function lireDuServeur(cle: string): Promise<LectureIA | null> {
+  const c = cleDeRoute(cle);
+  if (!estCleDossier(c)) return null;
+  try {
+    const r = await fetch(`${ROUTE_GARDE}?cle=${encodeURIComponent(c)}`, { cache: "no-store" });
+    const j = (await r.json()) as { lecture?: unknown };
+    const v = r.ok && j.lecture ? lireLectureIA(j.lecture) : null;
+    return v?.ok ? v.lecture : null;
+  } catch { return null; }
+}
+
 /** Garde (ou oublie, `null`) la lecture IA de ce projet. */
 export async function garderLectureIA(cle: string, lecture: LectureIA | null): Promise<void> {
+  if (lecture?.fiches) void garderAuServeur(cle, lecture);
   const b = await base();
   if (!b) return;
   try {
@@ -55,6 +75,6 @@ export function useLectureIAGardee(cle: string, pret: boolean, envoyer: (g: Gest
   useEffect(() => {
     if (!pret || fait.current === cle) return;
     fait.current = cle;
-    void lireGardee(cle).then((l) => { if (l) envoyerRef.current({ type: "poserLectureIA", lecture: l }); });
+    void lireGardee(cle).then((l) => l ?? lireDuServeur(cle)).then((l) => { if (l) envoyerRef.current({ type: "poserLectureIA", lecture: l }); });
   }, [cle, pret]);
 }

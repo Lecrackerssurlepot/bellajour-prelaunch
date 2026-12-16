@@ -5,6 +5,7 @@
  */
 
 import type { Catalogue } from "../editeur/types";
+import { ecartDuTri } from "./ecarts";
 import type { Lecture } from "../editeur/mesures";
 import type { LectureIAReliee, PhotoIA } from "../editeur/lectureIA";
 import { nomComparable } from "../editeur/premierJet";
@@ -142,11 +143,8 @@ export function entreeDepuisEditeur(d: DonneesEditeur): EntreeCompo {
       const zone = (d.lecture.zones[p.id] ?? m?.zone ?? null) as Boite | null;
       const ia = douteuses.has(p.id) ? undefined : d.lectureIA?.photos.get(p.id);
       const n = m?.netteteSujet ?? m?.nettete;
-      const raisonPile = sousPile.get(p.id);
-      const ecart = d.ecarteesAtelier.has(p.id) ? { raison: "écartée par l'atelier", regle: "atelier" }
-        : raisonPile === "doublon" ? { raison: "doublon d'une autre photo du dépôt", regle: "S-020" }
-        : floues.has(p.id) ? { raison: "floue", regle: "S-023" }
-        : raisonPile === "rafale" ? { raison: "une autre de la rafale est gardée", regle: "S-027" } : null;
+      /* D2 (16/12) : la Lecture signale, le Tri écarte (`ecarts.ts`) */
+      const ecart = ecartDuTri({ ecarteeParAtelier: d.ecarteesAtelier.has(p.id), floue: floues.has(p.id), sousPile: sousPile.get(p.id) ?? null });
       return {
         id: p.id, nom: p.nom, l: p.l, h: p.h, date: p.date, dateEstimee: null,
         netteteRel: med && typeof n === "number" ? n / med : 1,

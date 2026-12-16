@@ -1,0 +1,204 @@
+/**
+ * ÉTAPE 1, LA LECTURE : LA FICHE D'UNE PHOTO (16/12/2026, D40). Module PUR : la consigne, le format garanti, la relecture.
+ *
+ * UNE photo = UN appel, en grand (1 024 px), UNE consigne, toute la fiche d'un coup. Remplace, pour une lecture neuve, les planches de
+ * vignettes, le regard fin et le regard complémentaire. Banc du 16/12/2026 sur les 100 photos de Madrid, contre une vérité établie à
+ * l'œil (`docs/moteur/LECTURE.md`) : le modèle le moins cher lit aussi juste que les autres.
+ *
+ * Deux règles de relecture :
+ *   - une valeur hors bornes est BORNÉE, jamais un motif de jeter la réponse (elle est payée) ;
+ *   - une lecture ne décide rien : elle décrit. « Flou », « document », « intérêt » sont des faits que le Tri pèsera.
+ * Aucune identité, jamais (D29) : des personnes sont comptées, pas reconnues.
+ */
+
+import {
+  EXPRESSIONS_IA, REGARDS_VERS_IA, ROLES_NARRATIFS_IA, YEUX_FERMES_IA, normaliserMotif,
+  type ExpressionIA, type PhotoIA, type RegardVersIA, type RoleIA, type RoleNarratifIA, type SujetIA, type TypeDefautIA, type TypeEndroitIA, type YeuxFermesIA,
+} from "../editeur/lectureIA";
+import type { CorpsCompo, Relu } from "../editeur/lireLesPhotos";
+
+export const MODELE_FICHE = "gpt-6-luna" as const;
+/** Le côté de l'image envoyée. Mesuré : 512 px perd les personnes lointaines et les petits textes pour moins d'un centime de gain. */
+export const FICHE_MAX_PX = 1024;
+/** Appels de front : 100 photos lues en 15 s à 20 de front, sans un échec (banc du 16/12). */
+export const FICHES_EN_VOL = 20;
+
+/** Le prix mesuré d'une Lecture entière (fiches, reprises, projet) : 0,0457 $ pour 100 photos, banc du 16/12/2026. */
+export const BANC_16_12 = { dollars: 0.0457, photos: 100 } as const;
+export const estimerFiches = (n: number): number => (Math.max(0, n) / BANC_16_12.photos) * BANC_16_12.dollars;
+
+export const SUJETS_FICHE = ["personnes", "monument", "paysage", "rue", "interieur_lieu", "plat", "oeuvre", "objet", "document"] as const;
+export const ENDROITS_FICHE = [
+  "parc_jardin", "monument_exterieur", "musee_palais", "eglise", "rue_place", "restaurant_bar", "terrasse_toit", "hebergement", "avion", "gare_aeroport",
+  "route", "commerce", "plage_mer", "montagne", "foret_campagne", "ecran", "autre",
+] as const;
+export const LUMIERES_FICHE = ["jour", "dore", "nuit", "interieur"] as const;
+export const PLANS_FICHE = ["large", "moyen", "serre"] as const;
+export const PERSONNES_FICHE = ["0", "1", "2", "groupe"] as const;
+export const FOULES_FICHE = ["aucune", "quelques", "foule"] as const;
+export const FLOUS_FICHE = ["net", "leger", "fort"] as const;
+export const CAUSES_FLOU_FICHE = ["aucune", "bouge", "mise_au_point", "mouvement_du_sujet"] as const;
+export const DEFAUTS_FICHE = ["doigt", "passant_genant", "contre_jour", "reflet_vitre", "horizon_penche", "sujet_coupe", "surexpose", "sous_expose", "objet_parasite"] as const;
+export const AMBIANCES_FICHE = ["calme", "vivant", "festif", "intime", "grandiose"] as const;
+export const POSES_FICHE = ["sans_personne", "pose", "spontane"] as const;
+export const ZONES_TITRE_FICHE = ["haut", "bas", "gauche", "droite", "aucune"] as const;
+
+type De<T extends readonly string[]> = T[number];
+export type BoiteFiche = [number, number, number, number];
+export type FichePhoto = {
+  description: string; motif: string; sujet: De<typeof SUJETS_FICHE>; type_endroit: De<typeof ENDROITS_FICHE>;
+  cadre: "interieur" | "exterieur"; lumiere: De<typeof LUMIERES_FICHE>; plan: De<typeof PLANS_FICHE>;
+  humains_visibles: boolean; personnes_sujet: De<typeof PERSONNES_FICHE>; corps_partiel: boolean; de_dos: boolean; foule: De<typeof FOULES_FICHE>;
+  pose: De<typeof POSES_FICHE>; geste: boolean; insolite: boolean; expression: ExpressionIA; yeux_fermes: YeuxFermesIA; regard_vers: RegardVersIA;
+  sujet_boite: BoiteFiche; a_ne_pas_couper: BoiteFiche[]; texte_lisible: boolean; lieu_lu: string;
+  flou: De<typeof FLOUS_FICHE>; flou_cause: De<typeof CAUSES_FLOU_FICHE>; defauts: De<typeof DEFAUTS_FICHE>[];
+  document: boolean; sensible: boolean; ambiance: De<typeof AMBIANCES_FICHE>; role_narratif: RoleNarratifIA;
+  interet: number; pleine_page: boolean; couverture: boolean; zone_titre: De<typeof ZONES_TITRE_FICHE>;
+};
+
+export const CONSIGNE_FICHE = `Tu lis UNE photo d'un album de voyage ou de famille, pour un magazine photo imprimé. Tu décris seulement ce qui se voit. Tu ne devines ni l'identité des personnes ni leur lien. Réponds par l'objet JSON demandé, rien d'autre.
+
+Règles champ par champ :
+- description : une phrase de 15 mots au plus, concrète (ce qu'on voit, pas une impression).
+- motif : ce que montre la photo en 1 à 3 mots, sans article (« cathédrale », « verre de cocktail », « jardin de roses »).
+- sujet : LE sujet principal. "personnes" (des gens posent ou sont clairement le sujet), "monument" (bâtiment, façade, architecture, statue en ville), "paysage" (nature, parc, eau, ciel, vue large sans bâtiment dominant), "rue" (scène de ville, place, terrasse animée), "interieur_lieu" (une salle, une nef, un hall, vus comme lieu), "plat" (nourriture, boisson, même tenue à la main), "oeuvre" (tableau, fresque, sculpture exposée en intérieur), "objet" (un objet, un détail), "document" (capture d'écran, écran photographié, billet, papier).
+- type_endroit : où la photo est prise. "avion" dès qu'on voit le ciel ou la terre par un hublot.
+- cadre : "interieur" ou "exterieur" (derrière une vitre ou un hublot en regardant dehors = exterieur ; une niche ou une façade en plein air = exterieur).
+- lumiere : "interieur" pour toute photo prise à l'intérieur, même éclairée par des fenêtres. Sinon "jour", "dore" (soleil bas, lumière chaude, coucher de soleil, crépuscule encore clair) ou "nuit".
+- plan : "large" (vue d'ensemble), "moyen", "serre" (gros plan sur un sujet ou un détail).
+- humains_visibles : true dès qu'au moins un être humain réel se distingue, même petit, même de dos, même seulement des mains ou des jambes. Les statues, tableaux, affiches et mannequins ne comptent pas.
+- personnes_sujet : le nombre de personnes qui SONT le sujet ou posent au premier plan : "0", "1", "2" ou "groupe" (3 et plus). Les passants, la foule, une file d'attente, les silhouettes lointaines et les inconnus qui traversent le cadre ne comptent pas : dans ce cas "0". Des mains ou des jambes seules ne comptent pas.
+- corps_partiel : true si l'on voit seulement des mains, des bras ou des jambes au premier plan (souvent ceux du photographe).
+- de_dos : true si les personnes du sujet sont toutes de dos.
+- foule : "aucune", "quelques" (moins de dix personnes en arrière-plan) ou "foule".
+- pose : "sans_personne" si personnes_sujet vaut "0", sinon "pose" (regarde l'objectif, se tient pour la photo) ou "spontane".
+- geste : true si un geste ou une action se voit (trinquer, marcher, rire, montrer).
+- insolite : true si la photo surprend ou fait sourire.
+- expression, yeux_fermes, regard_vers : sur le visage principal des personnes du sujet ; "sans_visage" si aucun visage du sujet ne se voit.
+- sujet_boite : le rectangle qui contient tout le sujet principal, [x, y, largeur, hauteur] en fractions de l'image de 0 à 1, origine en haut à gauche. Il ne dépasse jamais l'image : x + largeur ≤ 1 et y + hauteur ≤ 1. Il ne coupe ni le sommet ni les pieds du sujet.
+- a_ne_pas_couper : au plus trois autres rectangles (même format) qu'un recadrage ne doit pas couper : visages, texte important, second sujet. Liste vide si rien.
+- texte_lisible : true si un texte se lit nettement (enseigne, panneau, inscription, écran).
+- lieu_lu : le nom d'un lieu écrit dans la photo et lisible, recopié tel quel, sinon "". Une marque ou un commerce n'est pas un lieu.
+- flou : "net", "leger" (un peu doux, utilisable en petit) ou "fort" (raté). Juge le sujet, pas le fond. Un fond flou derrière un sujet net = "net". Une brume ou un voile atmosphérique n'est pas un flou.
+- flou_cause : "aucune", "bouge", "mise_au_point" ou "mouvement_du_sujet".
+- defauts : ce qui gêne vraiment dans l'image, parmi la liste. Liste vide si rien.
+- document : true pour une capture d'écran, un écran photographié, un billet, un reçu, une page.
+- sensible : true si des données personnelles se lisent (nom, numéro, adresse, réservation).
+- ambiance : un seul mot de la liste.
+- role_narratif : la place de la photo dans un récit de voyage : "depart", "arrivee", "trajet", "hebergement", "repas", "activite", "visite", "retour" ou "aucun". Dans le doute "aucun".
+- interet : de 0 à 10, la valeur de cette photo pour un bel album. 0 à 2 : à écarter. 3 à 5 : utile en petit. 6 à 8 : belle, mérite de la place. 9 à 10 : exceptionnelle.
+- pleine_page : true si la photo tient seule en pleine page (sujet clair, composition propre).
+- couverture : true si elle peut faire une couverture (sujet fort, de la place pour un titre).
+- zone_titre : la zone la plus calme où poser un titre : "haut", "bas", "gauche", "droite" ou "aucune".`;
+
+const E = (v: readonly string[]) => ({ type: "string", enum: [...v] });
+const BOITE = { type: "array", items: { type: "number" }, minItems: 4, maxItems: 4 };
+const BOOL = { type: "boolean" };
+const CHAMPS = {
+  description: { type: "string" }, motif: { type: "string" }, sujet: E(SUJETS_FICHE), type_endroit: E(ENDROITS_FICHE), cadre: E(["interieur", "exterieur"]),
+  lumiere: E(LUMIERES_FICHE), plan: E(PLANS_FICHE), humains_visibles: BOOL, personnes_sujet: E(PERSONNES_FICHE), corps_partiel: BOOL, de_dos: BOOL, foule: E(FOULES_FICHE),
+  pose: E(POSES_FICHE), geste: BOOL, insolite: BOOL, expression: E(EXPRESSIONS_IA), yeux_fermes: E(YEUX_FERMES_IA), regard_vers: E(REGARDS_VERS_IA),
+  sujet_boite: BOITE, a_ne_pas_couper: { type: "array", items: BOITE }, texte_lisible: BOOL, lieu_lu: { type: "string" },
+  flou: E(FLOUS_FICHE), flou_cause: E(CAUSES_FLOU_FICHE), defauts: { type: "array", items: E(DEFAUTS_FICHE) }, document: BOOL, sensible: BOOL,
+  ambiance: E(AMBIANCES_FICHE), role_narratif: E(ROLES_NARRATIFS_IA), interet: { type: "integer" }, pleine_page: BOOL, couverture: BOOL, zone_titre: E(ZONES_TITRE_FICHE),
+};
+export const SCHEMA_FICHE = { type: "object", additionalProperties: false, required: Object.keys(CHAMPS), properties: CHAMPS };
+
+export const corpsFiche = (image: string): CorpsCompo => ({
+  model: MODELE_FICHE, reasoning: { effort: "none" },
+  input: [{ role: "user", content: [{ type: "input_text", text: CONSIGNE_FICHE }, { type: "input_image", image_url: image, detail: "high" }] }],
+  text: { format: { type: "json_schema", name: "fiche_photo", strict: true, schema: SCHEMA_FICHE } },
+});
+
+/* ─────────────────────────── la relecture : borner, jamais jeter ─────────────────────────── */
+
+const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const parmi = <T extends readonly string[]>(l: T, v: unknown, repli: T[number]): T[number] => (typeof v === "string" && l.includes(v) ? v : repli);
+const num = (v: unknown, min: number, max: number, repli: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : repli);
+const mot = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const milli = (v: number): number => Math.round(v * 1000) / 1000;
+/** Une boîte ramenée DANS la photo ; null si elle est illisible ou réduite à rien (moins de 1 % d'un côté). */
+export function bornerBoite(v: unknown): BoiteFiche | null {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === "number" && Number.isFinite(n))) return null;
+  const [x0, y0, l0, h0] = v as number[];
+  const x = Math.min(1, Math.max(0, x0)), y = Math.min(1, Math.max(0, y0));
+  const l = Math.min(1, Math.max(0, x0 + l0)) - x, h = Math.min(1, Math.max(0, y0 + h0)) - y;
+  return l < 0.01 || h < 0.01 ? null : [milli(x), milli(y), Math.min(milli(l), milli(1 - milli(x))), Math.min(milli(h), milli(1 - milli(y)))];
+}
+
+/** Relit une réponse (texte JSON ou objet). Refusée seulement si ce n'est pas une fiche du tout. */
+export function lireReponseFiche(rep: unknown): Relu<FichePhoto> {
+  let x: unknown = rep;
+  if (typeof rep === "string") { try { x = JSON.parse(rep); } catch { return { ok: false, phrase: "fiche illisible" }; } }
+  if (!obj(x) || typeof x.sujet !== "string" || typeof x.interet !== "number") return { ok: false, phrase: "ce n'est pas une fiche de photo" };
+  const cadre = parmi(["interieur", "exterieur"] as const, x.cadre, "exterieur");
+  const personnes = parmi(PERSONNES_FICHE, x.personnes_sujet, "0");
+  const flou = parmi(FLOUS_FICHE, x.flou, "net");
+  const lum = parmi(LUMIERES_FICHE, x.lumiere, "jour");
+  return { ok: true, valeur: {
+    description: mot(x.description, 160), motif: normaliserMotif(x.motif) ?? "", sujet: parmi(SUJETS_FICHE, x.sujet, "objet"), type_endroit: parmi(ENDROITS_FICHE, x.type_endroit, "autre"),
+    /* le cadre commande : une photo prise dedans a une lumière d'intérieur, même près d'une fenêtre */
+    cadre, lumiere: cadre === "interieur" ? "interieur" : lum === "interieur" ? "jour" : lum, plan: parmi(PLANS_FICHE, x.plan, "moyen"),
+    humains_visibles: x.humains_visibles === true || personnes !== "0" || x.corps_partiel === true, personnes_sujet: personnes, corps_partiel: x.corps_partiel === true, de_dos: personnes !== "0" && x.de_dos === true,
+    foule: parmi(FOULES_FICHE, x.foule, "aucune"), pose: personnes === "0" ? "sans_personne" : x.pose === "pose" ? "pose" : "spontane", geste: x.geste === true, insolite: x.insolite === true,
+    expression: personnes === "0" ? "sans_visage" : parmi(EXPRESSIONS_IA, x.expression, "sans_visage"), yeux_fermes: personnes === "0" ? "sans_visage" : parmi(YEUX_FERMES_IA, x.yeux_fermes, "sans_visage"),
+    regard_vers: personnes === "0" ? "sans_visage" : parmi(REGARDS_VERS_IA, x.regard_vers, "sans_visage"),
+    sujet_boite: bornerBoite(x.sujet_boite) ?? [0, 0, 1, 1],
+    a_ne_pas_couper: (Array.isArray(x.a_ne_pas_couper) ? x.a_ne_pas_couper : []).map(bornerBoite).filter((b): b is BoiteFiche => b !== null).slice(0, 3),
+    texte_lisible: x.texte_lisible === true, lieu_lu: mot(x.lieu_lu, 80), flou, flou_cause: flou === "net" ? "aucune" : parmi(CAUSES_FLOU_FICHE, x.flou_cause, "aucune"),
+    defauts: [...new Set((Array.isArray(x.defauts) ? x.defauts : []).filter((d): d is De<typeof DEFAUTS_FICHE> => typeof d === "string" && (DEFAUTS_FICHE as readonly string[]).includes(d)))],
+    document: x.document === true || x.sujet === "document", sensible: x.sensible === true, ambiance: parmi(AMBIANCES_FICHE, x.ambiance, "calme"), role_narratif: parmi(ROLES_NARRATIFS_IA, x.role_narratif, "aucun"),
+    interet: Math.round(num(x.interet, 0, 10, 5)), pleine_page: x.pleine_page === true, couverture: x.couverture === true, zone_titre: parmi(ZONES_TITRE_FICHE, x.zone_titre, "aucune"),
+  } };
+}
+
+/* ─────────────────────────── le pont vers le format que le moteur lit déjà ─────────────────────────── */
+
+const SUJET_IA: Readonly<Record<FichePhoto["sujet"], SujetIA>> = { personnes: "personnes", monument: "lieu", paysage: "paysage", rue: "lieu", interieur_lieu: "lieu", plat: "plat", oeuvre: "objet", objet: "objet", document: "autre" };
+const ENDROIT_IA: Readonly<Record<FichePhoto["type_endroit"], TypeEndroitIA>> = {
+  parc_jardin: "jardin", monument_exterieur: "monument", musee_palais: "interieur", eglise: "monument", rue_place: "ville", restaurant_bar: "restaurant", terrasse_toit: "belvedere", hebergement: "hebergement",
+  avion: "avion", gare_aeroport: "aeroport", route: "route", commerce: "ville", plage_mer: "plage", montagne: "montagne", foret_campagne: "foret", ecran: "autre", autre: "autre",
+};
+
+/** Le rôle proposé, TIRÉ des faits de la fiche par une règle écrite (avant : une opinion du modèle). Le Tri reste maître. */
+export function roleDeFiche(f: FichePhoto): RoleIA {
+  if (f.document || f.flou === "fort" || f.interet <= 2) return "a_ecarter";
+  if (f.interet >= 8 && f.couverture) return "couverture";
+  if (f.interet >= 7 && f.pleine_page) return f.plan === "large" ? "double" : "pleine";
+  if (f.plan === "serre") return "detail";
+  if (f.plan === "large" && f.interet >= 6) return "vue_ensemble";
+  return "satellite";
+}
+
+/** La part de la photo au-delà de laquelle le sujet est une vue d'ensemble, pas un sujet à protéger. */
+export const SUJET_COMPACT = 0.6;
+/** Compact : il tient dans la photo, sans la traverser d'un bord à l'autre (la photo le coupe alors déjà elle-même). */
+export const sujetCompact = (b: BoiteFiche): boolean => b[2] * b[3] <= SUJET_COMPACT && b[2] < 0.9 && b[3] < 0.9;
+
+const DEFAUT_IA: Partial<Record<FichePhoto["defauts"][number], TypeDefautIA>> = { doigt: "doigt", passant_genant: "passant", contre_jour: "soleil_eblouissant", reflet_vitre: "reflet_vitre", horizon_penche: "horizon_penche", sujet_coupe: "tete_coupee_bord" };
+
+/** La fiche dite dans le format v7 de la lecture IA : le compositeur la lit sans rien changer. */
+export function photoIADeFiche(f: FichePhoto): PhotoIA {
+  const role = roleDeFiche(f);
+  const garder: NonNullable<PhotoIA["garder"]> = [
+    { quoi: f.sujet === "personnes" ? "personne" : f.sujet === "monument" ? "monument" : "sujet_principal", boite: f.sujet_boite, rang: "principal" },
+    ...f.a_ne_pas_couper.map((b) => ({ quoi: "objet" as const, boite: b, rang: "secondaire" as const })),
+  ];
+  const compte = f.personnes_sujet === "groupe" ? 3 : Number(f.personnes_sujet);
+  return {
+    role: { role, interet: f.interet / 10, raison: f.description.split(" ").slice(0, 8).join(" ").replace(/[,;:]$/, "") || "Fiche" },
+    sujet: SUJET_IA[f.sujet], candidate: f.couverture ? "couverture" : role === "double" ? "double" : f.pleine_page ? "pleine" : "aucune", texte: f.texte_lisible,
+    plan: f.plan, moment_journee: f.lumiere, ambiance: f.ambiance, personnes: f.personnes_sujet,
+    personnes_nombre: compte, sujet_special: f.document ? "document" : "aucun", force_image: f.interet / 10, pose: f.pose, geste: f.geste, insolite: f.insolite,
+    expression: f.expression, yeux_fermes: f.yeux_fermes, regard_vers: f.regard_vers,
+    ...(f.motif ? { motif: f.motif } : {}),
+    /* un nom de lieu LU dans l'image est une preuve : le Tri et les titres s'en servent */
+    ...(f.lieu_lu ? { lieu: { nom: f.lieu_lu, confiance: 0.9, source: "ia" as const, statut: "sur" as const, preuve: "panneau" as const }, textes_lieu: [{ texte: f.lieu_lu, portee: "ici" as const }] } : {}),
+    /* les défauts vus, sans leur place exacte : ils pèsent sur la note, ils ne commandent aucun recadrage */
+    ...(() => { const d = f.defauts.flatMap((x) => { const t = DEFAUT_IA[x]; return t ? [{ type: t, boite: [0, 0, 1, 1] as BoiteFiche, enlevable: false }] : []; }); return d.length ? { defauts: d } : {}; })(),
+    role_narratif: f.role_narratif, personnes_voyage: compte, de_dos: f.de_dos ? compte : 0, type_endroit: ENDROIT_IA[f.type_endroit],
+    /* un sujet compact se protège au recadrage ; une vue d'ensemble (plus de 60 % de la photo) supporte qu'on en rogne un bord, et la protéger
+       interdirait tout cadrage. Les boîtes de l'IA sont approximatives, c'est écrit dans la documentation des modèles. */
+    ...(sujetCompact(f.sujet_boite) ? { garder } : {}),
+  };
+}

@@ -1,5 +1,8 @@
 # La lecture IA : ce que la machine a vu et propose, chargé dans le tri
 
+> **16/12/2026 (D40) : une lecture neuve se fait photo par photo, voir [LECTURE.md](LECTURE.md).** Ce fichier décrit le FORMAT du fichier (toujours
+> le même, version 7, plus la clé `fiches`) et les anciennes passes, gardées pour les lectures d'avant.
+
 > **D29 (14/11/2026), décision de Mathias : AUCUNE reconnaissance de visages, ni maintenant ni plus tard.** La machine COMPTE
 > les visages (combien, la taille du plus grand, selfie ou non) et ne les reconnaît jamais : qui est qui, qui revient d'une
 > photo à l'autre, une empreinte de visage, un regroupement par personne, tout cela est interdit. Ce format ne porte donc
