@@ -15,6 +15,7 @@ import {
   EXPRESSIONS_IA, REGARDS_VERS_IA, ROLES_NARRATIFS_IA, YEUX_FERMES_IA, normaliserMotif,
   type ExpressionIA, type PhotoIA, type RegardVersIA, type RoleIA, type RoleNarratifIA, type SujetIA, type TypeDefautIA, type TypeEndroitIA, type YeuxFermesIA,
 } from "../editeur/lectureIA";
+import type { CouleurLue } from "./couleurs";
 import type { CorpsCompo, Relu } from "../editeur/lireLesPhotos";
 
 export const MODELE_FICHE = "gpt-6-luna" as const;
@@ -27,7 +28,7 @@ export const FICHES_EN_VOL = 20;
 export const BANC_16_12 = { dollars: 0.0457, photos: 100 } as const;
 export const estimerFiches = (n: number): number => (Math.max(0, n) / BANC_16_12.photos) * BANC_16_12.dollars;
 
-export const SUJETS_FICHE = ["personnes", "monument", "paysage", "rue", "interieur_lieu", "plat", "oeuvre", "objet", "document"] as const;
+export const SUJETS_FICHE = ["personnes", "monument", "paysage", "rue", "interieur_lieu", "plat", "animal", "oeuvre", "objet", "document"] as const;
 export const ENDROITS_FICHE = [
   "parc_jardin", "monument_exterieur", "musee_palais", "eglise", "rue_place", "restaurant_bar", "terrasse_toit", "hebergement", "avion", "gare_aeroport",
   "route", "commerce", "plage_mer", "montagne", "foret_campagne", "ecran", "autre",
@@ -54,20 +55,21 @@ export type FichePhoto = {
   flou: De<typeof FLOUS_FICHE>; flou_cause: De<typeof CAUSES_FLOU_FICHE>; defauts: De<typeof DEFAUTS_FICHE>[];
   document: boolean; sensible: boolean; ambiance: De<typeof AMBIANCES_FICHE>; role_narratif: RoleNarratifIA;
   interet: number; pleine_page: boolean; couverture: boolean; zone_titre: De<typeof ZONES_TITRE_FICHE>;
+  /** Les couleurs de la photo, calculées sur l'image (jamais demandées à l'IA) ; absentes d'une fiche d'avant le 16/12 au soir. */ couleurs?: CouleurLue[];
 };
 
-export const CONSIGNE_FICHE = `Tu lis UNE photo d'un album de voyage ou de famille, pour un magazine photo imprimé. Tu décris seulement ce qui se voit. Tu ne devines ni l'identité des personnes ni leur lien. Réponds par l'objet JSON demandé, rien d'autre.
+export const CONSIGNE_FICHE = `Tu lis UNE photo d'un album de voyage ou de famille, pour un magazine photo imprimé. Tu décris seulement ce qui se voit. Tu ne devines ni l'identité des personnes ni leur lien. Des bandes grises unies peuvent border l'image : elles ne font pas partie de la photo, ignore-les. Réponds par l'objet JSON demandé, rien d'autre.
 
 Règles champ par champ :
 - description : une phrase de 15 mots au plus, concrète (ce qu'on voit, pas une impression).
 - motif : ce que montre la photo en 1 à 3 mots, sans article (« cathédrale », « verre de cocktail », « jardin de roses »).
-- sujet : LE sujet principal. "personnes" (des gens posent ou sont clairement le sujet), "monument" (bâtiment, façade, architecture, statue en ville), "paysage" (nature, parc, eau, ciel, vue large sans bâtiment dominant), "rue" (scène de ville, place, terrasse animée), "interieur_lieu" (une salle, une nef, un hall, vus comme lieu), "plat" (nourriture, boisson, même tenue à la main), "oeuvre" (tableau, fresque, sculpture exposée en intérieur), "objet" (un objet, un détail), "document" (capture d'écran, écran photographié, billet, papier).
+- sujet : LE sujet principal. "personnes" (des gens posent ou sont clairement le sujet), "monument" (bâtiment, façade, architecture, statue en ville), "paysage" (nature, parc, eau, ciel, vue large sans bâtiment dominant), "rue" (scène de ville, place, terrasse animée), "interieur_lieu" (une salle, une nef, un hall, vus comme lieu), "plat" (nourriture, boisson, même tenue à la main), "animal" (la photo a été prise POUR un animal vivant, nettement reconnaissable ; des oiseaux sur l'eau d'un paysage n'en font pas le sujet ; dans le doute, pas "animal"), "oeuvre" (tableau, fresque, sculpture exposée en intérieur), "objet" (un objet, un détail), "document" (capture d'écran, écran photographié, billet, papier).
 - type_endroit : où la photo est prise. "avion" dès qu'on voit le ciel ou la terre par un hublot.
 - cadre : "interieur" ou "exterieur" (derrière une vitre ou un hublot en regardant dehors = exterieur ; une niche ou une façade en plein air = exterieur).
 - lumiere : "interieur" pour toute photo prise à l'intérieur, même éclairée par des fenêtres. Sinon "jour", "dore" (soleil bas, lumière chaude, coucher de soleil, crépuscule encore clair) ou "nuit".
 - plan : la distance, jugée sur ce que le cadre contient, jamais sur la taille réelle du sujet. "serre" : un objet, un visage, un texte, un verre ou un plat vu à portée de main, il occupe l'essentiel de la photo ou son premier plan. "moyen" : UN sujet domine et se détache (une statue, une façade, un portail, un plafond, un vitrail, un lustre, une table vue entière) ; on voit peu de ce qui l'entoure. "large" : la photo montre un espace (horizon, parc, place, rue, panorama, nef ou salle en profondeur) ; aucun élément ne domine, ou le sujet y est petit. Un grand monument qui remplit le cadre est "moyen", pas "large".
 - humains_visibles : true dès qu'au moins un être humain réel se distingue, même petit, même de dos, même seulement des mains ou des jambes. Les statues, tableaux, affiches et mannequins ne comptent pas.
-- personnes_sujet : le nombre de personnes qui SONT le sujet ou posent au premier plan : "0", "1", "2" ou "groupe" (3 et plus). Ne compte que quelqu'un que le photographe a voulu prendre : il pose, regarde l'objectif, ou la photo est cadrée sur lui. Les passants, la foule, une file d'attente, les visiteurs, les marchands, les gens occupés à autre chose et les silhouettes lointaines ne comptent pas, même au premier plan : dans ce cas "0". Des mains ou des jambes seules ne comptent pas.
+- personnes_sujet : le nombre de personnes qui SONT le sujet ou posent au premier plan : "0", "1", "2" ou "groupe" (3 et plus). Ne compte que quelqu'un que le photographe a voulu prendre : il pose, regarde l'objectif, ou la photo est cadrée sur lui, même de dos, en marche ou à distance. Les passants, la foule, une file d'attente, les visiteurs, les marchands, les gens occupés à autre chose et les silhouettes lointaines ne comptent pas, même au premier plan : dans ce cas "0". Des mains ou des jambes seules ne comptent pas.
 - corps_partiel : true si l'on voit seulement des mains, des bras ou des jambes au premier plan (souvent ceux du photographe).
 - de_dos : true si les personnes du sujet sont toutes de dos.
 - foule : "aucune", "quelques" (moins de dix personnes en arrière-plan) ou "foule".
@@ -127,14 +129,33 @@ export function bornerBoite(v: unknown): BoiteFiche | null {
 }
 
 /** « Large » veut dire vue d'ensemble : un plat, un objet, une œuvre ou un document n'en est jamais une (banc du 16/12, deux petits-déjeuners lus « large »). */
-export const planDe = (sujet: FichePhoto["sujet"], plan: FichePhoto["plan"]): FichePhoto["plan"] =>
-  plan === "large" && (sujet === "plat" || sujet === "objet" || sujet === "oeuvre" || sujet === "document") ? "moyen" : plan;
+/** Des gens ou un animal hauts d'une demi-photo : le sujet domine, ce n'est plus une vue d'ensemble. Mesuré sur deux projets : 8 photos corrigées, aucune abîmée. */
+export const SUJET_HAUT = 0.5;
+export const planDe = (sujet: FichePhoto["sujet"], plan: FichePhoto["plan"], boite?: BoiteFiche | null): FichePhoto["plan"] =>
+  plan === "large" && (((sujet === "personnes" || sujet === "animal") && !!boite && boite[3] >= SUJET_HAUT) || sujet === "plat" || sujet === "objet" || sujet === "oeuvre" || sujet === "document") ? "moyen" : plan;
 
-/** Relit une réponse (texte JSON ou objet). Refusée seulement si ce n'est pas une fiche du tout. */
-export function lireReponseFiche(rep: unknown): Relu<FichePhoto> {
+/**
+ * LES PHOTOS TRÈS ALLONGÉES (9:20 des téléphones récents). L'IA y place mal les cadres : mesuré sur 22 photos, 11 % d'erreur en bas et une tête
+ * coupée sur trois. Avec des bords gris jusqu'au 3:4 : 3,7 %, et une tête coupée au plus. On envoie donc la photo avec ses bords, et les cadres
+ * rendus sont ramenés à la vraie photo. `l`, `h` : la photo ; `L`, `H` : l'image envoyée ; `x`, `y` : où la photo y est posée.
+ */
+export type Bords = { l: number; h: number; L: number; H: number; x: number; y: number };
+export const RAPPORT_MAX = 4 / 3;
+export const COULEUR_BORDS = "#808080";
+export function bordsPour(l: number, h: number): Bords | null {
+  if (!(l > 0) || !(h > 0) || Math.max(l, h) / Math.min(l, h) <= RAPPORT_MAX * 1.05) return null;
+  const L = Math.max(l, Math.round(h / RAPPORT_MAX)), H = Math.max(h, Math.round(l / RAPPORT_MAX));
+  return { l, h, L, H, x: Math.floor((L - l) / 2), y: Math.floor((H - h) / 2) };
+}
+const sansBords = (v: unknown, b: Bords | null): unknown => (!b || !Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === "number") ? v
+  : [(v[0] * b.L - b.x) / b.l, (v[1] * b.H - b.y) / b.h, (v[2] * b.L) / b.l, (v[3] * b.H) / b.h]);
+
+/** Relit une réponse (texte JSON ou objet). Refusée seulement si ce n'est pas une fiche du tout. `bords` : ceux de l'image envoyée. */
+export function lireReponseFiche(rep: unknown, bords: Bords | null = null): Relu<FichePhoto> {
   let x: unknown = rep;
   if (typeof rep === "string") { try { x = JSON.parse(rep); } catch { return { ok: false, phrase: "fiche illisible" }; } }
   if (!obj(x) || typeof x.sujet !== "string" || typeof x.interet !== "number") return { ok: false, phrase: "ce n'est pas une fiche de photo" };
+  const boite = bornerBoite(sansBords(x.sujet_boite, bords));
   const cadre = parmi(["interieur", "exterieur"] as const, x.cadre, "exterieur");
   const personnes = parmi(PERSONNES_FICHE, x.personnes_sujet, "0");
   const flou = parmi(FLOUS_FICHE, x.flou, "net");
@@ -142,13 +163,13 @@ export function lireReponseFiche(rep: unknown): Relu<FichePhoto> {
   return { ok: true, valeur: {
     description: mot(x.description, 160), motif: normaliserMotif(x.motif) ?? "", sujet: parmi(SUJETS_FICHE, x.sujet, "objet"), type_endroit: parmi(ENDROITS_FICHE, x.type_endroit, "autre"),
     /* le cadre commande : une photo prise dedans a une lumière d'intérieur, même près d'une fenêtre */
-    cadre, lumiere: cadre === "interieur" ? "interieur" : lum === "interieur" ? "jour" : lum, plan: planDe(parmi(SUJETS_FICHE, x.sujet, "objet"), parmi(PLANS_FICHE, x.plan, "moyen")),
+    cadre, lumiere: cadre === "interieur" ? "interieur" : lum === "interieur" ? "jour" : lum, plan: planDe(parmi(SUJETS_FICHE, x.sujet, "objet"), parmi(PLANS_FICHE, x.plan, "moyen"), boite),
     humains_visibles: x.humains_visibles === true || personnes !== "0" || x.corps_partiel === true, personnes_sujet: personnes, corps_partiel: x.corps_partiel === true, de_dos: personnes !== "0" && x.de_dos === true,
     foule: parmi(FOULES_FICHE, x.foule, "aucune"), pose: personnes === "0" ? "sans_personne" : x.pose === "pose" ? "pose" : "spontane", geste: x.geste === true, insolite: x.insolite === true,
     expression: personnes === "0" ? "sans_visage" : parmi(EXPRESSIONS_IA, x.expression, "sans_visage"), yeux_fermes: personnes === "0" ? "sans_visage" : parmi(YEUX_FERMES_IA, x.yeux_fermes, "sans_visage"),
     regard_vers: personnes === "0" ? "sans_visage" : parmi(REGARDS_VERS_IA, x.regard_vers, "sans_visage"),
-    sujet_boite: bornerBoite(x.sujet_boite) ?? [0, 0, 1, 1],
-    a_ne_pas_couper: (Array.isArray(x.a_ne_pas_couper) ? x.a_ne_pas_couper : []).map(bornerBoite).filter((b): b is BoiteFiche => b !== null).slice(0, 3),
+    sujet_boite: boite ?? [0, 0, 1, 1],
+    a_ne_pas_couper: (Array.isArray(x.a_ne_pas_couper) ? x.a_ne_pas_couper : []).map((b) => bornerBoite(sansBords(b, bords))).filter((b): b is BoiteFiche => b !== null).slice(0, 3),
     texte_lisible: x.texte_lisible === true, lieu_lu: mot(x.lieu_lu, 80), flou, flou_cause: flou === "net" ? "aucune" : parmi(CAUSES_FLOU_FICHE, x.flou_cause, "aucune"),
     defauts: [...new Set((Array.isArray(x.defauts) ? x.defauts : []).filter((d): d is De<typeof DEFAUTS_FICHE> => typeof d === "string" && (DEFAUTS_FICHE as readonly string[]).includes(d)))],
     document: x.document === true || x.sujet === "document", sensible: x.sensible === true, ambiance: parmi(AMBIANCES_FICHE, x.ambiance, "calme"), role_narratif: parmi(ROLES_NARRATIFS_IA, x.role_narratif, "aucun"),
@@ -158,7 +179,7 @@ export function lireReponseFiche(rep: unknown): Relu<FichePhoto> {
 
 /* ─────────────────────────── le pont vers le format que le moteur lit déjà ─────────────────────────── */
 
-const SUJET_IA: Readonly<Record<FichePhoto["sujet"], SujetIA>> = { personnes: "personnes", monument: "lieu", paysage: "paysage", rue: "lieu", interieur_lieu: "lieu", plat: "plat", oeuvre: "objet", objet: "objet", document: "autre" };
+const SUJET_IA: Readonly<Record<FichePhoto["sujet"], SujetIA>> = { personnes: "personnes", monument: "lieu", paysage: "paysage", rue: "lieu", interieur_lieu: "lieu", plat: "plat", animal: "autre", oeuvre: "objet", objet: "objet", document: "autre" };
 const ENDROIT_IA: Readonly<Record<FichePhoto["type_endroit"], TypeEndroitIA>> = {
   parc_jardin: "jardin", monument_exterieur: "monument", musee_palais: "interieur", eglise: "monument", rue_place: "ville", restaurant_bar: "restaurant", terrasse_toit: "belvedere", hebergement: "hebergement",
   avion: "avion", gare_aeroport: "aeroport", route: "route", commerce: "ville", plage_mer: "plage", montagne: "montagne", foret_campagne: "foret", ecran: "autre", autre: "autre",
@@ -166,7 +187,9 @@ const ENDROIT_IA: Readonly<Record<FichePhoto["type_endroit"], TypeEndroitIA>> = 
 
 /** Le rôle proposé, TIRÉ des faits de la fiche par une règle écrite (avant : une opinion du modèle). Le Tri reste maître. */
 export function roleDeFiche(f: FichePhoto): RoleIA {
-  if (f.document || f.flou === "fort" || f.interet <= 2) return "a_ecarter";
+  /* un document n'est pas un rebut : la carte de la route ou l'écran du vol racontent le voyage. Il sort s'il porte des données personnelles. */
+  if ((f.document && f.sensible) || f.flou === "fort" || f.interet <= 2) return "a_ecarter";
+  if (f.document) return "detail";
   if (f.interet >= 8 && f.couverture) return "couverture";
   if (f.interet >= 7 && f.pleine_page) return f.plan === "large" ? "double" : "pleine";
   if (f.plan === "serre") return "detail";
@@ -185,7 +208,7 @@ const DEFAUT_IA: Partial<Record<FichePhoto["defauts"][number], TypeDefautIA>> = 
 export function photoIADeFiche(f: FichePhoto): PhotoIA {
   const role = roleDeFiche(f);
   const garder: NonNullable<PhotoIA["garder"]> = [
-    { quoi: f.sujet === "personnes" ? "personne" : f.sujet === "monument" ? "monument" : "sujet_principal", boite: f.sujet_boite, rang: "principal" },
+    { quoi: f.sujet === "personnes" ? "personne" : f.sujet === "monument" ? "monument" : f.sujet === "animal" ? "animal" : "sujet_principal", boite: f.sujet_boite, rang: "principal" },
     ...f.a_ne_pas_couper.map((b) => ({ quoi: "objet" as const, boite: b, rang: "secondaire" as const })),
   ];
   const compte = f.personnes_sujet === "groupe" ? 3 : Number(f.personnes_sujet);
@@ -193,7 +216,7 @@ export function photoIADeFiche(f: FichePhoto): PhotoIA {
     role: { role, interet: f.interet / 10, raison: f.description.split(" ").slice(0, 8).join(" ").replace(/[,;:]$/, "") || "Fiche" },
     sujet: SUJET_IA[f.sujet], candidate: f.couverture ? "couverture" : role === "double" ? "double" : f.pleine_page ? "pleine" : "aucune", texte: f.texte_lisible,
     plan: f.plan, moment_journee: f.lumiere, ambiance: f.ambiance, personnes: f.personnes_sujet,
-    personnes_nombre: compte, sujet_special: f.document ? "document" : "aucun", force_image: f.interet / 10, pose: f.pose, geste: f.geste, insolite: f.insolite,
+    personnes_nombre: compte, sujet_special: f.document ? "document" : f.sujet === "animal" ? "animal" : "aucun", force_image: f.interet / 10, pose: f.pose, geste: f.geste, insolite: f.insolite,
     expression: f.expression, yeux_fermes: f.yeux_fermes, regard_vers: f.regard_vers,
     ...(f.motif ? { motif: f.motif } : {}),
     /* un nom de lieu LU dans l'image est une preuve : le Tri et les titres s'en servent */

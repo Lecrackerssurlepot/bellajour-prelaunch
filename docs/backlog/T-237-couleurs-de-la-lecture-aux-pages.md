@@ -10,11 +10,9 @@ ouvert: 2026-12-16
 ## D'où ça vient
 Mathias, 16/12 : « Tout ce que tu as à retenir aujourd'hui, c'est la lecture des couleurs. » Le reste est noté pour l'étape Habillage : rien à décider ni à coder ici.
 
-## Ce que la Lecture lit (vérifié dans le code, 16/12)
-- Par photo : 5 teintes, de la plus à la moins présente (`paletteDePixels`, `editeur/mesures.ts`), mesurées dans le navigateur, sans IA.
-- Pour le magazine : 6 teintes tirées des deux premières de chaque photo (`paletteDuMagazine`).
-- La part de chaque teinte est calculée puis perdue : seul l'ordre reste. Aucune justesse mesurée au banc.
-- Ces mesures restent dans le navigateur (T-225).
+## Ce que la Lecture lit (refait le 16/12, voir `docs/moteur/LECTURE.md`)
+- Par photo : cinq dominantes au plus avec leur part, et deux accents au plus. Par projet : une gamme par famille, avec le nombre de photos.
+- Rangées dans la fiche, donc gardées sur le serveur. Le compositeur lit encore l'ancienne palette : à brancher avec les décisions ci-dessous.
 
 ## À trancher plus tard, par Mathias
 1. Une gamme pour tout le magazine, des couleurs page par page, ou les deux selon le type de projet, de page ou de gabarit ?

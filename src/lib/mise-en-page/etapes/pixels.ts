@@ -34,8 +34,8 @@ export function netteteImage(g: ArrayLike<number>, l: number, h: number): number
   v.sort((a, b) => a - b);
   return v.length ? Math.round(v[Math.floor(v.length * 0.9)]) : 0;
 }
-/** Sous cette netteté, une photo que l'IA trouve un peu douce est ratée. */
-export const NETTETE_RATEE = 50;
+/** Sous cette netteté, une photo que l'IA trouve un peu douce est ratée. 25 et non 50 : une raie dans un aquarium (29) est douce, pas ratée. */
+export const NETTETE_RATEE = 25;
 
 /** Deux avis valent mieux qu'un : l'IA voit un flou ET la mesure le confirme = « fort ». La mesure seule ne condamne jamais (ciel, brume, neige). */
 export function confirmerFlou(f: FichePhoto, nettete: number | null): FichePhoto {

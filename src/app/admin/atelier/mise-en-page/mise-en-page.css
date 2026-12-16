@@ -2894,7 +2894,10 @@
 .mep-editeur .ed-etp-reprises img.ed-etp-meilleure { border-color: var(--m-couleur-accent); opacity: 1; }
 .mep-editeur .ed-etp-reprises small { color: var(--m-couleur-papier-texte-doux); }
 .mep-editeur .ed-etp-liste { margin: 0; padding-left: 1.2em; }
-.mep-editeur .ed-etp-palette { display: inline-flex; gap: 2px; vertical-align: middle; }
+.mep-editeur .ed-etp-couleurs { display: flex; gap: 2px; height: 22px; margin: 6px 0; padding: 0; list-style: none; max-width: 420px; }
+.ed-etp-couleurs li { flex-basis: 0; min-width: 12px; border-radius: 4px; }
+.ed-etp-couleurs--accent { outline: 2px solid currentColor; outline-offset: -2px; }
+.ed-etp-palette { display: inline-flex; gap: 2px; vertical-align: middle; }
 .mep-editeur .ed-etp-palette span { width: 18px; height: 18px; border-radius: 3px; border: var(--m-trait-fin) solid var(--m-couleur-papier-ligne); }
 @media (max-width: 860px) {
   .mep-editeur .ed-etp-deux { grid-template-columns: minmax(0, 1fr); overflow: auto; }

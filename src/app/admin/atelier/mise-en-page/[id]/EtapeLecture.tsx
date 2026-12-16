@@ -41,7 +41,7 @@ export function useLireLeProjet() {
       const table = rafraichirAdresses ? await rafraichirAdresses(false) : adresses;
       const r = await lireLeProjet({
         catalogue: e.catalogue, mesures: e.lecture.mesures, ecartees: new Set(triDe(e.magazine).ecartees), adresses: table, cle: cleDeRoute(cleProjet),
-        deja: tout ? new Map() : fichesDe(e.lectureIA?.source ?? null, e.catalogue), envoyer, signal: ctrl.signal, avance: setAvance,
+        deja: tout ? new Map() : fichesDe(e.lectureIA?.source ?? null, e.catalogue), dejaGroupes: tout ? [] : groupesDe(e.lectureIA?.source ?? null, e.catalogue), envoyer, signal: ctrl.signal, avance: setAvance,
       });
       if (r.ok) {
         envoyer({ type: "poserLectureIA", lecture: r.lecture });
@@ -96,6 +96,12 @@ const MOT: Readonly<Record<string, string>> = {
 };
 const m = (v: string): string => MOT[v] ?? v;
 
+const pourcent = (p: number): string => (p < 0.01 ? "< 1 %" : `${Math.round(p * 100)} %`);
+/** Des couleurs LUES, larges comme leur part ; un accent est cerclé. Aucune n'est proposée pour une page. */
+function Couleurs({ l }: { l: readonly { hex: string; part: number; mot: string; accent?: boolean }[] }) {
+  return <ul className="ed-etp-couleurs" aria-label="Couleurs lues">{l.map((c, i) => <li key={`${c.hex}-${i}`} className={cls(c.accent && "ed-etp-couleurs--accent")} style={{ background: c.hex, flexGrow: Math.max(6, Math.round(c.part * 100)) }} title={`${c.mot} · ${c.hex}`} aria-label={c.mot} />)}</ul>;
+}
+
 /** La fiche d'une photo : cinq blocs, seulement ce qui sert à une étape suivante. */
 export function FicheCourte({ id, f, moment, reprise }: { id: string; f: FichePhoto; moment: string | null; reprise: { type: string; n: number; meilleure: boolean } | null }) {
   const { etat } = useEd();
@@ -112,6 +118,7 @@ export function FicheCourte({ id, f, moment, reprise }: { id: string; f: FichePh
   return (
     <div className="ed-etp-fiche5">
       <p>{f.description}</p>
+      {f.couleurs?.length ? <Couleurs l={f.couleurs.map((c) => ({ hex: c.hex, part: c.part, mot: `${c.famille} · ${pourcent(c.part)}${c.accent ? " · accent" : ""}`, accent: c.accent }))} /> : null}
       {blocs.map(([t, l]) => (
         <section key={t} className="ed-etp-bloc"><h4>{t}</h4><dl className="ed-etp-dl">{l.map(([k, v]) => <div key={k} className="ed-etp-ligne"><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
       ))}
@@ -132,7 +139,7 @@ export function Projet({ adresses }: { adresses: ReadonlyMap<string, Adresse> })
   const l = etat.lectureIA?.source ?? null;
   const { fiche, groupes } = useMemo(() => { const g = groupesDe(l, etat.catalogue); return { groupes: g, fiche: ficheProjet(etat.catalogue, fichesDe(l, etat.catalogue), g, l?.fiches?.recit ?? null) }; }, [l, etat.catalogue]);
   if (!l?.fiches) return <p className="ed-compo-sous">Lisez d&apos;abord le projet.</p>;
-  const client = etat.projet?.dossier, palette = etat.lecture.palette ?? [];
+  const client = etat.projet?.dossier, gamme = fiche.gamme;
   const douces = Object.values(l.fiches.photos).filter((f) => f.flou === "leger").length;
   const lieux = fiche.sejours.filter((s) => s.type === "sejour" && s.lieu).map((s) => s.lieu!);
   return (
@@ -140,15 +147,15 @@ export function Projet({ adresses }: { adresses: ReadonlyMap<string, Adresse> })
       {fiche.recit ? <p className="ed-etp-resume">{fiche.recit.resume}</p> : null}
       <dl className="ed-etp-dl ed-etp-dl--large">
         <dt>Durée</dt><dd>{pluriel(fiche.jours.length, "jour")} · {pluriel(fiche.photos, "photo")}</dd>
-        <dt>Séjour</dt><dd>{[...new Set(lieux)].join(", ") || "inconnu"}</dd>
+        <dt>Séjour</dt><dd>{[...new Set(lieux)].join(", ") || (fiche.situees ? "inconnu" : "photos sans GPS")}</dd>
         {fiche.lieuxLus.length ? <><dt>Lieux lus</dt><dd>{fiche.lieuxLus.join(", ")}</dd></> : null}
         <dt>Gens du voyage</dt><dd>sur {pluriel(fiche.personnesSujet, "photo")}</dd>
         <dt>À vérifier</dt><dd>{[fiche.documents.length ? pluriel(fiche.documents.length, "document") : "", fiche.sensibles.length ? `${fiche.sensibles.length} avec données personnelles` : "", fiche.flous.length ? `${pluriel(fiche.flous.length, "photo")} ratée${fiche.flous.length > 1 ? "s" : ""}` : "", douces ? `${pluriel(douces, "photo")} un peu floue${douces > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ") || "rien"}</dd>
-        {palette.length ? <><dt>Couleurs</dt><dd><span className="ed-etp-palette">{palette.map((c) => <span key={c} style={{ background: c }} title={c} />)}</span></dd></> : null}
+        {gamme.couleurs.length ? <><dt>Couleurs</dt><dd><Couleurs l={gamme.couleurs.map((c) => ({ hex: c.hex, part: Math.max(0.04, c.part), mot: `${c.famille} · ${pluriel(c.photos, "photo")}` }))} /><small>{gamme.couleurs.map((c) => `${c.famille} ${c.photos}`).join(" · ")}</small></dd></> : null}
         {client?.occasion || client?.histoire ? <><dt>Le client a dit</dt><dd>{[client.occasion, client.histoire].filter(Boolean).join(" · ")}</dd></> : null}
       </dl>
       <table className="ed-etp-table"><thead><tr><th scope="col">Jour</th><th scope="col">Photos</th><th scope="col">Lieu</th><th scope="col">Récit</th></tr></thead>
-        <tbody>{fiche.jours.map((j) => <tr key={j.jour}><th scope="row">{jourLong(j.jour)}</th><td>{j.photos}</td><td>{j.trajet ? "Trajet" : j.lieu ?? ""}</td><td>{j.recit}</td></tr>)}</tbody></table>
+        <tbody>{fiche.jours.map((j) => <tr key={j.jour}><th scope="row">{jourLong(j.jour)}</th><td>{j.photos}</td><td>{j.trajet ? "Trajet" : j.lieu ?? j.lieuxLus.slice(0, 2).join(", ")}</td><td>{j.recit}</td></tr>)}</tbody></table>
       {groupes.length ? <><h4>La même photo refaite</h4><ul className="ed-etp-reprises">{groupes.map((g) => (
         <li key={g.photos[0]}><span>{g.photos.map((id) => { const s = vignetteDe(adresses.get(id)); return s ? <img key={id} src={s} alt="" className={cls(id === g.meilleure && "ed-etp-meilleure")} /> : null; })}</span><small>{g.type === "rafale" ? "Rafale" : "Prise proche"} · {g.raison}</small></li>
       ))}</ul></> : null}

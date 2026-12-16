@@ -48,6 +48,8 @@ export function ressemblance(a: ArrayLike<number>, b: ArrayLike<number>): number
 
 export type PhotoDatee = { id: string; date: string | null; personne: string };
 export type PaireCandidate = { a: string; b: string; secondes: number };
+/** L'écart de temps d'une paire sans date : inconnu, donc jamais une rafale. */
+export const SANS_DATE = Number.MAX_SAFE_INTEGER;
 const secondes = (d: string | null): number | null => { const t = d ? Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(d) ? d : `${d}Z`) : NaN; return Number.isFinite(t) ? t / 1000 : null; };
 
 /** Les paires à comparer : même déposant, 30 s d'écart au plus. Deux téléphones n'ont pas la même horloge. */
@@ -55,6 +57,43 @@ export function pairesCandidates(photos: readonly PhotoDatee[]): PaireCandidate[
   const l = photos.map((p) => ({ ...p, t: secondes(p.date) })).filter((p): p is PhotoDatee & { t: number } => p.t !== null).sort((x, y) => x.t - y.t || (x.id < y.id ? -1 : 1));
   const out: PaireCandidate[] = [];
   for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length && l[j].t - l[i].t <= REPRISE_FENETRE_S; j++) if (l[i].personne === l[j].personne) out.push({ a: l[i].id, b: l[j].id, secondes: l[j].t - l[i].t });
+  return out;
+}
+
+/** Le côté de la miniature qui trie les paires sans date avant la vraie comparaison. */
+const PETIT = 16;
+function reduire(g: ArrayLike<number>): Float64Array {
+  const o = new Float64Array(PETIT * PETIT), k = GRIS_COTE / PETIT;
+  for (let i = 0; i < GRIS_COTE * GRIS_COTE; i++) o[Math.floor(Math.floor(i / GRIS_COTE) / k) * PETIT + Math.floor((i % GRIS_COTE) / k)] += g[i];
+  const m = o.reduce((s, v) => s + v, 0) / o.length; let n = 0;
+  for (let i = 0; i < o.length; i++) { o[i] -= m; n += o[i] * o[i]; }
+  n = Math.sqrt(n) || 1;
+  return o.map((v) => v / n);
+}
+/** Sous cette ressemblance de miniatures, deux photos ne valent pas la vraie comparaison. */
+const PETIT_MIN = 0.8;
+/** Sans date, seule la quasi-certitude compte : une photo reçue par messagerie est souvent la copie d'une autre (Australie : 0,97 ; la suivante, 0,84). */
+export const RESSEMBLANCE_SANS_DATE = RESSEMBLANCE_SURE;
+export const SANS_DATE_PAR_PHOTO = 3;
+/** Les paires dont une photo au moins n'a pas de date (photos reçues par messagerie) : le temps n'aide pas, l'image décide seule qui mérite la question. */
+export function pairesSansDate(photos: readonly PhotoDatee[], gris: ReadonlyMap<string, ArrayLike<number>>): PaireCandidate[] {
+  const l = photos.filter((p) => gris.get(p.id)?.length === GRIS_COTE * GRIS_COTE).map((p) => ({ id: p.id, sans: secondes(p.date) === null, g: gris.get(p.id)!, m: reduire(gris.get(p.id)!) }));
+  const trouvees: (PaireCandidate & { r: number })[] = [];
+  for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+    if (!l[i].sans && !l[j].sans) continue;
+    let c = 0;
+    for (let k = 0; k < l[i].m.length; k++) c += l[i].m[k] * l[j].m[k];
+    if (c < PETIT_MIN) continue;
+    const r = ressemblance(l[i].g, l[j].g);
+    if (r >= RESSEMBLANCE_SANS_DATE) trouvees.push({ a: l[i].id, b: l[j].id, secondes: SANS_DATE, r });
+  }
+  /* au plus trois questions par photo, les plus ressemblantes d'abord : un lot de cent brumes pareilles ne coûte pas cent fois cent appels */
+  const n = new Map<string, number>(), out: PaireCandidate[] = [];
+  for (const { r: _r, ...p } of trouvees.sort((x, y) => y.r - x.r)) {
+    void _r;
+    if ((n.get(p.a) ?? 0) >= SANS_DATE_PAR_PHOTO || (n.get(p.b) ?? 0) >= SANS_DATE_PAR_PHOTO) continue;
+    n.set(p.a, (n.get(p.a) ?? 0) + 1); n.set(p.b, (n.get(p.b) ?? 0) + 1); out.push(p);
+  }
   return out;
 }
 
