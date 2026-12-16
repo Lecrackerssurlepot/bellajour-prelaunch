@@ -123,6 +123,26 @@ export function lirePremierJet(entree: unknown): LecturePremierJet {
 /** Un nom de fichier comparable : sans dossier, sans accents décomposés, minuscules, espaces rognés. */
 export const nomComparable = (nom: string): string => (nom.trim().split(/[\\/]/).pop() ?? "").normalize("NFC").toLowerCase();
 
+/**
+ * Le nom sous lequel la lecture photo par photo range chaque photo (16/12). Deux téléphones donnent deux « IMG_0001.jpg » : chaque homonyme
+ * porte alors le début de son identifiant, sinon la seconde photo recevrait la fiche de la première. Un nom seul de son espèce ne change pas.
+ */
+export function nomsDeLecture(cat: ReadonlyMap<string, { nom: string }>): Map<string, string> {
+  const n = new Map<string, number>();
+  for (const p of cat.values()) { const k = nomComparable(p.nom); n.set(k, (n.get(k) ?? 0) + 1); }
+  return new Map([...cat].map(([id, p]) => {
+    const k = nomComparable(p.nom);
+    return [id, k && n.get(k) === 1 && p.nom.length <= NOM_FICHIER_MAX ? p.nom : `${p.nom.trim().slice(0, NOM_FICHIER_MAX - 37)}#${id.slice(0, 36)}`] as const;
+  }));
+}
+/** Nom comparable → photo : le nom tel quel (la première du catalogue gagne, comme avant), puis le nom propre à chaque homonyme. */
+export function photosParNom(cat: ReadonlyMap<string, { nom: string }>): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const [id, p] of cat) { const k = nomComparable(p.nom); if (!m.has(k)) m.set(k, id); }
+  for (const [id, n] of nomsDeLecture(cat)) m.set(nomComparable(n), id);
+  return m;
+}
+
 export type BilanPremierJet = {
   /** Le magazine à adopter : les planches du fichier (photos reliées), le tri relié, le style et la couverture du fichier ; l'identité du magazine courant. */
   magazine: Magazine;

@@ -16,7 +16,10 @@ Un bouton, « Lire le projet » (éditeur, Étapes, onglet Lecture). Pilote : `[
 | 5 | Contrôle | les fiches | calcul | chaque photo a sa fiche, ou son nom est dit | |
 | 6 | Projet | le TEXTE des fiches | comptes calculés, puis l'IA raconte | jours, séjours, trajets, récit, manques | les comptes sans le récit |
 
-Puis la lecture est gardée dans le navigateur, et sur le serveur si `mep_lectures` existe (migration 20261216, **pas appliquée**).
+Puis la lecture est gardée dans le navigateur, et sur le serveur si `mep_lectures` existe (migration 20261216, **pas appliquée**). La lecture suit les photos : les deux effacements
+(`retentionLivres.ts`, `retentionAbandons.ts`) la suppriment, et la route n'en rend ni n'en reçoit plus pour un dossier effacé.
+
+Chaque photo est rangée sous son nom de fichier ; deux photos au même nom (deux téléphones) portent en plus leur identifiant (`nomsDeLecture`).
 
 Ne partent jamais à l'IA : une photo écartée par l'atelier, une capture d'écran (elle porte des données personnelles). Le relevé du projet ne
 contient aucun nom de fichier, et un document y est une ligne vide. Aucune reconnaissance de personnes (D29).
@@ -45,12 +48,19 @@ Vérité établie à l'œil (deux lectures indépendantes), puis corrigée sur l
 |---|---|---|
 | Flou | 5 photos marquées, toutes nettes à l'œil ; la seule vraie floue, manquée | la vraie floue trouvée ; 30 photos floutées exprès sur 30 signalées |
 | Personnes | un visage trouvé sur 1 photo | gens visibles ou non : 100 % des réponses admises |
-| Les 10 champs vérifiés | | 99,4 à 99,9 % selon le passage (5 passages) |
+| Les 10 champs vérifiés | | 98,5 à 98,6 % au mot près (2 passages, consigne du 16/12 au soir) |
+| dont le plan (large, moyen, serré) | 71 % au mot près | 88 à 89 % au mot près ; jamais « large » pris pour « serré » |
 | Reprises | 6 piles, dont 2 de scènes sans rapport | 57 ou 58 paires justes sur 58, aucune fausse |
 | Séjours | 3, dont 2 d'une photo prise d'avion | 1 séjour, 1 trajet (741 km/h) |
 | Copies d'un même fichier | | 98 à 99 sur 100 ; 49 sur 100 si la copie est rognée |
 | Cadre du sujet | | vu sur 100 photos : 97 justes, 3 discutables |
 | Prix d'une lecture | 0,27 $ (un tiers des photos en grand) | 0,046 $ (toutes en grand) |
+
+**Une note corrigée.** Les 99,4 à 99,9 % annoncés d'abord comptaient juste un plan voisin (« large » pour « moyen »). Au mot près, le plan n'était
+bon que sur 71 à 72 photos sur 100 : la consigne ne définissait pas « moyen ». Elle le fait depuis, et une règle (`planDe`) interdit « large » à un plat, un
+objet, une œuvre ou un document. Ce qui reste : surtout des intérieurs de palais et d'église, entre « moyen » et « large ».
+
+**En production** (16/12, le vrai bouton, Madrid) : 31 s, 0,045 $, 99 fiches sur 99 envoyées. Les mesures du poste étaient déjà faites : leur temps n'est pas relevé.
 
 **Modèles comparés** (les 30 photos les plus difficiles, justesse et prix par photo) : `gpt-6-luna` 98,3 %, 0,00034 $ ; `gpt-5.6-luna` 97,3 %,
 0,00074 $ ; `gpt-5.4-mini` 98,0 %, 0,0027 $ ; `gpt-5.1` (l'ancien) 98,3 %, 0,0050 $. **Taille :** 512 px perd les gens lointains et les petits
@@ -62,9 +72,12 @@ scène ? » : l'IA répond « le même lieu » (41 %) ; la bonne question est «
 
 ## Ce qui n'est PAS prouvé
 
+- **Les comparaisons de modèles et de tailles** datent de la première consigne, avec la note tolérante sur le plan.
 - **Un seul projet.** Sont calés sur Madrid, à confirmer sur un deuxième : ressemblance 0,92 et 0,5, netteté 50, sujet compact 60 %, séjour 30 km.
 - Aucune vraie photo bougée, aucun groupe qui pose, aucun enfant, aucune plage dans ce lot.
 - L'intérêt, la pleine page et la couverture sont des avis : personne ne les a notés. Ils se jugeront au Tri.
+- **La composition réagit à ces petits écarts** : Madrid recomposé sur huit lectures (m1, m2, p20, s1 à s4, 16/12) donne 1 à 3 fautes et 15 à 38 signaux, avec
+  l'ancienne consigne comme avec la nouvelle. À traiter à la Mise en page (étape 6), pas ici.
 - Deux passages ne rendent pas exactement la même chose : 0 à 6 réponses sur 1 000 changent.
 
 ## Changer quelque chose ici

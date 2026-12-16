@@ -65,9 +65,9 @@ Règles champ par champ :
 - type_endroit : où la photo est prise. "avion" dès qu'on voit le ciel ou la terre par un hublot.
 - cadre : "interieur" ou "exterieur" (derrière une vitre ou un hublot en regardant dehors = exterieur ; une niche ou une façade en plein air = exterieur).
 - lumiere : "interieur" pour toute photo prise à l'intérieur, même éclairée par des fenêtres. Sinon "jour", "dore" (soleil bas, lumière chaude, coucher de soleil, crépuscule encore clair) ou "nuit".
-- plan : "large" (vue d'ensemble), "moyen", "serre" (gros plan sur un sujet ou un détail).
+- plan : la distance, jugée sur ce que le cadre contient, jamais sur la taille réelle du sujet. "serre" : un objet, un visage, un texte, un verre ou un plat vu à portée de main, il occupe l'essentiel de la photo ou son premier plan. "moyen" : UN sujet domine et se détache (une statue, une façade, un portail, un plafond, un vitrail, un lustre, une table vue entière) ; on voit peu de ce qui l'entoure. "large" : la photo montre un espace (horizon, parc, place, rue, panorama, nef ou salle en profondeur) ; aucun élément ne domine, ou le sujet y est petit. Un grand monument qui remplit le cadre est "moyen", pas "large".
 - humains_visibles : true dès qu'au moins un être humain réel se distingue, même petit, même de dos, même seulement des mains ou des jambes. Les statues, tableaux, affiches et mannequins ne comptent pas.
-- personnes_sujet : le nombre de personnes qui SONT le sujet ou posent au premier plan : "0", "1", "2" ou "groupe" (3 et plus). Les passants, la foule, une file d'attente, les silhouettes lointaines et les inconnus qui traversent le cadre ne comptent pas : dans ce cas "0". Des mains ou des jambes seules ne comptent pas.
+- personnes_sujet : le nombre de personnes qui SONT le sujet ou posent au premier plan : "0", "1", "2" ou "groupe" (3 et plus). Ne compte que quelqu'un que le photographe a voulu prendre : il pose, regarde l'objectif, ou la photo est cadrée sur lui. Les passants, la foule, une file d'attente, les visiteurs, les marchands, les gens occupés à autre chose et les silhouettes lointaines ne comptent pas, même au premier plan : dans ce cas "0". Des mains ou des jambes seules ne comptent pas.
 - corps_partiel : true si l'on voit seulement des mains, des bras ou des jambes au premier plan (souvent ceux du photographe).
 - de_dos : true si les personnes du sujet sont toutes de dos.
 - foule : "aucune", "quelques" (moins de dix personnes en arrière-plan) ou "foule".
@@ -126,6 +126,10 @@ export function bornerBoite(v: unknown): BoiteFiche | null {
   return l < 0.01 || h < 0.01 ? null : [milli(x), milli(y), Math.min(milli(l), milli(1 - milli(x))), Math.min(milli(h), milli(1 - milli(y)))];
 }
 
+/** « Large » veut dire vue d'ensemble : un plat, un objet, une œuvre ou un document n'en est jamais une (banc du 16/12, deux petits-déjeuners lus « large »). */
+export const planDe = (sujet: FichePhoto["sujet"], plan: FichePhoto["plan"]): FichePhoto["plan"] =>
+  plan === "large" && (sujet === "plat" || sujet === "objet" || sujet === "oeuvre" || sujet === "document") ? "moyen" : plan;
+
 /** Relit une réponse (texte JSON ou objet). Refusée seulement si ce n'est pas une fiche du tout. */
 export function lireReponseFiche(rep: unknown): Relu<FichePhoto> {
   let x: unknown = rep;
@@ -138,7 +142,7 @@ export function lireReponseFiche(rep: unknown): Relu<FichePhoto> {
   return { ok: true, valeur: {
     description: mot(x.description, 160), motif: normaliserMotif(x.motif) ?? "", sujet: parmi(SUJETS_FICHE, x.sujet, "objet"), type_endroit: parmi(ENDROITS_FICHE, x.type_endroit, "autre"),
     /* le cadre commande : une photo prise dedans a une lumière d'intérieur, même près d'une fenêtre */
-    cadre, lumiere: cadre === "interieur" ? "interieur" : lum === "interieur" ? "jour" : lum, plan: parmi(PLANS_FICHE, x.plan, "moyen"),
+    cadre, lumiere: cadre === "interieur" ? "interieur" : lum === "interieur" ? "jour" : lum, plan: planDe(parmi(SUJETS_FICHE, x.sujet, "objet"), parmi(PLANS_FICHE, x.plan, "moyen")),
     humains_visibles: x.humains_visibles === true || personnes !== "0" || x.corps_partiel === true, personnes_sujet: personnes, corps_partiel: x.corps_partiel === true, de_dos: personnes !== "0" && x.de_dos === true,
     foule: parmi(FOULES_FICHE, x.foule, "aucune"), pose: personnes === "0" ? "sans_personne" : x.pose === "pose" ? "pose" : "spontane", geste: x.geste === true, insolite: x.insolite === true,
     expression: personnes === "0" ? "sans_visage" : parmi(EXPRESSIONS_IA, x.expression, "sans_visage"), yeux_fermes: personnes === "0" ? "sans_visage" : parmi(YEUX_FERMES_IA, x.yeux_fermes, "sans_visage"),

@@ -6384,6 +6384,7 @@ const verifierT203 = async () => {
       numeros: [dossier(N), dossier(AUTRE)],
       photos: [...ps, photo(AUTRE, 3)].map((p) => ({ ...p })),
       evenements: [livraison(N, 120), livraison(AUTRE, 120)],
+      mep_lectures: [{ numero_id: N, lecture: {} }, { numero_id: AUTRE, lecture: {} }],
     });
     const m = coffreMem([...coffreDe(N, ps), ...coffreDe(AUTRE, [photo(AUTRE, 3)])]);
     const r = await silence(() => Rl.effacerDossierLivre(comme(base.client), N, { maintenant: MAINT, coffre: m.coffre, jusqua: jusqua() }));
@@ -6400,6 +6401,9 @@ const verifierT203 = async () => {
     ok("le dossier : les cles du fichier HD GARDEES (le fichier reste 10 ans), le marqueur pose ; l'etat, le prix, l'adresse, le token, l'adresse e-mail INTACTS (ce n'est pas une anonymisation)",
        d.souvenir_pdf_key === `numeros/${N}/souvenir/0a1b2c3d.pdf` && d.souvenir_pdf_octets === 1000 && d.impression_fichiers !== null && d.photos_supprimees_le === MAINT.toISOString()
          && d.etat === "livree" && d.prix_centimes === 4500 && (d.adresse_livraison as LigneMem).ligne1 === "1 rue X" && d.email === "julie@exemple.fr" && String(d.token).length === 32);
+    ok("16/12 : la Lecture du dossier (elle decrit les photos) part avec elles, AVANT le marqueur ; celle de l'autre dossier reste",
+       (base.tables.mep_lectures as LigneMem[]).map((x) => x.numero_id).join() === AUTRE
+         && base.trace.findIndex((t) => t.startsWith("delete:mep_lectures")) > -1 && base.trace.findIndex((t) => t.startsWith("delete:mep_lectures")) < base.trace.lastIndexOf("update:numeros:1"));
     const ordre = ["insert:evenements:retention_livre_a_effacer", "update:photos:2", "update:numeros:1", "insert:evenements:retention_livre_effacee", "insert:evenements:photos_hd_effaces"];
     const i = ordre.map((t) => base.trace.indexOf(t));
     const marqueur = base.trace.lastIndexOf("update:numeros:1");
@@ -6564,6 +6568,7 @@ const verifierT203 = async () => {
         evenements: [livraison(N, 120)],
         mails_envoyes: [],
         invoice_jobs: [],
+        mep_lectures: [{ numero_id: ARCH, lecture: {} }],
       },
       (q) => {
         if (q.table !== "numeros" || q.op !== "select" || vue) return null;
@@ -6596,6 +6601,7 @@ const verifierT203 = async () => {
     ok("livres : « colonne_absente », un avertissement qui nomme la migration 20261024, rien demande au coffre, le dossier livre intact",
        r !== "leve" && r !== null && r.livres.statut === "colonne_absente" && avertis.some((a) => /photos_supprimees_le/.test(a) && /20261024/.test(a))
          && mL.demandes.length === 0 && livre.photos_supprimees_le === null && livre.email === "julie@exemple.fr");
+    ok("16/12 : la Lecture d'un dossier abandonne part a sa fermeture", (base.tables.mep_lectures as LigneMem[]).length === 0);
     ok("abandonnes : l'archive de 96 jours, sans M10, est refermee (photos du coffre effacees, adresse partie, `anonymise_le` pose) et journalisee `par: auto`, `archive: true`",
        r !== "leve" && r !== null && r.abandons.statut === "fait" && r.abandons.refermes === 1 && effacees.length === 2
          && ferme.email === null && ferme.anonymise_le === MAINT.toISOString() && ferme.titre === Rt.TITRE_ANONYME

@@ -17,6 +17,8 @@ import type { LectureIAReliee, PhotoIA } from "../editeur/lectureIA";
 import type { Catalogue } from "../editeur/types";
 import { entreeDepuisEditeur } from "../compositeur/depuisEditeur";
 import type { PhotoCompo } from "../compositeur/types";
+import { fichesDe } from "./assembler";
+import type { FichePhoto } from "./fichePhoto";
 
 /* ─────────────────────────── les huit étapes, dans l'ordre des contrats ─────────────────────────── */
 
@@ -30,10 +32,11 @@ export const ETAPES: readonly { cle: NomMoteur; numero: number; nom: string; vis
 
 /* ─────────────────────────── les outils de la Lecture ─────────────────────────── */
 
-export type Outil = "base" | "cartes" | "mesure" | "groupes" | "ia_planche" | "ia_regard" | "ia_complement" | "ia_voyage" | "ia_lieux" | "atelier";
+export type Outil = "base" | "cartes" | "mesure" | "groupes" | "ia_planche" | "ia_regard" | "ia_complement" | "ia_voyage" | "ia_lieux" | "atelier" | "ia_fiche" | "ia_reprises" | "ia_projet";
 export const NOM_OUTIL: Readonly<Record<Outil, string>> = {
   base: "La base, au dépôt", cartes: "Le service de cartes, au dépôt", mesure: "La mesure locale, dans le navigateur", groupes: "Le calcul des groupes",
   ia_planche: "L'IA, par planches", ia_regard: "L'IA, le regard fin", ia_complement: "L'IA, le complément (au bouton Composer)", ia_voyage: "L'IA, le voyage", ia_lieux: "L'IA, les lieux", atelier: "L'atelier",
+  ia_fiche: "L'IA, la fiche", ia_reprises: "Les reprises, images puis IA", ia_projet: "L'IA, le projet",
 };
 export type LigneOutil = { outil: Outil; nom: string; fait: boolean; photos: number | null; sur: number; detail: string };
 
@@ -54,9 +57,13 @@ export type TraitementPhoto = {
   infos: InfoPhoto[];
   /** Ce que le Tri reçoit pour cette photo : l'objet même rendu par `entreeDepuisEditeur`, pas une copie réécrite. */
   versTri: PhotoCompo | null;
+  /** La fiche (lecture photo par photo, D40) ; absente si la lecture est d'avant ou si la photo n'a pas été lue. */
+  fiche?: FichePhoto;
 };
 
 export type RapportLecture = {
+  /** Lecture photo par photo (D40) : les onglets de l'ancienne chaîne (outils, lot, vers le Tri) n'ont plus rien de vrai à dire. */
+  parFiches: boolean;
   photos: number;
   versionReglages: string;
   outils: LigneOutil[];
@@ -150,6 +157,9 @@ function infosDe(p: { l: number; h: number; date: string | null; ville?: string 
   ];
 }
 
+/** Lecture photo par photo : les mêmes informations, dites par leur vrai outil ; celles que la fiche ne porte pas (regard fin, rang) disparaissent. */
+const infosParFiche = (l: InfoPhoto[]): InfoPhoto[] => l.flatMap((i) => (i.outil === "ia_planche" || i.outil === "ia_regard" || i.outil === "ia_complement" ? (i.valeur === null ? [] : [{ ...i, outil: "ia_fiche" as const }]) : [i]));
+
 /* ─────────────────────────── le rapport ─────────────────────────── */
 
 export function rapportDeLecture(d: DonneesLecture): RapportLecture {
@@ -161,6 +171,8 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
   const envoyables = new Set(A.lues);
   const lues = photosLues(d.lectureIA?.source ?? null, cat);
   const dec = decoupage(cat);
+  const parFiches = !!d.lectureIA?.source.fiches;
+  const fiches = fichesDe(d.lectureIA?.source ?? null, cat);
   const entree = entreeDepuisEditeur({ catalogue: cat, lecture: d.lecture, lectureIA: d.lectureIA, ecarteesAtelier: d.ecarteesAtelier, fiche: {}, titre: "", quand: "" });
   const versTri = new Map(entree.photos.map((p) => [p.id, p]));
 
@@ -181,7 +193,7 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
       id, nom: p.nom, mesuree: id in mesures, tags: tags.get(id) ?? [], pile: pileDe.get(id) ?? null,
       ia: { envoyable: envoyables.has(id), retenue: A.ecartees.get(id) ?? null, lue: lues.has(id), regard: ia?.regard !== undefined },
       moment: dec.moment.get(id)?.libelle ?? null, sejour: dec.lieu.get(id)?.libelle ?? null,
-      infos: infosDe(p, mesures[id], ia), versTri: versTri.get(id) ?? null,
+      infos: parFiches ? infosParFiche(infosDe(p, mesures[id], ia)) : infosDe(p, mesures[id], ia), versTri: versTri.get(id) ?? null, ...(fiches.has(id) ? { fiche: fiches.get(id) } : {}),
     }];
   });
 
@@ -197,7 +209,8 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
   const moments = new Set([...dec.moment.values()].map((r) => r.cle)).size;
   const sejours = new Set([...dec.lieu.values()].map((r) => r.cle)).size;
 
-  const outils: LigneOutil[] = [
+  const F = src?.fiches, etage = (e: string) => F?.temps.find((t) => t.etage === e);
+  const dAvant: LigneOutil[] = [
     { outil: "base", nom: NOM_OUTIL.base, fait: total > 0, photos: avec("dimensions"), sur: total, detail: `dimensions ; date de prise sur ${avec("date")} ; appareil sur ${avec("appareil")} ; GPS sur ${avec("gps")}` },
     { outil: "cartes", nom: NOM_OUTIL.cartes, fait: avec("ville") > 0, photos: avec("ville"), sur: total, detail: "la ville et le pays, d'après la position GPS" },
     { outil: "mesure", nom: NOM_OUTIL.mesure, fait: mesurees > 0, photos: mesurees, sur: total, detail: `netteté, empreinte, lumière, couleurs ; visages comptés sur ${avec("visages")} ; zone importante trouvée sur ${compte((t) => t.infos.some((x) => x.cle === "zone" && x.valeur === "trouvée"))}` },
@@ -209,6 +222,13 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
     { outil: "ia_lieux", nom: NOM_OUTIL.ia_lieux, fait: !!src?.lieux, photos: null, sur: total, detail: src?.lieux ? `${src.lieux.chapitres.length} lieu(x) de chapitre ; ${src.lieux.noms.length} nom(s) lu(s), dont ${src.lieux.noms.filter((n) => n.sorte === "enseigne").length} enseigne(s)` : "pas demandé" },
     { outil: "atelier", nom: NOM_OUTIL.atelier, fait: d.ecarteesAtelier.size > 0 || nCorrigees > 0, photos: d.ecarteesAtelier.size + nCorrigees, sur: total, detail: `${d.ecarteesAtelier.size} photo(s) écartée(s) à la main ; ${nCorrigees} lecture(s) corrigée(s)` },
   ];
+  const outils: LigneOutil[] = !F ? dAvant : [
+    ...dAvant.filter((o) => o.outil === "base" || o.outil === "cartes" || o.outil === "mesure"),
+    { outil: "ia_fiche", nom: NOM_OUTIL.ia_fiche, fait: fiches.size > 0, photos: fiches.size, sur: total, detail: `${src?.lecture?.modeles.join(", ") ?? ""} ; ${etage("fiches")?.appels ?? 0} appel(s)` },
+    { outil: "ia_reprises", nom: NOM_OUTIL.ia_reprises, fait: !!etage("reprises"), photos: null, sur: total, detail: `${F.groupes.length} groupe(s) ; ${etage("reprises")?.appels ?? 0} paire(s) demandée(s)` },
+    { outil: "ia_projet", nom: NOM_OUTIL.ia_projet, fait: !!F.recit, photos: null, sur: total, detail: F.recit ? `${F.recit.jours.length} jour(s) racontés` : "pas de récit" },
+    ...dAvant.filter((o) => o.outil === "atelier"),
+  ];
 
   const parRegle = new Map<string, { raison: string; photos: number }>();
   for (const p of entree.photos) {
@@ -219,7 +239,10 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
   }
 
   const manque = (libelle: string, cle: string, outil: Outil, sur = total): RapportLecture["manques"][number] => ({ libelle, photos: sur - avec(cle), sur, outil });
-  const manques = [
+  const manques = (F ? [
+    manque("Sans date de prise", "date", "base"), manque("Sans position GPS", "gps", "base"), manque("Sans ville", "ville", "cartes"), manque("Sans appareil connu", "appareil", "base"),
+    { libelle: "Sans mesure locale", photos: total - mesurees, sur: total, outil: "mesure" as const }, { libelle: "Sans fiche", photos: total - fiches.size, sur: total, outil: "ia_fiche" as const },
+  ] : [
     manque("Sans date de prise", "date", "base"), manque("Sans position GPS", "gps", "base"), manque("Sans ville", "ville", "cartes"),
     manque("Sans appareil connu", "appareil", "base"),
     { libelle: "Sans mesure locale", photos: total - mesurees, sur: total, outil: "mesure" as const },
@@ -231,9 +254,10 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
     manque("Sans lieu vu", "lieu_vu", "ia_regard"),
     manque("Sans force d'image", "force_image", "ia_planche"), manque("Sans motif", "motif", "ia_planche"),
     manque("Sans expression lue", "expression", "ia_complement"), manque("Sans type d'endroit", "type_endroit", "ia_planche"),
-  ].filter((m) => m.photos > 0);
+  ]).filter((m) => m.photos > 0);
 
   return {
+    parFiches,
     photos: total,
     versionReglages: versionReglages(),
     outils,
@@ -259,11 +283,15 @@ export function rapportDeLecture(d: DonneesLecture): RapportLecture {
 
 /* ─────────────────────────── les filtres de l'écran ─────────────────────────── */
 
-export type FiltreLecture = "toutes" | "mesurees" | "non_mesurees" | "floues" | "piles" | "retenues" | "lues" | "non_lues" | "ecart";
+export type FiltreLecture = "toutes" | "mesurees" | "non_mesurees" | "floues" | "piles" | "retenues" | "lues" | "non_lues" | "ecart" | "gens" | "floues_fiche" | "documents";
 export const MOT_FILTRE: Readonly<Record<FiltreLecture, string>> = {
   toutes: "Toutes", mesurees: "Mesurées", non_mesurees: "Non mesurées", floues: "Floues", piles: "En pile", retenues: "Retenues avant l'IA",
   lues: "Lues par l'IA", non_lues: "Pas lues", ecart: "Écart posé pour le Tri",
+  gens: "Gens du voyage", floues_fiche: "Pas nettes", documents: "Documents",
 };
+export const FILTRES_AVANT: readonly FiltreLecture[] = ["toutes", "mesurees", "non_mesurees", "floues", "piles", "retenues", "lues", "non_lues", "ecart"];
+/** Lecture photo par photo : on filtre sur ce que la fiche dit, jamais sur une décision du Tri. */
+export const FILTRES_FICHES: readonly FiltreLecture[] = ["toutes", "gens", "piles", "floues_fiche", "documents", "non_lues"];
 export function filtrerTraitements(t: readonly TraitementPhoto[], f: FiltreLecture): TraitementPhoto[] {
   switch (f) {
     case "mesurees": return t.filter((x) => x.mesuree);
@@ -273,6 +301,9 @@ export function filtrerTraitements(t: readonly TraitementPhoto[], f: FiltreLectu
     case "retenues": return t.filter((x) => x.ia.retenue !== null);
     case "lues": return t.filter((x) => x.ia.lue);
     case "non_lues": return t.filter((x) => !x.ia.lue);
+    case "gens": return t.filter((x) => !!x.fiche && x.fiche.personnes_sujet !== "0");
+    case "floues_fiche": return t.filter((x) => !!x.fiche && x.fiche.flou !== "net");
+    case "documents": return t.filter((x) => !!x.fiche?.document);
     case "ecart": return t.filter((x) => !!x.versTri?.ecart);
     default: return [...t];
   }

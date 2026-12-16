@@ -22,7 +22,7 @@ import { TAGS } from "./tags";
 import { recadrerCadre, ecrireTexteCadre, refPour } from "./operations";
 import { colorerTexte } from "./couleurs";
 import { appliquerPremierJet } from "./premierJet";
-import { nomComparable } from "./premierJet";
+import { nomsDeLecture } from "./premierJet";
 import { REGLE_IA, TAGS_IA, lieuSur, pilesAvecIA, propositionRafale, rafaleDe, relierLectureIA, type LectureIA } from "./lectureIA";
 import { marqueDe } from "./tri";
 import { clesCriteres, criteres, selectionOrdonnee, visibles, visible } from "./bibliotheque";
@@ -83,8 +83,7 @@ export function creerEtat(o: OptionsEtat): EtatEditeur {
 
 /** Les photos que leur fiche dit ratées (« fort »), dans l'ordre du catalogue. « Léger » reste un fait, jamais un rejet. */
 function flouesDesFiches(f: NonNullable<LectureIA["fiches"]>, cat: Catalogue): string[] {
-  const fortes = new Set(Object.entries(f.photos).filter(([, p]) => p.flou === "fort").map(([n]) => nomComparable(n)));
-  return fortes.size ? [...cat.values()].filter((p) => fortes.has(nomComparable(p.nom))).map((p) => p.id) : [];
+  return [...nomsDeLecture(cat)].filter(([, n]) => f.photos[n]?.flou === "fort").map(([id]) => id);
 }
 
 /**

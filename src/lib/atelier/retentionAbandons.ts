@@ -32,6 +32,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { makeR2, bucket } from "./r2";
+import { effacerLectureGardee } from "./effacerLecture";
 import { lireIdsArchives } from "./archivage";
 import { lireIdsEssai } from "./essai";
 import {
@@ -313,6 +314,10 @@ export async function refermerDossier(
   try {
     const { effaces, echec } = await effacerDuCoffre(x.photos, o.coffre ?? COFFRE_ABANDONS_REEL, o.jusqua ?? Infinity);
     if (echec) return { statut: "coffre", effaces, echec };
+
+    /* La Lecture décrit les photos parties : elle part avant le marqueur, sinon plus rien ne reviendrait la chercher. */
+    const lecture = await effacerLectureGardee(supabase, x.d.id);
+    if (lecture) return { statut: "base", effaces, code: lecture.code, message: lecture.message };
 
     let { error } = await supabase
       .from("numeros")

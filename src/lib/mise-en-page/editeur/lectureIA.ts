@@ -31,7 +31,7 @@
  */
 
 import { ROLES_COULEUR, type Couleurs as CouleursMagazine } from "../style";
-import { NOM_FICHIER_MAX, nomComparable } from "./premierJet";
+import { NOM_FICHIER_MAX, nomComparable, photosParNom } from "./premierJet";
 import type { Pile } from "./mesures";
 import { REGLAGES } from "./reglages";
 
@@ -714,8 +714,7 @@ export type LectureIAReliee = {
 
 /** Relie la lecture aux photos par leur NOM DE FICHIER (casse, dossier, espaces ignorés) ; la première du catalogue gagne. */
 export function relierLectureIA(l: LectureIA, catalogue: ReadonlyMap<string, { nom: string }>): LectureIAReliee {
-  const parNom = new Map<string, string>();
-  for (const [id, p] of catalogue) { const k = nomComparable(p.nom); if (!parNom.has(k)) parNom.set(k, id); }
+  const parNom = photosParNom(catalogue);
   const tous = new Map<string, string>();
   const noter = (n: string) => { const k = nomComparable(n); if (!tous.has(k)) tous.set(k, n); };
   Object.keys(l.photos).forEach(noter);

@@ -19,7 +19,8 @@
  * 2. lister le coffre (lecture), décider par `FAMILLES_LIVRE` ;
  * 3. l'INTENTION au journal (`retention_livre_a_effacer`, des clés et rien
  *    d'autre) ; une ligne qui ne s'écrit pas arrête tout ;
- * 4. la BASE : les métadonnées des photos vidées (aucune ligne supprimée), les
+ * 4. la BASE : les métadonnées des photos vidées (aucune ligne supprimée), la
+ *    Lecture qui les décrit supprimée (`mep_lectures`, 16/12), les
  *    clés du fichier HD retirées de `numeros`, et EN DERNIER le marqueur
  *    `photos_supprimees_le` (une seule fois) ; un refus avant le marqueur n'a
  *    rien touché au coffre, et relancer rejoue tout ;
@@ -37,6 +38,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { effacerLectureGardee } from "./effacerLecture";
 import { listerCoffreNumero, supprimerPhotosEtHdLivre } from "./r2";
 import {
   clesLibresLivre,
@@ -188,7 +190,7 @@ export type IssueLivre =
   | { statut: "colonne_absente" }
   | { statut: "illisible"; etape: "dossier" | "journal" | "coffre"; code?: string }
   /* Rien n'est parti du coffre : relancer rejoue tout. */
-  | { statut: "refuse"; etape: "intention" | "photos" | "numero" | "marqueur"; code?: string }
+  | { statut: "refuse"; etape: "intention" | "photos" | "lecture" | "numero" | "marqueur"; code?: string }
   | {
       statut: "efface";
       objets: number;
@@ -251,6 +253,11 @@ export async function effacerDossierLivre(
     if (photos.error) {
       await reglerGardees(supabase, numeroId, intentions);
       return { statut: "refuse", etape: "photos", code: photos.error.code };
+    }
+    const lecture = await effacerLectureGardee(supabase, numeroId);
+    if (lecture) {
+      await reglerGardees(supabase, numeroId, intentions);
+      return { statut: "refuse", etape: "lecture", code: lecture.code };
     }
     const numero = Object.keys(PATCH_NUMERO_LIVRE_EFFACE).length
       ? await supabase.from("numeros").update(PATCH_NUMERO_LIVRE_EFFACE).eq("id", numeroId)

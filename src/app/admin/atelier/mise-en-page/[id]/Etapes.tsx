@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { MOT_RAISON_A, MOT_TAG, triDe } from "@/lib/mise-en-page/editeur";
 import {
-  ETAPES, MOT_FILTRE, NOM_OUTIL, exportDuRapport, filtrerTraitements, rapportDeLecture,
+  ETAPES, FILTRES_AVANT, FILTRES_FICHES, MOT_FILTRE, NOM_OUTIL, exportDuRapport, filtrerTraitements, rapportDeLecture,
   type FiltreLecture, type InfoPhoto, type Outil, type RapportLecture, type TraitementPhoto,
 } from "@/lib/mise-en-page/etapes/lecture";
 import { titreImprimable } from "@/lib/mise-en-page/compositeur/fiche";
@@ -23,11 +23,12 @@ import { ApercuSujet, Entonnoir, FicheCourte, Projet, useLireLeProjet } from "./
 type Partie = "entonnoir" | "projet" | "outils" | "photos" | "lot" | "tri" | "manques" | "reglages";
 const MOT_PARTIE: Readonly<Record<Partie, string>> = { entonnoir: "Entonnoir", projet: "Projet", outils: "Outils", photos: "Photos", lot: "Le lot", tri: "Vers le Tri", manques: "Manques", reglages: "Seuils" };
 const PARTIES: readonly Partie[] = ["entonnoir", "photos", "projet", "tri", "outils", "lot", "manques", "reglages"];
-const FILTRES: readonly FiltreLecture[] = ["toutes", "mesurees", "non_mesurees", "floues", "piles", "retenues", "lues", "non_lues", "ecart"];
+/** Lecture photo par photo : l'entonnoir dit les outils, « Projet » dit le lot, et les écarts sont au Tri (D2). */
+const PARTIES_FICHES: readonly Partie[] = ["entonnoir", "photos", "projet", "manques", "reglages"];
 /** Où l'écran s'ouvre (facultatif) : une partie de la Lecture, une photo déjà choisie. Sert aussi aux captures de recette. */
 export type DepartEtapes = { partie?: Partie; photo?: string; etape?: NomMoteur };
 const ABSENT: Readonly<Record<Outil, string>> = {
-  base: "inconnu", cartes: "inconnu", mesure: "non mesuré", groupes: "non calculé", ia_planche: "pas lu", ia_regard: "pas lu", ia_complement: "pas lu", ia_voyage: "pas lu", ia_lieux: "pas lu", atelier: "non",
+  base: "inconnu", cartes: "inconnu", mesure: "non mesuré", groupes: "non calculé", ia_planche: "pas lu", ia_regard: "pas lu", ia_complement: "pas lu", ia_voyage: "pas lu", ia_lieux: "pas lu", atelier: "non", ia_fiche: "pas lu", ia_reprises: "non calculé", ia_projet: "pas lu",
 };
 
 export function BoutonEtapes() {
@@ -104,11 +105,13 @@ export function FeuilleEtapes({ fermer, depart }: { fermer: () => void; depart?:
 function OngletLecture({ r, adresses, depart }: { r: RapportLecture; adresses: ReadonlyMap<string, Adresse>; depart?: DepartEtapes }) {
   const [partie, setPartie] = useState<Partie>(depart?.partie ?? "entonnoir");
   const pilote = useLireLeProjet();
+  const parties = r.parFiches ? PARTIES_FICHES : PARTIES;
+  if (!parties.includes(partie)) setPartie("entonnoir");
   return (
     <>
       <div className="ed-etp-barre">
         <span className="ed-seg" role="group" aria-label="Parties de la Lecture">
-          {PARTIES.map((p) => <button key={p} type="button" aria-pressed={p === partie} onClick={() => setPartie(p)}>{MOT_PARTIE[p]}</button>)}
+          {parties.map((p) => <button key={p} type="button" aria-pressed={p === partie} onClick={() => setPartie(p)}>{MOT_PARTIE[p]}</button>)}
         </span>
         <span className="ed-compo-sous">{pluriel(r.photos, "photo")} · réglages {r.versionReglages}</span>
       </div>
@@ -145,7 +148,7 @@ function Photos({ r, adresses, depart }: { r: RapportLecture; adresses: Readonly
     <div className="ed-etp-deux">
       <div className="ed-etp-gauche">
         <div className="ed-etp-filtres">
-          {FILTRES.map((f) => {
+          {(r.parFiches ? FILTRES_FICHES : FILTRES_AVANT).map((f) => {
             const n = filtrerTraitements(r.traitements, f).length;
             return <button key={f} type="button" className="ed-etp-filtre" aria-pressed={f === filtre} disabled={!n && f !== "toutes"} onClick={() => setFiltre(f)}>{MOT_FILTRE[f]} · {n}</button>;
           })}
@@ -155,7 +158,7 @@ function Photos({ r, adresses, depart }: { r: RapportLecture; adresses: Readonly
             const src = vignetteDe(adresses.get(x.id));
             return (
               <li key={x.id}>
-                <button type="button" className={cls("ed-ana-vig", x.id === choisie && "ed-ana-vig--choisie", !!x.versTri?.ecart && "ed-ana-vig--ecartee", !x.versTri?.ecart && x.ia.retenue !== null && "ed-ana-vig--reserve")}
+                <button type="button" className={cls("ed-ana-vig", x.id === choisie && "ed-ana-vig--choisie", !r.parFiches && !!x.versTri?.ecart && "ed-ana-vig--ecartee", !r.parFiches && !x.versTri?.ecart && x.ia.retenue !== null && "ed-ana-vig--reserve")}
                   title={x.nom} aria-label={x.nom} aria-pressed={x.id === choisie} onClick={() => setChoisie(x.id)}>
                   {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : null}
                 </button>
@@ -169,7 +172,7 @@ function Photos({ r, adresses, depart }: { r: RapportLecture; adresses: Readonly
   );
 }
 
-const ORDRE_OUTILS: readonly Outil[] = ["base", "cartes", "mesure", "ia_planche", "ia_regard", "ia_complement", "atelier"];
+const ORDRE_OUTILS: readonly Outil[] = ["base", "cartes", "mesure", "ia_fiche", "ia_planche", "ia_regard", "ia_complement", "atelier"];
 
 function Fiche({ t, src }: { t: TraitementPhoto; src: string | null }) {
   const { etat } = useEd();
@@ -189,7 +192,7 @@ function Fiche({ t, src }: { t: TraitementPhoto; src: string | null }) {
           <dt>Mesure locale</dt><dd>{t.mesuree ? "faite" : "non mesurée"}</dd>
           <dt>Étiquettes</dt><dd>{t.tags.length ? t.tags.map((g) => `${MOT_TAG[g].mot} (${MOT_TAG[g].regle})`).join(", ") : "aucune"}</dd>
           <dt>Pile</dt><dd>{t.pile ? `${t.pile.place === "tete" ? "tête" : "dessous"} · ${t.pile.raison} · ${t.pile.taille} photos · ${t.pile.source === "ia" ? "vue par l'IA" : "mesurée"}` : "aucune"}</dd>
-          <dt>Avant l&apos;IA</dt><dd>{t.ia.retenue ? `retenue : ${MOT_RAISON_A[t.ia.retenue]}` : "envoyable"}</dd>
+          {f ? null : <><dt>Avant l&apos;IA</dt><dd>{t.ia.retenue ? `retenue : ${MOT_RAISON_A[t.ia.retenue]}` : "envoyable"}</dd></>}
           <dt>Lecture par IA</dt><dd>{t.ia.lue ? (t.ia.regard ? "lue, avec regard fin" : "lue") : "pas lue"}</dd>
           <dt>Moment</dt><dd>{t.moment ?? "sans date"}</dd>
           <dt>Séjour</dt><dd>{t.sejour ?? "inconnu"}</dd>
