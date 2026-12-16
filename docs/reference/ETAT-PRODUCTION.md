@@ -2125,3 +2125,5 @@ blanc.
 - **Migration `20261216_mep_lectures.sql` : APPLIQUÉE le 16/12 via le MCP Supabase, sur accord explicite de Mathias, vérifiée en SQL**
   (6 colonnes, RLS activée, zéro politique, fermée à anon et authenticated, cascade depuis `numeros`). Une ligne : Madrid, 100 fiches,
   relue par l'éditeur sans copie dans le navigateur.
+- **#481 en ligne le 16/12 au soir** : la Lecture prouvée sur un deuxième projet, couleurs refaites. Bouton pressé en production sur l'Australie :
+  162 photos lues (2 écartées à la main), 57 s, 0,07 $, toutes avec leurs couleurs, rangées dans `mep_lectures`.
