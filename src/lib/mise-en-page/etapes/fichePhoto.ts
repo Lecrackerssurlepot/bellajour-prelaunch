@@ -135,17 +135,17 @@ export const planDe = (sujet: FichePhoto["sujet"], plan: FichePhoto["plan"], boi
   plan === "large" && (((sujet === "personnes" || sujet === "animal") && !!boite && boite[3] >= SUJET_HAUT) || sujet === "plat" || sujet === "objet" || sujet === "oeuvre" || sujet === "document") ? "moyen" : plan;
 
 /**
- * LES PHOTOS TRÈS ALLONGÉES (9:20 des téléphones récents). L'IA y place mal les cadres : mesuré sur 22 photos, 11 % d'erreur en bas et une tête
+ * LES PHOTOS TRÈS HAUTES (9:20 des téléphones récents). L'IA y place mal les cadres : mesuré sur 22 photos, 11 % d'erreur en bas et une tête
  * coupée sur trois. Avec des bords gris jusqu'au 3:4 : 3,7 %, et une tête coupée au plus. On envoie donc la photo avec ses bords, et les cadres
- * rendus sont ramenés à la vraie photo. `l`, `h` : la photo ; `L`, `H` : l'image envoyée ; `x`, `y` : où la photo y est posée.
+ * rendus sont ramenés à la vraie photo. JAMAIS sur une photo couchée : mesuré sur 19 photos, les bords y coupent des têtes que l'envoi tel quel garde. `l`, `h` : la photo ; `L`, `H` : l'image envoyée ; `x`, `y` : où la photo y est posée.
  */
 export type Bords = { l: number; h: number; L: number; H: number; x: number; y: number };
 export const RAPPORT_MAX = 4 / 3;
 export const COULEUR_BORDS = "#808080";
 export function bordsPour(l: number, h: number): Bords | null {
-  if (!(l > 0) || !(h > 0) || Math.max(l, h) / Math.min(l, h) <= RAPPORT_MAX * 1.05) return null;
-  const L = Math.max(l, Math.round(h / RAPPORT_MAX)), H = Math.max(h, Math.round(l / RAPPORT_MAX));
-  return { l, h, L, H, x: Math.floor((L - l) / 2), y: Math.floor((H - h) / 2) };
+  if (!(l > 0) || !(h > 0) || h / l <= RAPPORT_MAX * 1.05) return null;
+  const L = Math.round(h / RAPPORT_MAX);
+  return { l, h, L, H: h, x: Math.floor((L - l) / 2), y: 0 };
 }
 const sansBords = (v: unknown, b: Bords | null): unknown => (!b || !Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === "number") ? v
   : [(v[0] * b.L - b.x) / b.l, (v[1] * b.H - b.y) / b.h, (v[2] * b.L) / b.l, (v[3] * b.H) / b.h]);

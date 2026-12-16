@@ -61,14 +61,17 @@ export function Entonnoir({ pilote }: { pilote: Pilote }) {
   const l = etat.lectureIA?.source ?? null;
   const temps: readonly TempsEtage[] = pilote.avance?.temps ?? l?.fiches?.temps ?? [];
   const fiches = useMemo(() => fichesDe(l, etat.catalogue), [l, etat.catalogue]);
+  /* une photo écartée par l'atelier ne part jamais : elle ne manque pas */
+  const ecartees = new Set(triDe(etat.magazine).ecartees), aLire = [...etat.catalogue.keys()].filter((id) => !ecartees.has(id));
+  const lues = aLire.filter((id) => fiches.has(id)).length, complete = lues >= aLire.length;
   const a = pilote.avance;
   const total = temps.reduce((s, t) => ({ ms: s.ms + t.ms, d: s.d + t.dollars }), { ms: 0, d: 0 });
   return (
     <div className="ed-etp-colonne">
       <div className="ed-etp-lancer">
         {a ? <button type="button" className="ed-bt" onClick={pilote.arreter}>Arrêter</button>
-          : <button type="button" className="ed-bt ed-bt--plein" disabled={pilote.bloque} onClick={() => { void pilote.lancer(fiches.size >= etat.catalogue.size); }}>{!fiches.size ? "Lire le projet" : fiches.size < etat.catalogue.size ? "Lire la suite" : "Relire tout"}</button>}
-        <span role="status">{a ? `${ETAGE[a.etage].nom} ${a.fait} / ${a.total}` : pilote.fin ?? (fiches.size ? `${fiches.size} / ${etat.catalogue.size} fiches` : pluriel(etat.catalogue.size, "photo"))}</span>
+          : <button type="button" className="ed-bt ed-bt--plein" disabled={pilote.bloque} onClick={() => { void pilote.lancer(complete); }}>{!fiches.size ? "Lire le projet" : !complete ? "Lire la suite" : "Relire tout"}</button>}
+        <span role="status">{a ? `${ETAGE[a.etage].nom} ${a.fait} / ${a.total}` : pilote.fin ?? (fiches.size ? `${lues} / ${aLire.length} fiches` : pluriel(etat.catalogue.size, "photo"))}</span>
       </div>
       <ol className="ed-etp-entonnoir">
         {ETAGES_LECTURE.map((e, i) => {

@@ -87,9 +87,9 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   const gam = gammeDuProjet([ciel, ciel, couleursDePixels(peindre([[9000, 60, 130, 210]]), 3), []]);
   ok("la gamme du projet compte les photos et ne moyenne pas : son bleu est un bleu d'une photo", gam.couleurs[0].famille === "bleu" && gam.couleurs[0].photos === 3 && ["#468cdc", "#3c82d2"].includes(gam.couleurs[0].hex) && gammeDuProjet([]).couleurs.length === 0);
 
-  titre("La Lecture photo par photo (D40) : les photos très allongées");
+  titre("La Lecture photo par photo (D40) : les photos très hautes");
   const bd = bordsPour(473, 1024)!;
-  ok("un 9:20 part avec des bords gris jusqu'au 3:4 ; un 3:4 ou un carré, tel quel", bd.L === 768 && bd.H === 1024 && bd.x === 147 && bordsPour(768, 1024) === null && bordsPour(1000, 1000) === null && bordsPour(0, 10) === null && bordsPour(1024, 473)!.H === 768);
+  ok("un 9:20 part avec des bords gris jusqu'au 3:4 ; un 3:4, un carré ou une photo couchée, tel quel", bd.L === 768 && bd.H === 1024 && bd.x === 147 && bordsPour(768, 1024) === null && bordsPour(1000, 1000) === null && bordsPour(0, 10) === null && bordsPour(1024, 473) === null);
   const av = lireReponseFiche({ ...REPONSE, sujet_boite: [(147 + 473 * 0.25) / 768, 0.4, (473 * 0.5) / 768, 0.3], a_ne_pas_couper: [[0, 0, 0.1, 0.1]] }, bd);
   ok("le cadre revient sur la vraie photo, et un cadre tombé dans le gris disparaît", av.ok && Math.abs(av.valeur.sujet_boite[0] - 0.25) < 0.002 && Math.abs(av.valeur.sujet_boite[2] - 0.5) < 0.002 && av.valeur.sujet_boite[1] === 0.4 && av.valeur.a_ne_pas_couper.length === 0);
 
