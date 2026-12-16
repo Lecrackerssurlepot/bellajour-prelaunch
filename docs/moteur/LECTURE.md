@@ -62,15 +62,15 @@ Autre téléphone (photos 9:20), trois semaines, aucun GPS, 23 photos sans date,
 | | Madrid | Australie |
 |---|---|---|
 | Lecture telle quelle, sans rien changer | 98,5 % | **97,7 %** |
-| Après corrections | 98,3 à 98,6 % | 98,7 à 98,8 % |
-| Temps (fiches, reprises, projet) | 31 s | 43 s |
+| Après corrections | 98,3 à 98,6 % | 99,0 à 99,2 % |
+| Temps, bouton pressé en production | 36 s | 57 s |
 | Prix | 0,048 $ | 0,074 $ |
 
 Ce qu'elle a appris, et qui vaut pour tout projet :
 
 - **« Animal » n'existait pas** : 15 erreurs sur le sujet, 0 à 1 depuis.
-- **Les photos très allongées** : le cadre du sujet glissait vers le bas (une tête coupée sur trois). Des bords gris jusqu'au 3:4 (`bordsPour`) : erreur en bas
-  de 9 à 3,5 % de la hauteur, deux têtes touchées sur 22, de 3 %.
+- **Les photos très hautes** : le cadre du sujet glissait vers le bas (8 têtes coupées sur 22). Des bords gris jusqu'au 3:4 (`bordsPour`) : une sur 22.
+  **Jamais sur une photo couchée** : essayé, et c'est pire (10 têtes coupées sur 19, contre 1 à 2 en l'envoyant telle quelle).
 - **Les photos sans date** n'étaient jamais comparées : le doublon 143 et 152 est trouvé. Au plus trois questions à l'IA par photo.
 - **Sans GPS**, aucun séjour n'est inventé : le tableau des jours montre le lieu écrit sur une photo, s'il y en a un.
 - **Une raie d'aquarium** passait pour ratée : le seuil de netteté descend de 50 à 25.
