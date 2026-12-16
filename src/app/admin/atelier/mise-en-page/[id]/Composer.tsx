@@ -25,6 +25,9 @@ import { traceDe } from "@/lib/mise-en-page/compositeur/trace";
 import { cls, pluriel, useEd, type Adresse } from "./contexte";
 import { vignetteDe } from "./images";
 import { garderLectureIA } from "./lectureIAClient";
+import { lireLeProjet } from "./lireLeProjet";
+import { fichesDe } from "@/lib/mise-en-page/etapes/assembler";
+import { estimerFiches } from "@/lib/mise-en-page/etapes/fichePhoto";
 import { composerEnFond, issueGardee, useCalcul, type Calcul, type IssueEnFond } from "./compositeurClient";
 import { mesurerManquantes } from "./mesuresClient";
 import { chargerImages, composerPlanche, controlerImages, imageRegard, lirePlanche, regarder } from "./lireLesPhotosClient";
@@ -47,7 +50,7 @@ import {
 
 const EN_VOL = 3;
 type Etape = "images" | "mesures" | "planches" | "regard" | "complement" | "voyage" | "lieux" | "composition";
-const MOT_ETAPE: Readonly<Record<Etape, string>> = { images: "Les images", mesures: "Mesures locales", planches: "Planches", regard: "Regard fin", voyage: "Le voyage", lieux: "Les lieux", complement: "Tags manquants", composition: "La composition" };
+const MOT_ETAPE: Readonly<Record<Etape, string>> = { images: "Les images", mesures: "Mesures locales", planches: "Lecture des photos", regard: "Reprises et regard", voyage: "Le projet", lieux: "Les lieux", complement: "Tags manquants", composition: "La composition" };
 type Avance = { etat: "attente" | "encours" | "fait" | "saute"; fait?: number; total?: number; note?: string };
 type Phase =
   | { type: "questions" }
@@ -236,8 +239,10 @@ function Feuille({ fermer }: { fermer: () => void }) {
   const sansGps = [...etat.catalogue.values()].every((p) => !p.gps);
   const roadTrip = (vaut("theme") ?? null) === "road_trip" || (!vaut("theme") && etat.lectureIA?.source.voyage?.type_voyage === "road_trip");
   const fiables = A.lues.filter((id) => dejaLues.has(id) && !susp.douteuses.has(id)).length;
-  const est = estimerComposition(A.lues.length, fiables, roadTrip && sansGps);
-  const estTout = estimerComposition(A.lues.length, 0, roadTrip && sansGps);
+  /* une lecture neuve ou refaite : le prix mesuré de la Lecture photo par photo */
+  const ancienne = !!etat.lectureIA && !etat.lectureIA.source.fiches;
+  const est = ancienne ? estimerComposition(A.lues.length, fiables, roadTrip && sansGps) : { dollars: estimerFiches(A.lues.length - fiables), lues: A.lues.length };
+  const estTout = { dollars: estimerFiches(A.lues.length) };
   const aRelire = A.lues.filter((id) => susp.douteuses.has(id)).length;
 
   const lancer = async (mode: Mode) => {
@@ -272,7 +277,30 @@ function Feuille({ fermer }: { fermer: () => void }) {
     const lecture = () => versLectureIA(base, etatRef.current.catalogue, { planche, regard, dollars, modeles: [...modeles], quand: QUAND(), ...(voyage ? { voyage } : {}), ...(lieux ? { lieux } : {}) });
     const publier = () => { const l = lecture(); envoyer({ type: "poserLectureIA", lecture: l }); if (cleProjet) void garderLectureIA(cleProjet, l); };
 
-    if (iaOuverte) {
+    /* 16/12 (D40) : une lecture neuve, entamée ou refaite passe par LA LECTURE photo par photo (le même pilote que l'étape 1) ; une ancienne
+       lecture complète reste telle quelle et garde ses anciennes passes, jamais repayée sans un « Relire tout » */
+    const neuve = iaOuverte && (mode === "tout" || !base || !!base.fiches);
+    if (neuve) {
+      for (const k of ["images", "complement", "lieux"] as const) etapes[k] = { etat: "saute" };
+      const r = await lireLeProjet({
+        catalogue: cat, mesures: etatRef.current.lecture.mesures, ecartees: new Set(triDe(e0.magazine).ecartees), adresses: rafraichirAdresses ? await rafraichirAdresses(false) : adresses, cle,
+        deja: mode === "tout" ? new Map() : fichesDe(base, cat), envoyer, signal: ctrl.signal,
+        avance: (a) => {
+          dollars = a.temps.reduce((s, t) => s + t.dollars, 0);
+          const k = a.etage === "fiches" ? "planches" : a.etage === "reprises" ? "regard" : a.etage === "projet" ? "voyage" : null;
+          if (k) { if (k !== "planches") etapes.planches = { etat: "fait" }; if (k === "voyage") etapes.regard = { etat: "fait" }; etapes[k] = { etat: "encours", fait: a.fait, total: a.total }; maj(); }
+        },
+      });
+      if (r.ok) {
+        dollars = r.lecture.lecture?.dollars ?? dollars;
+        envoyer({ type: "poserLectureIA", lecture: r.lecture });
+        if (cleProjet) void garderLectureIA(cleProjet, r.lecture);
+        etapes.planches = { etat: "fait", note: r.sansFiche.length ? `${r.sansFiche.length} sans fiche` : undefined }; etapes.regard = { etat: "fait" }; etapes.voyage = { etat: "fait" };
+        /* l'état se pose au prochain rendu : la composition plus bas le lit */
+        await new Promise((ok) => setTimeout(ok, 60));
+      } else if (!ctrl.signal.aborted) arretPhrase = r.phrase;
+      maj();
+    } else if (iaOuverte) {
       /* B : les planches (jamais deux fois la même photo, sauf « Relire » ; au-delà de 600, les autres héritent de leur voisine) */
       const susp0 = suspicionDe(e0);
       const deja = mode === "tout" ? new Set<string>() : new Set([...dejaLues].filter((id) => !susp0.douteuses.has(id)));
@@ -576,9 +604,9 @@ function Feuille({ fermer }: { fermer: () => void }) {
   const enCours = phase.type === "analyse" && arret.current !== null;
   /* le coût ANNONCÉ avant tout appel payant : lecture des photos nouvelles, complément des lectures d'avant (chiffres du banc) et, pour
      les photos nouvelles, la borne haute de leur regard complémentaire et du classement des couvertures */
-  const planC = estimerComplement(etat, A.lues);
+  const planC = ancienne ? estimerComplement(etat, A.lues) : { cout: { dollars: 0, appels: 0 } };
   const nouvelles = Math.max(0, est.lues - fiables);
-  const complementNeuf = nouvelles ? (Math.min(REGARD_COMPLEMENT_MAX, nouvelles) * BANC_18_11_COMPLEMENT.regard.dollars) / BANC_18_11_COMPLEMENT.regard.photos + BANC_18_11_COMPLEMENT.classement.dollars : 0;
+  const complementNeuf = ancienne && nouvelles ? (Math.min(REGARD_COMPLEMENT_MAX, nouvelles) * BANC_18_11_COMPLEMENT.regard.dollars) / BANC_18_11_COMPLEMENT.regard.photos + BANC_18_11_COMPLEMENT.classement.dollars : 0;
   const annonce = est.dollars + planC.cout.dollars + complementNeuf;
   const aLire = nouvelles > 0 || planC.cout.appels > 0;
   const lu = { pays: etat.lectureIA?.source.voyage?.ou.pays?.trim() || null, qui: etat.lectureIA?.source.voyage?.qui.type ?? null };

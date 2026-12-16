@@ -22,13 +22,14 @@ import { TAGS } from "./tags";
 import { recadrerCadre, ecrireTexteCadre, refPour } from "./operations";
 import { colorerTexte } from "./couleurs";
 import { appliquerPremierJet } from "./premierJet";
+import { nomComparable } from "./premierJet";
 import { REGLE_IA, TAGS_IA, lieuSur, pilesAvecIA, propositionRafale, rafaleDe, relierLectureIA, type LectureIA } from "./lectureIA";
 import { marqueDe } from "./tri";
 import { clesCriteres, criteres, selectionOrdonnee, visibles, visible } from "./bibliotheque";
 import {
   FILTRES_DEFAUT, HISTORIQUE_MAX, affectation, aPhoto, borner, dimsDeRef, egal, indexPlanche, neutre, pluriel, texteDe,
 } from "./outils";
-import type {
+import type { Catalogue,
   CibleDepot, EtatEditeur, EtatSauvegarde, Filtres, Geste, GesteCompose, GesteEcran, GesteModifiant, GestePrimitif, OptionsEtat,
   PhotoMaq, RefCadre, Issue,
 } from "./types";
@@ -80,6 +81,12 @@ export function creerEtat(o: OptionsEtat): EtatEditeur {
   };
 }
 
+/** Les photos que leur fiche dit ratées (« fort »), dans l'ordre du catalogue. « Léger » reste un fait, jamais un rejet. */
+function flouesDesFiches(f: NonNullable<LectureIA["fiches"]>, cat: Catalogue): string[] {
+  const fortes = new Set(Object.entries(f.photos).filter(([, p]) => p.flou === "fort").map(([n]) => nomComparable(n)));
+  return fortes.size ? [...cat.values()].filter((p) => fortes.has(nomComparable(p.nom))).map((p) => p.id) : [];
+}
+
 /**
  * Lot F (14/11) : la lecture IA, reliée au catalogue par les noms de fichier ; ses rafales entrent dans les piles (R145, la
  * lecture mesurée est gardée à part dans `lectureMesuree`) ; son lieu SÛR rejoint chaque photo (R147, `PhotoMaq.lieuIA`). Rien
@@ -99,7 +106,9 @@ function avecLectureIA(e: EtatEditeur, source: LectureIA | null): EtatEditeur {
     }
     cat = m;
   }
-  const lm = e.lectureMesuree;
+  /* 16/12 (D40) : lue photo par photo, la photo dit elle-même si elle est floue, et les reprises viennent des images comparées ; l'empreinte
+     ne garde que ce qu'elle sait faire, les copies d'un même fichier (doublons) */
+  const lm = reliee?.source.fiches ? { ...e.lectureMesuree, piles: e.lectureMesuree.piles.filter((p) => p.raison === "doublon"), floues: flouesDesFiches(reliee.source.fiches, e.catalogue) } : e.lectureMesuree;
   const piles = pilesAvecIA(lm.piles, reliee);
   const lecture = piles === lm.piles ? lm : { ...lm, piles };
   const tetes = new Set(lecture.piles.map((p) => p.tete));

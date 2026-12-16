@@ -951,3 +951,12 @@ corpus de référence et garde-fou) : D1, D2, D5 et D7 sont des déplacements «
 *Pas tranché :* D4, D9, D11 (voir ci-dessus).
 *Constaté le 14/12, à instruire :* le détecteur de visages de la mesure locale compte 1 visage sur les 100 photos de Madrid, quand l'IA voit des
 personnes sur 41 ; cause inconnue.
+
+D40 (16/12/2026, **PROPOSÉE**, plan approuvé par Mathias le 16/12, résultat à valider) : **La Lecture lit photo par photo, en grand, une seule fois.**
+*Contexte.* La Lecture se trompait (portrait net marqué flou, fausses rafales, un visage sur 41 photos de gens) et lançait jusqu'à six sortes d'appels
+à l'IA. Trouvé en la démontant : pour un dossier de particulier, l'image envoyée « en grand » était la vignette de 320 px.
+*Décision.* Une photo = un appel, sur l'original réduit à 1 024 px par le serveur, avec une consigne unique ; une valeur fausse est bornée, jamais
+une réponse jetée. Trois notions séparées : doublon, rafale, prise proche. Séjours et trajets par le GPS. Comptes du projet calculés, récit par l'IA.
+Modèle `gpt-6-luna`, choisi sur banc. D1, D2, D3, D5, D7 et D11 de D39 sont codées par là ; D8 est écrite (migration 20261216), pas appliquée.
+*Conséquences.* Les passes d'avant restent pour les lectures anciennes ; leur bouton est archivé. Une ancienne lecture n'est jamais refaite sans
+« Relire tout ». La chaîne, les preuves et ce qui n'est pas prouvé : `docs/moteur/LECTURE.md`.

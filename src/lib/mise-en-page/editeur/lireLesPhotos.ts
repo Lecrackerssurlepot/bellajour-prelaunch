@@ -61,6 +61,8 @@ export const MODELE_REGARD = "gpt-5.1";
 export const PRIX_MODELES = {
   [MODELE_PLANCHE]: { entree: 2.5, sortie: 15 },
   [MODELE_REGARD]: { entree: 1.25, sortie: 10 },
+  /* 16/12 : la fiche photo (etapes/fichePhoto.ts) ; page officielle des prix lue le 15/12/2026 */
+  "gpt-6-luna": { entree: 0.1, sortie: 0.5 },
 } as const;
 export const PRIX_LUS_LE = "2026-11-13";
 export const PRIX_SOURCE = "design-explorations/demo-2026-11-13/prix/PRIX.md (pages officielles d'OpenAI lues le 13/11/2026)";
@@ -1392,7 +1394,8 @@ export function lectureSuspecte(planches: readonly (readonly VerdictLu[])[]): Su
  * faite d'un seul passage, approché sinon).
  */
 export function verdictsDeLecture(l: LectureIA | null, cat: Catalogue, ordre: readonly string[]): VerdictLu[][] {
-  if (!l) return [];
+  /* lue photo par photo (D40), il n'y a ni planche ni case vide : rien à soupçonner par lots de 16 */
+  if (!l || l.fiches) return [];
   const parNom = new Map<string, PhotoIA>();
   for (const [n, p] of Object.entries(l.photos)) parNom.set(nomComparable(n), p);
   const lus: VerdictLu[] = [];

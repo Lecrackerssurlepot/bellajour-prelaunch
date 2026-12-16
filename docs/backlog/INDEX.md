@@ -453,5 +453,6 @@ templates Brevo appellent leurs images par URL absolue, et deux fichiers « non 
 | T-232 | Trois dossiers .claude/worktrees sont suivis par git, et archive/ pèse 22 Mo | exploitation | confort | avis-requis | en pause (12/12) : passation du moteur, D38 |
 | T-233 | Le dépôt est public : le passer en privé, avec gitleaks en pré-commit et en CI | exploitation | serieux | avis-requis | en pause (12/12) : passation du moteur, D38 |
 | T-234 | Il n'existe aucun corpus de référence : rien ne dit si un magazine entier a changé | atelier | serieux | libre | en cours (14/12) : lot 1, bouton « Figer » et `npm run golden` sur l'étape 1, corpus hors git |
+| T-236 | Le Tri ne lit pas tout ce que la Lecture donne ; ses densités sont plus serrées que les magazines de référence | atelier | serieux | avis-requis | nouveau (16/12) : étude faite, aucun code |
 | T-235 | Un token de numéro est lisible dans l'historique d'un dépôt public | donnees | confort | avis-requis | **refuse** (13/12) : le token n'existe pas dans `numeros` en production, 0 ligne |
 

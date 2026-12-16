@@ -11,7 +11,7 @@ import { CheminDeFer, Toast } from "./Bas";
 import { cls, useEd } from "./contexte";
 import { Ico } from "./icones";
 import { BoutonPremierJet } from "./PremierJet";
-import { BoutonLireLesPhotos, TagsLus } from "./LireLesPhotos";
+import { TagsLus } from "./LireLesPhotos";
 import { BoutonComposer } from "./Composer";
 import { BoutonEtapes } from "./Etapes";
 import { grandeDe, precharger, vignetteDe } from "./images";
@@ -418,7 +418,6 @@ function PanneauOuvert() {
         {grand ? (
           <>
             {imp ? <BoutonPremierJet /> : null}
-            <BoutonLireLesPhotos />
             <BoutonComposer />
             <BoutonEtapes />
             <PaletteTri /><JaugeTri />
@@ -428,7 +427,6 @@ function PanneauOuvert() {
             <button type="button" className="ed-ico" aria-haspopup="menu" aria-expanded={menu === "ph-plus"} title="Premier jet, lecture, composition, taille" aria-label="Plus" onClick={ouvrirMenu("ph-plus")}>⋯</button>
             <div className="ed-menu ed-ph-menu" role="menu" aria-label="Photos" hidden={menu !== "ph-plus"} onClick={(e) => e.stopPropagation()}>
               {imp ? <BoutonPremierJet /> : null}
-              <BoutonLireLesPhotos />
               <BoutonComposer />
             <BoutonEtapes />
               <span className="ed-menu-t">Vignettes</span>

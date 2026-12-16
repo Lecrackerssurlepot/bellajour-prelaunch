@@ -11,6 +11,7 @@
  */
 
 import { comparerChrono } from "../magazine";
+import { sejoursGPS } from "../etapes/sejours";
 import type { Catalogue, PhotoMaq } from "./types";
 
 export const PAUSE_MOMENT_MIN = 120;
@@ -80,7 +81,15 @@ function decouper(cat: Catalogue): Decoupage {
   }
   clore();
 
-  /* les séjours : un lieu par photo (le sien, sinon celui d'avant, sinon celui d'après) */
+  /* les séjours (16/12, D40) : par la position GPS quand elle est connue pour la moitié des photos au moins ; un passage est un trajet */
+  if (datees.length && datees.filter((p) => p.gps).length * 2 >= datees.length) {
+    sejoursGPS(cat).forEach((s, i) => {
+      const r: Rangement = { cle: rang(i), libelle: `${s.type === "trajet" ? "Trajet" : s.lieu ?? "Sans lieu"} · ${etendue(s.debut, s.fin)}` };
+      for (const id of s.photos) lieu.set(id, r);
+    });
+    return { moment, lieu };
+  }
+  /* sans GPS : un lieu par photo (le sien, sinon celui d'avant, sinon celui d'après) */
   const lieux: (string | null)[] = datees.map(lieuCourt);
   for (let i = 1; i < lieux.length; i++) if (!lieux[i]) lieux[i] = lieux[i - 1];
   for (let i = lieux.length - 2; i >= 0; i--) if (!lieux[i]) lieux[i] = lieux[i + 1];

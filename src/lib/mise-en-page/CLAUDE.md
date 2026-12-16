@@ -8,6 +8,7 @@
 > Soupape : une panne qui touche un client se répare tout de suite SI elle ne change aucune décision du moteur.
 > Ajouter une étape = modifier `ORDRE_MOTEURS` (`moteurs/contrats.ts`) + une décision. Jamais du code à côté.
 > La case en cours et la suivante sont dans la feuille de route en tête de `METHODE.md`.
+> **Étape 1, la Lecture (D40, 16/12) : `etapes/` et `docs/moteur/LECTURE.md`.** Elle décrit, elle n'écarte rien. Consigne, modèle ou seuil : rejouer le banc avant de changer.
 
 Chargé dès qu'on touche `src/lib/mise-en-page/**`. Le moteur de l'outil interne qui compose un
 magazine à partir de photos et l'exporte vers Affinity (IDML). Référence : `brief-outil-mise-en-page-interne.md`.

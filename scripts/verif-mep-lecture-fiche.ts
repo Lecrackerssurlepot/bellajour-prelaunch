@@ -1,0 +1,106 @@
+/**
+ * Les tests de LA LECTURE PHOTO PAR PHOTO (16/12/2026, D40), lancés par `verif-atelier.ts` (et seuls :
+ * `npx tsx --tsconfig tsconfig.json scripts/verif-mep-lecture-fiche.ts`). Sans base ni réseau : des réponses FABRIQUÉES.
+ * Ce qu'ils gardent : une valeur fausse est bornée, jamais une réponse jetée ; la Lecture n'écarte rien ; une capture ne part pas ;
+ * une reprise n'est pas une ressemblance de lieu ; un avion n'est pas un séjour ; aucun nom de fichier ne part dans le relevé.
+ */
+
+import { CONSIGNE_FICHE, SCHEMA_FICHE, bornerBoite, corpsFiche, lireReponseFiche, photoIADeFiche, roleDeFiche, sujetCompact, type FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
+import { GRIS_COTE, groupesDeReprises, pairesCandidates, ressemblance, verdictImage, type PaireJugee } from "@/lib/mise-en-page/etapes/reprises";
+import { adoucir64, confirmerFlou, ficheDeCapture, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
+import { ficheProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
+import { sejoursGPS } from "@/lib/mise-en-page/etapes/sejours";
+import { assemblerLecture, fichesDe, groupesDe } from "@/lib/mise-en-page/etapes/assembler";
+import { lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
+import { ecartDuTri } from "@/lib/mise-en-page/compositeur/ecarts";
+import { corrigerTag, coutDollars, gardeLecture, verdictsDeLecture } from "@/lib/mise-en-page/editeur/lireLesPhotos";
+import { lireLectureIA } from "@/lib/mise-en-page/editeur/lectureIA";
+import type { PhotoMaq } from "@/lib/mise-en-page/editeur/types";
+
+type Rapporter = (nom: string, reussi: boolean) => void;
+
+const REPONSE = {
+  description: "Un homme pose devant une fontaine.", motif: "Le jardin", sujet: "personnes", type_endroit: "parc_jardin", cadre: "exterieur", lumiere: "jour", plan: "moyen", humains_visibles: true, personnes_sujet: "1",
+  corps_partiel: false, de_dos: false, foule: "quelques", pose: "pose", geste: false, insolite: false, expression: "sourire", yeux_fermes: "non", regard_vers: "face", sujet_boite: [0.4, 0.5, 0.2, 0.4], a_ne_pas_couper: [],
+  texte_lisible: false, lieu_lu: "", flou: "net", flou_cause: "aucune", defauts: [], document: false, sensible: false, ambiance: "calme", role_narratif: "visite", interet: 7, pleine_page: true, couverture: false, zone_titre: "haut",
+};
+const fiche = (x: Record<string, unknown> = {}): FichePhoto => { const r = lireReponseFiche({ ...REPONSE, ...x }); if (!r.ok) throw new Error(r.phrase); return r.valeur; };
+const photo = (n: number, date: string | null, gps: { lat: number; lon: number } | null, ville: string | null, personne = "A"): PhotoMaq => ({
+  id: `p${n}`, nom: `IMG_${n}.jpg`, l: 3000, h: 4000, date, appareil: null, personne, lien: null, type: "client", coeur: false, signalee: false, autresMagazines: [], nouvelle: false, vignette: null, moyenne: null, indisponible: false, ville, pays: null, gps,
+} as unknown as PhotoMaq);
+const image = (f: (x: number, y: number) => number): Uint8Array => { const g = new Uint8Array(GRIS_COTE * GRIS_COTE); for (let y = 0; y < GRIS_COTE; y++) for (let x = 0; x < GRIS_COTE; x++) g[y * GRIS_COTE + x] = f(x, y); return g; };
+
+export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => void): void {
+  titre("La Lecture photo par photo (D40) : la fiche");
+  const champs = Object.keys(SCHEMA_FICHE.properties);
+  ok("chaque champ du format a sa règle écrite dans la consigne", champs.every((c) => CONSIGNE_FICHE.includes(c)));
+  ok("le format garanti exige tous les champs, et aucun autre", SCHEMA_FICHE.required.length === champs.length && SCHEMA_FICHE.additionalProperties === false);
+  ok("un seul modèle, et son prix est connu", coutDollars(corpsFiche("data:image/jpeg;base64,AA").model, { entree: 1e6, sortie: 1e6 }) === 0.6);
+  ok("une boîte qui dépasse est rognée, pas refusée", JSON.stringify(bornerBoite([0.7, 0.5, 0.5, 0.8])) === "[0.7,0.5,0.3,0.5]");
+  ok("une boîte réduite à rien ou illisible rend null", bornerBoite([1, 1, 0.5, 0.5]) === null && bornerBoite(["a", 0, 1, 1]) === null);
+  const f = fiche({ sujet_boite: [0.8, 0.8, 0.9, 0.9], interet: 14, ambiance: "inconnue", defauts: ["doigt", "martien", "doigt"] });
+  ok("des valeurs fausses sont bornées ou remplacées, la fiche reste", f.interet === 10 && f.ambiance === "calme" && f.defauts.join() === "doigt" && f.sujet_boite[0] + f.sujet_boite[2] <= 1);
+  ok("ce qui n'est pas une fiche est refusé", !lireReponseFiche("{}").ok && !lireReponseFiche("pas du json").ok);
+  ok("prise à l'intérieur = lumière d'intérieur, même près d'une fenêtre", fiche({ cadre: "interieur", lumiere: "jour" }).lumiere === "interieur");
+  ok("sans personne du sujet : ni pose, ni expression, ni regard", ((x) => x.pose === "sans_personne" && x.expression === "sans_visage" && x.regard_vers === "sans_visage" && !x.de_dos)(fiche({ personnes_sujet: "0", de_dos: true })));
+
+  titre("La Lecture photo par photo (D40) : le flou");
+  ok("l'IA doute et la mesure confirme : ratée", confirmerFlou(fiche({ flou: "leger" }), 20).flou === "fort");
+  ok("la mesure seule ne condamne jamais (ciel, brume, neige)", confirmerFlou(fiche({ flou: "net" }), 5).flou === "net");
+  ok("sans mesure, l'avis de l'IA reste tel quel", confirmerFlou(fiche({ flou: "leger" }), null).flou === "leger");
+  const L = 256, damier = Uint8Array.from({ length: L * L }, (_, i) => ((Math.floor((i % L) / 4) + Math.floor(i / L / 4)) % 2 ? 200 : 50)), uni = new Uint8Array(L * L).fill(120);
+  ok("la netteté sépare une image détaillée d'une image unie", netteteImage(damier, L, L) > 1000 && netteteImage(uni, L, L) === 0);
+
+  titre("La Lecture photo par photo (D40) : le pont vers le moteur");
+  ok("document, ratée ou intérêt ≤ 2 : à écarter ; sinon jamais", roleDeFiche(fiche({ document: true })) === "a_ecarter" && roleDeFiche(fiche({ flou: "fort" })) === "a_ecarter" && roleDeFiche(fiche({ interet: 2 })) === "a_ecarter" && roleDeFiche(fiche({ interet: 3 })) !== "a_ecarter");
+  ok("le sujet compact est protégé au recadrage, une vue d'ensemble non", !!photoIADeFiche(fiche()).garder && !photoIADeFiche(fiche({ sujet_boite: [0, 0.4, 1, 0.6] })).garder && !sujetCompact([0, 0, 0.8, 0.8]));
+  ok("une capture a une fiche sans jamais partir : document, intérêt 0", ficheDeCapture().document && ficheDeCapture().interet === 0 && roleDeFiche(ficheDeCapture()) === "a_ecarter");
+  ok("D2 : la Lecture signale, le Tri écarte (atelier, doublon, floue, reprise, dans cet ordre)", ecartDuTri({ ecarteeParAtelier: true, floue: true, sousPile: "doublon" })?.regle === "atelier" && ecartDuTri({ ecarteeParAtelier: false, floue: true, sousPile: "doublon" })?.regle === "S-020"
+    && ecartDuTri({ ecarteeParAtelier: false, floue: true, sousPile: "rafale" })?.regle === "S-023" && ecartDuTri({ ecarteeParAtelier: false, floue: false, sousPile: "rafale" })?.regle === "S-027" && ecartDuTri({ ecarteeParAtelier: false, floue: false, sousPile: null }) === null);
+
+  titre("La Lecture photo par photo (D40) : les reprises");
+  const a = image((x, y) => (Math.sin(x / 5) + Math.cos(y / 7)) * 60 + 128), b = image((x, y) => (Math.sin((x - 4) / 5) + Math.cos((y - 2) / 7)) * 60 + 128), c = image((x, y) => ((x * 7 + y * 13) % 97) * 2);
+  ok("une photo décalée de quelques pixels reste la même ; une autre image, non", ressemblance(a, b) > 0.92 && ressemblance(a, c) < 0.5 && ressemblance(a, new Uint8Array(3)) === 0);
+  ok("une image unie ne ressemble à rien (jamais une division par zéro)", Number.isFinite(ressemblance(a, image(() => 100))) && adoucir64(a).length === GRIS_COTE * GRIS_COTE);
+  ok("sûr, différent, ou on demande à l'IA", verdictImage(0.95) === "reprise" && verdictImage(0.3) === "differente" && verdictImage(0.8) === "demander");
+  const P = [photo(1, "2026-05-01T10:00:00", null, null), photo(2, "2026-05-01T10:00:02", null, null), photo(3, "2026-05-01T10:00:20", null, null), photo(4, "2026-05-01T10:00:03", null, null, "B"), photo(5, "2026-05-01T10:05:00", null, null), photo(6, null, null, null)];
+  ok("30 s au plus, même déposant, jamais une photo sans date", pairesCandidates(P).map((x) => `${x.a}${x.b}`).join(" ") === "p1p2 p1p3 p2p3");
+  const j = (x: string, y: string, s: number, m: "a" | "b" | null): PaireJugee => ({ a: x, b: y, secondes: s, lien: "reprise", par: "ia", ressemblance: 0.8, meilleure: m, raison: "plus nette" });
+  const g = groupesDeReprises([j("p1", "p2", 2, "b"), j("p3", "p5", 20, null), { ...j("p2", "p3", 18, null), lien: "differente" }], (id) => (id === "p5" ? 9 : 5), (id) => Number(id.slice(1)));
+  ok("rafale à 3 s au plus, prise proche au-delà ; « differente » ne relie pas", g.length === 2 && g[0].type === "rafale" && g[1].type === "prise_proche");
+  ok("la meilleure : l'avis de l'IA, sinon l'intérêt", g[0].meilleure === "p2" && g[1].meilleure === "p5");
+
+  titre("La Lecture photo par photo (D40) : séjours et projet");
+  const M = { lat: 40.41, lon: -3.7 };
+  const V = [...Array.from({ length: 6 }, (_, i) => photo(i, `2026-05-01T1${i}:00:00`, M, "Madrid")), photo(6, "2026-05-01T17:00:00", null, null), photo(7, "2026-05-02T08:00:00", { lat: 42.5, lon: -0.57 }, "Jaca"), photo(8, "2026-05-02T08:43:00", { lat: 45.36, lon: 4.82 }, "Salaise")];
+  const cat = new Map(V.map((p) => [p.id, p])), s = sejoursGPS(cat);
+  ok("une photo au vol n'est pas un séjour : un séjour, puis un trajet", s.length === 2 && s[0].type === "sejour" && s[0].lieu === "Madrid" && s[0].photos.length === 7 && s[1].type === "trajet" && (s[1].vitesse ?? 0) > 500);
+  ok("une photo sans GPS suit sa voisine", s[0].photos.includes("p6"));
+  ok("un album d'une seule photo située reste un séjour ; sans GPS, aucun", sejoursGPS(new Map([["p7", V[7]]]))[0]?.type === "sejour" && sejoursGPS(new Map([["p6", V[6]]])).length === 0);
+  const F = new Map(V.map((p, i) => [p.id, i === 3 ? fiche({ document: true, sensible: true, description: "Réservation au nom de X", lieu_lu: "SECRET" }) : fiche()]));
+  const rel = releveProjet(cat, F);
+  ok("le relevé : une ligne par photo, aucun nom de fichier, un document ne dit rien", rel.split("\n").length === 9 && !/IMG_/.test(rel) && !/Réservation|SECRET/.test(rel) && rel.includes("DOCUMENT"));
+  const fp = ficheProjet(cat, F, g, null);
+  ok("les comptes du projet sont calculés : 2 jours, 7 et 2 photos, le trajet dit", fp.jours.map((x) => x.photos).join() === "7,2" && fp.jours[1].trajet && fp.documents.join() === "p3" && !fp.lieuxLus.includes("SECRET"));
+
+  titre("La Lecture photo par photo (D40) : la lecture réunie et la route");
+  const lec = assemblerLecture(cat, { fiches: F, groupes: [{ type: "rafale", photos: ["p1", "p2"], meilleure: "p2", raison: "plus nette" }], recit: null, temps: [{ etage: "fiches", ms: 10, appels: 9, dollars: 0.003 }], quand: "2026-12-16T10:00:00.000Z" });
+  const relue = lireLectureIA(JSON.stringify(lec));
+  ok("le validateur du moteur l'accepte et la garde entière", relue.ok && fichesDe(relue.lecture, cat).size === 9 && groupesDe(relue.lecture, cat)[0]?.meilleure === "p2" && relue.lecture.rafales[0]?.garder[0] === "IMG_2.jpg");
+  const corr = relue.ok ? corrigerTag(relue.lecture, cat, "p1", { role: "detail" }) : null;
+  ok("un tag corrigé par l'atelier garde les fiches, et la lecture reste valable", !!corr && lireLectureIA(corr.lecture).ok && !!corr.lecture.fiches);
+  ok("lue photo par photo, aucune planche n'est soupçonnée", relue.ok && verdictsDeLecture(relue.lecture, cat, [...cat.keys()]).length === 0);
+  ok("un lieu lu et un défaut vu arrivent jusqu'au moteur", ((x) => x.lieu?.preuve === "panneau" && x.textes_lieu?.[0]?.texte === "MUSEO DEL PRADO" && x.defauts?.[0]?.type === "passant")(photoIADeFiche(fiche({ lieu_lu: "MUSEO DEL PRADO", defauts: ["passant_genant"] }))));
+  ok("une fausse lecture photo par photo est refusée", !lireLectureIA({ ...lec, fiches: { version: 2 } }).ok);
+  const img = "data:image/jpeg;base64,AAAA";
+  ok("la route : une photo du dossier OU une image, jamais les deux, rien d'inconnu", lireDemandeLecture({ cle: "x", etape: "fiche", photo: "id" }).ok && lireDemandeLecture({ cle: "x", etape: "fiche", image: img }).ok
+    && !lireDemandeLecture({ cle: "x", etape: "fiche", image: img, photo: "id" }).ok && !lireDemandeLecture({ cle: "x", etape: "fiche", image: img, modele: "cher" }).ok && !lireDemandeLecture({ cle: "x", etape: "paire", images: [img] }).ok);
+  ok("la garde des photos de clients tient : une édition reste fermée", !gardeLecture("edition:1", { OPENAI_API_KEY: "k", MEP_LECTURE_IA_CLIENTS: "1" }).ok);
+}
+
+if (process.argv[1]?.endsWith("verif-mep-lecture-fiche.ts")) {
+  let echecs = 0;
+  verifierMepLectureFiche((n, r) => { if (!r) echecs++; console.log(`  ${r ? "ok" : "KO"}  ${n}`); }, (t) => console.log(`\n${t}`));
+  console.log(echecs ? `\n${echecs} ECHEC(S)` : "\nTOUT PASSE");
+  process.exit(echecs ? 1 : 0);
+}

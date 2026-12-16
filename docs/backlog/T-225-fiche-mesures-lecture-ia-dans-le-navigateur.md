@@ -18,3 +18,7 @@ En pause par décision : aucun développement du moteur avant la fin de la Phase
 Garder sur le serveur. Demande une migration : accord de Mathias. Appartient à l'étape 1 Lecture.
 
 ## Ce qui a été fait
+
+## 16/12/2026
+La lecture IA : table `mep_lectures` et route `lecture-gardee` écrites (D8, D40), migration 20261216 **pas appliquée**. Avant de l'appliquer :
+`retentionLivres.ts` et `retentionAbandons.ts` doivent supprimer la ligne. Restent dans le navigateur : la fiche de l'atelier et les mesures.

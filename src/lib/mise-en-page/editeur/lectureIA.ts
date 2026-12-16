@@ -357,6 +357,14 @@ export type LectureIA = {
   /** v3 : le voyage et les lieux. */
   voyage?: VoyageIA;
   lieux?: LieuxIA;
+  /** v7, 16/12 (D40) : la lecture photo par photo. Présente, elle remplace les « floues » et les « rafales » mesurées. */
+  fiches?: FichesLecture;
+};
+/** La Lecture du 16/12 telle qu'elle est gardée : par nom de fichier, avec le temps et le prix de chaque étage. */
+export type TempsEtage = { etage: string; ms: number; appels: number; dollars: number };
+export type FichesLecture = {
+  version: 1; photos: Readonly<Record<string, import("../etapes/fichePhoto").FichePhoto>>;
+  groupes: import("../etapes/reprises").GroupeReprise[]; recit: import("../etapes/ficheProjet").RecitProjet | null; temps: TempsEtage[];
 };
 
 export type LectureLectureIA = { ok: true; lecture: LectureIA } | { ok: false; phrase: string };
@@ -581,7 +589,7 @@ export function lireLectureIA(entree: unknown): LectureLectureIA {
   if (x.format !== FORMAT_LECTURE_IA) return refus(`Ce JSON n'est pas une lecture IA Bellajour : le champ « format » doit valoir « ${FORMAT_LECTURE_IA} ».`);
   if (x.version !== VERSION_LECTURE_IA && x.version !== VERSION_LECTURE_IA_2 && x.version !== VERSION_LECTURE_IA_3 && x.version !== VERSION_LECTURE_IA_4 && x.version !== VERSION_LECTURE_IA_5 && x.version !== VERSION_LECTURE_IA_6 && x.version !== VERSION_LECTURE_IA_7) return refus(`Version ${typeof x.version === "number" || typeof x.version === "string" ? String(x.version) : "absente"} inconnue : seules les versions 1 à 7 se chargent.`);
   const version: VersionLectureIA = x.version;
-  const racine = ["format", "version", "projet", "photos", "rafales", "groupes", "couleurs", ...(version !== VERSION_LECTURE_IA ? ["lecture"] : []), ...(version === VERSION_LECTURE_IA_3 || version === VERSION_LECTURE_IA_4 || version === VERSION_LECTURE_IA_5 || version === VERSION_LECTURE_IA_6 || version === VERSION_LECTURE_IA_7 ? ["voyage", "lieux"] : [])];
+  const racine = ["format", "version", "projet", "photos", "rafales", "groupes", "couleurs", ...(version !== VERSION_LECTURE_IA ? ["lecture"] : []), ...(version === VERSION_LECTURE_IA_3 || version === VERSION_LECTURE_IA_4 || version === VERSION_LECTURE_IA_5 || version === VERSION_LECTURE_IA_6 || version === VERSION_LECTURE_IA_7 ? ["voyage", "lieux"] : []), ...(version === VERSION_LECTURE_IA_7 ? ["fiches"] : [])];
   const k = clesEn(x, racine);
   if (k) return refus(`Le champ « ${k} » n'existe pas dans une lecture (${racine.join(", ")}).`);
 
@@ -609,6 +617,12 @@ export function lireLectureIA(entree: unknown): LectureLectureIA {
     photos[nom.trim()] = p;
   }
 
+  let fiches: FichesLecture | undefined;
+  if (x.fiches !== undefined) {
+    const f = x.fiches;
+    if (!estObjet(f) || f.version !== 1 || !estObjet(f.photos) || !Array.isArray(f.groupes) || !Array.isArray(f.temps) || !Object.values(f.photos).every((p) => estObjet(p) && typeof p.sujet === "string" && typeof p.flou === "string" && typeof p.interet === "number" && Array.isArray(p.sujet_boite))) return refus("« fiches » n'est pas une lecture photo par photo.");
+    fiches = f as unknown as FichesLecture;
+  }
   if (!Array.isArray(x.rafales)) return refus("Il manque la liste « rafales » (vide s'il n'y en a pas).");
   const rafales: RafaleIA[] = [];
   const enRafale = new Set<string>();
@@ -674,7 +688,7 @@ export function lireLectureIA(entree: unknown): LectureLectureIA {
   let lieux: LieuxIA | undefined;
   if (x.lieux !== undefined) { const v = lireLieux(x.lieux); if (typeof v === "string") return refus(v); lieux = v; }
 
-  return { ok: true, lecture: { format: FORMAT_LECTURE_IA, version, ...(projet ? { projet } : {}), photos, rafales, groupes, ...(couleurs ? { couleurs } : {}), ...(lecture ? { lecture } : {}), ...(voyage ? { voyage } : {}), ...(lieux ? { lieux } : {}) } };
+  return { ok: true, lecture: { format: FORMAT_LECTURE_IA, version, ...(projet ? { projet } : {}), photos, rafales, groupes, ...(couleurs ? { couleurs } : {}), ...(lecture ? { lecture } : {}), ...(voyage ? { voyage } : {}), ...(lieux ? { lieux } : {}), ...(fiches ? { fiches } : {}) } };
 }
 
 /** Le fichier est-il une lecture IA (et pas un premier jet) ? Juste le marqueur : le bouton « Premier jet » aiguille ainsi. */
