@@ -5,13 +5,14 @@
  * une reprise n'est pas une ressemblance de lieu ; un avion n'est pas un séjour ; aucun nom de fichier ne part dans le relevé.
  */
 
-import { CONSIGNE_FICHE, SCHEMA_FICHE, bornerBoite, corpsFiche, lireReponseFiche, photoIADeFiche, planDe, roleDeFiche, sujetCompact, type FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
-import { GRIS_COTE, groupesDeReprises, pairesCandidates, ressemblance, verdictImage, type PaireJugee } from "@/lib/mise-en-page/etapes/reprises";
+import { CONSIGNE_FICHE, SCHEMA_FICHE, bordsPour, bornerBoite, corpsFiche, lireReponseFiche, photoIADeFiche, planDe, roleDeFiche, sujetCompact, type FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
+import { GRIS_COTE, SANS_DATE, groupesDeReprises, pairesCandidates, pairesSansDate, ressemblance, verdictImage, type PaireJugee } from "@/lib/mise-en-page/etapes/reprises";
 import { adoucir64, confirmerFlou, ficheDeCapture, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
 import { ficheProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
 import { sejoursGPS } from "@/lib/mise-en-page/etapes/sejours";
 import { assemblerLecture, fichesDe, groupesDe, laPlusRecente } from "@/lib/mise-en-page/etapes/assembler";
 import { lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
+import { couleursDePixels, familleDe, gammeDuProjet } from "@/lib/mise-en-page/etapes/couleurs";
 import { ecartDuTri } from "@/lib/mise-en-page/compositeur/ecarts";
 import { corrigerTag, coutDollars, gardeLecture, verdictsDeLecture } from "@/lib/mise-en-page/editeur/lireLesPhotos";
 import { lireLectureIA, relierLectureIA } from "@/lib/mise-en-page/editeur/lectureIA";
@@ -53,7 +54,7 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   ok("la netteté sépare une image détaillée d'une image unie", netteteImage(damier, L, L) > 1000 && netteteImage(uni, L, L) === 0);
 
   titre("La Lecture photo par photo (D40) : le pont vers le moteur");
-  ok("document, ratée ou intérêt ≤ 2 : à écarter ; sinon jamais", roleDeFiche(fiche({ document: true })) === "a_ecarter" && roleDeFiche(fiche({ flou: "fort" })) === "a_ecarter" && roleDeFiche(fiche({ interet: 2 })) === "a_ecarter" && roleDeFiche(fiche({ interet: 3 })) !== "a_ecarter");
+  ok("document, ratée ou intérêt ≤ 2 : à écarter ; sinon jamais", roleDeFiche(fiche({ document: true, sensible: true })) === "a_ecarter" && roleDeFiche(fiche({ flou: "fort" })) === "a_ecarter" && roleDeFiche(fiche({ interet: 2 })) === "a_ecarter" && roleDeFiche(fiche({ interet: 3 })) !== "a_ecarter");
   ok("le sujet compact est protégé au recadrage, une vue d'ensemble non", !!photoIADeFiche(fiche()).garder && !photoIADeFiche(fiche({ sujet_boite: [0, 0.4, 1, 0.6] })).garder && !sujetCompact([0, 0, 0.8, 0.8]));
   ok("une capture a une fiche sans jamais partir : document, intérêt 0", ficheDeCapture().document && ficheDeCapture().interet === 0 && roleDeFiche(ficheDeCapture()) === "a_ecarter");
   ok("D2 : la Lecture signale, le Tri écarte (atelier, doublon, floue, reprise, dans cet ordre)", ecartDuTri({ ecarteeParAtelier: true, floue: true, sousPile: "doublon" })?.regle === "atelier" && ecartDuTri({ ecarteeParAtelier: false, floue: true, sousPile: "doublon" })?.regle === "S-020"
@@ -71,6 +72,32 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   ok("rafale à 3 s au plus, prise proche au-delà ; « differente » ne relie pas", g.length === 2 && g[0].type === "rafale" && g[1].type === "prise_proche");
   ok("la meilleure : l'avis de l'IA, sinon l'intérêt", g[0].meilleure === "p2" && g[1].meilleure === "p5");
 
+  const pano = (f: number) => image((x, y) => (Math.sin(x / f) + Math.cos(y / 7)) * 60 + 128);
+  const sd = pairesSansDate([photo(1, null, null, null), photo(2, null, null, null, "B"), photo(3, "2026-05-01T10:00:00", null, null), photo(4, "2026-05-02T10:00:00", null, null)], new Map([["p1", pano(5)], ["p2", pano(5)], ["p3", pano(11)], ["p4", pano(11)]]));
+  ok("sans date, l'image décide : deux copies reçues par messagerie se retrouvent, deux photos datées à un jour d'écart jamais", sd.length === 1 && sd[0].a === "p1" && sd[0].b === "p2" && sd[0].secondes === SANS_DATE
+    && groupesDeReprises([{ ...sd[0], lien: "reprise", par: "ia", ressemblance: 1, meilleure: null, raison: "" }], () => 5, () => 1)[0].type === "prise_proche");
+
+  titre("La Lecture photo par photo (T-237) : les couleurs");
+  const peindre = (l: [number, number, number, number][]): number[] => l.flatMap(([n, r, v, b]) => Array.from({ length: n }, () => [r, v, b]).flat());
+  const ciel = couleursDePixels(peindre([[6000, 70, 140, 220], [2900, 200, 180, 140], [100, 220, 40, 30]]), 3);
+  ok("les parts sont gardées, et une petite tache vive reste : c'est l'accent", ciel[0].famille === "bleu" && Math.abs(ciel[0].part - 2 / 3) < 0.01 && ciel.some((c) => c.accent && c.famille === "rouge") && ciel.filter((c) => c.accent).length === 1);
+  ok("chaque couleur est celle d'un vrai pixel, jamais un mélange", couleursDePixels(peindre([[5000, 70, 140, 220], [5000, 220, 120, 30]]), 3).every((c) => ["#468cdc", "#dc781e"].includes(c.hex)));
+  ok("même image, même réponse ; image vide, aucune couleur ; avec ou sans transparence", JSON.stringify(ciel) === JSON.stringify(couleursDePixels(peindre([[6000, 70, 140, 220], [2900, 200, 180, 140], [100, 220, 40, 30]]), 3)) && couleursDePixels([], 3).length === 0 && couleursDePixels([10, 20, 200, 255], 4)[0].part === 1);
+  ok("les familles se lisent : voiture rouge sombre, sable, feuillage, nuit", familleDe("#7a1f12") === "rouge" && familleDe("#c8ba9d") === "beige" && familleDe("#4a6b2a") === "vert" && familleDe("#101014") === "sombre");
+  const gam = gammeDuProjet([ciel, ciel, couleursDePixels(peindre([[9000, 60, 130, 210]]), 3), []]);
+  ok("la gamme du projet compte les photos et ne moyenne pas : son bleu est un bleu d'une photo", gam.couleurs[0].famille === "bleu" && gam.couleurs[0].photos === 3 && ["#468cdc", "#3c82d2"].includes(gam.couleurs[0].hex) && gammeDuProjet([]).couleurs.length === 0);
+
+  titre("La Lecture photo par photo (D40) : les photos très allongées");
+  const bd = bordsPour(473, 1024)!;
+  ok("un 9:20 part avec des bords gris jusqu'au 3:4 ; un 3:4 ou un carré, tel quel", bd.L === 768 && bd.H === 1024 && bd.x === 147 && bordsPour(768, 1024) === null && bordsPour(1000, 1000) === null && bordsPour(0, 10) === null && bordsPour(1024, 473)!.H === 768);
+  const av = lireReponseFiche({ ...REPONSE, sujet_boite: [(147 + 473 * 0.25) / 768, 0.4, (473 * 0.5) / 768, 0.3], a_ne_pas_couper: [[0, 0, 0.1, 0.1]] }, bd);
+  ok("le cadre revient sur la vraie photo, et un cadre tombé dans le gris disparaît", av.ok && Math.abs(av.valeur.sujet_boite[0] - 0.25) < 0.002 && Math.abs(av.valeur.sujet_boite[2] - 0.5) < 0.002 && av.valeur.sujet_boite[1] === 0.4 && av.valeur.a_ne_pas_couper.length === 0);
+
+  titre("La Lecture photo par photo (D40) : ce que l'Australie a appris");
+  ok("un animal est un sujet, et le moteur le sait", photoIADeFiche(fiche({ sujet: "animal", personnes_sujet: "0" })).sujet_special === "animal");
+  ok("une carte de la route reste dans l'album ; un papier à données personnelles en sort", roleDeFiche(fiche({ document: true, sensible: false, interet: 4 })) === "detail" && roleDeFiche(fiche({ document: true, sensible: true, interet: 7 })) === "a_ecarter");
+  ok("des gens hauts d'une demi-photo : plus une vue large", planDe("personnes", "large", [0.2, 0.3, 0.3, 0.6]) === "moyen" && planDe("personnes", "large", [0.2, 0.6, 0.1, 0.2]) === "large" && planDe("monument", "large", [0, 0, 1, 1]) === "large");
+
   titre("La Lecture photo par photo (D40) : séjours et projet");
   const M = { lat: 40.41, lon: -3.7 };
   const V = [...Array.from({ length: 6 }, (_, i) => photo(i, `2026-05-01T1${i}:00:00`, M, "Madrid")), photo(6, "2026-05-01T17:00:00", null, null), photo(7, "2026-05-02T08:00:00", { lat: 42.5, lon: -0.57 }, "Jaca"), photo(8, "2026-05-02T08:43:00", { lat: 45.36, lon: 4.82 }, "Salaise")];
@@ -83,6 +110,10 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   ok("le relevé : une ligne par photo, aucun nom de fichier, un document ne dit rien", rel.split("\n").length === 9 && !/IMG_/.test(rel) && !/Réservation|SECRET/.test(rel) && rel.includes("DOCUMENT"));
   const fp = ficheProjet(cat, F, g, null);
   ok("les comptes du projet sont calculés : 2 jours, 7 et 2 photos, le trajet dit", fp.jours.map((x) => x.photos).join() === "7,2" && fp.jours[1].trajet && fp.documents.join() === "p3" && !fp.lieuxLus.includes("SECRET"));
+
+  const sansGps = new Map([["a", { ...photo(1, "2026-05-01T10:00:00", null, null), id: "a" }], ["b", { ...photo(2, "2026-05-01T11:00:00", null, null), id: "b" }]]);
+  const fg = ficheProjet(sansGps, new Map([["a", fiche({ lieu_lu: "Belle Baie" })], ["b", fiche({ lieu_lu: "BELLE BAIE" })]]), [], null);
+  ok("un album sans GPS : aucun séjour inventé, mais le lieu ÉCRIT sur une photo du jour est dit, une seule fois", fg.situees === 0 && fg.sejours.length === 0 && fg.jours[0].lieu === null && fg.jours[0].lieuxLus.join() === "Belle Baie");
 
   titre("La Lecture photo par photo (D40) : la lecture réunie et la route");
   const lec = assemblerLecture(cat, { fiches: F, groupes: [{ type: "rafale", photos: ["p1", "p2"], meilleure: "p2", raison: "plus nette" }], recit: null, temps: [{ etage: "fiches", ms: 10, appels: 9, dollars: 0.003 }], quand: "2026-12-16T10:00:00.000Z" });

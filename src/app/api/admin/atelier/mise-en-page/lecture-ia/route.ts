@@ -45,11 +45,11 @@ import {
   type CorpsCompo, type Jetons,
 } from "@/lib/mise-en-page/editeur";
 import { estEtapeLecture, lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
-import { FICHE_MAX_PX, corpsFiche, lireReponseFiche } from "@/lib/mise-en-page/etapes/fichePhoto";
+import { FICHE_MAX_PX, corpsFiche, lireReponseFiche, type Bords } from "@/lib/mise-en-page/etapes/fichePhoto";
 import { PAIRE_MAX_PX, corpsPaire, lireReponsePaire } from "@/lib/mise-en-page/etapes/reprises";
 import { corpsProjet, lireReponseProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
 import { estCleDossier } from "@/lib/mise-en-page/editeur/lireLesPhotos";
-import { photoDuDossier, type ImageLue } from "./images";
+import { avecBords, photoDuDossier, type ImageLue } from "./images";
 import { SANS_CACHE, lireCorpsBorne, refus, refusCorps } from "../magazines/commun";
 
 export const runtime = "nodejs";
@@ -196,17 +196,19 @@ async function etapeLecture(corps: Record<string, unknown>, cle: string): Promis
     lue = await photoDuDossier(cle, dem.photo);
     if (!lue) return refus(415, "photo_illisible");
   }
+  let envoi: { image: string; bords: Bords | null } = { image: "", bords: null };
   const image1 = dem.etape === "fiche" ? lue?.image ?? dem.image ?? "" : "";
   for (const image of dem.etape === "fiche" ? [image1] : dem.etape === "paire" ? dem.images : []) {
     const octets = Buffer.from(image.slice(image.indexOf(",") + 1), "base64");
     const dim = dimensionsJpeg(new Uint8Array(octets.buffer, octets.byteOffset, octets.byteLength));
     if (!dim || dim.l < 1 || dim.h < 1 || Math.max(dim.l, dim.h) > (dem.etape === "fiche" ? FICHE_MAX_PX : PAIRE_MAX_PX)) return refus(400, "image_hors_bornes");
+    if (dem.etape === "fiche") envoi = await avecBords(image, dim.l, dim.h);
   }
-  const c = dem.etape === "fiche" ? corpsFiche(image1) : dem.etape === "paire" ? corpsPaire(dem.images[0], dem.images[1]) : corpsProjet(dem.releve);
+  const c = dem.etape === "fiche" ? corpsFiche(envoi.image) : dem.etape === "paire" ? corpsPaire(dem.images[0], dem.images[1]) : corpsProjet(dem.releve);
   const r = await appeler(c, process.env.OPENAI_API_KEY as string, t0 + BUDGET_MS);
   if (!r.ok) return refus(r.statut, r.erreur);
   const dollars = coutDollars(r.modele, r.jetons);
-  const relu = dem.etape === "fiche" ? lireReponseFiche(r.reponse) : dem.etape === "paire" ? lireReponsePaire(r.reponse) : lireReponseProjet(r.reponse);
+  const relu = dem.etape === "fiche" ? lireReponseFiche(r.reponse, envoi.bords) : dem.etape === "paire" ? lireReponsePaire(r.reponse) : lireReponseProjet(r.reponse);
   if (!relu.ok) return refus(502, "reponse_hors_contrat", { phrase: relu.phrase, jetons: r.jetons, dollars, modele: r.modele });
-  return NextResponse.json({ ok: true, resultat: relu.valeur, jetons: r.jetons, dollars, modele: r.modele, ms: Date.now() - t0, ...(lue ? { mini: lue.mini, gris: lue.gris, nettete: lue.nettete } : {}) }, { status: 200, headers: SANS_CACHE });
+  return NextResponse.json({ ok: true, resultat: relu.valeur, jetons: r.jetons, dollars, modele: r.modele, ms: Date.now() - t0, ...(lue ? { mini: lue.mini, gris: lue.gris, nettete: lue.nettete, couleurs: lue.couleurs } : {}) }, { status: 200, headers: SANS_CACHE });
 }
