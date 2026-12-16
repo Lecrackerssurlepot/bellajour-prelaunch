@@ -132,7 +132,8 @@ export function Projet({ adresses }: { adresses: ReadonlyMap<string, Adresse> })
   const l = etat.lectureIA?.source ?? null;
   const { fiche, groupes } = useMemo(() => { const g = groupesDe(l, etat.catalogue); return { groupes: g, fiche: ficheProjet(etat.catalogue, fichesDe(l, etat.catalogue), g, l?.fiches?.recit ?? null) }; }, [l, etat.catalogue]);
   if (!l?.fiches) return <p className="ed-compo-sous">Lisez d&apos;abord le projet.</p>;
-  const client = etat.projet?.dossier;
+  const client = etat.projet?.dossier, palette = etat.lecture.palette ?? [];
+  const douces = Object.values(l.fiches.photos).filter((f) => f.flou === "leger").length;
   const lieux = fiche.sejours.filter((s) => s.type === "sejour" && s.lieu).map((s) => s.lieu!);
   return (
     <div className="ed-etp-colonne">
@@ -142,7 +143,8 @@ export function Projet({ adresses }: { adresses: ReadonlyMap<string, Adresse> })
         <dt>Séjour</dt><dd>{[...new Set(lieux)].join(", ") || "inconnu"}</dd>
         {fiche.lieuxLus.length ? <><dt>Lieux lus</dt><dd>{fiche.lieuxLus.join(", ")}</dd></> : null}
         <dt>Gens du voyage</dt><dd>sur {pluriel(fiche.personnesSujet, "photo")}</dd>
-        <dt>À vérifier</dt><dd>{[fiche.documents.length ? pluriel(fiche.documents.length, "document") : "", fiche.sensibles.length ? `${fiche.sensibles.length} avec données personnelles` : "", fiche.flous.length ? `${pluriel(fiche.flous.length, "photo")} ratée${fiche.flous.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ") || "rien"}</dd>
+        <dt>À vérifier</dt><dd>{[fiche.documents.length ? pluriel(fiche.documents.length, "document") : "", fiche.sensibles.length ? `${fiche.sensibles.length} avec données personnelles` : "", fiche.flous.length ? `${pluriel(fiche.flous.length, "photo")} ratée${fiche.flous.length > 1 ? "s" : ""}` : "", douces ? `${pluriel(douces, "photo")} un peu floue${douces > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ") || "rien"}</dd>
+        {palette.length ? <><dt>Couleurs</dt><dd><span className="ed-etp-palette">{palette.map((c) => <span key={c} style={{ background: c }} title={c} />)}</span></dd></> : null}
         {client?.occasion || client?.histoire ? <><dt>Le client a dit</dt><dd>{[client.occasion, client.histoire].filter(Boolean).join(" · ")}</dd></> : null}
       </dl>
       <table className="ed-etp-table"><thead><tr><th scope="col">Jour</th><th scope="col">Photos</th><th scope="col">Lieu</th><th scope="col">Récit</th></tr></thead>

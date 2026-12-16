@@ -5,7 +5,7 @@
  * une reprise n'est pas une ressemblance de lieu ; un avion n'est pas un séjour ; aucun nom de fichier ne part dans le relevé.
  */
 
-import { CONSIGNE_FICHE, SCHEMA_FICHE, bornerBoite, corpsFiche, lireReponseFiche, photoIADeFiche, roleDeFiche, sujetCompact, type FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
+import { CONSIGNE_FICHE, SCHEMA_FICHE, bornerBoite, corpsFiche, lireReponseFiche, photoIADeFiche, planDe, roleDeFiche, sujetCompact, type FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
 import { GRIS_COTE, groupesDeReprises, pairesCandidates, ressemblance, verdictImage, type PaireJugee } from "@/lib/mise-en-page/etapes/reprises";
 import { adoucir64, confirmerFlou, ficheDeCapture, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
 import { ficheProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
@@ -14,7 +14,8 @@ import { assemblerLecture, fichesDe, groupesDe } from "@/lib/mise-en-page/etapes
 import { lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
 import { ecartDuTri } from "@/lib/mise-en-page/compositeur/ecarts";
 import { corrigerTag, coutDollars, gardeLecture, verdictsDeLecture } from "@/lib/mise-en-page/editeur/lireLesPhotos";
-import { lireLectureIA } from "@/lib/mise-en-page/editeur/lectureIA";
+import { lireLectureIA, relierLectureIA } from "@/lib/mise-en-page/editeur/lectureIA";
+import { filtrerTraitements, rapportDeLecture } from "@/lib/mise-en-page/etapes/lecture";
 import type { PhotoMaq } from "@/lib/mise-en-page/editeur/types";
 
 type Rapporter = (nom: string, reussi: boolean) => void;
@@ -92,6 +93,15 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   ok("lue photo par photo, aucune planche n'est soupçonnée", relue.ok && verdictsDeLecture(relue.lecture, cat, [...cat.keys()]).length === 0);
   ok("un lieu lu et un défaut vu arrivent jusqu'au moteur", ((x) => x.lieu?.preuve === "panneau" && x.textes_lieu?.[0]?.texte === "MUSEO DEL PRADO" && x.defauts?.[0]?.type === "passant")(photoIADeFiche(fiche({ lieu_lu: "MUSEO DEL PRADO", defauts: ["passant_genant"] }))));
   ok("une fausse lecture photo par photo est refusée", !lireLectureIA({ ...lec, fiches: { version: 2 } }).ok);
+  const deux = new Map([["u1", { ...photo(1, null, null, null), id: "u1", nom: "IMG_0001.JPG" }], ["u2", { ...photo(2, null, null, null), id: "u2", nom: "img_0001.jpg" }], ["u3", { ...photo(3, null, null, null), id: "u3", nom: "IMG_0003.JPG" }]]);
+  const ld = assemblerLecture(deux, { fiches: new Map([["u1", fiche({ motif: "chat" })], ["u2", fiche({ motif: "chien", flou: "fort" })], ["u3", fiche({ motif: "pont" })]]), groupes: [], recit: null, temps: [], quand: "2026-12-16T10:00:00.000Z" });
+  const lr = lireLectureIA(JSON.stringify(ld)), rl = lr.ok ? relierLectureIA(lr.lecture, deux) : null;
+  ok("deux photos au même nom gardent chacune leur fiche (deux téléphones, deux IMG_0001)", lr.ok && ["chat", "chien", "pont"].join() === [...fichesDe(lr.lecture, deux).values()].map((f) => f.motif).join() && ["u1", "u2", "u3"].map((i) => rl?.photos.get(i)?.motif).join() === "chat,chien,pont");
+  ok("« large » est une vue d'ensemble : ni un plat, ni un objet, ni une œuvre", planDe("plat", "large") === "moyen" && planDe("oeuvre", "large") === "moyen" && planDe("monument", "large") === "large" && planDe("plat", "serre") === "serre");
+  const L0 = { floues: [], piles: [], mesures: {}, palette: [], zones: {}, similaires: [], mesurees: 0 } as unknown as Parameters<typeof rapportDeLecture>[0]["lecture"];
+  const rap = rapportDeLecture({ catalogue: deux, lecture: L0, lectureIA: rl, ecarteesAtelier: new Set() });
+  ok("la vue ne parle plus de l'ancienne chaîne : ni planche, ni regard fin, ni manque qui n'en est pas un", rap.parFiches && !rap.outils.some((o) => ["ia_planche", "ia_regard", "ia_complement", "ia_voyage", "ia_lieux"].includes(o.outil)) && !rap.manques.some((m) => /regard|lumière|défauts|rôle/i.test(m.libelle))
+    && rap.traitements.every((t) => !!t.fiche && !t.infos.some((i) => i.outil === "ia_planche" || i.outil === "ia_regard")) && filtrerTraitements(rap.traitements, "floues_fiche").map((t) => t.id).join() === "u2");
   const img = "data:image/jpeg;base64,AAAA";
   ok("la route : une photo du dossier OU une image, jamais les deux, rien d'inconnu", lireDemandeLecture({ cle: "x", etape: "fiche", photo: "id" }).ok && lireDemandeLecture({ cle: "x", etape: "fiche", image: img }).ok
     && !lireDemandeLecture({ cle: "x", etape: "fiche", image: img, photo: "id" }).ok && !lireDemandeLecture({ cle: "x", etape: "fiche", image: img, modele: "cher" }).ok && !lireDemandeLecture({ cle: "x", etape: "paire", images: [img] }).ok);

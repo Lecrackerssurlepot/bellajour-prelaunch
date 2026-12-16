@@ -12,7 +12,7 @@
 --
 -- ── EFFACEMENT ──────────────────────────────────────────────────────────
 -- La lecture DÉCRIT les photos d'un client : elle suit leur sort. La route n'en rend aucune pour un dossier dont les photos sont effacées ;
--- les deux effacements existants (`retentionLivres.ts`, `retentionAbandons.ts`) devront supprimer la ligne : À FAIRE AVANT d'appliquer.
+-- les deux effacements existants (`retentionLivres.ts`, `retentionAbandons.ts`) suppriment la ligne (`effacerLecture.ts`, fait le 16/12).
 --
 -- ── LE REPLI CÔTÉ CODE ──────────────────────────────────────────────────
 -- Table neuve, tout ou rien. Sans elle, la route rend `{ lecture: null, garde: false }` et l'écran garde la lecture dans le navigateur,

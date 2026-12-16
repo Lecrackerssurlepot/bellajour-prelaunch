@@ -4,6 +4,7 @@
  */
 
 import { FORMAT_LECTURE_IA, VERSION_LECTURE_IA_7, type LectureIA, type TempsEtage } from "../editeur/lectureIA";
+import { nomsDeLecture } from "../editeur/premierJet";
 import type { Catalogue } from "../editeur/types";
 import { MODELE_FICHE, photoIADeFiche, type FichePhoto } from "./fichePhoto";
 import type { RecitProjet } from "./ficheProjet";
@@ -12,9 +13,9 @@ import type { GroupeReprise } from "./reprises";
 export type Lu = { fiches: ReadonlyMap<string, FichePhoto>; groupes: readonly GroupeReprise[]; recit: RecitProjet | null; temps: readonly TempsEtage[]; quand: string };
 
 export function assemblerLecture(cat: Catalogue, lu: Lu): LectureIA {
-  const nom = (id: string): string | null => cat.get(id)?.nom ?? null;
+  const noms = nomsDeLecture(cat), nom = (id: string): string | null => noms.get(id) ?? null;
   const photos: Record<string, ReturnType<typeof photoIADeFiche>> = {}, fiches: Record<string, FichePhoto> = {};
-  for (const [id, f] of lu.fiches) { const n = nom(id); if (n && !(n in fiches)) { fiches[n] = f; photos[n] = photoIADeFiche(f); } }
+  for (const [id, f] of lu.fiches) { const n = nom(id); if (n) { fiches[n] = f; photos[n] = photoIADeFiche(f); } }
   const groupes = lu.groupes.map((g) => ({ ...g, photos: g.photos.map(nom).filter((n): n is string => !!n), meilleure: nom(g.meilleure) ?? "" })).filter((g) => g.photos.length >= 2 && g.photos.includes(g.meilleure));
   return {
     format: FORMAT_LECTURE_IA, version: VERSION_LECTURE_IA_7, photos, groupes: [],
@@ -27,11 +28,11 @@ export function assemblerLecture(cat: Catalogue, lu: Lu): LectureIA {
 /** Les fiches d'une lecture, rendues aux photos du catalogue ; vide si la lecture est d'avant. */
 export function fichesDe(l: LectureIA | null, cat: Catalogue): Map<string, FichePhoto> {
   const m = new Map<string, FichePhoto>();
-  if (l?.fiches) for (const p of cat.values()) { const f = l.fiches.photos[p.nom]; if (f) m.set(p.id, f); }
+  if (l?.fiches) for (const [id, n] of nomsDeLecture(cat)) { const f = l.fiches.photos[n]; if (f) m.set(id, f); }
   return m;
 }
 /** Les groupes d'une lecture, rendus aux photos du catalogue. */
 export function groupesDe(l: LectureIA | null, cat: Catalogue): GroupeReprise[] {
-  const id = new Map([...cat.values()].map((p) => [p.nom, p.id] as const));
+  const id = new Map([...nomsDeLecture(cat)].map(([i, n]) => [n, i] as const));
   return (l?.fiches?.groupes ?? []).map((g) => ({ ...g, photos: g.photos.map((n) => id.get(n)).filter((x): x is string => !!x), meilleure: id.get(g.meilleure) ?? "" })).filter((g) => g.photos.length >= 2);
 }

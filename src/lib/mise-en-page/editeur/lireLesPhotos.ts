@@ -26,7 +26,7 @@ import { tagsDeLecture } from "./tags";
 import type { Catalogue } from "./types";
 import type { Lecon } from "./lecons";
 import { valeursReglages, versionReglages } from "./reglages";
-import { nomComparable } from "./premierJet";
+import { nomComparable, nomsDeLecture, photosParNom } from "./premierJet";
 import {
   CANDIDATES_IA, COUVERTURES_IA, FORMAT_LECTURE_IA, IDEE_REGARD_MOTS_MAX, MOMENT_MOTS_MAX, MOT_ROLE, MOT_SUJET, RECADRAGE_MOTS_MAX, REGLE_IA,
   AMBIANCES_IA, MOMENTS_IA, PERSONNES_IA, PLANS_IA, lireLectureIA, PROFILS_IA, QUI_IA, ROLES_PLANCHE, SUJETS_IA, TONS_IA, TYPES_VOYAGE_IA, VERSION_LECTURE_IA_2, VERSION_LECTURE_IA_3, VERSION_LECTURE_IA_4, VERSION_LECTURE_IA_5, VERSION_LECTURE_IA_6, VERSION_LECTURE_IA_7, MOTIF_MOTS_MAX, normaliserMotif, POSES_IA, SUJETS_SPECIAUX_IA, PERSONNES_NOMBRE_MAX,
@@ -592,8 +592,7 @@ export const indiceDuProjet = (nom: string | null | undefined): string => {
 export function photosLues(l: LectureIA | null, cat: Catalogue): Set<string> {
   const s = new Set<string>();
   if (!l) return s;
-  const parNom = new Map<string, string>();
-  for (const p of cat.values()) parNom.set(nomComparable(p.nom), p.id);
+  const parNom = photosParNom(cat);
   for (const [n, p] of Object.entries(l.photos)) { const id = parNom.get(nomComparable(n)); if (id && p.role) s.add(id); }
   return s;
 }
@@ -610,7 +609,8 @@ export type Correction = { role: RoleIA } | { sujet: SujetIA };
 export function corrigerTag(l: LectureIA, cat: Catalogue, id: string, quoi: Correction): { lecture: LectureIA; lecon: Lecon | null } | null {
   const ph = cat.get(id);
   if (!ph) return null;
-  const k = cleDe({ ...l.photos }, ph.nom);
+  const propre = nomsDeLecture(cat).get(id) ?? ph.nom;
+  const k = propre in l.photos ? propre : cleDe({ ...l.photos }, ph.nom);
   const p = l.photos[k];
   if (!p) return null;
   const champ: "role" | "sujet" = "role" in quoi ? "role" : "sujet";
