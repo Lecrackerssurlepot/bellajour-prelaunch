@@ -10,7 +10,7 @@ import { GRIS_COTE, groupesDeReprises, pairesCandidates, ressemblance, verdictIm
 import { adoucir64, confirmerFlou, ficheDeCapture, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
 import { ficheProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
 import { sejoursGPS } from "@/lib/mise-en-page/etapes/sejours";
-import { assemblerLecture, fichesDe, groupesDe } from "@/lib/mise-en-page/etapes/assembler";
+import { assemblerLecture, fichesDe, groupesDe, laPlusRecente } from "@/lib/mise-en-page/etapes/assembler";
 import { lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
 import { ecartDuTri } from "@/lib/mise-en-page/compositeur/ecarts";
 import { corrigerTag, coutDollars, gardeLecture, verdictsDeLecture } from "@/lib/mise-en-page/editeur/lireLesPhotos";
@@ -102,6 +102,8 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   const rap = rapportDeLecture({ catalogue: deux, lecture: L0, lectureIA: rl, ecarteesAtelier: new Set() });
   ok("la vue ne parle plus de l'ancienne chaîne : ni planche, ni regard fin, ni manque qui n'en est pas un", rap.parFiches && !rap.outils.some((o) => ["ia_planche", "ia_regard", "ia_complement", "ia_voyage", "ia_lieux"].includes(o.outil)) && !rap.manques.some((m) => /regard|lumière|défauts|rôle/i.test(m.libelle))
     && rap.traitements.every((t) => !!t.fiche && !t.infos.some((i) => i.outil === "ia_planche" || i.outil === "ia_regard")) && filtrerTraitements(rap.traitements, "floues_fiche").map((t) => t.id).join() === "u2");
+  const tard = { ...lec, lecture: { ...lec.lecture!, quand: "2026-12-17T10:00:00.000Z" } }, jumelle = { ...lec };
+  ok("deux postes : la plus récente gagne, à date égale celle du navigateur, et une seule suffit", laPlusRecente(lec, tard) === tard && laPlusRecente(tard, lec) === tard && laPlusRecente(lec, jumelle) === lec && laPlusRecente(null, lec) === lec && laPlusRecente(lec, null) === lec && laPlusRecente(null, null) === null);
   const img = "data:image/jpeg;base64,AAAA";
   ok("la route : une photo du dossier OU une image, jamais les deux, rien d'inconnu", lireDemandeLecture({ cle: "x", etape: "fiche", photo: "id" }).ok && lireDemandeLecture({ cle: "x", etape: "fiche", image: img }).ok
     && !lireDemandeLecture({ cle: "x", etape: "fiche", image: img, photo: "id" }).ok && !lireDemandeLecture({ cle: "x", etape: "fiche", image: img, modele: "cher" }).ok && !lireDemandeLecture({ cle: "x", etape: "paire", images: [img] }).ok);

@@ -957,6 +957,6 @@ D40 (16/12/2026, **PROPOSÉE**, plan approuvé par Mathias le 16/12, résultat �
 à l'IA. Trouvé en la démontant : pour un dossier de particulier, l'image envoyée « en grand » était la vignette de 320 px.
 *Décision.* Une photo = un appel, sur l'original réduit à 1 024 px par le serveur, avec une consigne unique ; une valeur fausse est bornée, jamais
 une réponse jetée. Trois notions séparées : doublon, rafale, prise proche. Séjours et trajets par le GPS. Comptes du projet calculés, récit par l'IA.
-Modèle `gpt-6-luna`, choisi sur banc. D1, D2, D3, D5, D7 et D11 de D39 sont codées par là ; D8 est écrite (migration 20261216), pas appliquée.
+Modèle `gpt-6-luna`, choisi sur banc. D1, D2, D3, D5, D7 et D11 de D39 sont codées par là ; D8 aussi (migration 20261216, appliquée le 16/12).
 *Conséquences.* Les passes d'avant restent pour les lectures anciennes ; leur bouton est archivé. Une ancienne lecture n'est jamais refaite sans
 « Relire tout ». La chaîne, les preuves et ce qui n'est pas prouvé : `docs/moteur/LECTURE.md`.

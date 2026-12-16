@@ -1,7 +1,7 @@
 -- ════════════════════════════════════════════════════════════════════════
 -- MISE EN PAGE, ÉTAPE 1 — LA LECTURE GARDÉE SUR LE SERVEUR (`mep_lectures`, D8 de D39, T-225)
 --
--- ÉCRITE le 16/12/2026, NON APPLIQUÉE. Elle ne s'applique que sur l'accord explicite de Mathias.
+-- ÉCRITE le 16/12/2026, APPLIQUÉE le 16/12/2026 via le MCP Supabase, sur l'accord explicite de Mathias, vérifiée en SQL.
 --
 -- Une lecture (les fiches des photos, les reprises, la fiche du projet, le temps et le prix) ne vit aujourd'hui que dans le navigateur qui
 -- l'a faite : un autre poste, ou une mémoire vidée, et l'IA est à repayer. Ici, UNE ligne par dossier de particulier, la dernière lecture.

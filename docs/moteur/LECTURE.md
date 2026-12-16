@@ -16,7 +16,8 @@ Un bouton, « Lire le projet » (éditeur, Étapes, onglet Lecture). Pilote : `[
 | 5 | Contrôle | les fiches | calcul | chaque photo a sa fiche, ou son nom est dit | |
 | 6 | Projet | le TEXTE des fiches | comptes calculés, puis l'IA raconte | jours, séjours, trajets, récit, manques | les comptes sans le récit |
 
-Puis la lecture est gardée dans le navigateur, et sur le serveur si `mep_lectures` existe (migration 20261216, **pas appliquée**). La lecture suit les photos : les deux effacements
+Puis la lecture est gardée dans le navigateur, et sur le serveur (`mep_lectures`, migration 20261216, appliquée le 16/12/2026) ; entre les deux,
+la plus récente gagne (`laPlusRecente`). La lecture suit les photos : les deux effacements
 (`retentionLivres.ts`, `retentionAbandons.ts`) la suppriment, et la route n'en rend ni n'en reçoit plus pour un dossier effacé.
 
 Chaque photo est rangée sous son nom de fichier ; deux photos au même nom (deux téléphones) portent en plus leur identifiant (`nomsDeLecture`).

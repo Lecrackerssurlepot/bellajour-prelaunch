@@ -20,5 +20,5 @@ Garder sur le serveur. Demande une migration : accord de Mathias. Appartient à 
 ## Ce qui a été fait
 
 ## 16/12/2026
-La lecture IA : table `mep_lectures` et route `lecture-gardee` écrites (D8, D40), migration 20261216 **pas appliquée**. Les deux
-effacements (`retentionLivres.ts`, `retentionAbandons.ts`) suppriment la ligne depuis le 16/12 : il ne manque que l'accord de Mathias. Restent dans le navigateur : la fiche de l'atelier et les mesures.
+La lecture IA : table `mep_lectures` et route `lecture-gardee` écrites (D8, D40), migration 20261216 **appliquée le 16/12**. Les deux
+effacements (`retentionLivres.ts`, `retentionAbandons.ts`) suppriment la ligne depuis le 16/12. Restent dans le navigateur : la fiche de l'atelier et les mesures.
