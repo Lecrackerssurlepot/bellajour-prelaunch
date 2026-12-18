@@ -1,247 +1,126 @@
 # La méthode du moteur de composition
 
-> Passation du 11-12/12/2026 (conversation de cadrage hors dépôt), relue et corrigée contre `origin/main` le 12/12.
-> **À lire avant toute séance sur le moteur.** Décision : D38 (`docs/DECISIONS.md`), **tranchée le 13/12/2026** (Phase 1 close).
-> Les mentions **[proposé]** datent du 12/12 : elles sont entrées dans la feuille de route que Mathias a approuvée (plan du 12/12, Phase 1 du 13/12).
+> **À lire avant toute séance sur le moteur.** Décisions : D38 (les 8 étapes, 13/12/2026) et D41 (ce cycle, 17 et 18/12/2026).
+> Version précédente, avec sa feuille de route en cases : [`archive/METHODE-2026-12-12.md`](archive/METHODE-2026-12-12.md).
+> **Ce fichier ne dit pas où on en est.** L'avancement vit dans Notion, page « Developpement de l'algorithme ».
 
-## La feuille de route : où on en est, quoi faire ensuite
+## 1. Chaque information à un seul endroit
 
-On ne développe plus « par-ci par-là ». On suit cette liste dans l'ordre, une case à la fois.
-Une case n'est cochée que quand sa sortie existe. **La case en cours : 3.**
+**Le dépôt dit comment ça marche. Notion dit où on en est et ce qui s'est passé.**
 
-| # | Case | Qui | Où | Sortie attendue | État |
-|---|---|---|---|---|---|
-| 0 | Enregistrer la méthode, la décision, les tickets | Claude | dépôt | ce fichier, D38, T-223 à T-234 | fait le 12/12 |
-| 1 | Phase 1 : valider les 8 étapes | Mathias, avis de Claude | Notion | chaque étape en 2 lignes (rôle + sortie), sans chevauchement ; les 3 questions ouvertes tranchées | fait le 13/12 |
-| 2 | Écrire la décision de la Phase 1 | Claude | `docs/DECISIONS.md` | D38 « tranchée », les 8 étapes figées | fait le 13/12 |
-| 3 | **La vue « Étapes » dans l'éditeur, onglet par onglet, sur le projet pilote** | Claude construit, Mathias lit | dépôt + Notion | l'onglet de chaque étape montre ce qu'elle fait et ce qu'elle rend, sans changer aucune décision ; premier onglet : Lecture | **en cours (Lecture)** |
-| 4 | Poser le filet et le garde-fou | Claude (mode Plan d'abord) | dépôt, T-234 | (a) le corpus de référence : `npm run golden`, 15 à 20 projets figés (le projet de la traversée est le premier), branché à la CI ; (b) le garde-fou : à chaque PR, chaque module déclare son étape et aucun ne lit une étape d'après | **en cours** : lot 1 le 14/12 (bouton « Figer », `npm run golden` sur l'étape 1) ; lot 2 le 15/12 (la composition de référence : Tri et mise en page rejoués, fiche vide). Le corpus vit hors git sur le poste de Mathias (dépôt public, décision du 14/12) : il se lance à la main avant chaque PR du moteur, seule la partie (b) ira en CI |
-| 5 | Étape 1 Lecture : les huit portes (voir plus bas) | les deux | Notion puis dépôt | étape « posée » | portes 1 à 6 passées ; **porte 7 en cours** (16/12, D40) : chaîne codée et prouvée sur Madrid ([LECTURE.md](LECTURE.md)), à relire par Mathias |
-| 6 | Étape 2 Tri : les huit portes | les deux | idem | étape « posée » | à faire |
-| 7 | Étape 3 Récit | les deux | idem | étape « posée » | à faire |
-| 8 | Étape 4 Assortiment | les deux | idem | étape « posée » | à faire |
-| 9 | Étape 5 Annonce des textes | les deux | idem | étape « posée » | à faire |
-| 10 | Étape 6 Mise en page | les deux | idem | étape « posée » | à faire |
-| 11 | Étape 7 Habillage | les deux | idem | étape « posée » | à faire |
-| 12 | Étape 8 Revérification | les deux | idem | étape « posée » | à faire |
-| 13 | Le magazine entier du projet pilote, par les 8 étapes | les deux | éditeur | Madrid des doudous recomposé de bout en bout, comparé au magazine livré | à faire |
-| 14 | Rejouer sur d'autres magazines | les deux | éditeur + corpus | d'autres thèmes et tailles ; les règles qui manquent sont définies une par une | à faire |
-| 15 | Critère d'arrêt | Mathias | atelier | 3 à 5 magazines d'affilée sans règle nouvelle | à faire |
+| Quoi | Où | Qui l'écrit |
+|---|---|---|
+| Le cycle, les règles de travail | ce fichier | Claude, sur un oui de Mathias |
+| Comment marche une étape (entrées, sorties, outils, réglages, limites) | une fiche par étape : [`LECTURE.md`](LECTURE.md), puis `TRI.md`… sur [`MODELE-ETAPE.md`](MODELE-ETAPE.md) | Claude |
+| Pourquoi on a décidé | `docs/DECISIONS.md` | Claude, sur une parole de Mathias |
+| Ce qui reste à faire | `docs/backlog/` | Claude |
+| Le graphe des 8 étapes et l'état de chacune | Notion | Claude |
+| Une page par étape, en mots simples | Notion | Claude, après la conversation |
+| Le journal : une ligne datée par changement (quoi, pourquoi, avant, après, liens, verdict) | Notion, base « Journal » | Claude, à chaque changement |
+| Les questions et les manques, avec les étapes touchées | Notion, base « Questions et manques » | les deux |
+| Les photos des clients, les rendus de test, le corpus | le Mac de l'atelier, hors git | personne d'autre |
 
-**Ordre des cases 3 et 4 inversé le 13/12 (oui de Mathias).** La traversée ne change aucune décision du moteur : elle n'a pas besoin du
-filet, et elle montre tout de suite ce que chaque étape rend sur un vrai projet. Le filet reste obligatoire avant la case 5,
-c'est-à-dire avant de modifier la première règle.
+Le dépôt est public : aucune photo, aucun nom, aucun lien de client dans git. Rien de cela dans Notion non plus sans l'accord de Mathias.
 
-Après la case 15, le moteur vit : une règle nouvelle repasse par les portes 2 à 8 de son étape, rien d'autre.
+## 2. Ce que le moteur traite
 
-### Le projet pilote et la boucle par étape (demande de Mathias, 13/12)
+```
+ce qui entre  →  1 Lecture → 2 Tri → 3 Récit → 4 Assortiment → 5 Annonce des textes → 6 Mise en page → 7 Habillage → 8 Revérification  →  ce qui sort
+```
 
-**Projet pilote : « Madrid des doudous »** (dossier livré, 100 photos, 44 pages, 4 jours, 3 villes). On le fait traverser les huit
-étapes, une par une, jusqu'à un magazine entier. Ce magazine ne sera peut-être pas celui d'aujourd'hui : ce n'est pas grave, c'est le
-point de départ qu'on améliore. Ensuite on rejoue tout le processus sur d'autres magazines (autres thèmes, autres tailles), qui
-imposeront d'autres règles : on les définit au fur et à mesure.
+- **Les 8 étapes** sont celles de D38, dans l'ordre de `ORDRE_MOTEURS` (`src/lib/mise-en-page/moteurs/contrats.ts`).
+- **Ce qui entre** : les photos, ce que dit le client, le type de projet (particulier ou édition collective), et **le cadrage**
+  (genre de magazine, style, densité). Le cadrage est une ENTRÉE, pas une étape (Mathias, 17/12) : il est fixé une seule fois,
+  juste après la Lecture, sur une fiche que toutes les étapes lisent. Aucune étape ne le réinterprète de son côté.
+- **Ce qui sort** : la proposition, ce que l'atelier retouche, ce que le moteur en apprend.
 
-**Mathias supervise, Claude aide.** Claude n'invente rien : il montre ce qui existe, propose, contredit ; Mathias décide.
+**Trois niveaux.** L'étape est un métier (le Tri). La décision est une question que le moteur tranche (« gardée, en réserve ou
+écartée ? »). La règle est la réponse dans un cas précis. **On construit et on teste au niveau de la décision** : l'étape est trop
+large pour être testée, la règle trop fine pour tenir le plan.
 
-**L'outil : la vue « Étapes » de l'éditeur** (`/admin/atelier/mise-en-page`, bouton « Étapes »). Un onglet par étape. Un onglet montre,
-pour le projet ouvert : quel outil a fait quoi, comment chaque photo a été traitée, les informations tirées, et exactement ce qui part
-à l'étape d'après. C'est un outil interne de travail ; il reste, pour itérer. Il ne recalcule rien à sa façon : il appelle les fonctions
-du moteur. Une étape qu'on ne peut pas montrer séparément n'est pas encore une étape fiable : l'onglet le dit.
+## 3. Le cycle, toujours le même
 
-**La boucle, identique pour chaque étape N :**
+Six temps, pour chaque étape et pour chaque changement d'une étape.
 
-1. **Voir.** Claude construit l'onglet N. Aucune règle ne change.
-2. **Lire ensemble** sur le projet pilote : ce qui marche, ce qui manque, les failles. La liste va dans la fiche Notion de l'étape.
-3. **Sourcer.** Toute amélioration proposée porte sa source (liste ci-dessous). Sans source, pas de règle.
-4. **Décider.** Mathias tranche ; une entrée dans `docs/DECISIONS.md`.
-5. **Encoder.** Le code, le test, l'écart relu en image. La règle cite son identifiant et son étape. Le filet (corpus de référence) est
-   posé avant la première règle modifiée.
-6. **Clôturer.** L'onglet N montre le nouveau comportement ; on passe à N+1, qui reçoit ce que N rend.
-
-**Séparer les étapes : une à la fois, jamais d'un bloc (dit à Mathias le 13/12).** Le moteur fait le travail des huit étapes, mais
-le code les mêle. On ne réécrit pas tout : pour chaque étape, à son tour, (1) on la MONTRE (son onglet), (2) le FILET est posé (corpus de
-référence), (3) on DÉPLACE son code à sa place SANS RIEN CHANGER (le filet prouve qu'aucun magazine n'a bougé), (4) seulement ensuite on
-AMÉLIORE, règle par règle. Entre-temps le moteur est moitié rangé, moitié comme avant : les onglets disent où on en est. Ordre : la
-Lecture d'abord, la Mise en page et l'Habillage (les plus mêlés) en dernier.
-
-**Les sources admises pour une règle** (au moins une, écrite dans la fiche de la règle) :
-
-- un **cas réel** du projet pilote ou d'un autre projet (la photo, la double, le numéro) ;
-- le **magazine livré** fait par Mathias pour ce même projet (ce que l'humain a choisi, face à ce que la machine propose) ;
-- une **parole de Mathias datée** (`docs/moteur/tunnel/RETOURS-MATHIAS.md`, une décision, une comparaison A/B et son pourquoi) ;
-- une **règle de métier citée** (mise en page, typographie, impression : l'ouvrage ou la référence est nommé) ;
-- une **mesure** (le corpus de référence, une contrainte de l'imprimeur avec sa pièce).
-
-On enregistre tout au fil de l'eau (fiche Notion de l'étape, décision, ticket) : rien ne reste dans une conversation.
-
-### Les huit portes d'une étape **[proposé]**
-
-Identiques pour les huit étapes. On ne saute pas une porte.
-
-| # | Porte | Qui | Sortie |
+| # | Temps | Qui | Ce qui en sort |
 |---|---|---|---|
-| 1 | Cadrage | Mathias, Notion | rôle + sortie en 2 lignes, ce que l'étape ne fait pas |
-| 2 | Base | Mathias, Notion | entrées, sorties, règles classées (dure / préférence / paramètre / exception), replis |
-| 3 | Avis | Claude | contradictions, chevauchements, ce que le code fait déjà (`docs/ENGINE-MAP.md`), ce qui n'est pas mesurable |
-| 4 | Décision | Mathias | une entrée dans `docs/DECISIONS.md` |
-| 5 | Filet | Claude | le corpus de référence couvre l'étape |
-| 6 | Code | Claude | une séance = un objectif = une PR |
-| 7 | Test | Claude puis Mathias | harnais vert + écarts du corpus relus EN IMAGE (la double avant / après, la règle en une phrase) |
-| 8 | Clôture | Claude | étape marquée « posée » dans le tableau ci-dessus |
+| 1 | **Réfléchir** | Mathias et Claude, dans une conversation | tout ce qu'on sait et veut de l'étape |
+| 2 | **Planifier** | Claude ; oui de Mathias | le plan de toute la réflexion, en mode Plan |
+| 3 | **Construire et mesurer** | Claude | le code, la mesure avant et après, l'avis du second regard |
+| 4 | **Essayer** | Mathias, dans l'éditeur | son verdict, noté |
+| 5 | **Mettre en ligne** | Claude, après le oui | la PR fusionnée |
+| 6 | **Consigner** | Claude | la ligne du journal, la fiche à jour |
 
-### Les trois règles qui tiennent la méthode
+Si l'essai ne va pas : on corrige (retour au temps 3), puis Mathias réessaie. Un changement non consigné n'est pas fini.
 
-1. **Pas de règle hors étape.** Tout ce qui change une décision du moteur (règle, seuil, ordre) passe par les portes de son étape.
-2. **La soupape [proposé].** Une panne qui touche une vraie cliente se répare tout de suite, à condition de ne changer aucune
-   décision du moteur. Si la réparation change une décision, elle passe par les portes.
-3. **Ajouter une étape** = modifier `ORDRE_MOTEURS` (`src/lib/mise-en-page/moteurs/contrats.ts`) + une décision. Jamais du code à côté.
+### Réfléchir : le temps le plus complet
 
----
+Une conversation par sujet, **avant** d'écrire quoi que ce soit au propre dans Notion. Claude y arrive avec les faits du code, chacun
+avec sa source. On y passe, dans l'ordre :
 
-## 1. Le problème de départ
+1. à quoi sert l'étape, et ce qu'elle ne fait pas ;
+2. ce qu'elle reçoit des autres et ce qu'elle leur rend ;
+3. ses décisions, une par une ;
+4. ses outils (mesure, IA, calcul) : lesquels, pour quoi, à quel prix ;
+5. ses règles : dures, préférences, paramètres ;
+6. ses exceptions ;
+7. les « et si » : le client n'écrit rien, 60 personnes déposent, pas de date, un mariage, la nuit…
+8. ce qu'on pourrait ajouter ;
+9. ce que Mathias voudrait savoir et que personne ne lui dit.
 
-- Mathias n'est pas développeur. Il construit l'éditeur avec Claude Code et se sent souvent perdu : on avance sur une règle
-  isolée alors que ce n'était pas l'objectif, sans savoir où on en est.
-- Objectif produit : le client dépose ses photos, répond à quelques questions, et obtient un magazine qui paraît « magique » ;
-  chaque modification devient un moment agréable.
-- Ce que Mathias veut : un algorithme qui vient de Bellajour, construit en vraies phases, même si c'est plus long. Claude est
-  l'outil ; Mathias pense les surcouches (règles, goût, priorités).
+Les sujets, dans l'ordre : ce qui entre (cadrage compris) ; la Lecture ; le Tri ; le Récit ; l'Assortiment ; l'Annonce des textes ;
+la Mise en page (le gabarit, puis le recadrage et le pli) ; l'Habillage (les textes, les couleurs et polices, la couverture) ;
+la Revérification ; ce qui sort. L'édition collective n'est pas un sujet : c'est un « et si » posé dans chacun.
 
-## 2. Les phases
+### Essayer : le test s'adapte à l'étape
 
-- **Phase 1 : valider la structure en 8 étapes** (§3). Réflexion, dans Notion. Aucun code.
-- **Phase 2 : la base de chaque étape sur papier** (rôle, entrées et sorties, règles humaines, exceptions, replis). Notion.
-- **Phase 3 : développement**, étape par étape.
-- **Phase 4 : tests**, dont le corpus de référence (§5).
+Mathias reçoit une adresse et trois à cinq choses à regarder. La forme dépend de l'étape : des fiches de photos à dire vraies ou
+fausses (Lecture), la planche des gardées et des écartées (Tri), la frise (Récit), une double puis une autre (Assortiment), deux
+versions de la même double (Mise en page), des couvertures côte à côte (Habillage), un magazine avec des fautes glissées exprès
+(Revérification). Ce qu'il relit est une image, jamais un fichier de données.
 
-**[proposé] Deux changements d'ordre.** (a) La Phase 1 se fait pour les huit étapes d'un coup, puis les Phases 2 → 3 → 4 se
-font étape par étape (les huit portes), pas « tout le papier d'abord » : le socle (1 234 règles écrites, lues par aucun module)
-montre ce que donne le papier sans code. (b) Le corpus de référence se pose AVANT le premier code : c'est le filet, et il ne
-change aucune règle.
+## 4. Quand une étape est finie
 
-Règles des séances de développement :
-- explorer → planifier (mode Plan) → implémenter → vérifier → commit ;
-- toujours une vérification que Claude peut lancer (test, harnais, comparaison) ;
-- **une séance = un objectif** ; terminé = test qui passe + écart relu par Mathias + décision écrite s'il y en a une ;
-- les décisions vont dans `docs/DECISIONS.md` (contexte / décision / conséquences).
+Sept conditions, les mêmes pour les huit étapes. L'état de chacune est tenu dans Notion.
 
-## 3. La structure : les 8 étapes (à valider en Phase 1)
+1. Ses entrées et ses sorties sont écrites dans sa fiche.
+2. Elle est mesurée **contre un corrigé de Mathias**, sur plusieurs projets dont un jamais vu pendant la mise au point.
+3. Un **second regard** a relu la mesure (voir §5).
+4. L'étape d'après reçoit tout ce qu'elle rend, et s'en sert ou dit pourquoi non.
+5. Mathias l'a essayée, et son verdict est noté.
+6. Le filet a pris la nouvelle version comme référence (`npm run golden -- --accepter`, sur son oui seulement).
+7. Sa décision est « tranchée » dans `docs/DECISIONS.md`.
 
-Elle existe sur papier : `src/lib/mise-en-page/moteurs/contrats.ts` (types et `ORDRE_MOTEURS`) et
-`docs/moteur/tunnel/socle/PROCESSUS.md`. Le compositeur qui tourne (`src/lib/mise-en-page/compositeur/`) ne la suit pas encore.
+## 5. Ce qui tient la preuve (renfort du 18/12)
 
-| # | Étape | Rôle | Ce qu'elle rend |
+Demande de Mathias : s'approcher de ce que fait une équipe sur un algorithme de cette taille. Six points.
+
+| # | Le point | La règle de travail | Ce qui manque encore |
 |---|---|---|---|
-| 1 | Lecture | observe et mesure, ne garde ni n'écarte rien | fiches photo, ensembles (doublons, séries, moments), lieux, projet lu |
-| 2 | Tri | statut de chaque photo : posable / réserve / écartée | statut, raison, règle, 5 notes, tailles possibles, protections |
-| 3 | Récit | l'histoire : chapitres, ordre, ouverture, sommet, fin, nombre de pages | le voyage |
-| 4 | Assortiment | photos réparties en doubles, rôle de chacune | le chemin de fer |
-| 5 | Annonce des textes | quelle double portera quel texte, sans aucun mot | les places de texte à garder |
-| 6 | Mise en page | gabarit, cadres en mm, recadrage, pli, place du texte | la maquette |
-| 7 | Habillage | textes, couleurs, polices, couverture (3 propositions) | l'habillage |
-| 8 | Revérification | trouve les fautes, répare ou bloque | rapport : prête / à reprendre / bloquée |
+| 1 | **Des projets de référence avec corrigé** | Une mesure dit si la machine a raison : elle se compare à ce que Mathias aurait fait (gardé, coupé, mis en couverture). Sans corrigé, on écrit « régulier », jamais « juste ». Cible de la méthode du 12/12 : 15 à 20 projets. | T-238 |
+| 2 | **Un filet qui ne tient pas à un fil** | `BJ_CORPUS=<dossier> npm run golden` avant chaque PR qui touche le moteur, résultat recopié dans la PR. | T-239 : une copie de secours, un lancement qui ne s'oublie pas |
+| 3 | **Apprendre de l'atelier** | Les gestes contraires de l'atelier sont déjà notés (`mep_lecons`, `compositeur/releve.ts`). Avant de rouvrir une étape, on lit ses leçons. | T-240 : les compter par étape, tenir les quatre chiffres |
+| 4 | **Un second regard** | Avant le temps 4, un agent séparé (le « juge ») refait la mesure à partir des données et du code, sans recevoir la conclusion de celui qui a construit. Les deux résultats sont dans la ligne du journal. S'ils divergent, on le dit à Mathias. | rien : c'est une règle, appliquée dès maintenant |
+| 5 | **Des alarmes** | Un coût et une durée par lecture sont notés dans le journal. | T-241 : crédit de l'IA épuisé, lecture en échec |
+| 6 | **Des réglages rangés** | Quand une étape passe par le cycle, ses seuils vont dans un seul fichier nommé, chacun avec sa source. Aucun nombre en dur ajouté. | T-227 |
 
-Entrées transverses : questionnaire (réponses avec origine et confiance), corrections de l'atelier (jamais écrasées).
-Sortie transverse : le journal (chaque décision avec sa règle).
+**Les quatre chiffres** (page Notion de Mathias) : le score sur le corpus ; le nombre de modifications demandées par le client ;
+le temps passé par magazine ; le taux de l'aperçu à l'achat. Aucun n'est relevé au 18/12.
 
-Les 3 principes (déjà dans `contrats.ts`) :
-1. Chaque valeur porte sa source et sa confiance ; une valeur absente n'est jamais un zéro.
-2. Une étape ne revient jamais sur la précédente.
-3. Chaque décision cite sa règle.
+## 6. Les règles qui tiennent la méthode
 
-**Écarts du code actuel** (source : `docs/ENGINE-MAP.md` §2 et §4) :
-- les chapitres (Récit) sont fixés AVANT le Tri ;
-- des passes de reprise réécrivent la réserve APRÈS la mise en page ;
-- l'habillage est éclaté en trois endroits ;
-- `pose.ts` (3 688 lignes) mêle mise en page, habillage et tri.
+1. **Pas de règle hors étape.** Tout ce qui change une décision du moteur (règle, seuil, ordre) passe par le cycle de son étape.
+2. **La soupape.** Une panne qui touche un vrai client se répare tout de suite, si la réparation ne change aucune décision du moteur.
+3. **Ajouter une étape** = modifier `ORDRE_MOTEURS` + une décision. Jamais du code à côté.
+4. **Claude n'invente rien.** Il montre ce qui existe, propose, contredit ; Mathias décide. Aucun chiffre sans sa source.
+5. **Une règle a une source**, au moins une : un cas réel ; le magazine livré par Mathias pour ce projet ; une parole de Mathias datée ;
+   une règle de métier citée ; une mesure.
+6. **Séparer avant d'améliorer.** On montre l'étape, on pose le filet, on déplace son code sans rien changer, puis on améliore.
 
-**Tranché par Mathias le 13/12/2026 (Phase 1 close)**
+Le goût (les trois couches, les quatre types de règle, choisir entre deux plutôt que noter) : §4 de l'ancienne méthode, inchangé.
 
-- **A. Regrouper, trier, raconter.** Le découpage par dates et lieux (moments, journées) se fait avant le Tri et appartient à la
-  Lecture ; le Récit (chapitres définitifs, nombre de pages) vient après le Tri. C'est ce que le code fait déjà : `chapitrer`
-  (`compositeur/fiche.ts`) coupe au temps avant le tri, qui ne s'en sert que pour rattacher une photo sans date
-  (`selectionV2.ts`, étape 5) ; fondre un chapitre trop petit (N-61) et fixer le nombre de pages (N-62) viennent après.
-- **B. Les passes de reprise deviennent une boucle bornée** (`PROCESSUS.md` §7.4) : l'étape d'après demande, l'étape d'avant décide ;
-  3 essais par faute, 5 tours au plus.
-- **C. Les 8 étapes sont gardées telles quelles.** Le questionnaire n'est pas une étape : c'est une entrée lue par toutes.
-- **Convention 1 : une règle appartient à l'étape qui DÉCIDE.** La Revérification recontrôle toutes les règles dures sans en être
-  propriétaire. Une règle qui a deux décideurs se coupe en deux (« page presque vide » : Assortiment si la double a trop peu de
-  photos, Mise en page si le gabarit laisse un trou).
-- **Convention 2 : le partage de la taille.** Le Tri dit ce que la photo SUPPORTE (taille possible) ; l'Assortiment dit ce qu'elle
-  MÉRITE dans sa double, sans dépasser ce plafond ; la Mise en page donne les millimètres, sans dépasser non plus.
+## 7. L'ancienne feuille de route
 
-**Corrections à porter dans les textes du plan** (à la case 3, avec la traversée ; `contrats.ts` et `PROCESSUS.md` ne sont pas
-touchés avant) :
-1. `TriPhoto.tailleMeritee` sort du Tri (convention 2) : le Tri ne rend que `taillePossible`.
-2. Le découpage par dates et lieux est nommé dans la sortie de la Lecture (`Ensembles.moments`, `jours`).
-3. La couverture suit la boucle B : quand la couverture choisie retire une photo de l'intérieur, l'Habillage demande et
-   l'Assortiment refait.
-4. « Une enseigne n'est jamais un titre » appartient à l'Annonce des textes, pas à l'Habillage (`PROCESSUS.md` §7.4, première ligne
-   du tableau des réparations). `PROCESSUS.md` est écrit par `scripts/socle-import.ts` : il se corrige par sa source, pas à la main.
-
-**Pas prouvé le 13/12 :** la chaîne est logique sur le papier (test de classement réussi), elle n'a pas été confrontée à un vrai
-magazine. C'est l'objet de la traversée (case 3).
-
-**Les questions telles qu'elles étaient posées le 12/12**, avec l'avis de Claude :
-- **Récit avant ou après le Tri ?** [proposé] Après. Dans les contrats, la Lecture rend déjà les moments et les jours : le Tri
-  peut équilibrer sans chapitres. NON VÉRIFIÉ : pourquoi le code fait l'inverse (`compositeur/index.ts`, vers la ligne 620).
-  À lire, en lecture seule, avant de trancher.
-- **Les passes de reprise : boucle ou suppression ?** [proposé] La boucle déjà décrite dans `PROCESSUS.md` §7.4 : bornée
-  (3 essais par faute, 5 tours), et l'aval ne corrige jamais l'amont lui-même ; il écrit une demande (`Rendu.demande`) et
-  l'amont décide. C'est compatible avec le principe 2.
-- **Les 8 étapes sont-elles les bonnes ?** (fusion, découpe, étape manquante)
-- **Critère de sortie de la Phase 1** : chaque étape tient en 2 lignes, sans chevauchement, et Mathias sait dire à quelle
-  étape appartient n'importe quelle règle.
-
-## 4. Penser les règles et le goût (pour la porte 2)
-
-- On n'a pas besoin de DÉFINIR le beau : il faut savoir CHOISIR. Deux versions d'une même double, Mathias choisit et dit
-  pourquoi en une phrase → règle candidate.
-- Faire sortir le savoir tacite par triades : trois doubles, « en quoi deux se ressemblent et diffèrent de la troisième ? ».
-- Partir des bases du design de magazine (grille, hiérarchie, blanc, rythme, alignements), puis ajuster.
-
-**Les 3 couches du goût**
-1. Règles universelles (lisibilité, résolution, pas de visage coupé) : non négociables.
-2. Style maison Bellajour : le goût de Mathias, comme HYPOTHÈSE à confirmer par les chiffres.
-3. Paramètres clients : 3 à 5 réglages au plus, bornés par le style maison, avec une valeur par défaut.
-
-Test pour classer un choix : un client voudrait-il légitimement l'inverse ?
-non → universel ; oui mais moins Bellajour → style maison ; oui et tout aussi Bellajour → paramètre.
-
-**Les 4 types de règle :** dure / préférence (score) / paramètre (questionnaire) / exception.
-
-**Ne rien oublier**
-- matrice de couverture : étapes en lignes × dimensions (photo, paire, double, rythme du magazine, texte, cas limites) ;
-- chaque modification demandée par un client = une règle manquante ou mal réglée ;
-- routine par magazine de l'atelier (environ 20 min) : 3 comparaisons A/B et leur pourquoi, modifications journalisées,
-  passe sur la matrice, règles candidates « à valider » (confirmées sur au moins 2 cas).
-
-## 5. Le corpus de référence (case 3, ticket T-234)
-
-- 15 à 20 projets réels représentatifs, sortie figée en JSON (décisions + règle citée, pas de pixels).
-- Script `npm run golden` qui affiche les écarts en clair ; lancé en CI à chaque PR.
-- Il fige le comportement ACTUEL, bon ou mauvais.
-- [proposé] Ce que Mathias relit est une image de la double avant / après, jamais le JSON.
-- Prompt prévu, à lancer en mode Plan le moment venu :
-  « Propose un corpus de référence : 15 projets réels représentatifs (formes de séjour, tailles, densités, cas limites).
-  Pour chacun, figer la sortie actuelle du compositeur en JSON lisible : retenues / réserve / écartées, gabarit par double,
-  couverture, règle citée pour chaque décision. Script `npm run golden` qui affiche les écarts en clair. Le brancher dans
-  `.github/workflows/verif.yml`. Tokens de test générés au lancement, jamais en dur. Ne modifie aucune règle du moteur.
-  Plan seulement. »
-
-## 6. Ce qui attend, en tickets `en pause`
-
-T-223 à T-234 (`docs/backlog/`). Aucun n'est à traiter avant sa case de la feuille de route. T-235 (token dans l'historique public) a été contrôlé le 13/12 et infirmé : le token n'existe pas en production.
-
-## 7. Le rôle de chacun
-
-- **Mathias** : la structure, les règles humaines, les arbitrages, le goût, l'approbation des sorties de référence, les priorités.
-- **Claude Code** : le code, les tests, les explications, et contredire les règles incohérentes.
-
-## Corrections apportées à la passation (vérifiées le 12/12)
-
-- La PR #467 est fusionnée (12/12) : `docs/ENGINE-MAP.md` et `docs/ENGINE-RULES.md` sont sur `main`.
-- Il y a une CI : `.github/workflows/verif.yml` lance `verif`, `verif:atelier` et `verif:collectif` à chaque PR.
-  `ENGINE-MAP.md` §5 et le `CLAUDE.md` racine disent le contraire (T-223). Les `verif-mep-*` sont 38, pas 37.
-- `RETOURS-MATHIAS.md` est dans `docs/moteur/tunnel/`.
-- Tailles mesurées : `src/lib/collectif/CLAUDE.md` 150 Ko (1 586 lignes), `src/lib/mise-en-page/CLAUDE.md` 54 Ko.
+Les cases 0 à 15 du 12/12 sont dans l'archive. Leur état au 18/12, pour qui lit « case N » dans le code ou une décision :
+cases 0 à 2 faites ; case 3 (la vue « Étapes ») faite pour la Lecture ; case 4 (le filet) en cours, T-234 ; case 5 (la Lecture)
+en cours. Les cases 5 à 12 sont devenues « une étape passe par le cycle » ; les huit portes sont devenues les six temps.

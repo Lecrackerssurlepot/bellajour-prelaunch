@@ -24,6 +24,12 @@ exactement l'écart que la passe du 01/09/2026 a corrigé, sur 36 lignes.
 Semé le 29/08/2026 par l'audit de structure. Tous les tickets ci-dessous sont **prouvés dans le
 code** (chemin + ligne dans chaque fiche), aucun n'est une intuition.
 
+## Où on en est (18/12/2026 : le processus du moteur)
+
+La méthode du moteur est refaite (D41) : un seul cycle en six temps, sept conditions pour dire qu'une étape est finie, six renforts de
+la preuve (`docs/moteur/METHODE.md`). L'avancement des étapes vit dans Notion, plus dans le dépôt. Tickets ouverts par le renfort :
+T-238 à T-241. La feuille de route en cases du 12/12 est archivée (`docs/moteur/archive/`).
+
 ## Où on en est (12/12/2026 : la méthode du moteur de composition)
 
 Le moteur ne se développe plus règle par règle : il suit la feuille de route de `docs/moteur/METHODE.md` (D38).
@@ -455,5 +461,9 @@ templates Brevo appellent leurs images par URL absolue, et deux fichiers « non 
 | T-234 | Il n'existe aucun corpus de référence : rien ne dit si un magazine entier a changé | atelier | serieux | libre | en cours (14/12) : lot 1, bouton « Figer » et `npm run golden` sur l'étape 1, corpus hors git |
 | T-236 | Le Tri ne lit pas tout ce que la Lecture donne ; ses densités sont plus serrées que les magazines de référence | atelier | serieux | avis-requis | nouveau (16/12) : étude faite, aucun code |
 | T-237 | Les couleurs, de la Lecture jusqu'aux titres, fonds et motifs | atelier | moyen | avis-requis | nouveau (16/12) : la lecture des couleurs est refaite, leur usage attend l'Habillage |
+| T-238 | Les projets de référence du moteur sont trop peu nombreux, et aucun n'a le corrigé de Mathias | atelier | serieux | avis-requis | nouveau (18/12) : attend le choix des projets et ses corrigés |
+| T-239 | Le filet du moteur vit sur un seul Mac, sans copie de secours, et se lance à la main | atelier | serieux | avis-requis | nouveau (18/12) : attend le lieu de la copie de secours |
+| T-240 | Les gestes contraires de l'atelier sont notés, mais personne ne les compte par étape | atelier | serieux | libre | nouveau (18/12) |
+| T-241 | Aucune alarme quand le crédit de l'IA s'épuise ou qu'une lecture échoue | atelier | serieux | avis-requis | nouveau (18/12) : attend le canal de l'alerte |
 | T-235 | Un token de numéro est lisible dans l'historique d'un dépôt public | donnees | confort | avis-requis | **refuse** (13/12) : le token n'existe pas dans `numeros` en production, 0 ligne |
 

@@ -7,7 +7,7 @@ But final : un visuel client entièrement automatique, où le client ne fait que
 puis des couches successives (règles, algorithmes, IA), chacune testable vite, mesurée, et qui laisse des données
 pour entraîner un modèle plus tard.
 
-**La méthode et la feuille de route du moteur de composition (D38, 12/12)** : [METHODE.md](METHODE.md). À lire avant toute séance.
+**La méthode du moteur de composition (D38, D41)** : [METHODE.md](METHODE.md). À lire avant toute séance. Le modèle d'une fiche d'étape : [MODELE-ETAPE.md](MODELE-ETAPE.md). L'avancement est dans Notion ; l'ancienne feuille de route est dans [archive/](archive/README.md).
 
 **Étape 1, la Lecture (D40, 16/12)** : [LECTURE.md](LECTURE.md) : la chaîne, qui lit quoi, les preuves, ce qui n'est pas prouvé.
 

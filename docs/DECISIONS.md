@@ -960,3 +960,19 @@ une réponse jetée. Trois notions séparées : doublon, rafale, prise proche. S
 Modèle `gpt-6-luna`, choisi sur banc. D1, D2, D3, D5, D7 et D11 de D39 sont codées par là ; D8 aussi (migration 20261216, appliquée le 16/12).
 *Conséquences.* Les passes d'avant restent pour les lectures anciennes ; leur bouton est archivé. Une ancienne lecture n'est jamais refaite sans
 « Relire tout ». La chaîne, les preuves et ce qui n'est pas prouvé : `docs/moteur/LECTURE.md`.
+
+D41 (17/12/2026, **TRANCHÉE** : « la structure me va », puis « on renforce le processus sur tous ces points » le 18/12, dans la conversation) :
+**Le moteur se travaille par un seul cycle, et chaque information vit à un seul endroit.**
+*Contexte.* Trois marches à suivre se superposaient (la boucle en 6 points, les huit portes, la séance) ; la feuille de route était
+recopiée dans Notion et dans le dépôt, et les deux ne disaient plus la même chose ; rien ne disait quand une étape est finie.
+*Décision.* (1) Six temps : réfléchir, planifier, construire et mesurer, essayer, mettre en ligne, consigner. Réfléchir est une
+conversation par sujet, AVANT toute mise au propre dans Notion, et c'est le temps le plus complet ; planifier est le plan de toute cette
+réflexion ; l'essai s'adapte à l'étape. (2) Le dépôt dit comment ça marche, Notion dit où on en est et ce qui s'est passé.
+(3) Les 8 étapes de D38 restent ; **le cadrage (genre, style, densité) est une entrée, pas une étape**, fixée une fois après la Lecture.
+(4) On construit au niveau de la décision, entre l'étape et la règle. (5) Sept conditions de fin, les mêmes pour les huit étapes.
+(6) Renfort du 18/12 : corrigés de Mathias sur les projets de référence, filet sauvegardé, leçons de l'atelier comptées par étape,
+second regard avant chaque essai, alarmes, réglages rangés.
+*Conséquences.* `docs/moteur/METHODE.md` est réécrit, l'ancien est dans `docs/moteur/archive/`. Les huit portes de D38 deviennent les
+six temps. Tickets T-238 à T-241. Le second regard s'applique dès maintenant ; les autres renforts attendent leur ticket.
+*Pas tranché :* le nombre de projets et de corrigés exigé par étape ; le lieu de la copie de secours du corpus ; le canal des alarmes.
+
