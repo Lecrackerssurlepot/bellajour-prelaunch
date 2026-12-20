@@ -38,7 +38,7 @@ Un bouton, « Lire le projet » (éditeur, Étapes, onglet Lecture).
 | 1 | Dépôt | le fichier | EXIF au dépôt, Geoapify | date, dimensions, GPS, ville, appareil | « sans date », « inconnu » |
 | 2 | Mesures | la vignette | navigateur (`mesuresClient.ts`) | empreinte, couleurs, lumière, carte de chaleur | la photo reste, sans zone calme |
 | 3 | Fiches | l'ORIGINAL, réduit à 1 024 px par le serveur | `gpt-6-luna`, une photo = un appel, 20 de front | la fiche (cinq blocs) | une relance, puis « sans fiche », nommée |
-| 4 | Reprises | les paires à 30 s au plus, même déposant ; une photo sans date, comparée à toutes par l'image | images comparées (64 × 64), puis l'IA sur les paires douteuses | rafale (3 s au plus), prise proche, la meilleure | paire non reliée |
+| 4 | Reprises | les paires à 30 s au plus, même déposant ; une photo sans date, comparée à toutes par l'image | images comparées (64 × 64), puis l'IA sur les paires douteuses | rafale (3 s au plus), prise proche, la meilleure ; même scène (autre angle, à placer ensemble, sans meilleure) | paire non reliée |
 | 5 | Contrôle | les fiches | calcul | chaque photo a sa fiche, ou son nom est dit | |
 | 6 | Projet | le TEXTE des fiches | comptes calculés, puis l'IA raconte | jours, séjours, trajets, récit, manques | les comptes sans le récit |
 
@@ -54,9 +54,19 @@ Chaque photo est rangée sous son nom de fichier ; deux photos au même nom (deu
 |---|---|---|
 | Identité | date, dimensions, GPS, ville, appareil | ordre, pleine page possible, titres |
 | Place dans l'histoire | moment, séjour ou trajet, reprise | coupes entre doubles ; une seule photo par reprise (S-027) |
-| Ce qu'on voit | description, motif, sujet et son cadre, endroit, personnes, plan, lumière, texte, lieu écrit | notes, recadrage (`garder`), titres, gabarit |
+| Ce qu'on voit | description, motif, sujet et son cadre, endroit, personnes, plan, lumière, texte, lieu écrit, **lieu visité** (décision B), place pour un titre | notes, recadrage (`garder`), titres, gabarit |
 | Qualité | flou et sa cause, défauts, document, données personnelles | S-023, notes (CG-96) |
-| Potentiel | intérêt (0 à 10), pleine page, couverture, place pour un titre | sélection, couverture |
+
+**Les avis ne sont pas dans la fiche** (décision C de Mathias, 20/12/2026) : l'intérêt (0 à 10), « pleine page » et « couverture » sont des
+avis de l'IA, pas des faits. Le même appel les rend encore (`AVIS_POUR_LE_TRI`, un appel de plus coûterait le double) parce que la
+composition en a besoin tant que le Tri n'existe pas ; l'écran les range sous « Vers le Tri » et dans « Détail technique ». Le Tri les
+remplacera. La zone d'intérêt (`sujet_boite`, `a_ne_pas_couper`) dit où ne pas couper ; elle ne dit pas que le reste de la photo est sans
+importance (un sujet de plus de 60 % de la photo n'est même pas protégé, `sujetCompact`).
+
+**Le lieu visité** (décision B, 20/12/2026) : l'IA nomme le lieu précis qu'elle reconnaît (« Castelo de São Jorge », pas « Alfama »), par
+l'architecture, un panneau ou le paysage, aidée de la ville et du pays du GPS quand la photo en a (`corpsFiche(image, ou)`, lus en base par
+`photoDuDossier`). Il passe au moteur comme lieu sûr, preuve `vue` ; un nom ÉCRIT dans l'image garde la priorité (preuve `panneau`).
+L'interdit d'avant (« un lieu n'est nommé que s'il est écrit ») est levé : Mathias juge le risque très faible.
 
 Le pont vers le format que le compositeur lit déjà : `photoIADeFiche` (appelé par `etapes/assembler.ts`). Le compositeur lit la lecture par
 `compositeur/depuisEditeur.ts`.
@@ -93,7 +103,8 @@ manques, hypothèses. Le relevé ne contient aucun nom de fichier, et un documen
 | Quel rôle pour la photo ? | plus une opinion du modèle : tiré des faits par une règle écrite (`roleDeFiche`) | `fichePhoto.ts` |
 | Où est le sujet ? | l'IA rend un cadre ; une photo très haute est envoyée avec des bords gris jusqu'au 3:4 (`bordsPour`), jamais une photo couchée | `fichePhoto.ts` |
 | Ratée ou nette ? | l'IA, plus une netteté mesurée sous 25 = mise au point ratée | `pixels.ts` |
-| La même photo prise deux fois ? | images comparées, puis l'IA sur les paires douteuses ; la question posée est « est-ce la même photo prise deux fois ? » | `reprises.ts` |
+| La même photo prise deux fois ? | images comparées, puis l'IA sur les paires douteuses, trois réponses (décision A, 20/12) : reprise (même cadrage), même scène (même lieu, même moment, autre angle), différente ; « un angle différent n'est jamais une reprise » | `reprises.ts` |
+| Même scène : que faire ? | groupe « à placer ensemble ou proches » (2 à 12 photos, `SCENE_MAX`), jamais une pile : aucune n'est cachée ; le Tri ne choisit que s'il doit resserrer | `reprises.ts`, `assembler.ts` |
 | Rafale ou prise proche ? | 3 s au plus = rafale ; sinon prise proche, dans 30 s | `reprises.ts` |
 | Séjour ou trajet ? | le GPS : 30 km, 5 photos, 3 heures pour un séjour ; 200 km/h et plus = trajet rapide ; sans GPS, aucun séjour inventé | `sejours.ts` |
 | Les couleurs de la photo | calcul (Lab), sans IA | `couleurs.ts` |
@@ -222,6 +233,16 @@ scène ? » : l'IA répond « le même lieu » (41 %) ; la bonne question est «
 | Crédit de l'IA épuisé | l'atelier lit « saturé », sans alarme (T-241) |
 
 ## Ses limites
+
+**Banc du 20/12/2026 après les décisions A, B, C** (tour `abc1`, vrais modules, 0,12 $ ; second regard par l'agent juge, chiffres refaits) :
+la description ne bouge pas (Madrid 983 cases justes sur 1 000, comme f1 ; Australie 1 628 sur 1 640, f1 1 621, t0 1 603). Paires : à Madrid,
+12 des 15 paires de la vérité retrouvées, aucune classée « différente » ; 19 paires deviennent « même scène ». **Limite A** : une paire très
+ressemblante (≥ 0,92, `RESSEMBLANCE_SURE`) est classée reprise par l'image SANS demander à l'IA ; c'est le cas de 9201/9202 (0,96), que Mathias
+juge « pas une rafale ». Changer ce seuil attend son oui. Une paire sous 0,5 n'est jamais demandée, donc jamais « même scène ». **Lieux (B)** :
+56 photos sur 100 nommées à Madrid (19 lieux), 24 sur 164 en Australie (17) ; écarts vus : deux noms pour un même lieu (« Catedral de la
+Almudena » et son nom long), une ville seule (« Melbourne »), un hôtel (« W Sydney »), une chaîne illisible (écartée depuis : trois lettres
+au moins). Le récit nomme 15 lieux à Madrid, tous donnés par une fiche.
+
 
 - **Deux seconds regards, le même modèle** (20/12) : l'un lancé depuis cette conversation (scripts gardés avec le banc), l'autre depuis la
   conversation principale (graine 20261220). Ils s'accordent sur les notes ; tous deux sont du même modèle que l'auteur des vérités.

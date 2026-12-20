@@ -18,6 +18,7 @@ import type { NomMoteur } from "@/lib/mise-en-page/moteurs/contrats";
 import { cls, pluriel, useEd, type Adresse } from "./contexte";
 import { vignetteDe } from "./images";
 import { groupesDe, fichesDe } from "@/lib/mise-en-page/etapes/assembler";
+import { estReprise } from "@/lib/mise-en-page/etapes/reprises";
 import { ApercuSujet, Entonnoir, FicheCourte, Projet, useLireLeProjet } from "./EtapeLecture";
 
 type Partie = "entonnoir" | "projet" | "outils" | "photos" | "lot" | "tri" | "manques" | "reglages";
@@ -178,13 +179,14 @@ function Fiche({ t, src }: { t: TraitementPhoto; src: string | null }) {
   const { etat } = useEd();
   const l = etat.lectureIA?.source ?? null;
   const f = useMemo(() => fichesDe(l, etat.catalogue), [l, etat.catalogue]).get(t.id);
-  const g = useMemo(() => groupesDe(l, etat.catalogue), [l, etat.catalogue]).find((x) => x.photos.includes(t.id));
+  const gs = useMemo(() => groupesDe(l, etat.catalogue), [l, etat.catalogue]).filter((x) => x.photos.includes(t.id));
+  const g = gs.find(estReprise), sc = gs.find((x) => !estReprise(x));
   const parOutil = (o: Outil): InfoPhoto[] => t.infos.filter((i) => i.outil === o);
   return (
     <aside className="ed-ana-fiche">
       <div className="ed-ana-fiche-tete"><strong>{t.nom}</strong></div>
       {src ? (f ? <ApercuSujet src={src} f={f} /> : <img className="ed-etp-apercu" src={src} alt="" />) : null}
-      {f ? <FicheCourte id={t.id} f={f} moment={t.moment} reprise={g ? { type: g.type, n: g.photos.length, meilleure: g.meilleure === t.id } : null} /> : null}
+      {f ? <FicheCourte id={t.id} f={f} moment={t.moment} reprise={g ? { type: g.type, n: g.photos.length, meilleure: g.meilleure === t.id } : null} scene={sc ? sc.photos.length : null} /> : null}
       <details className="ed-etp-detail" open={!f}><summary>Détail technique</summary>
       <section className="ed-etp-bloc">
         <h4>Traitement</h4>
@@ -283,6 +285,7 @@ function VersLeTri({ r }: { r: RapportLecture }) {
   return (
     <div className="ed-etp-colonne">
       <p>{pluriel(r.versTri.photos, "photo")} transmise{r.versTri.photos > 1 ? "s" : ""} au Tri, chacune avec sa fiche (onglet Photos).</p>
+      <p className="ed-compo-sous">L&apos;intérêt sur 10, « pleine page » et « couverture » ne sont pas des faits de la Lecture : ce sont des avis de l&apos;IA, donnés en un coup d&apos;œil par le même appel que la fiche. La composition s&apos;en sert en attendant le Tri, qui les remplacera. On les voit photo par photo dans « Détail technique ».</p>
       <h4>Écarts déjà posés avant le Tri</h4>
       {r.versTri.ecarts.length ? (
         <table className="ed-etp-table">

@@ -81,8 +81,10 @@ export type TypeProjet = (typeof TYPES_PROJET)[number];
 /** Des MESURES, jamais une identité (D29) : combien de visages, la hauteur du plus grand (fraction de la photo), un selfie ou non. */
 export type VisagesIA = { nombre: number; plusGrand: number | null; selfie: boolean };
 export type RoleProposeIA = { role: RoleIA; interet: number; raison: string; couverture?: CouvertureIA | null };
-/** Le lieu NOMMÉ (« BMW Welt »). `statut` « sur » exige une `preuve` (panneau ou enseigne lisible, ou GPS qui confirme) ; sinon « a_verifier ». */
-export type LieuIA = { nom: string; confiance: number; source: "ia" | "gps"; statut: "sur" | "a_verifier"; preuve?: "panneau" | "gps" };
+/** Le lieu NOMMÉ (« BMW Welt »). `statut` « sur » exige une `preuve` (panneau ou enseigne lisible, GPS qui confirme, ou depuis le 20/12,
+ *  décision B de Mathias, « vue » : le lieu reconnu à l'image par la Lecture) ; sinon « a_verifier ». */
+export const PREUVES_LIEU_IA = ["panneau", "gps", "vue"] as const;
+export type LieuIA = { nom: string; confiance: number; source: "ia" | "gps"; statut: "sur" | "a_verifier"; preuve?: (typeof PREUVES_LIEU_IA)[number] };
 export type CaptureIA = { type: TypeCapture; dit: string; utile: boolean };
 export type PhotoIA = {
   visages?: VisagesIA; role?: RoleProposeIA; lieu?: LieuIA; capture?: CaptureIA;
@@ -424,8 +426,8 @@ function lirePhoto(nom: string, x: unknown, version: VersionLectureIA): string |
     if (!entre(l.confiance, 0, 1)) return `${ou} : la confiance du lieu va de 0 à 1.`;
     if (!dans(["ia", "gps"] as const, l.source)) return `${ou} : la source du lieu est « ia » ou « gps ».`;
     if (!dans(["sur", "a_verifier"] as const, l.statut)) return `${ou} : le statut du lieu est « sur » ou « a_verifier ».`;
-    if (!(l.preuve === undefined || dans(["panneau", "gps"] as const, l.preuve))) return `${ou} : la preuve du lieu est « panneau » ou « gps ».`;
-    if (l.statut === "sur" && !l.preuve) return `${ou} : un lieu « sûr » dit sa preuve (un panneau lisible ou le GPS qui confirme) ; sinon il est « à vérifier ».`;
+    if (!(l.preuve === undefined || dans(PREUVES_LIEU_IA, l.preuve))) return `${ou} : la preuve du lieu est « panneau », « gps » ou « vue ».`;
+    if (l.statut === "sur" && !l.preuve) return `${ou} : un lieu « sûr » dit sa preuve (un panneau lisible, le GPS qui confirme ou le lieu reconnu à l'image) ; sinon il est « à vérifier ».`;
     p.lieu = { nom: l.nom.trim(), confiance: l.confiance, source: l.source, statut: l.statut, ...(l.preuve ? { preuve: l.preuve } : {}) };
   }
   if (x.capture !== undefined) {

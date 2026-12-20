@@ -3,7 +3,8 @@
 /* L'ÉTAPE 1 À L'ÉCRAN (16/12/2026, D40) : le bouton « Lire le projet », l'entonnoir avec le temps et le prix de chaque étage, la fiche courte
    d'une photo (cinq blocs), les reprises et la fiche du projet. Tout vient des modules purs de `etapes/` ; rien n'est décidé ici. */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { estReprise } from "@/lib/mise-en-page/etapes/reprises";
 import { cleDeRoute, triDe, type EtatEditeur, type TempsEtage } from "@/lib/mise-en-page/editeur";
 import { fichesDe, groupesDe } from "@/lib/mise-en-page/etapes/assembler";
 import { ficheProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
@@ -105,18 +106,18 @@ function Couleurs({ l }: { l: readonly { hex: string; part: number; mot: string;
   return <ul className="ed-etp-couleurs" aria-label="Couleurs lues">{l.map((c, i) => <li key={`${c.hex}-${i}`} className={cls(c.accent && "ed-etp-couleurs--accent")} style={{ background: c.hex, flexGrow: Math.max(6, Math.round(c.part * 100)) }} title={`${c.mot} · ${c.hex}`} aria-label={c.mot} />)}</ul>;
 }
 
-/** La fiche d'une photo : cinq blocs, seulement ce qui sert à une étape suivante. */
-export function FicheCourte({ id, f, moment, reprise }: { id: string; f: FichePhoto; moment: string | null; reprise: { type: string; n: number; meilleure: boolean } | null }) {
+/** La fiche d'une photo : quatre blocs, seulement des FAITS. Les avis (intérêt, pleine page, couverture) n'y sont plus (décision C du 20/12) :
+ *  ils restent dans « Détail technique », sous « Vers le Tri », comme des avis provisoires que le Tri remplacera. */
+export function FicheCourte({ id, f, moment, reprise, scene }: { id: string; f: FichePhoto; moment: string | null; reprise: { type: string; n: number; meilleure: boolean } | null; scene: number | null }) {
   const { etat } = useEd();
   const p = etat.catalogue.get(id);
   if (!p) return null;
   const grand = Math.max(p.l, p.h), petit = Math.min(p.l, p.h);
   const blocs: [string, [string, string][]][] = [
     ["Identité", [["Prise le", p.date ? `${p.date.slice(8, 10)}/${p.date.slice(5, 7)} à ${p.date.slice(11, 16)}` : "sans date"], ["Lieu", [p.ville, p.pays].filter(Boolean).join(", ") || "inconnu"], ["Format", `${p.l >= p.h ? "paysage" : "portrait"} · ${petit} × ${grand} px`]]],
-    ["Place dans l'histoire", /* D5 : un jour et des heures ; nommer le moment est le travail du Récit */ [["Moment", moment?.replace(/ · [^,]+, /, ", ") ?? "sans date"], ...(reprise ? [[reprise.type === "rafale" ? "Rafale" : "Reprise", `${reprise.n} photos${reprise.meilleure ? ", la meilleure" : ""}`] as [string, string]] : [])]],
-    ["Ce qu'on voit", [["Sujet", `${m(f.sujet)}${f.motif ? ` · ${f.motif}` : ""}`], ["Endroit", `${m(f.type_endroit)} · ${m(f.cadre)}`], ["Personnes", f.personnes_sujet !== "0" ? `${f.personnes_sujet === "groupe" ? "groupe" : f.personnes_sujet}${f.de_dos ? ", de dos" : ""}` : f.corps_partiel ? "mains ou jambes" : f.foule === "foule" ? "foule au fond" : f.humains_visibles ? "passants" : "aucune"], ["Plan", `${m(f.plan)} · ${f.lumiere === "interieur" ? "intérieur" : m(f.lumiere)}`], ...(f.lieu_lu ? [["Écrit", f.lieu_lu] as [string, string]] : [])]],
+    ["Place dans l'histoire", /* D5 : un jour et des heures ; nommer le moment est le travail du Récit */ [["Moment", moment?.replace(/ · [^,]+, /, ", ") ?? "sans date"], ...(reprise ? [[reprise.type === "rafale" ? "Rafale" : "Reprise", `${reprise.n} photos${reprise.meilleure ? ", la meilleure" : ""}`] as [string, string]] : []), ...(scene ? [["Même scène", `${scene} photos, à placer ensemble`] as [string, string]] : [])]],
+    ["Ce qu'on voit", [["Sujet", `${m(f.sujet)}${f.motif ? ` · ${f.motif}` : ""}`], ["Endroit", `${m(f.type_endroit)} · ${m(f.cadre)}`], ["Personnes", f.personnes_sujet !== "0" ? `${f.personnes_sujet === "groupe" ? "groupe" : f.personnes_sujet}${f.de_dos ? ", de dos" : ""}` : f.corps_partiel ? "mains ou jambes" : f.foule === "foule" ? "foule au fond" : f.humains_visibles ? "passants" : "aucune"], ["Plan", `${m(f.plan)} · ${f.lumiere === "interieur" ? "intérieur" : m(f.lumiere)}`], ...(f.lieu_visite ? [["Lieu visité", f.lieu_visite] as [string, string]] : []), ...(f.lieu_lu ? [["Écrit", f.lieu_lu] as [string, string]] : []), ["Place du titre", f.zone_titre === "aucune" ? "aucune" : `en ${f.zone_titre}`]]],
     ["Qualité", [["Netteté", f.flou === "net" ? "nette" : `flou ${m(f.flou)}${f.flou_cause !== "aucune" ? `, ${m(f.flou_cause)}` : ""}`], ...(f.defauts.length ? [["Défauts", f.defauts.map(m).join(", ")] as [string, string]] : []), ...(f.document ? [["Document", f.sensible ? "données personnelles" : "oui"] as [string, string]] : [])]],
-    ["Potentiel", [["Intérêt", `${f.interet} / 10`], ["Pleine page", f.pleine_page ? "oui" : "non"], ["Couverture", f.couverture ? "oui" : "non"], ["Titre", f.zone_titre === "aucune" ? "pas de place" : `en ${f.zone_titre}`]]],
   ];
   return (
     <div className="ed-etp-fiche5">
@@ -159,9 +160,9 @@ export function Projet({ adresses }: { adresses: ReadonlyMap<string, Adresse> })
       </dl>
       <table className="ed-etp-table"><thead><tr><th scope="col">Jour</th><th scope="col">Photos</th><th scope="col">Lieu</th><th scope="col">Récit</th></tr></thead>
         <tbody>{fiche.jours.map((j) => <tr key={j.jour}><th scope="row">{jourLong(j.jour)}</th><td>{j.photos}</td><td>{j.trajet ? "Trajet" : j.lieu ?? j.lieuxLus.slice(0, 2).join(", ")}</td><td>{j.recit}</td></tr>)}</tbody></table>
-      {groupes.length ? <><h4>La même photo refaite</h4><ul className="ed-etp-reprises">{groupes.map((g) => (
-        <li key={g.photos[0]}><span>{g.photos.map((id) => { const s = vignetteDe(adresses.get(id)); return s ? <img key={id} src={s} alt="" className={cls(id === g.meilleure && "ed-etp-meilleure")} /> : null; })}</span><small>{g.type === "rafale" ? "Rafale" : "Prise proche"} · {g.raison}</small></li>
-      ))}</ul></> : null}
+      {([["La même photo refaite", groupes.filter(estReprise)], ["La même scène, sous un autre angle", groupes.filter((g) => !estReprise(g))]] as const).map(([titre, liste]) => liste.length ? <Fragment key={titre}><h4>{titre}</h4><ul className="ed-etp-reprises">{liste.map((g) => (
+        <li key={g.photos[0]}><span>{g.photos.map((id) => { const s = vignetteDe(adresses.get(id)); return s ? <img key={id} src={s} alt="" className={cls(id === g.meilleure && "ed-etp-meilleure")} /> : null; })}</span><small>{g.type === "rafale" ? "Rafale" : g.type === "prise_proche" ? "Prise proche" : "À placer ensemble"} · {g.raison}</small></li>
+      ))}</ul></Fragment> : null)}
       {fiche.recit?.manques.length ? <><h4>Ce qui manque</h4><ul className="ed-etp-liste">{fiche.recit.manques.map((x) => <li key={x}>{x}</li>)}</ul></> : null}
       {fiche.recit?.hypotheses.length ? <><h4>À confirmer</h4><ul className="ed-etp-liste">{fiche.recit.hypotheses.map((x) => <li key={x}>{x}</li>)}</ul></> : null}
     </div>
