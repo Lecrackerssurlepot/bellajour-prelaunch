@@ -40,7 +40,8 @@ large pour être testée, la règle trop fine pour tenir le plan.
 
 ## 3. Le cycle, toujours le même
 
-Six temps, pour chaque étape et pour chaque changement d'une étape.
+Six temps, pour chaque étape et pour chaque changement d'une étape. Dans Claude Code : `/moteur <temps> <étape>`
+(`.claude/commands/moteur.md`), une conversation par temps.
 
 | # | Temps | Qui | Ce qui en sort |
 |---|---|---|---|
@@ -79,19 +80,34 @@ fausses (Lecture), la planche des gardées et des écartées (Tri), la frise (R�
 versions de la même double (Mise en page), des couvertures côte à côte (Habillage), un magazine avec des fautes glissées exprès
 (Revérification). Ce qu'il relit est une image, jamais un fichier de données.
 
-## 4. Quand une étape est finie
+## 4. L'échelle des tests
+
+Du plus petit au plus grand. On ne monte pas d'un barreau tant que celui d'en dessous n'est pas bon, et la mesure dit toujours
+quels barreaux ont été montés. *Proposée par Claude le 18/12, mise en place sur le oui de Mathias du 20/12.*
+
+| # | Barreau | Ce qu'on y voit | Ce qu'il faut |
+|---|---|---|---|
+| 1 | Un cas | une photo, une double : la décision et son pourquoi | rien de plus que le code |
+| 2 | Un projet connu | le projet pilote, Madrid, de bout en bout | le projet figé dans le corpus |
+| 3 | Un projet jamais vu | ce que vaut l'étape sans réglage fait pour lui | un projet tenu à l'écart pendant la mise au point |
+| 4 | Tout le corpus | des genres différents : voyage, fête, famille, plusieurs déposants | T-238 : des projets et leurs corrigés |
+| 5 | Un vrai dossier de l'atelier | Mathias relit le résultat comme pour un client | son accord, dossier par dossier |
+
+Au 20/12, seuls les barreaux 1 à 3 sont praticables, sur deux voyages.
+
+## 5. Quand une étape est finie
 
 Sept conditions, les mêmes pour les huit étapes. L'état de chacune est tenu dans Notion.
 
 1. Ses entrées et ses sorties sont écrites dans sa fiche.
 2. Elle est mesurée **contre un corrigé de Mathias**, sur plusieurs projets dont un jamais vu pendant la mise au point.
-3. Un **second regard** a relu la mesure (voir §5).
+3. Un **second regard** a relu la mesure (voir §6).
 4. L'étape d'après reçoit tout ce qu'elle rend, et s'en sert ou dit pourquoi non.
 5. Mathias l'a essayée, et son verdict est noté.
 6. Le filet a pris la nouvelle version comme référence (`npm run golden -- --accepter`, sur son oui seulement).
 7. Sa décision est « tranchée » dans `docs/DECISIONS.md`.
 
-## 5. Ce qui tient la preuve (renfort du 18/12)
+## 6. Ce qui tient la preuve (renfort du 18/12)
 
 Demande de Mathias : s'approcher de ce que fait une équipe sur un algorithme de cette taille. Six points.
 
@@ -107,7 +123,7 @@ Demande de Mathias : s'approcher de ce que fait une équipe sur un algorithme de
 **Les quatre chiffres** (page Notion de Mathias) : le score sur le corpus ; le nombre de modifications demandées par le client ;
 le temps passé par magazine ; le taux de l'aperçu à l'achat. Aucun n'est relevé au 18/12.
 
-## 6. Les règles qui tiennent la méthode
+## 7. Les règles qui tiennent la méthode
 
 1. **Pas de règle hors étape.** Tout ce qui change une décision du moteur (règle, seuil, ordre) passe par le cycle de son étape.
 2. **La soupape.** Une panne qui touche un vrai client se répare tout de suite, si la réparation ne change aucune décision du moteur.
@@ -119,7 +135,7 @@ le temps passé par magazine ; le taux de l'aperçu à l'achat. Aucun n'est rele
 
 Le goût (les trois couches, les quatre types de règle, choisir entre deux plutôt que noter) : §4 de l'ancienne méthode, inchangé.
 
-## 7. L'ancienne feuille de route
+## 8. L'ancienne feuille de route
 
 Les cases 0 à 15 du 12/12 sont dans l'archive. Leur état au 18/12, pour qui lit « case N » dans le code ou une décision :
 cases 0 à 2 faites ; case 3 (la vue « Étapes ») faite pour la Lecture ; case 4 (le filet) en cours, T-234 ; case 5 (la Lecture)

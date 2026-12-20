@@ -62,6 +62,7 @@ Le travail vit dans `docs/backlog/` : un fichier par ticket, un index qui les cl
 2. `/travailler` — je prends le ticket suivant, je VÉRIFIE d'abord qu'il est réel, puis je fais.
 3. `/point` — l'état du produit en vingt lignes.
 4. `/recette` — la liste des vérifications visuelles à faire, avec les URL.
+5. `/moteur <temps> <étape>` : le cycle du moteur de composition (`docs/moteur/METHODE.md`).
 
 Un ticket n'est jamais cru sur parole : le premier geste est toujours de vérifier dans le code
 que le problème existe. Un ticket infirmé se ferme en `refuse` avec la preuve.

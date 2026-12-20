@@ -8,7 +8,7 @@ autonomie: avis-requis
 ouvert: 2026-12-18
 ---
 ## D'où ça vient
-Demande de Mathias du 18/12 : renforcer le processus du moteur sur les six points qui le séparent d'une équipe (`docs/moteur/METHODE.md` §5, D41).
+Demande de Mathias du 18/12 : renforcer le processus du moteur sur les six points qui le séparent d'une équipe (`docs/moteur/METHODE.md` §6, D41).
 
 ## Ce que j'ai vérifié (18/12)
 - `src/app/api/admin/atelier/mise-en-page/lecture-ia/route.ts:97` : une réponse 429 du fournisseur devient `openai_sature`, que la cause soit une limite de débit ou un crédit épuisé. L'atelier lit « saturé » dans les deux cas.
