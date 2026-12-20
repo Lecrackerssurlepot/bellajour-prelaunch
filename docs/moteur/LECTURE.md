@@ -243,6 +243,12 @@ juge « pas une rafale ». Changer ce seuil attend son oui. Une paire sous 0,5 n
 Almudena » et son nom long), une ville seule (« Melbourne »), un hôtel (« W Sydney »), une chaîne illisible (écartée depuis : trois lettres
 au moins). Le récit nomme 15 lieux à Madrid, tous donnés par une fiche.
 
+**Correction du 20/12 au soir** (vue en production sur l'Australie : « W Barcelona » dans le récit, enseignes parmi les lieux) : le lieu d'une
+photo, des jours et du récit est le LIEU VISITÉ seul (`lieuDeFiche`) ; le nom écrit reste un « texte lu » (`textes_lieu`), jamais un lieu ;
+la consigne du récit recopie un nom sans rien y ajouter. Une fiche d'avant le 20/12 garde son nom écrit. Banc `abc2` : description inchangée
+(Australie 99,3 %, Madrid 98,4 %) ; plus aucune enseigne parmi les lieux ; reste une erreur de reconnaissance, l'hôtel W de Sydney nommé
+« W Barcelona » par la fiche (photo 018).
+
 
 - **Deux seconds regards, le même modèle** (20/12) : l'un lancé depuis cette conversation (scripts gardés avec le banc), l'autre depuis la
   conversation principale (graine 20261220). Ils s'accordent sur les notes ; tous deux sont du même modèle que l'auteur des vérités.

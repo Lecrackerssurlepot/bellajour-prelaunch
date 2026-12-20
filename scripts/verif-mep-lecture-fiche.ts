@@ -91,7 +91,13 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   ok("B : le lieu visité est lu, avec la ville du GPS donnée à l'IA (jamais sans GPS)", fv.lieu_visite === "Opéra de Sydney" && JSON.stringify(corpsFiche("data:image/jpeg;base64,AA", "Sydney, Australie")).includes("Sydney, Australie")
     && !JSON.stringify(corpsFiche("data:image/jpeg;base64,AA")).includes("GPS :") && /lieu_visite/.test(CONSIGNE_FICHE));
   ok("B : moins de trois lettres n'est pas un lieu", fiche({ lieu_visite: "אנ" }).lieu_visite === "" && fiche({ lieu_visite: "Prado" }).lieu_visite === "Prado");
-  ok("B : le lieu reconnu passe au moteur comme lieu sûr, preuve « vue » ; un nom écrit garde la priorité", photoIADeFiche(fv).lieu?.preuve === "vue" && photoIADeFiche(fiche({ lieu_visite: "X", lieu_lu: "PALACIO REAL" })).lieu?.preuve === "panneau");
+  ok("B : le lieu reconnu passe au moteur comme lieu sûr, preuve « vue », « panneau » s'il est aussi écrit", photoIADeFiche(fv).lieu?.preuve === "vue" && photoIADeFiche(fiche({ lieu_visite: "Palacio Real", lieu_lu: "PALACIO REAL" })).lieu?.preuve === "panneau");
+  const enseigne = fiche({ lieu_visite: "", lieu_lu: "Westfield" });
+  ok("une enseigne lue n'est ni le lieu de la photo, ni un lieu du projet, ni un « lieu : » du récit (Australie, 20/12)", !photoIADeFiche(enseigne).lieu && photoIADeFiche(enseigne).textes_lieu?.[0]?.texte === "Westfield"
+    && ficheProjet(catA as never, new Map([["p1", enseigne]]), [], null).lieuxLus.length === 0 && releveProjet(catA as never, new Map([["p1", enseigne]])).includes("texte lu : Westfield") && !releveProjet(catA as never, new Map([["p1", enseigne]])).includes("lieu :"));
+  const ancienne = fiche({ lieu_lu: "PALACIO REAL" }); delete (ancienne as { lieu_visite?: string }).lieu_visite;
+  ok("une fiche d'avant le 20/12 garde son nom écrit comme lieu", photoIADeFiche(ancienne).lieu?.nom === "PALACIO REAL" && photoIADeFiche(ancienne).lieu?.preuve === "panneau");
+  ok("le récit recopie un nom sans rien y ajouter", /sans rien y ajouter/.test(CONSIGNE_PROJET) && /texte lu/.test(CONSIGNE_PROJET));
   ok("B : le récit nomme les lieux visités, l'interdit d'avant est levé", !/n'est nommé que s'il est écrit/.test(CONSIGNE_PROJET) && /lieux visités/.test(CONSIGNE_PROJET));
   ok("C : les avis sont nommés à part, et le relevé du récit ne porte plus l'intérêt", AVIS_POUR_LE_TRI.join() === "interet,pleine_page,couverture" && !releveProjet(catA as never, new Map([["p1", fiche()]])).includes("intérêt"));
   const vieille = JSON.parse(JSON.stringify(lecA)) as { fiches: { photos: Record<string, Record<string, unknown>> } };
@@ -134,7 +140,7 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   ok("les comptes du projet sont calculés : 2 jours, 7 et 2 photos, le trajet dit", fp.jours.map((x) => x.photos).join() === "7,2" && fp.jours[1].trajet && fp.documents.join() === "p3" && !fp.lieuxLus.includes("SECRET"));
 
   const sansGps = new Map([["a", { ...photo(1, "2026-05-01T10:00:00", null, null), id: "a" }], ["b", { ...photo(2, "2026-05-01T11:00:00", null, null), id: "b" }]]);
-  const fg = ficheProjet(sansGps, new Map([["a", fiche({ lieu_lu: "Belle Baie" })], ["b", fiche({ lieu_lu: "BELLE BAIE" })]]), [], null);
+  const fg = ficheProjet(sansGps, new Map([["a", fiche({ lieu_lu: "Belle Baie", lieu_visite: "Belle Baie" })], ["b", fiche({ lieu_lu: "BELLE BAIE", lieu_visite: "BELLE BAIE" })]]), [], null);
   ok("un album sans GPS : aucun séjour inventé, mais le lieu ÉCRIT sur une photo du jour est dit, une seule fois", fg.situees === 0 && fg.sejours.length === 0 && fg.jours[0].lieu === null && fg.jours[0].lieuxLus.join() === "Belle Baie");
 
   titre("La Lecture photo par photo (D40) : la lecture réunie et la route");
@@ -144,7 +150,7 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   const corr = relue.ok ? corrigerTag(relue.lecture, cat, "p1", { role: "detail" }) : null;
   ok("un tag corrigé par l'atelier garde les fiches, et la lecture reste valable", !!corr && lireLectureIA(corr.lecture).ok && !!corr.lecture.fiches);
   ok("lue photo par photo, aucune planche n'est soupçonnée", relue.ok && verdictsDeLecture(relue.lecture, cat, [...cat.keys()]).length === 0);
-  ok("un lieu lu et un défaut vu arrivent jusqu'au moteur", ((x) => x.lieu?.preuve === "panneau" && x.textes_lieu?.[0]?.texte === "MUSEO DEL PRADO" && x.defauts?.[0]?.type === "passant")(photoIADeFiche(fiche({ lieu_lu: "MUSEO DEL PRADO", defauts: ["passant_genant"] }))));
+  ok("un lieu lu et un défaut vu arrivent jusqu'au moteur", ((x) => x.lieu?.preuve === "panneau" && x.textes_lieu?.[0]?.texte === "MUSEO DEL PRADO" && x.defauts?.[0]?.type === "passant")(photoIADeFiche(fiche({ lieu_lu: "MUSEO DEL PRADO", lieu_visite: "Museo del Prado", defauts: ["passant_genant"] }))));
   ok("une fausse lecture photo par photo est refusée", !lireLectureIA({ ...lec, fiches: { version: 2 } }).ok);
   const deux = new Map([["u1", { ...photo(1, null, null, null), id: "u1", nom: "IMG_0001.JPG" }], ["u2", { ...photo(2, null, null, null), id: "u2", nom: "img_0001.jpg" }], ["u3", { ...photo(3, null, null, null), id: "u3", nom: "IMG_0003.JPG" }]]);
   const ld = assemblerLecture(deux, { fiches: new Map([["u1", fiche({ motif: "chat" })], ["u2", fiche({ motif: "chien", flou: "fort" })], ["u3", fiche({ motif: "pont" })]]), groupes: [], recit: null, temps: [], quand: "2026-12-16T10:00:00.000Z" });
