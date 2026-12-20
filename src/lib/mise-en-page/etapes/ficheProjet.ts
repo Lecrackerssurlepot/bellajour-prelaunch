@@ -11,7 +11,7 @@ import type { Catalogue, PhotoMaq } from "../editeur/types";
 import type { CorpsCompo, Relu } from "../editeur/lireLesPhotos";
 import { comparerChrono } from "../magazine";
 import { gammeDuProjet, type GammeProjet } from "./couleurs";
-import { MODELE_FICHE, type FichePhoto } from "./fichePhoto";
+import { MODELE_FICHE, lieuDeFiche, type FichePhoto } from "./fichePhoto";
 import { estReprise, type GroupeReprise } from "./reprises";
 import { VITESSE_TRAJET_KMH, sejoursGPS, type Sejour } from "./sejours";
 
@@ -39,7 +39,7 @@ export function ficheProjet(cat: Catalogue, fiches: ReadonlyMap<string, FichePho
   const jours = new Map<string, PhotoMaq[]>();
   for (const p of l) { const j = jourDe(p.date); if (j) jours.set(j, [...(jours.get(j) ?? []), p]); }
   const ids = (f: (x: FichePhoto) => boolean) => l.filter((p) => { const x = fiches.get(p.id); return !!x && f(x); }).map((p) => p.id);
-  const lus = (ph: readonly PhotoMaq[]): string[] => [...new Map([...ph].reverse().flatMap((p) => { const f = fiches.get(p.id), /* une carte ou un billet nomme des lieux où l'on n'est pas allé */ t = f && !f.document ? f.lieu_lu || f.lieu_visite || "" : ""; return t ? [[t.toLowerCase(), t] as const] : []; })).values()].reverse();
+  const lus = (ph: readonly PhotoMaq[]): string[] => [...new Map([...ph].reverse().flatMap((p) => { const f = fiches.get(p.id), /* une carte ou un billet nomme des lieux où l'on n'est pas allé */ t = f && !f.document ? lieuDeFiche(f) : ""; /* le lieu visité, jamais une enseigne lue (20/12) */ return t ? [[t.toLowerCase(), t] as const] : []; })).values()].reverse();
   const cles = [...jours.keys()].sort();
   return {
     premierJour: cles[0] ?? null, dernierJour: cles[cles.length - 1] ?? null, photos: l.length, sansDate: l.filter((p) => !jourDe(p.date)).length,
@@ -65,11 +65,11 @@ export function releveProjet(cat: Catalogue, fiches: ReadonlyMap<string, FichePh
     const quand = j ? `${j.slice(8)}/${j.slice(5, 7)} ${p.date!.slice(11, 16)}` : "sans date";
     if (!f) return `${i + 1}. ${quand} · ${ou} · pas lue`;
     if (f.sensible) return `${i + 1}. ${quand} · ${ou} · DOCUMENT`;
-    return `${i + 1}. ${quand} · ${ou} · ${f.sujet} · ${f.type_endroit} · ${f.lumiere} · personnes ${f.personnes_sujet}${f.corps_partiel ? " (mains ou jambes)" : ""} · ${f.ambiance} · ${f.description}${f.lieu_lu ? ` · écrit : ${f.lieu_lu}` : ""}${f.lieu_visite && f.lieu_visite !== f.lieu_lu ? ` · lieu : ${f.lieu_visite}` : ""}`;
+    return `${i + 1}. ${quand} · ${ou} · ${f.sujet} · ${f.type_endroit} · ${f.lumiere} · personnes ${f.personnes_sujet}${f.corps_partiel ? " (mains ou jambes)" : ""} · ${f.ambiance} · ${f.description}${lieuDeFiche(f) ? ` · lieu : ${lieuDeFiche(f)}` : ""}${f.lieu_lu && f.lieu_lu !== lieuDeFiche(f) ? ` · texte lu : ${f.lieu_lu}` : ""}`;
   }).join("\n");
 }
 
-export const CONSIGNE_PROJET = `Tu reçois le relevé de toutes les photos d'un album, dans l'ordre du temps, une ligne par photo. Tu n'as pas les images. Tu résumes ce que raconte l'album pour la personne qui va le composer. Règles : tu n'affirmes que ce que les lignes montrent ; un lien entre des personnes ne se devine pas, tu l'écris seulement dans "hypotheses" avec l'indice ; tu nommes les lieux visités que donnent les lignes (« écrit : » ou « lieu : ») : quelle église, quel palais, quel parc, plutôt que « une église » ; un lieu qu'aucune ligne ne nomme ne s'invente pas. Les lignes DOCUMENT ne sont pas des souvenirs : tu n'en parles pas. N'écris aucun compte de photos : il est calculé ailleurs. Phrases courtes, en français.
+export const CONSIGNE_PROJET = `Tu reçois le relevé de toutes les photos d'un album, dans l'ordre du temps, une ligne par photo. Tu n'as pas les images. Tu résumes ce que raconte l'album pour la personne qui va le composer. Règles : tu n'affirmes que ce que les lignes montrent ; un lien entre des personnes ne se devine pas, tu l'écris seulement dans "hypotheses" avec l'indice ; tu nommes les lieux visités que donnent les lignes « lieu : » : quelle église, quel palais, quel parc, plutôt que « une église » ; tu recopies le nom tel qu'il est écrit, sans rien y ajouter (ni ville, ni pays, ni mot) ; un « texte lu : » est un mot vu sur la photo (enseigne, panneau), jamais un lieu à nommer ; un lieu qu'aucune ligne « lieu : » ne nomme ne s'invente pas. Les lignes DOCUMENT ne sont pas des souvenirs : tu n'en parles pas. N'écris aucun compte de photos : il est calculé ailleurs. Phrases courtes, en français.
 "jours" : une entrée par date présente, "jour" au format JJ/MM, "recit" en une phrase : ce qui a été fait, dans l'ordre, avec le nom des lieux visités. "resume" : deux phrases, où, quand, quoi. "personnes" : ce que les photos montrent des gens du voyage, une phrase. "ambiance" : trois adjectifs. "temps_forts" : six au plus. "manques" : ce qu'un album aurait et qu'on ne voit pas, trois au plus.`;
 const S = { type: "string" }, L = { type: "array", items: S };
 const CHAMPS_PROJET = { resume: S, type_album: { type: "string", enum: [...TYPES_ALBUM] }, personnes: S, jours: { type: "array", items: { type: "object", additionalProperties: false, required: ["jour", "recit"], properties: { jour: S, recit: S } } }, activites: L, ambiance: S, temps_forts: L, manques: L, hypotheses: L };

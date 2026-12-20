@@ -17,7 +17,7 @@ import { ETAGES_LECTURE, lireLeProjet, type Avance, type EtageLecture } from "./
 const ETAGE: Readonly<Record<EtageLecture, { nom: string; role: string; outil: string }>> = {
   depot: { nom: "Dépôt", role: "Date, dimensions, GPS, ville", outil: "Fichier" },
   mesures: { nom: "Mesures", role: "Empreinte, couleurs, lumière", outil: "Poste" },
-  fiches: { nom: "Fiches", role: "Sujet, personnes, lieu, flou, intérêt", outil: "IA" },
+  fiches: { nom: "Fiches", role: "Sujet, personnes, lieu, flou", outil: "IA" },
   reprises: { nom: "Reprises", role: "La même photo refaite", outil: "Images, puis IA" },
   controle: { nom: "Contrôle", role: "Chaque photo a sa fiche", outil: "Calcul" },
   projet: { nom: "Projet", role: "Jours, lieux, récit", outil: "Calcul, puis IA" },

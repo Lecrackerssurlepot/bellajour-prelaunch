@@ -86,8 +86,8 @@ Règles champ par champ :
 - sujet_boite : le rectangle qui contient tout le sujet principal, [x, y, largeur, hauteur] en fractions de l'image de 0 à 1, origine en haut à gauche. Il ne dépasse jamais l'image : x + largeur ≤ 1 et y + hauteur ≤ 1. Il ne coupe ni le sommet ni les pieds du sujet.
 - a_ne_pas_couper : au plus trois autres rectangles (même format) qu'un recadrage ne doit pas couper : visages, texte important, second sujet. Liste vide si rien.
 - texte_lisible : true si un texte se lit nettement (enseigne, panneau, inscription, écran).
-- lieu_lu : le nom d'un lieu écrit dans la photo et lisible, recopié tel quel, sinon "". Une marque ou un commerce n'est pas un lieu.
-- lieu_visite : le nom propre du lieu que la photo montre, si tu le reconnais (monument, musée, église, palais, parc, quartier, plage ou site connu), par son architecture, un panneau ou le paysage, en t'aidant de la ville donnée s'il y en a une. Le lieu précis, pas la ville ni le quartier quand on reconnaît le lieu (« Castelo de São Jorge », pas « Lisbonne » ni « Alfama »). Le nom en usage dans le pays, sans article. "" si tu n'es pas sûr, et pour une photo d'intérieur ordinaire, d'un plat, d'un objet ou d'une personne sans lieu reconnaissable.
+- lieu_lu : le nom d'un lieu écrit dans la photo et lisible, recopié tel quel, sinon "". Une marque, une enseigne, un commerce, un hôtel, un bateau n'est pas un lieu.
+- lieu_visite : le nom propre du lieu que la photo montre, si tu le reconnais (monument, musée, église, palais, parc, ville ou village de bord de route, port, plage ou site connu), par son architecture, un panneau ou le paysage ; un nom de lieu écrit dans la photo y est recopié aussi. Jamais une marque, une enseigne, un hôtel, un restaurant ou un bateau ; jamais un mot que tu complètes toi-même (une lettre seule sur une façade ne fait pas un nom), en t'aidant de la ville donnée s'il y en a une. Le lieu précis, pas la ville ni le quartier quand on reconnaît le lieu (« Castelo de São Jorge », pas « Lisbonne » ni « Alfama »). Le nom en usage dans le pays, sans article. "" si tu n'es pas sûr, et pour une photo d'intérieur ordinaire, d'un plat, d'un objet ou d'une personne sans lieu reconnaissable.
 - flou : "net", "leger" (un peu doux, utilisable en petit) ou "fort" (raté). Juge le sujet, pas le fond. Un fond flou derrière un sujet net = "net". Une brume ou un voile atmosphérique n'est pas un flou.
 - flou_cause : "aucune", "bouge", "mise_au_point" ou "mouvement_du_sujet".
 - defauts : ce qui gêne vraiment dans l'image, parmi la liste. Liste vide si rien.
@@ -218,6 +218,10 @@ export const sujetCompact = (b: BoiteFiche): boolean => b[2] * b[3] <= SUJET_COM
 const DEFAUT_IA: Partial<Record<FichePhoto["defauts"][number], TypeDefautIA>> = { doigt: "doigt", passant_genant: "passant", contre_jour: "soleil_eblouissant", reflet_vitre: "reflet_vitre", horizon_penche: "horizon_penche", sujet_coupe: "tete_coupee_bord" };
 
 /** La fiche dite dans le format v7 de la lecture IA : le compositeur la lit sans rien changer. */
+const memeNom = (a: string, b: string | undefined): boolean => !!a && !!b && a.toLocaleLowerCase("fr").trim() === b.toLocaleLowerCase("fr").trim();
+/** Le lieu d'une fiche (décision B, 20/12) : le lieu visité ; pour une fiche d'avant, sans ce champ, le nom écrit. */
+export const lieuDeFiche = (f: FichePhoto): string => (f.lieu_visite === undefined ? f.lieu_lu : f.lieu_visite);
+
 export function photoIADeFiche(f: FichePhoto): PhotoIA {
   const role = roleDeFiche(f);
   const garder: NonNullable<PhotoIA["garder"]> = [
@@ -233,9 +237,10 @@ export function photoIADeFiche(f: FichePhoto): PhotoIA {
     expression: f.expression, yeux_fermes: f.yeux_fermes, regard_vers: f.regard_vers,
     ...(f.motif ? { motif: f.motif } : {}),
     /* un nom de lieu LU dans l'image est une preuve : le Tri et les titres s'en servent */
-    ...(f.lieu_lu ? { lieu: { nom: f.lieu_lu, confiance: 0.9, source: "ia" as const, statut: "sur" as const, preuve: "panneau" as const }, textes_lieu: [{ texte: f.lieu_lu, portee: "ici" as const }] }
-      /* décision B (20/12) : le lieu RECONNU vaut aussi, avec sa preuve dite (« vue ») ; un nom écrit reste prioritaire. Même confiance que l'écrit : Mathias juge le risque très faible */
-      : f.lieu_visite ? { lieu: { nom: f.lieu_visite, confiance: 0.9, source: "ia" as const, statut: "sur" as const, preuve: "vue" as const } } : {}),
+    /* décision B (20/12) : le LIEU est le lieu visité (preuve « panneau » s'il est aussi écrit, « vue » sinon) ; un mot écrit seul (enseigne,
+       hôtel : vu en Australie le 20/12) n'en fait plus un. Une fiche d'avant le 20/12, sans lieu visité, garde son nom écrit. Même confiance : Mathias juge le risque très faible */
+    ...(lieuDeFiche(f) ? { lieu: { nom: lieuDeFiche(f), confiance: 0.9, source: "ia" as const, statut: "sur" as const, preuve: f.lieu_visite === undefined || memeNom(f.lieu_lu, f.lieu_visite) ? "panneau" as const : "vue" as const } } : {}),
+    ...(f.lieu_lu ? { textes_lieu: [{ texte: f.lieu_lu, portee: "ici" as const }] } : {}),
     /* les défauts vus, sans leur place exacte : ils pèsent sur la note, ils ne commandent aucun recadrage */
     ...(() => { const d = f.defauts.flatMap((x) => { const t = DEFAUT_IA[x]; return t ? [{ type: t, boite: [0, 0, 1, 1] as BoiteFiche, enlevable: false }] : []; }); return d.length ? { defauts: d } : {}; })(),
     role_narratif: f.role_narratif, personnes_voyage: compte, de_dos: f.de_dos ? compte : 0, type_endroit: ENDROIT_IA[f.type_endroit],
