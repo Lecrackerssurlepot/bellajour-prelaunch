@@ -249,6 +249,20 @@ la consigne du récit recopie un nom sans rien y ajouter. Une fiche d'avant le 2
 (Australie 99,3 %, Madrid 98,4 %) ; plus aucune enseigne parmi les lieux ; reste une erreur de reconnaissance, l'hôtel W de Sydney nommé
 « W Barcelona » par la fiche (photo 018).
 
+**Faits pour la couverture (21/12)** (Mathias : « tout le monde, avec un décor marquant » est souvent la meilleure couverture ; le fond
+flou du mode portrait n'est pas un flou ; la note d'intérêt ne sépare rien, 81 à 86 % des notes valent 6 ou 7) : la fiche porte quatre faits
+de plus, `nb_personnes` (exact, 12 au plus, suit la classe `personnes_sujet`), `visages_visibles` (jamais plus que les personnes ; D29 : on
+compte), `fond_flou` (seulement sous un sujet net) et `decor` (marquant, ordinaire, aucun). Le projet en tire `faitsCouvertureProjet` : le
+groupe = le plus de VISAGES vus ensemble sur une photo (jamais deviné du texte du client), « tout le monde » = les photos qui le montrent,
+visages compris, et celles-là avec un décor marquant. Des faits, pas un choix : le Tri s'en servira. Le compositeur reçoit toujours
+`personnes_sujet` comme avant (« groupe » = 3) : le nombre exact change ses décisions, c'est au Tri d'en décider. Banc (trois passages
+`cv1` à `cv3`, second regard du juge) : nombre de personnes identique aux trois passages sur 99/100 (Madrid) et 158/164 (Australie), visages
+sur 99/100 et 162/164 ; Australie : groupe de 4, les 7 mêmes photos « tout le monde » aux trois passages (vérifiées à l'œil : les quatre y
+sont) ; Madrid : groupe de 1 (le couple ne pose jamais ensemble). Fond flou voulu : 9207 (le spritz au fond flou) aux trois passages, seule
+de Madrid, et nette (elle était « un peu floue, mise au point » au passage `f1`). Décor : la première consigne rendait « marquant » 81 à 87 %
+des photos de Madrid et 68 à 70 % de l'Australie, donc rien ; resserrée (`cv3`) : 46 % et 22 %, mais ce fait reste le moins stable (même
+réponse aux trois passages sur 57/100 et 77/164, consigne changée entre-temps : à remesurer).
+
 
 - **Deux seconds regards, le même modèle** (20/12) : l'un lancé depuis cette conversation (scripts gardés avec le banc), l'autre depuis la
   conversation principale (graine 20261220). Ils s'accordent sur les notes ; tous deux sont du même modèle que l'auteur des vérités.

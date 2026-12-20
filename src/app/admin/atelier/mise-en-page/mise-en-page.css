@@ -2893,6 +2893,9 @@
 .mep-editeur .ed-etp-reprises img { width: 84px; height: 112px; object-fit: cover; border-radius: var(--m-rayon-champ); border: 2px solid transparent; opacity: 0.6; }
 .mep-editeur .ed-etp-reprises img.ed-etp-meilleure { border-color: var(--m-couleur-accent); opacity: 1; }
 .mep-editeur .ed-etp-reprises small { color: var(--m-couleur-papier-texte-doux); }
+.mep-editeur .ed-etp-reprises-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--m-espace-1); }
+.mep-editeur .ed-etp-reprises-ligne img { width: 56px; height: 56px; object-fit: cover; border-radius: var(--m-rayon-champ); }
+.mep-editeur .ed-etp-reprises-ligne small { color: var(--m-couleur-papier-texte-doux); }
 .mep-editeur .ed-etp-liste { margin: 0; padding-left: 1.2em; }
 .mep-editeur .ed-etp-couleurs { display: flex; gap: 2px; height: 22px; margin: 6px 0; padding: 0; list-style: none; max-width: 420px; }
 .ed-etp-couleurs li { flex-basis: 0; min-width: 12px; border-radius: 4px; }

@@ -48,6 +48,10 @@ export const DEFAUTS_FICHE = ["doigt", "passant_genant", "contre_jour", "reflet_
 export const AMBIANCES_FICHE = ["calme", "vivant", "festif", "intime", "grandiose"] as const;
 export const POSES_FICHE = ["sans_personne", "pose", "spontane"] as const;
 export const ZONES_TITRE_FICHE = ["haut", "bas", "gauche", "droite", "aucune"] as const;
+/** Le décor (21/12, faits pour la couverture) : un lieu reconnaissable ou un grand paysage, un fond quelconque, ou pas de décor. */
+export const DECORS_FICHE = ["marquant", "ordinaire", "aucun"] as const;
+/** Au-delà, on ne compte plus une à une : 12 veut dire « douze ou plus ». */
+export const PERSONNES_MAX = 12;
 
 type De<T extends readonly string[]> = T[number];
 export type BoiteFiche = [number, number, number, number];
@@ -61,6 +65,10 @@ export type FichePhoto = {
   document: boolean; sensible: boolean; ambiance: De<typeof AMBIANCES_FICHE>; role_narratif: RoleNarratifIA;
   interet: number; pleine_page: boolean; couverture: boolean; zone_titre: De<typeof ZONES_TITRE_FICHE>;
   /** Le lieu visité reconnu (décision B, 20/12) ; absent d'une fiche d'avant. "" : rien de sûr. */ lieu_visite?: string;
+  /** Faits pour la couverture et la pleine page (21/12) ; absents d'une fiche d'avant. Le nombre EXACT de personnes du sujet (0 à 12),
+   *  les visages de ces personnes qu'on voit de face ou de trois quarts, un fond volontairement flou derrière un sujet net (mode portrait),
+   *  et le décor. D29 : on compte, on ne reconnaît personne. */
+  nb_personnes?: number; visages_visibles?: number; fond_flou?: boolean; decor?: De<typeof DECORS_FICHE>;
   /** Les couleurs de la photo, calculées sur l'image (jamais demandées à l'IA) ; absentes d'une fiche d'avant le 16/12 au soir. */ couleurs?: CouleurLue[];
 };
 
@@ -77,6 +85,8 @@ Règles champ par champ :
 - humains_visibles : true dès qu'au moins un être humain réel se distingue, même petit, même de dos, même seulement des mains ou des jambes. Les statues, tableaux, affiches et mannequins ne comptent pas.
 - personnes_sujet : le nombre de personnes qui SONT le sujet ou posent au premier plan : "0", "1", "2" ou "groupe" (3 et plus). Ne compte que quelqu'un que le photographe a voulu prendre : il pose, regarde l'objectif, ou la photo est cadrée sur lui, même de dos, en marche ou à distance. Les passants, la foule, une file d'attente, les visiteurs, les marchands, les gens occupés à autre chose et les silhouettes lointaines ne comptent pas, même au premier plan : dans ce cas "0". Des mains ou des jambes seules ne comptent pas.
 - corps_partiel : true si l'on voit seulement des mains, des bras ou des jambes au premier plan (souvent ceux du photographe).
+- nb_personnes : le nombre EXACT de ces mêmes personnes du sujet (0 si personnes_sujet vaut "0"), compté une à une, 12 au plus.
+- visages_visibles : parmi elles, combien montrent leur visage (de face ou de trois quarts, assez grand pour se reconnaître sur la photo imprimée). Un visage de dos, caché ou minuscule ne compte pas.
 - de_dos : true si les personnes du sujet sont toutes de dos.
 - foule : "aucune", "quelques" (moins de dix personnes en arrière-plan) ou "foule".
 - pose : "sans_personne" si personnes_sujet vaut "0", sinon "pose" (regarde l'objectif, se tient pour la photo) ou "spontane".
@@ -88,7 +98,8 @@ Règles champ par champ :
 - texte_lisible : true si un texte se lit nettement (enseigne, panneau, inscription, écran).
 - lieu_lu : le nom d'un lieu écrit dans la photo et lisible, recopié tel quel, sinon "". Une marque, une enseigne, un commerce, un hôtel, un bateau n'est pas un lieu.
 - lieu_visite : le nom propre du lieu que la photo montre, si tu le reconnais (monument, musée, église, palais, parc, ville ou village de bord de route, port, plage ou site connu), par son architecture, un panneau ou le paysage ; un nom de lieu écrit dans la photo y est recopié aussi. Jamais une marque, une enseigne, un hôtel, un restaurant ou un bateau ; jamais un mot que tu complètes toi-même (une lettre seule sur une façade ne fait pas un nom), en t'aidant de la ville donnée s'il y en a une. Le lieu précis, pas la ville ni le quartier quand on reconnaît le lieu (« Castelo de São Jorge », pas « Lisbonne » ni « Alfama »). Le nom en usage dans le pays, sans article. "" si tu n'es pas sûr, et pour une photo d'intérieur ordinaire, d'un plat, d'un objet ou d'une personne sans lieu reconnaissable.
-- flou : "net", "leger" (un peu doux, utilisable en petit) ou "fort" (raté). Juge le sujet, pas le fond. Un fond flou derrière un sujet net = "net". Une brume ou un voile atmosphérique n'est pas un flou.
+- flou : "net", "leger" (un peu doux, utilisable en petit) ou "fort" (raté). Juge le sujet, pas le fond. Un fond flou derrière un sujet net = "net".
+- fond_flou : true si le fond est flou EXPRÈS derrière un sujet net (mode portrait, faible profondeur de champ) ; c'est un choix de photographe, jamais un défaut. false sinon, et si toute la photo est floue. Une brume ou un voile atmosphérique n'est pas un flou.
 - flou_cause : "aucune", "bouge", "mise_au_point" ou "mouvement_du_sujet".
 - defauts : ce qui gêne vraiment dans l'image, parmi la liste. Liste vide si rien.
 - document : true pour une capture d'écran, un écran photographié, un billet, un reçu, une page.
@@ -98,6 +109,7 @@ Règles champ par champ :
 - interet : de 0 à 10, la valeur de cette photo pour un bel album. 0 à 2 : à écarter. 3 à 5 : utile en petit. 6 à 8 : belle, mérite de la place. 9 à 10 : exceptionnelle.
 - pleine_page : true si la photo tient seule en pleine page (sujet clair, composition propre).
 - couverture : true si elle peut faire une couverture (sujet fort, de la place pour un titre).
+- decor : "marquant" seulement si le fond dirait à lui seul où l'on est ou arrêterait le regard : un monument célèbre ou un site connu reconnaissable, un grand paysage spectaculaire (falaises, mer à perte de vue, montagne, désert, panorama sur une ville). Une rue, une façade, une place, une terrasse, un parc, un musée vu de l'intérieur, une plage ordinaire, même jolis, sont "ordinaire". "aucun" si on ne voit pas de fond (gros plan, objet, ciel uni). Dans le doute, "ordinaire".
 - zone_titre : la zone la plus calme où poser un titre : "haut", "bas", "gauche", "droite" ou "aucune".`;
 
 const E = (v: readonly string[]) => ({ type: "string", enum: [...v] });
@@ -110,7 +122,7 @@ const CHAMPS = {
   sujet_boite: BOITE, a_ne_pas_couper: { type: "array", items: BOITE }, texte_lisible: BOOL, lieu_lu: { type: "string" },
   flou: E(FLOUS_FICHE), flou_cause: E(CAUSES_FLOU_FICHE), defauts: { type: "array", items: E(DEFAUTS_FICHE) }, document: BOOL, sensible: BOOL,
   ambiance: E(AMBIANCES_FICHE), role_narratif: E(ROLES_NARRATIFS_IA), interet: { type: "integer" }, pleine_page: BOOL, couverture: BOOL, zone_titre: E(ZONES_TITRE_FICHE),
-  lieu_visite: { type: "string" },
+  lieu_visite: { type: "string" }, nb_personnes: { type: "integer" }, visages_visibles: { type: "integer" }, fond_flou: BOOL, decor: E(DECORS_FICHE),
 };
 /** Les avis rendus par le même appel, qui ne sont PAS des faits de la Lecture (décision C, 20/12/2026) : le Tri les remplacera. */
 export const AVIS_POUR_LE_TRI = ["interet", "pleine_page", "couverture"] as const;
@@ -187,7 +199,16 @@ export function lireReponseFiche(rep: unknown, bords: Bords | null = null): Relu
     interet: Math.round(num(x.interet, 0, 10, 5)), pleine_page: x.pleine_page === true, couverture: x.couverture === true, zone_titre: parmi(ZONES_TITRE_FICHE, x.zone_titre, "aucune"),
     /* moins de trois lettres n'est pas un nom de lieu (banc du 20/12 : « אנ » rendu sur une photo de bateau) */
     lieu_visite: (mot(x.lieu_visite, 80).match(/\p{L}/gu)?.length ?? 0) >= 3 ? mot(x.lieu_visite, 80) : "",
+    ...faitsDeCouverture(x, personnes, flou),
   } };
+}
+
+/** Les faits de couverture relus (21/12) : le nombre suit la classe (« 2 » vaut 2, « groupe » au moins 3), les visages n'excèdent pas les personnes,
+ *  un fond flou suppose un sujet net. */
+function faitsDeCouverture(x: Record<string, unknown>, personnes: De<typeof PERSONNES_FICHE>, flou: De<typeof FLOUS_FICHE>): Pick<FichePhoto, "nb_personnes" | "visages_visibles" | "fond_flou" | "decor"> {
+  const brut = Math.round(num(x.nb_personnes, 0, PERSONNES_MAX, 0));
+  const nb = personnes === "0" ? 0 : personnes === "groupe" ? Math.max(3, brut) : Number(personnes);
+  return { nb_personnes: nb, visages_visibles: Math.min(nb, Math.round(num(x.visages_visibles, 0, PERSONNES_MAX, 0))), fond_flou: x.fond_flou === true && flou === "net", decor: parmi(DECORS_FICHE, x.decor, "ordinaire") };
 }
 
 /* ─────────────────────────── le pont vers le format que le moteur lit déjà ─────────────────────────── */
@@ -228,6 +249,7 @@ export function photoIADeFiche(f: FichePhoto): PhotoIA {
     { quoi: f.sujet === "personnes" ? "personne" : f.sujet === "monument" ? "monument" : f.sujet === "animal" ? "animal" : "sujet_principal", boite: f.sujet_boite, rang: "principal" },
     ...f.a_ne_pas_couper.map((b) => ({ quoi: "objet" as const, boite: b, rang: "secondaire" as const })),
   ];
+  /* le nombre exact (21/12) ne passe PAS au compositeur : il change ses décisions, c'est au Tri d'en décider */
   const compte = f.personnes_sujet === "groupe" ? 3 : Number(f.personnes_sujet);
   return {
     role: { role, interet: f.interet / 10, raison: f.description.split(" ").slice(0, 8).join(" ").replace(/[,;:]$/, "") || "Fiche" },
