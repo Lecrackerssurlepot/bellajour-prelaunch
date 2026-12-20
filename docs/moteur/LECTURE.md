@@ -240,6 +240,13 @@ scène ? » : l'IA répond « le même lieu » (41 %) ; la bonne question est «
 - **Deux projets de voyage seulement.** Les corrections ont été réglées sur eux.
 - **Deux passages ne rendent pas la même chose** : 8 à 11 réponses sur 1 000 changent sur Madrid, 21 à 29 sur 1 640 sur l'Australie ; la note
   d'intérêt change sur 11 à 22 photos sur 100 (second regard, 20/12). **Corrigé :** la version du 16/12 disait « 0 à 6 sur 1 000 ».
+- **Rafale trop large** (essai de Mathias, 20/12) : deux photos du même lieu au même moment, sous deux angles (Madrid 9201 et 9202), ont été
+  jugées « même photo refaite » malgré la raison rendue par l'IA (« angle différent »), puis appelées « rafale » parce que prises à 3 s au plus
+  (`reprises.ts`). Pour Mathias, ce n'est pas une rafale : c'est « la même scène ».
+- **Le plan des intérieurs** (essai, 20/12) : une église dont on ne voit qu'une partie est encore dite « large » (Madrid 9222).
+- **Les lieux ne sont pas nommés** : la consigne du récit interdit de nommer un lieu qui n'est pas écrit sur une photo ; une reconnaissance par la
+  description va dans « hypothèses » (`ficheProjet.ts`). Mathias veut le lieu visité (quelle église, quel palais) : à trancher au cycle.
+- **Un jour d'une seule photo** est raconté comme une journée (Madrid, le 19/12, une photo d'avion) : c'est un départ.
 - L'IA invente encore parfois : une branche prise pour un lézard (Australie, photo 111, un passage sur trois ; le second regard voit aussi 038
   lue « animal » hors vérité).
 - **L'intérêt, la pleine page et la couverture sont des avis** : personne ne les a notés. Dans les lectures gardées, aucune photo avec des
