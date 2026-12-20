@@ -960,6 +960,16 @@ une réponse jetée. Trois notions séparées : doublon, rafale, prise proche. S
 Modèle `gpt-6-luna`, choisi sur banc. D1, D2, D3, D5, D7 et D11 de D39 sont codées par là ; D8 aussi (migration 20261216, appliquée le 16/12).
 *Conséquences.* Les passes d'avant restent pour les lectures anciennes ; leur bouton est archivé. Une ancienne lecture n'est jamais refaite sans
 « Relire tout ». La chaîne, les preuves et ce qui n'est pas prouvé : `docs/moteur/LECTURE.md`.
+*Second regard (20/12/2026, condition 3 de `METHODE.md` §5).* Un agent séparé a refait les notes depuis les sorties gardées du banc et les
+vérités, sans les chiffres annoncés : les notes de Madrid et de l'Australie (97,7 % du premier coup) sont confirmées ; deux affirmations
+sont corrigées dans la fiche (la stabilité entre deux passages, le temps de l'Australie en production) ; les comparaisons de modèles et de
+tailles, refaites au mot près, ne départagent plus rien de net. D40 reste PROPOSÉE : elle attend l'essai de Mathias et son oui.
+*L'essai de Mathias (20/12/2026) et ses trois réponses, données dans la conversation.* **A** : trois notions, rafale (la même photo, même
+cadrage), même scène (même lieu, même moment, autre angle : à placer ensemble, jamais « n'en garder qu'une » ; le Tri ne choisit que s'il doit
+resserrer), différente. **B** : l'interdit de nommer un lieu non écrit est levé ; la Lecture nomme le lieu visité précis (GPS, image, détails),
+« on ne prend pas énormément de risques ». **C** : les avis (intérêt, pleine page, couverture) sortent de la Lecture ; elle décrit, le Tri et
+l'Habillage jugeront ; « place pour un titre » reste, c'est un fait de l'image. Codé le 20/12 (`reprises.ts`, `fichePhoto.ts`, `ficheProjet.ts`,
+`assembler.ts`, écran Étapes) ; les avis restent rendus par le même appel, rangés à part, tant que le Tri n'existe pas. D40 reste PROPOSÉE.
 
 D41 (17/12/2026, **TRANCHÉE** : « la structure me va », puis « on renforce le processus sur tous ces points » le 18/12, dans la conversation) :
 **Le moteur se travaille par un seul cycle, et chaque information vit à un seul endroit.**

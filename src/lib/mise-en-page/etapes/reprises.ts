@@ -2,7 +2,10 @@
  * ÉTAPE 1, LA LECTURE : LES REPRISES (16/12/2026, D40). Module PUR. Trois choses distinctes, là où tout s'appelait « rafale » :
  *   - DOUBLON : le même fichier, copié ou recompressé (empreinte presque identique, sans condition de temps) : reste mesuré par `mesures.ts` ;
  *   - RAFALE : la même photo refaite en 3 secondes au plus ;
- *   - PRISE PROCHE : la même photo refaite dans les 30 secondes.
+ *   - PRISE PROCHE : la même photo refaite dans les 30 secondes ;
+ *   - MÊME SCÈNE (décision de Mathias, 20/12/2026, essai de la Lecture, carte 1) : même lieu, même moment, mais un AUTRE angle ou un autre
+ *     cadrage. Ce n'est PAS une reprise : rien ne dit d'en garder une seule ; le groupe dit seulement que ces photos vont ensemble (même double,
+ *     même page ou tout près). Le Tri ne choisit entre elles que s'il faut resserrer.
  *
  * Pourquoi l'empreinte ne suffit pas (banc du 16/12, Madrid) : deux prises de la même table à 2 s d'écart ont 24 bits d'écart, autant que
  * deux photos sans rapport. On compare donc les images elles-mêmes, puis l'IA tranche les paires douteuses avec une question d'iconographe :
@@ -100,14 +103,17 @@ export function pairesSansDate(photos: readonly PhotoDatee[], gris: ReadonlyMap<
 /** Ce que l'image dit seule : « reprise » (sûr : on ne demande à l'IA que la meilleure des deux), « differente » (aucun appel), ou « demander » (l'IA tranche). */
 export const verdictImage = (r: number): "reprise" | "differente" | "demander" => (r >= RESSEMBLANCE_SURE ? "reprise" : r < RESSEMBLANCE_BASSE ? "differente" : "demander");
 
-export const CONSIGNE_PAIRE = `Voici deux photos prises à quelques secondes d'écart par la même personne. Question d'iconographe : est-ce la MÊME PHOTO prise deux fois (une reprise), ou deux photos différentes ?
+export const CONSIGNE_PAIRE = `Voici deux photos prises à quelques secondes d'écart par la même personne. Question d'iconographe : est-ce la MÊME PHOTO prise deux fois (une reprise), la même scène vue autrement, ou deux photos différentes ?
 - "reprise" : le sujet principal est le même ET il est vu sous le même angle ET la composition se ressemble ; seuls changent un léger décalage, un zoom, le passage portrait/paysage, un geste. Dans un album, publier les deux ferait doublon.
-- "differente" : le sujet principal change, OU l'angle de vue change, OU le photographe s'est tourné, OU une personne ou un objet important n'est que dans une des deux. Être au même endroit, dans le même bâtiment ou devant le même paysage ne suffit PAS.
-Compare d'abord le sujet principal de chaque photo, puis sa place dans l'image, puis réponds.
-"sujet_1" et "sujet_2" : le sujet principal de chaque photo en 6 mots au plus. "lien" : "reprise" ou "differente". "meilleure" : "1", "2" ou "egal" (netteté, cadrage, expression). "raison" : 8 mots au plus.`;
+- "meme_scene" : le même lieu au même moment, mais l'angle de vue change, le photographe s'est tourné, ou le cadrage montre autre chose du lieu. Les deux photos vont ensemble dans un album ; ce n'est pas un doublon.
+- "differente" : le sujet principal change, OU une personne ou un objet important n'est que dans une des deux, OU rien ne montre que c'est le même lieu.
+Un angle différent n'est JAMAIS une reprise. Compare d'abord le sujet principal de chaque photo, puis sa place dans l'image, puis réponds.
+"sujet_1" et "sujet_2" : le sujet principal de chaque photo en 6 mots au plus. "lien" : "reprise", "meme_scene" ou "differente". "meilleure" : "1", "2" ou "egal" (netteté, cadrage, expression). "raison" : 8 mots au plus.`;
+export const LIENS_PAIRE = ["reprise", "meme_scene", "differente"] as const;
+export type LienPaire = (typeof LIENS_PAIRE)[number];
 const SCHEMA_PAIRE = {
   type: "object", additionalProperties: false, required: ["sujet_1", "sujet_2", "lien", "meilleure", "raison"],
-  properties: { sujet_1: { type: "string" }, sujet_2: { type: "string" }, lien: { type: "string", enum: ["reprise", "differente"] }, meilleure: { type: "string", enum: ["1", "2", "egal"] }, raison: { type: "string" } },
+  properties: { sujet_1: { type: "string" }, sujet_2: { type: "string" }, lien: { type: "string", enum: [...LIENS_PAIRE] }, meilleure: { type: "string", enum: ["1", "2", "egal"] }, raison: { type: "string" } },
 };
 export const corpsPaire = (a: string, b: string): CorpsCompo => ({
   model: MODELE_FICHE, reasoning: { effort: "none" },
@@ -117,22 +123,26 @@ export const corpsPaire = (a: string, b: string): CorpsCompo => ({
   ] }],
   text: { format: { type: "json_schema", name: "paire", strict: true, schema: SCHEMA_PAIRE } },
 });
-export type AvisPaire = { lien: "reprise" | "differente"; meilleure: "1" | "2" | "egal"; raison: string };
+export type AvisPaire = { lien: LienPaire; meilleure: "1" | "2" | "egal"; raison: string };
 export function lireReponsePaire(rep: unknown): Relu<AvisPaire> {
   let x: unknown = rep;
   if (typeof rep === "string") { try { x = JSON.parse(rep); } catch { return { ok: false, phrase: "réponse illisible" }; } }
   const o = x as Record<string, unknown> | null;
-  if (!o || typeof o !== "object" || (o.lien !== "reprise" && o.lien !== "differente")) return { ok: false, phrase: "ce n'est pas un avis sur deux photos" };
-  return { ok: true, valeur: { lien: o.lien, meilleure: o.meilleure === "1" || o.meilleure === "2" ? o.meilleure : "egal", raison: typeof o.raison === "string" ? o.raison.replace(/\s+/g, " ").trim().slice(0, 80) : "" } };
+  if (!o || typeof o !== "object" || !(LIENS_PAIRE as readonly unknown[]).includes(o.lien)) return { ok: false, phrase: "ce n'est pas un avis sur deux photos" };
+  return { ok: true, valeur: { lien: o.lien as LienPaire, meilleure: o.meilleure === "1" || o.meilleure === "2" ? o.meilleure : "egal", raison: typeof o.raison === "string" ? o.raison.replace(/\s+/g, " ").trim().slice(0, 80) : "" } };
 }
 
 /** Une paire jugée. `par` dit qui a tranché : l'image (gratuit) ou l'IA. */
-export type PaireJugee = PaireCandidate & { lien: "reprise" | "differente"; par: "image" | "ia"; ressemblance: number; meilleure: "a" | "b" | null; raison: string };
-export type GroupeReprise = { type: "rafale" | "prise_proche"; photos: string[]; meilleure: string; raison: string };
+export type PaireJugee = PaireCandidate & { lien: LienPaire; par: "image" | "ia"; ressemblance: number; meilleure: "a" | "b" | null; raison: string };
+/** `meme_scene` : aucune meilleure (`meilleure` vide) : ces photos vont ensemble, aucune n'en remplace une autre. */
+export type GroupeReprise = { type: "rafale" | "prise_proche" | "meme_scene"; photos: string[]; meilleure: string; raison: string };
+export const estReprise = (g: GroupeReprise): boolean => g.type !== "meme_scene";
 
 /**
  * Les groupes, d'après les paires jugées « reprise » : deux photos sont ensemble si une chaîne de reprises les relie. `rafale` si toutes
  * se suivent à 3 s au plus. La meilleure : le plus d'avis gagnés, puis l'intérêt de la fiche, puis la première. C'est un avis.
+ * Puis les groupes de MÊME SCÈNE, reliés par les paires « meme_scene » : une photo déjà dans une reprise y entre par sa meilleure seulement
+ * (les autres prises de la reprise la suivent déjà). Aucune meilleure.
  */
 export function groupesDeReprises(paires: readonly PaireJugee[], interet: (id: string) => number, ordre: (id: string) => number): GroupeReprise[] {
   const pere = new Map<string, string>();
@@ -141,7 +151,7 @@ export function groupesDeReprises(paires: readonly PaireJugee[], interet: (id: s
   for (const p of liees) { for (const id of [p.a, p.b]) if (!pere.has(id)) pere.set(id, id); pere.set(racine(p.a), racine(p.b)); }
   const g = new Map<string, string[]>();
   for (const id of pere.keys()) g.set(racine(id), [...(g.get(racine(id)) ?? []), id]);
-  return [...g.values()].map((ids) => {
+  const reprises: GroupeReprise[] = [...g.values()].map((ids) => {
     const l = [...ids].sort((x, y) => ordre(x) - ordre(y) || (x < y ? -1 : 1));
     const dedans = liees.filter((p) => l.includes(p.a));
     const voix = new Map<string, number>();
@@ -149,5 +159,24 @@ export function groupesDeReprises(paires: readonly PaireJugee[], interet: (id: s
     const meilleure = [...l].sort((x, y) => (voix.get(y) ?? 0) - (voix.get(x) ?? 0) || interet(y) - interet(x) || ordre(x) - ordre(y))[0];
     const serre = l.slice(1).every((id, i) => dedans.some((p) => p.secondes <= RAFALE_S && ((p.a === l[i] && p.b === id) || (p.b === l[i] && p.a === id))));
     return { type: serre ? "rafale" as const : "prise_proche" as const, photos: l, meilleure, raison: dedans.find((p) => p.meilleure && p[p.meilleure] === meilleure)?.raison || "même photo refaite" };
-  }).sort((x, y) => ordre(x.photos[0]) - ordre(y.photos[0]));
+  });
+  return [...reprises, ...groupesDeScene(paires, reprises, ordre)].sort((x, y) => ordre(x.photos[0]) - ordre(y.photos[0]));
+}
+
+/** Au-delà, une « même scène » n'est plus une scène : une double en porte douze au plus (la borne des groupes de la lecture IA). */
+export const SCENE_MAX = 12;
+function groupesDeScene(paires: readonly PaireJugee[], reprises: readonly GroupeReprise[], ordre: (id: string) => number): GroupeReprise[] {
+  const tete = new Map<string, string>();
+  for (const g of reprises) for (const id of g.photos) tete.set(id, g.meilleure);
+  const t = (id: string) => tete.get(id) ?? id;
+  const pere = new Map<string, string>();
+  const racine = (x: string): string => { let r = x; while (pere.get(r) !== undefined && pere.get(r) !== r) r = pere.get(r)!; return r; };
+  const liees = paires.filter((p) => p.lien === "meme_scene" && t(p.a) !== t(p.b));
+  for (const p of liees) { for (const id of [t(p.a), t(p.b)]) if (!pere.has(id)) pere.set(id, id); pere.set(racine(t(p.a)), racine(t(p.b))); }
+  const g = new Map<string, string[]>();
+  for (const id of pere.keys()) g.set(racine(id), [...(g.get(racine(id)) ?? []), id]);
+  return [...g.values()].filter((ids) => ids.length >= 2 && ids.length <= SCENE_MAX).map((ids) => {
+    const l = [...ids].sort((x, y) => ordre(x) - ordre(y) || (x < y ? -1 : 1));
+    return { type: "meme_scene" as const, photos: l, meilleure: "", raison: liees.find((p) => l.includes(t(p.a)))?.raison || "même lieu, autre angle" };
+  });
 }

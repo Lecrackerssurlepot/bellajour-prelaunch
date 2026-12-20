@@ -7,7 +7,12 @@
  *
  * Deux règles de relecture :
  *   - une valeur hors bornes est BORNÉE, jamais un motif de jeter la réponse (elle est payée) ;
- *   - une lecture ne décide rien : elle décrit. « Flou », « document », « intérêt » sont des faits que le Tri pèsera.
+ *   - une lecture ne décide rien : elle décrit. « Flou », « document » sont des faits que le Tri pèsera.
+ * LES AVIS (décision C de Mathias, 20/12/2026) : `interet`, `pleine_page`, `couverture` ne sont PAS des faits de la Lecture. Le même appel les
+ * rend encore (un appel de plus coûterait le double) parce que la composition en a besoin tant que le Tri n'existe pas ; ils sont rangés à part
+ * (`AVIS_POUR_LE_TRI`), montrés sous « Vers le Tri » comme des avis provisoires, jamais dans la fiche de la Lecture. Le Tri les remplacera.
+ * LE LIEU VISITÉ (décision B, 20/12/2026) : l'IA nomme le lieu qu'elle reconnaît (monument, musée, parc, plage connue), aidée de la ville du GPS
+ * quand la photo en a une. Avant, seul un nom ÉCRIT dans l'image comptait.
  * Aucune identité, jamais (D29) : des personnes sont comptées, pas reconnues.
  */
 
@@ -55,6 +60,7 @@ export type FichePhoto = {
   flou: De<typeof FLOUS_FICHE>; flou_cause: De<typeof CAUSES_FLOU_FICHE>; defauts: De<typeof DEFAUTS_FICHE>[];
   document: boolean; sensible: boolean; ambiance: De<typeof AMBIANCES_FICHE>; role_narratif: RoleNarratifIA;
   interet: number; pleine_page: boolean; couverture: boolean; zone_titre: De<typeof ZONES_TITRE_FICHE>;
+  /** Le lieu visité reconnu (décision B, 20/12) ; absent d'une fiche d'avant. "" : rien de sûr. */ lieu_visite?: string;
   /** Les couleurs de la photo, calculées sur l'image (jamais demandées à l'IA) ; absentes d'une fiche d'avant le 16/12 au soir. */ couleurs?: CouleurLue[];
 };
 
@@ -81,6 +87,7 @@ Règles champ par champ :
 - a_ne_pas_couper : au plus trois autres rectangles (même format) qu'un recadrage ne doit pas couper : visages, texte important, second sujet. Liste vide si rien.
 - texte_lisible : true si un texte se lit nettement (enseigne, panneau, inscription, écran).
 - lieu_lu : le nom d'un lieu écrit dans la photo et lisible, recopié tel quel, sinon "". Une marque ou un commerce n'est pas un lieu.
+- lieu_visite : le nom propre du lieu que la photo montre, si tu le reconnais (monument, musée, église, palais, parc, quartier, plage ou site connu), par son architecture, un panneau ou le paysage, en t'aidant de la ville donnée s'il y en a une. Le lieu précis, pas la ville ni le quartier quand on reconnaît le lieu (« Castelo de São Jorge », pas « Lisbonne » ni « Alfama »). Le nom en usage dans le pays, sans article. "" si tu n'es pas sûr, et pour une photo d'intérieur ordinaire, d'un plat, d'un objet ou d'une personne sans lieu reconnaissable.
 - flou : "net", "leger" (un peu doux, utilisable en petit) ou "fort" (raté). Juge le sujet, pas le fond. Un fond flou derrière un sujet net = "net". Une brume ou un voile atmosphérique n'est pas un flou.
 - flou_cause : "aucune", "bouge", "mise_au_point" ou "mouvement_du_sujet".
 - defauts : ce qui gêne vraiment dans l'image, parmi la liste. Liste vide si rien.
@@ -103,12 +110,16 @@ const CHAMPS = {
   sujet_boite: BOITE, a_ne_pas_couper: { type: "array", items: BOITE }, texte_lisible: BOOL, lieu_lu: { type: "string" },
   flou: E(FLOUS_FICHE), flou_cause: E(CAUSES_FLOU_FICHE), defauts: { type: "array", items: E(DEFAUTS_FICHE) }, document: BOOL, sensible: BOOL,
   ambiance: E(AMBIANCES_FICHE), role_narratif: E(ROLES_NARRATIFS_IA), interet: { type: "integer" }, pleine_page: BOOL, couverture: BOOL, zone_titre: E(ZONES_TITRE_FICHE),
+  lieu_visite: { type: "string" },
 };
+/** Les avis rendus par le même appel, qui ne sont PAS des faits de la Lecture (décision C, 20/12/2026) : le Tri les remplacera. */
+export const AVIS_POUR_LE_TRI = ["interet", "pleine_page", "couverture"] as const;
 export const SCHEMA_FICHE = { type: "object", additionalProperties: false, required: Object.keys(CHAMPS), properties: CHAMPS };
 
-export const corpsFiche = (image: string): CorpsCompo => ({
+/** `ou` : la ville et le pays lus au dépôt (GPS), ou null. Jamais un nom, jamais un nom de fichier. */
+export const corpsFiche = (image: string, ou: string | null = null): CorpsCompo => ({
   model: MODELE_FICHE, reasoning: { effort: "none" },
-  input: [{ role: "user", content: [{ type: "input_text", text: CONSIGNE_FICHE }, { type: "input_image", image_url: image, detail: "high" }] }],
+  input: [{ role: "user", content: [{ type: "input_text", text: CONSIGNE_FICHE }, ...(ou ? [{ type: "input_text" as const, text: `Ville de la photo, d'après son GPS : ${ou}.` }] : []), { type: "input_image", image_url: image, detail: "high" }] }],
   text: { format: { type: "json_schema", name: "fiche_photo", strict: true, schema: SCHEMA_FICHE } },
 });
 
@@ -174,6 +185,8 @@ export function lireReponseFiche(rep: unknown, bords: Bords | null = null): Relu
     defauts: [...new Set((Array.isArray(x.defauts) ? x.defauts : []).filter((d): d is De<typeof DEFAUTS_FICHE> => typeof d === "string" && (DEFAUTS_FICHE as readonly string[]).includes(d)))],
     document: x.document === true || x.sujet === "document", sensible: x.sensible === true, ambiance: parmi(AMBIANCES_FICHE, x.ambiance, "calme"), role_narratif: parmi(ROLES_NARRATIFS_IA, x.role_narratif, "aucun"),
     interet: Math.round(num(x.interet, 0, 10, 5)), pleine_page: x.pleine_page === true, couverture: x.couverture === true, zone_titre: parmi(ZONES_TITRE_FICHE, x.zone_titre, "aucune"),
+    /* moins de trois lettres n'est pas un nom de lieu (banc du 20/12 : « אנ » rendu sur une photo de bateau) */
+    lieu_visite: (mot(x.lieu_visite, 80).match(/\p{L}/gu)?.length ?? 0) >= 3 ? mot(x.lieu_visite, 80) : "",
   } };
 }
 
@@ -220,7 +233,9 @@ export function photoIADeFiche(f: FichePhoto): PhotoIA {
     expression: f.expression, yeux_fermes: f.yeux_fermes, regard_vers: f.regard_vers,
     ...(f.motif ? { motif: f.motif } : {}),
     /* un nom de lieu LU dans l'image est une preuve : le Tri et les titres s'en servent */
-    ...(f.lieu_lu ? { lieu: { nom: f.lieu_lu, confiance: 0.9, source: "ia" as const, statut: "sur" as const, preuve: "panneau" as const }, textes_lieu: [{ texte: f.lieu_lu, portee: "ici" as const }] } : {}),
+    ...(f.lieu_lu ? { lieu: { nom: f.lieu_lu, confiance: 0.9, source: "ia" as const, statut: "sur" as const, preuve: "panneau" as const }, textes_lieu: [{ texte: f.lieu_lu, portee: "ici" as const }] }
+      /* décision B (20/12) : le lieu RECONNU vaut aussi, avec sa preuve dite (« vue ») ; un nom écrit reste prioritaire. Même confiance que l'écrit : Mathias juge le risque très faible */
+      : f.lieu_visite ? { lieu: { nom: f.lieu_visite, confiance: 0.9, source: "ia" as const, statut: "sur" as const, preuve: "vue" as const } } : {}),
     /* les défauts vus, sans leur place exacte : ils pèsent sur la note, ils ne commandent aucun recadrage */
     ...(() => { const d = f.defauts.flatMap((x) => { const t = DEFAUT_IA[x]; return t ? [{ type: t, boite: [0, 0, 1, 1] as BoiteFiche, enlevable: false }] : []; }); return d.length ? { defauts: d } : {}; })(),
     role_narratif: f.role_narratif, personnes_voyage: compte, de_dos: f.de_dos ? compte : 0, type_endroit: ENDROIT_IA[f.type_endroit],

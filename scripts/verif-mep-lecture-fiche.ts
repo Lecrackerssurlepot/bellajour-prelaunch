@@ -5,10 +5,10 @@
  * une reprise n'est pas une ressemblance de lieu ; un avion n'est pas un séjour ; aucun nom de fichier ne part dans le relevé.
  */
 
-import { CONSIGNE_FICHE, SCHEMA_FICHE, bordsPour, bornerBoite, corpsFiche, lireReponseFiche, photoIADeFiche, planDe, roleDeFiche, sujetCompact, type FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
-import { GRIS_COTE, SANS_DATE, groupesDeReprises, pairesCandidates, pairesSansDate, ressemblance, verdictImage, type PaireJugee } from "@/lib/mise-en-page/etapes/reprises";
+import { AVIS_POUR_LE_TRI, CONSIGNE_FICHE, SCHEMA_FICHE, bordsPour, bornerBoite, corpsFiche, lireReponseFiche, photoIADeFiche, planDe, roleDeFiche, sujetCompact, type FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
+import { CONSIGNE_PAIRE, GRIS_COTE, LIENS_PAIRE, SANS_DATE, estReprise, groupesDeReprises, lireReponsePaire, pairesCandidates, pairesSansDate, ressemblance, verdictImage, type PaireJugee } from "@/lib/mise-en-page/etapes/reprises";
 import { adoucir64, confirmerFlou, ficheDeCapture, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
-import { ficheProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
+import { CONSIGNE_PROJET, ficheProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
 import { sejoursGPS } from "@/lib/mise-en-page/etapes/sejours";
 import { assemblerLecture, fichesDe, groupesDe, laPlusRecente } from "@/lib/mise-en-page/etapes/assembler";
 import { lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
@@ -76,6 +76,28 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   const sd = pairesSansDate([photo(1, null, null, null), photo(2, null, null, null, "B"), photo(3, "2026-05-01T10:00:00", null, null), photo(4, "2026-05-02T10:00:00", null, null)], new Map([["p1", pano(5)], ["p2", pano(5)], ["p3", pano(11)], ["p4", pano(11)]]));
   ok("sans date, l'image décide : deux copies reçues par messagerie se retrouvent, deux photos datées à un jour d'écart jamais", sd.length === 1 && sd[0].a === "p1" && sd[0].b === "p2" && sd[0].secondes === SANS_DATE
     && groupesDeReprises([{ ...sd[0], lien: "reprise", par: "ia", ressemblance: 1, meilleure: null, raison: "" }], () => 5, () => 1)[0].type === "prise_proche");
+
+  titre("Décisions du 20/12 (essai de Mathias) : A rafale ou même scène, B le lieu visité, C les avis hors de la Lecture");
+  ok("A : l'IA a trois réponses, et un angle différent n'est jamais une reprise", LIENS_PAIRE.join() === "reprise,meme_scene,differente" && /angle différent n'est JAMAIS une reprise/.test(CONSIGNE_PAIRE)
+    && lireReponsePaire({ lien: "meme_scene", meilleure: "2", raison: "autre angle" }).ok && !lireReponsePaire({ lien: "peut-etre", meilleure: "1", raison: "" }).ok);
+  const sc = groupesDeReprises([j("p1", "p2", 2, "b"), { ...j("p2", "p3", 10, "a"), lien: "meme_scene", raison: "autre angle" }, { ...j("p3", "p4", 12, null), lien: "meme_scene" }], () => 5, (id) => Number(id.slice(1)));
+  const scene = sc.find((x) => !estReprise(x));
+  ok("A : une même scène n'a pas de meilleure, et une rafale y entre par sa meilleure seule", sc.length === 2 && !!scene && scene.meilleure === "" && scene.photos.join() === "p2,p3,p4" && sc.filter(estReprise).length === 1);
+  const catA = new Map([1, 2, 3].map((i) => [`p${i}`, photo(i, `2026-05-01T10:00:0${i}`, null, null)] as const));
+  const lecA = assemblerLecture(catA as never, { fiches: new Map([1, 2, 3].map((i) => [`p${i}`, fiche()] as const)), groupes: [{ type: "rafale", photos: ["p1", "p2"], meilleure: "p2", raison: "" }, { type: "meme_scene", photos: ["p2", "p3"], meilleure: "", raison: "autre angle" }], recit: null, temps: [], quand: "2026-12-20T00:00:00.000Z" });
+  ok("A : la rafale reste une pile (une seule gardée), la même scène part en groupe à placer ensemble, jamais en pile", lecA.rafales.length === 1 && lecA.rafales[0].garder.length === 1 && lecA.groupes.length === 1 && lecA.groupes[0].type === "duo" && lecA.groupes[0].idee === "Même scène"
+    && lireLectureIA(JSON.parse(JSON.stringify(lecA))).ok);
+  const fv = fiche({ lieu_visite: "Opéra de Sydney" });
+  ok("B : le lieu visité est lu, avec la ville du GPS donnée à l'IA (jamais sans GPS)", fv.lieu_visite === "Opéra de Sydney" && JSON.stringify(corpsFiche("data:image/jpeg;base64,AA", "Sydney, Australie")).includes("Sydney, Australie")
+    && !JSON.stringify(corpsFiche("data:image/jpeg;base64,AA")).includes("GPS :") && /lieu_visite/.test(CONSIGNE_FICHE));
+  ok("B : moins de trois lettres n'est pas un lieu", fiche({ lieu_visite: "אנ" }).lieu_visite === "" && fiche({ lieu_visite: "Prado" }).lieu_visite === "Prado");
+  ok("B : le lieu reconnu passe au moteur comme lieu sûr, preuve « vue » ; un nom écrit garde la priorité", photoIADeFiche(fv).lieu?.preuve === "vue" && photoIADeFiche(fiche({ lieu_visite: "X", lieu_lu: "PALACIO REAL" })).lieu?.preuve === "panneau");
+  ok("B : le récit nomme les lieux visités, l'interdit d'avant est levé", !/n'est nommé que s'il est écrit/.test(CONSIGNE_PROJET) && /lieux visités/.test(CONSIGNE_PROJET));
+  ok("C : les avis sont nommés à part, et le relevé du récit ne porte plus l'intérêt", AVIS_POUR_LE_TRI.join() === "interet,pleine_page,couverture" && !releveProjet(catA as never, new Map([["p1", fiche()]])).includes("intérêt"));
+  const vieille = JSON.parse(JSON.stringify(lecA)) as { fiches: { photos: Record<string, Record<string, unknown>> } };
+  for (const f of Object.values(vieille.fiches.photos)) delete f.lieu_visite;
+  const relueV = lireLectureIA(vieille);
+  ok("une fiche d'avant le 20/12, sans lieu visité, se lit toujours", relueV.ok && fichesDe(relueV.lecture, catA as never).size === 3);
 
   titre("La Lecture photo par photo (T-237) : les couleurs");
   const peindre = (l: [number, number, number, number][]): number[] => l.flatMap(([n, r, v, b]) => Array.from({ length: n }, () => [r, v, b]).flat());

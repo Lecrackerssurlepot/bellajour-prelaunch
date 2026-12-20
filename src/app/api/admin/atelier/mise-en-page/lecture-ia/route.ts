@@ -204,7 +204,7 @@ async function etapeLecture(corps: Record<string, unknown>, cle: string): Promis
     if (!dim || dim.l < 1 || dim.h < 1 || Math.max(dim.l, dim.h) > (dem.etape === "fiche" ? FICHE_MAX_PX : PAIRE_MAX_PX)) return refus(400, "image_hors_bornes");
     if (dem.etape === "fiche") envoi = await avecBords(image, dim.l, dim.h);
   }
-  const c = dem.etape === "fiche" ? corpsFiche(envoi.image) : dem.etape === "paire" ? corpsPaire(dem.images[0], dem.images[1]) : corpsProjet(dem.releve);
+  const c = dem.etape === "fiche" ? corpsFiche(envoi.image, lue?.ou ?? null) : dem.etape === "paire" ? corpsPaire(dem.images[0], dem.images[1]) : corpsProjet(dem.releve);
   const r = await appeler(c, process.env.OPENAI_API_KEY as string, t0 + BUDGET_MS);
   if (!r.ok) return refus(r.statut, r.erreur);
   const dollars = coutDollars(r.modele, r.jetons);

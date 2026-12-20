@@ -12,7 +12,8 @@ import { GRIS_COTE, PAIRE_MAX_PX } from "@/lib/mise-en-page/etapes/reprises";
 import { COULEURS_PX, couleursDePixels, type CouleurLue } from "@/lib/mise-en-page/etapes/couleurs";
 import { adoucir64, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
 
-export type ImageLue = { image: string; mini: string; gris: string; nettete: number; couleurs: CouleurLue[] };
+/** `ou` : la ville et le pays lus au dépôt (GPS), donnés à l'IA pour nommer le lieu visité (décision B du 20/12) ; null sans GPS. */
+export type ImageLue = { image: string; mini: string; gris: string; nettete: number; couleurs: CouleurLue[]; ou: string | null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const url = (b: Buffer): string => `data:image/jpeg;base64,${b.toString("base64")}`;
 
@@ -33,8 +34,13 @@ export async function photoDuDossier(cle: string, id: string): Promise<ImageLue 
   const { data: n } = await sb.from("numeros").select("id").eq("token", cle.slice("dossier:".length)).maybeSingle<{ id: string }>();
   if (!n) return null;
   /* la photo doit être DE CE dossier : la clé ne donne jamais accès à une autre */
-  const { data: p } = await sb.from("photos").select("r2_key").eq("id", id).eq("numero_id", n.id).maybeSingle<{ r2_key: string }>();
+  type Ligne = { r2_key: string; lieu_ville?: string | null; lieu_pays?: string | null };
+  const lire = (cols: string) => sb.from("photos").select(cols).eq("id", id).eq("numero_id", n.id).maybeSingle<Ligne>();
+  const premier = await lire("r2_key, lieu_ville, lieu_pays");
+  /* repli 42703 (supabase/CLAUDE.md) : sans les colonnes du 21/09, la photo se lit quand même, sans lieu */
+  const p = premier.error?.code === "42703" ? (await lire("r2_key")).data : premier.data;
   if (!p) return null;
+  const ou = [p.lieu_ville, p.lieu_pays].filter((x): x is string => typeof x === "string" && !!x.trim()).join(", ").slice(0, 120) || null;
   try {
     const octets = await lireObjet(p.r2_key, AbortSignal.timeout(20_000));
     const grand = await sharp(octets).rotate().resize(FICHE_MAX_PX, FICHE_MAX_PX, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
@@ -44,7 +50,7 @@ export async function photoDuDossier(cle: string, id: string): Promise<ImageLue 
       sharp(grand).greyscale().raw().toBuffer({ resolveWithObject: true }),
       sharp(grand).resize(COULEURS_PX, COULEURS_PX, { fit: "inside", withoutEnlargement: true }).toColourspace("srgb").removeAlpha().raw().toBuffer(),
     ]);
-    return { image: url(grand), mini: url(mini), gris: Buffer.from(adoucir64(gris)).toString("base64"), nettete: netteteImage(plein.data, plein.info.width, plein.info.height), couleurs: couleursDePixels(petit, 3) };
+    return { image: url(grand), mini: url(mini), gris: Buffer.from(adoucir64(gris)).toString("base64"), nettete: netteteImage(plein.data, plein.info.width, plein.info.height), couleurs: couleursDePixels(petit, 3), ou };
   } catch (e) {
     console.error("[lecture-ia] photo illisible au serveur", id, e instanceof Error ? e.name : "");
     return null;
