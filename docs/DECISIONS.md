@@ -960,6 +960,10 @@ une réponse jetée. Trois notions séparées : doublon, rafale, prise proche. S
 Modèle `gpt-6-luna`, choisi sur banc. D1, D2, D3, D5, D7 et D11 de D39 sont codées par là ; D8 aussi (migration 20261216, appliquée le 16/12).
 *Conséquences.* Les passes d'avant restent pour les lectures anciennes ; leur bouton est archivé. Une ancienne lecture n'est jamais refaite sans
 « Relire tout ». La chaîne, les preuves et ce qui n'est pas prouvé : `docs/moteur/LECTURE.md`.
+*Second regard (20/12/2026, condition 3 de `METHODE.md` §5).* Un agent séparé a refait les notes depuis les sorties gardées du banc et les
+vérités, sans les chiffres annoncés : les notes de Madrid et de l'Australie (97,7 % du premier coup) sont confirmées ; deux affirmations
+sont corrigées dans la fiche (la stabilité entre deux passages, le temps de l'Australie en production) ; les comparaisons de modèles et de
+tailles, refaites au mot près, ne départagent plus rien de net. D40 reste PROPOSÉE : elle attend l'essai de Mathias et son oui.
 
 D41 (17/12/2026, **TRANCHÉE** : « la structure me va », puis « on renforce le processus sur tous ces points » le 18/12, dans la conversation) :
 **Le moteur se travaille par un seul cycle, et chaque information vit à un seul endroit.**
