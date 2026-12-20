@@ -8,7 +8,7 @@ autonomie: avis-requis
 ouvert: 2026-12-18
 ---
 ## D'où ça vient
-Demande de Mathias du 18/12 : renforcer le processus du moteur sur les six points qui le séparent d'une équipe (`docs/moteur/METHODE.md` §5, D41).
+Demande de Mathias du 18/12 : renforcer le processus du moteur sur les six points qui le séparent d'une équipe (`docs/moteur/METHODE.md` §6, D41).
 
 ## Ce que j'ai vérifié (18/12)
 - `npm run golden` lit `design-explorations/corpus-moteur`, hors git (D4) ; `.github/workflows/verif.yml` ne le lance pas, et ne le peut pas : le corpus contient des photos de clients et le dépôt est public.
