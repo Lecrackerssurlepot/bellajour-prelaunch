@@ -152,18 +152,18 @@ aucune source ne porte ces chiffres (ni le banc, ni la base), ils sont retirés.
 |---|---|---|---|---|
 | Madrid, lecture telle quelle, sans rien changer | non | 98,5 % ; après corrections 98,3 à 98,6 % | confirmé : 983 à 986 sur 1 000 selon le passage | 16/12, `banc/` |
 | Madrid, 100 photos | non | 98,5 à 98,6 % (deux passages, consigne du 16/12 au soir) | confirmé : 985 et 986 sur 1 000 (tours s3, s4, a1, b2) | 16/12, `banc/` |
-| Madrid, le plan seul | non | 88 à 89 % (avant la consigne qui définit « moyen » : 71 %) | confirmé sur le banc ; 86 à 87 % sur les lectures faites par le vrai code (a1, b1, b2) | 16/12 |
+| Madrid, le plan seul | non | 88 à 89 % (avant la consigne qui définit « moyen » : 71 %) | **88 à 89 % seulement sur s3, s4** ; 85 à 87 % sur les passages par le vrai code (a1, b1, b2, f1) | 16/12 |
 | Australie, 164 photos, premier coup | non | **97,7 %** | confirmé : 1 603 sur 1 640 (tour t0) | 16/12, `aus/` |
-| Australie, après corrections | non | 99,0 à 99,2 % | **99,0 à 99,3 %** (b1, b2, g1, g2) | 16/12 |
+| Australie, après corrections | non | 99,0 à 99,2 % | 99,0 à 99,2 % après la dernière correction (g1, g2) ; 99,3 % sur un passage antérieur (b2) | 16/12 |
 
-Le chiffre honnête pour un projet jamais vu est celui du premier passage, 97,7 % : les corrections ont été réglées sur ces deux projets.
+La lecture faite en production n'est pas notée : `aus/prod.json` ne garde que le temps et le prix. Le chiffre honnête pour un projet jamais vu est celui du premier passage, 97,7 % : les corrections ont été réglées sur ces deux projets.
 L'Australie est le seul « projet jamais vu » (barreau 3 de l'échelle) ; le barreau 4 attend T-238.
 
 ### Ce que les corrections ont appris (Australie : autre téléphone, photos 9:20, trois semaines, aucun GPS, 23 sans date, des groupes, 17 animaux)
 
 Vérité écrite AVANT toute lecture par l'IA (`verites/australie.json`). Ce qui vaut pour tout projet :
 
-- **« Animal » n'existait pas** : 15 erreurs sur le sujet, 0 à 1 depuis (second regard : t0 dit « animal » 0 fois sur 19 photos où la vérité
+- **« Animal » n'existait pas** : 15 erreurs sur le sujet, 0 à 1 depuis (0 à 2 selon le second regard de la conversation principale ; second regard : t0 dit « animal » 0 fois sur 19 photos où la vérité
   l'admet ; dès a1, 18 sur 19).
 - **Les photos très hautes** : le cadre du sujet glissait vers le bas (8 têtes coupées sur 22). Des bords gris jusqu'au 3:4 : une sur 22.
   **Jamais sur une photo couchée** : essayé, et c'est pire (10 têtes coupées sur 19, contre 1 à 2 en l'envoyant telle quelle).
@@ -223,8 +223,20 @@ scène ? » : l'IA répond « le même lieu » (41 %) ; la bonne question est «
 
 ## Ses limites
 
-- **Aucun corrigé de Mathias** : les notes comparent à une vérité écrite par Claude. Deux cases de la vérité Australie sont peut-être fausses
-  (089 « des gens visibles », 101 « nette ») : fausses à presque tous les passages (second regard).
+- **Deux seconds regards, le même modèle** (20/12) : l'un lancé depuis cette conversation (scripts gardés avec le banc), l'autre depuis la
+  conversation principale (graine 20261220). Ils s'accordent sur les notes ; tous deux sont du même modèle que l'auteur des vérités.
+- **La note sur dix champs flatte** (second regard de la conversation principale) : une réponse constante fait aussi bien que la machine sur
+  le flou (Australie : 164 sur 164 contre 162), les données personnelles, les documents, et les personnes à Madrid. Le vrai travail se lit
+  sur le sujet, le plan et les personnes de l'Australie.
+- **Les données personnelles ne sont jamais vues** : sur 164 photos, la machine ne dit jamais « sensible », alors que la 066 montre une plaque
+  lisible (Australie).
+- **Des personnes manquées par instants** : 108 (un passage), 016 (un autre) (Australie).
+- **Le corrigé lui-même a des fautes** : sur 15 photos tirées au sort par projet, Australie 2 cases fausses (091, un atrium de musée noté
+  extérieur et jour, erreur que la machine partage) et 6 discutables ; Madrid 0 fausse, 6 discutables. Hors tirage : 089 faux (une femme
+  visible derrière la vitre), 081 contraire à la consigne (une œuvre réservée à l'intérieur).
+
+- **Aucun corrigé de Mathias** : les notes comparent à une vérité écrite par Claude. Cases de la vérité Australie à revoir à l'œil : 089
+  « des gens visibles » (fausse selon les deux seconds regards), 091, 081, et 101 « nette » (fausse à presque tous les passages).
 - **Deux projets de voyage seulement.** Les corrections ont été réglées sur eux.
 - **Deux passages ne rendent pas la même chose** : 8 à 11 réponses sur 1 000 changent sur Madrid, 21 à 29 sur 1 640 sur l'Australie ; la note
   d'intérêt change sur 11 à 22 photos sur 100 (second regard, 20/12). **Corrigé :** la version du 16/12 disait « 0 à 6 sur 1 000 ».
@@ -248,7 +260,7 @@ Le banc vit hors git, sur le Mac de l'atelier : `design-explorations/corpus-mote
 - `banc-scripts/` et `etapes-banc/` : les scripts de lancement. **Les photos n'y sont pas** : `banc/tirer.mts` et `etapes-banc/tirer-aus.mts`
   les retéléchargent, ce qui demande un token de client (accord de Mathias). Les chemins en dur des scripts pointent encore vers un dossier
   temporaire.
-- `second-regard-2026-12-20/` : les calculs du second regard (`mesure.py` et suivants), qui ne demandent ni photo ni IA.
+- `second-regard-2026-12-20/` : les calculs des deux seconds regards (`mesure.py` et suivants ; `principal/` pour celui de la conversation principale), qui ne demandent ni photo ni IA.
 - Les vérités : `design-explorations/corpus-moteur/verites/madrid.json`, `australie.json`.
 
 Une consigne, un modèle ou un seuil ne change qu'après avoir rejoué le banc (justesse avant / après), puis
