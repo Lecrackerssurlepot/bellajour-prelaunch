@@ -28,6 +28,9 @@ export type FicheProjet = {
   premierJour: string | null; dernierJour: string | null; photos: number; sansDate: number; jours: JourProjet[]; sejours: Sejour[];
   lieuxLus: string[]; personnesSujet: number; documents: string[]; sensibles: string[]; flous: string[]; reprises: number; recit: RecitProjet | null; gamme: GammeProjet;
   /** Combien de photos portent une position : 0, et aucun séjour ne peut être calculé. */ situees: number;
+  /** Faits pour la couverture (21/12), calculés sur les fiches ; null pour des fiches d'avant. Le groupe = le plus grand nombre de visages
+   *  vus ENSEMBLE sur une photo du dossier (jamais deviné du texte) ; « tout le monde » = les photos qui le montrent, visages compris. */
+  groupe: number | null; toutLeMonde: string[]; toutLeMondeDecor: string[]; decorsMarquants: string[]; fondsFlous: string[];
 };
 
 const jourDe = (d: string | null): string | null => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : null);
@@ -51,7 +54,21 @@ export function ficheProjet(cat: Catalogue, fiches: ReadonlyMap<string, FichePho
     }),
     sejours, lieuxLus: lus(l), personnesSujet: ids((x) => x.personnes_sujet !== "0").length,
     documents: ids((x) => x.document), sensibles: ids((x) => x.sensible), flous: ids((x) => x.flou === "fort"), reprises: groupes.filter(estReprise).length, recit,
+    ...faitsCouvertureProjet(l, fiches),
     gamme: gammeDuProjet(l.flatMap((p) => { const f = fiches.get(p.id); return f?.couleurs && !f.document ? [f.couleurs] : []; })), situees: l.filter((p) => !!p.gps).length,
+  };
+}
+
+/** Les faits de couverture du dossier (21/12). Une photo compte pour « tout le monde » si elle montre le groupe entier ET autant de visages. */
+export function faitsCouvertureProjet(l: readonly PhotoMaq[], fiches: ReadonlyMap<string, FichePhoto>): Pick<FicheProjet, "groupe" | "toutLeMonde" | "toutLeMondeDecor" | "decorsMarquants" | "fondsFlous"> {
+  const fs = l.flatMap((p) => { const f = fiches.get(p.id); return f && !f.document && f.nb_personnes !== undefined ? [[p.id, f] as const] : []; });
+  if (!fs.length) return { groupe: null, toutLeMonde: [], toutLeMondeDecor: [], decorsMarquants: [], fondsFlous: [] };
+  /* compté sur les VISAGES : deux inconnues vues de loin ne font pas un groupe (banc du 20/12, Madrid : le groupe sautait de 1 à 2 sur une photo) */
+  const groupe = Math.max(...fs.map(([, f]) => Math.min(f.nb_personnes ?? 0, f.visages_visibles ?? 0)));
+  const tous = groupe >= 1 ? fs.filter(([, f]) => f.nb_personnes === groupe && (f.visages_visibles ?? 0) >= groupe) : [];
+  return {
+    groupe, toutLeMonde: tous.map(([id]) => id), toutLeMondeDecor: tous.filter(([, f]) => f.decor === "marquant").map(([id]) => id),
+    decorsMarquants: fs.filter(([, f]) => f.decor === "marquant").map(([id]) => id), fondsFlous: fs.filter(([, f]) => f.fond_flou).map(([id]) => id),
   };
 }
 

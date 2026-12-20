@@ -8,7 +8,7 @@
 import { AVIS_POUR_LE_TRI, CONSIGNE_FICHE, SCHEMA_FICHE, bordsPour, bornerBoite, corpsFiche, lireReponseFiche, photoIADeFiche, planDe, roleDeFiche, sujetCompact, type FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
 import { CONSIGNE_PAIRE, GRIS_COTE, LIENS_PAIRE, SANS_DATE, estReprise, groupesDeReprises, lireReponsePaire, pairesCandidates, pairesSansDate, ressemblance, verdictImage, type PaireJugee } from "@/lib/mise-en-page/etapes/reprises";
 import { adoucir64, confirmerFlou, ficheDeCapture, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
-import { CONSIGNE_PROJET, ficheProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
+import { CONSIGNE_PROJET, faitsCouvertureProjet, ficheProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
 import { sejoursGPS } from "@/lib/mise-en-page/etapes/sejours";
 import { assemblerLecture, fichesDe, groupesDe, laPlusRecente } from "@/lib/mise-en-page/etapes/assembler";
 import { lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
@@ -76,6 +76,23 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   const sd = pairesSansDate([photo(1, null, null, null), photo(2, null, null, null, "B"), photo(3, "2026-05-01T10:00:00", null, null), photo(4, "2026-05-02T10:00:00", null, null)], new Map([["p1", pano(5)], ["p2", pano(5)], ["p3", pano(11)], ["p4", pano(11)]]));
   ok("sans date, l'image décide : deux copies reçues par messagerie se retrouvent, deux photos datées à un jour d'écart jamais", sd.length === 1 && sd[0].a === "p1" && sd[0].b === "p2" && sd[0].secondes === SANS_DATE
     && groupesDeReprises([{ ...sd[0], lien: "reprise", par: "ia", ressemblance: 1, meilleure: null, raison: "" }], () => 5, () => 1)[0].type === "prise_proche");
+
+  titre("Faits pour la couverture (21/12) : combien de personnes, leurs visages, le fond flou voulu, le décor ; « tout le monde » calculé");
+  {
+    const g = fiche({ personnes_sujet: "groupe", nb_personnes: 4, visages_visibles: 6, decor: "marquant" }), d = fiche({ personnes_sujet: "2", nb_personnes: 5 }), z = fiche({ personnes_sujet: "0", nb_personnes: 3, visages_visibles: 2 });
+    ok("le nombre suit la classe : groupe = au moins 3, « 2 » vaut 2, « 0 » vaut 0 ; jamais plus de visages que de personnes", g.nb_personnes === 4 && g.visages_visibles === 4 && d.nb_personnes === 2 && z.nb_personnes === 0 && z.visages_visibles === 0
+      && fiche({ personnes_sujet: "groupe", nb_personnes: 1 }).nb_personnes === 3 && fiche({ personnes_sujet: "groupe", nb_personnes: 40 }).nb_personnes === 12);
+    ok("un fond flou voulu suppose un sujet net ; un décor inconnu devient « ordinaire »", fiche({ fond_flou: true }).fond_flou === true && fiche({ fond_flou: true, flou: "leger" }).fond_flou === false && fiche({ decor: "spectaculaire" }).decor === "ordinaire");
+    ok("la consigne dit qu'un fond flou voulu n'est jamais un défaut, et le schéma porte les quatre faits", /jamais un défaut/.test(CONSIGNE_FICHE) && ["nb_personnes", "visages_visibles", "fond_flou", "decor"].every((k) => (SCHEMA_FICHE.required as string[]).includes(k)));
+    ok("le compositeur reçoit toujours « groupe » = 3 : le nombre exact est pour le Tri", photoIADeFiche(g).personnes_nombre === 3);
+    const ph = [1, 2, 3, 4].map((n) => photo(n, `2026-05-0${n}T10:00:00`, null, null));
+    const fs = new Map<string, FichePhoto>([[ph[0].id, g], [ph[1].id, fiche({ personnes_sujet: "groupe", nb_personnes: 4, visages_visibles: 3 })], [ph[2].id, fiche({ personnes_sujet: "groupe", nb_personnes: 4, visages_visibles: 4, decor: "ordinaire", fond_flou: true })], [ph[3].id, d]]);
+    const c = faitsCouvertureProjet(ph, fs);
+    ok("le groupe = le plus de personnes vues ensemble ; « tout le monde » exige leurs visages ; avec un décor marquant à part", c.groupe === 4 && c.toutLeMonde.join() === [ph[0].id, ph[2].id].join() && c.toutLeMondeDecor.join() === ph[0].id && c.fondsFlous.join() === ph[2].id);
+    const vieille = { ...g }; delete vieille.nb_personnes;
+    ok("le groupe se compte sur les visages : deux silhouettes sans visage ne le font pas monter", faitsCouvertureProjet(ph.slice(0, 2), new Map([[ph[0].id, fiche({ personnes_sujet: "1", nb_personnes: 1, visages_visibles: 1 })], [ph[1].id, fiche({ personnes_sujet: "2", nb_personnes: 2, visages_visibles: 1 })]])).groupe === 1);
+    ok("des fiches d'avant le 21/12 ne disent rien (null), jamais un zéro inventé", faitsCouvertureProjet(ph.slice(0, 1), new Map([[ph[0].id, vieille]])).groupe === null);
+  }
 
   titre("Décisions du 20/12 (essai de Mathias) : A rafale ou même scène, B le lieu visité, C les avis hors de la Lecture");
   ok("A : l'IA a trois réponses, et un angle différent n'est jamais une reprise", LIENS_PAIRE.join() === "reprise,meme_scene,differente" && /angle différent n'est JAMAIS une reprise/.test(CONSIGNE_PAIRE)
