@@ -2895,6 +2895,7 @@
 .mep-editeur .ed-etp-reprises small { color: var(--m-couleur-papier-texte-doux); }
 .mep-editeur .ed-etp-reprises-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--m-espace-1); }
 .mep-editeur .ed-etp-reprises-ligne img { width: 56px; height: 56px; object-fit: cover; border-radius: var(--m-rayon-champ); }
+.mep-editeur .ed-etp-vues { display: flex; flex-wrap: wrap; gap: var(--m-espace-2) var(--m-espace-4); }
 .mep-editeur .ed-etp-reprises-ligne small { color: var(--m-couleur-papier-texte-doux); }
 .mep-editeur .ed-etp-liste { margin: 0; padding-left: 1.2em; }
 .mep-editeur .ed-etp-couleurs { display: flex; gap: 2px; height: 22px; margin: 6px 0; padding: 0; list-style: none; max-width: 420px; }

@@ -10,10 +10,11 @@ import { lireObjet } from "@/lib/atelier/r2";
 import { COULEUR_BORDS, FICHE_MAX_PX, bordsPour, type Bords } from "@/lib/mise-en-page/etapes/fichePhoto";
 import { GRIS_COTE, PAIRE_MAX_PX } from "@/lib/mise-en-page/etapes/reprises";
 import { COULEURS_PX, couleursDePixels, type CouleurLue } from "@/lib/mise-en-page/etapes/couleurs";
+import { paysDuVoyage } from "@/lib/mise-en-page/etapes/paysDuVoyage";
 import { adoucir64, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
 
 /** `ou` : la ville et le pays lus au dépôt (GPS), donnés à l'IA pour nommer le lieu visité (décision B du 20/12) ; null sans GPS. */
-export type ImageLue = { image: string; mini: string; gris: string; nettete: number; couleurs: CouleurLue[]; ou: string | null };
+export type ImageLue = { image: string; mini: string; gris: string; nettete: number; couleurs: CouleurLue[]; ou: string | null; /** Le pays écrit par le client, sans GPS (21/12). */ pays: string | null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const url = (b: Buffer): string => `data:image/jpeg;base64,${b.toString("base64")}`;
 
@@ -31,7 +32,7 @@ export async function avecBords(image: string, l: number, h: number): Promise<{ 
 export async function photoDuDossier(cle: string, id: string): Promise<ImageLue | null> {
   if (!UUID.test(id)) return null;
   const sb = makeSupabase();
-  const { data: n } = await sb.from("numeros").select("id").eq("token", cle.slice("dossier:".length)).maybeSingle<{ id: string }>();
+  const { data: n } = await sb.from("numeros").select("id, titre, histoire").eq("token", cle.slice("dossier:".length)).maybeSingle<{ id: string; titre: string | null; histoire: string | null }>();
   if (!n) return null;
   /* la photo doit être DE CE dossier : la clé ne donne jamais accès à une autre */
   type Ligne = { r2_key: string; lieu_ville?: string | null; lieu_pays?: string | null };
@@ -50,7 +51,7 @@ export async function photoDuDossier(cle: string, id: string): Promise<ImageLue 
       sharp(grand).greyscale().raw().toBuffer({ resolveWithObject: true }),
       sharp(grand).resize(COULEURS_PX, COULEURS_PX, { fit: "inside", withoutEnlargement: true }).toColourspace("srgb").removeAlpha().raw().toBuffer(),
     ]);
-    return { image: url(grand), mini: url(mini), gris: Buffer.from(adoucir64(gris)).toString("base64"), nettete: netteteImage(plein.data, plein.info.width, plein.info.height), couleurs: couleursDePixels(petit, 3), ou };
+    return { image: url(grand), mini: url(mini), gris: Buffer.from(adoucir64(gris)).toString("base64"), nettete: netteteImage(plein.data, plein.info.width, plein.info.height), couleurs: couleursDePixels(petit, 3), ou, pays: ou ? null : paysDuVoyage(n.titre, n.histoire) };
   } catch (e) {
     console.error("[lecture-ia] photo illisible au serveur", id, e instanceof Error ? e.name : "");
     return null;

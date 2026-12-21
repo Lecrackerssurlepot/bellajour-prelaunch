@@ -8,7 +8,8 @@
 import { AVIS_POUR_LE_TRI, CONSIGNE_FICHE, SCHEMA_FICHE, bordsPour, bornerBoite, corpsFiche, lireReponseFiche, photoIADeFiche, planDe, roleDeFiche, sujetCompact, type FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
 import { CONSIGNE_PAIRE, GRIS_COTE, LIENS_PAIRE, SANS_DATE, estReprise, groupesDeReprises, lireReponsePaire, pairesCandidates, pairesSansDate, ressemblance, verdictImage, type PaireJugee } from "@/lib/mise-en-page/etapes/reprises";
 import { adoucir64, confirmerFlou, ficheDeCapture, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
-import { CONSIGNE_PROJET, faitsCouvertureProjet, ficheProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
+import { paysDuVoyage } from "@/lib/mise-en-page/etapes/paysDuVoyage";
+import { CONSIGNE_PROJET, faitsCouvertureProjet, ficheProjet, lieuxVus, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
 import { sejoursGPS } from "@/lib/mise-en-page/etapes/sejours";
 import { assemblerLecture, fichesDe, groupesDe, laPlusRecente } from "@/lib/mise-en-page/etapes/assembler";
 import { lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
@@ -76,6 +77,17 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
   const sd = pairesSansDate([photo(1, null, null, null), photo(2, null, null, null, "B"), photo(3, "2026-05-01T10:00:00", null, null), photo(4, "2026-05-02T10:00:00", null, null)], new Map([["p1", pano(5)], ["p2", pano(5)], ["p3", pano(11)], ["p4", pano(11)]]));
   ok("sans date, l'image décide : deux copies reçues par messagerie se retrouvent, deux photos datées à un jour d'écart jamais", sd.length === 1 && sd[0].a === "p1" && sd[0].b === "p2" && sd[0].secondes === SANS_DATE
     && groupesDeReprises([{ ...sd[0], lien: "reprise", par: "ia", ressemblance: 1, meilleure: null, raison: "" }], () => 5, () => 1)[0].type === "prise_proche");
+
+  titre("Comment la photo montre son sujet, les lieux rangés, le pays du voyage (21/12)");
+  {
+    ok("la vue : quatre réponses, une valeur inconnue ne dit rien, le schéma la demande", fiche({ vue: "partie" }).vue === "partie" && fiche({ vue: "panorama" }).vue === undefined && fiche().vue === undefined && (SCHEMA_FICHE.required as string[]).includes("vue"));
+    const ph = [1, 2, 3, 4].map((n) => photo(n, `2026-05-0${n}T10:00:00`, null, null));
+    const v = lieuxVus(ph, new Map([[ph[0].id, fiche({ lieu_visite: "The Twelve Apostles", vue: "ensemble" })], [ph[1].id, fiche({ lieu_visite: "Twelve Apostles", vue: "detail" })], [ph[2].id, fiche({ lieu_visite: "Manly" })], [ph[3].id, fiche({ lieu_visite: "Manly", document: true })]]));
+    ok("par lieu : l'article ne fait pas deux lieux, un document ne compte pas, une fiche sans vue est dite sans vue", v.length === 2 && v[0].photos === 2 && v[0].vues.ensemble.length === 1 && v[0].vues.detail.length === 1 && v[1].photos === 1 && v[1].sansVue.length === 1);
+    ok("le pays du voyage : un nom de pays seulement, jamais un prénom, rien si rien", paysDuVoyage("Découverte de l'Australie", null) === "Australie" && paysDuVoyage("Dominique et Maurice à la mer") === null && paysDuVoyage("Notre été", "un mois en Écosse puis aux États-Unis") === "États-Unis, Royaume-Uni" && paysDuVoyage(null, undefined, "") === null);
+    const dit = (c: unknown) => JSON.stringify(c);
+    ok("le pays n'est dit que sans GPS", /Pays du voyage/.test(dit(corpsFiche("x", null, "Australie"))) && !/Pays du voyage/.test(dit(corpsFiche("x", "Sydney, Australie", "Australie"))) && !/Pays du voyage/.test(dit(corpsFiche("x"))));
+  }
 
   titre("Faits pour la couverture (21/12) : combien de personnes, leurs visages, le fond flou voulu, le décor ; « tout le monde » calculé");
   {

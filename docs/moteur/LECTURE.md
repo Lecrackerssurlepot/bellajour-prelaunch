@@ -263,6 +263,19 @@ de Madrid, et nette (elle était « un peu floue, mise au point » au passage `f
 des photos de Madrid et 68 à 70 % de l'Australie, donc rien ; resserrée (`cv3`) : 46 % et 22 %, mais ce fait reste le moins stable (même
 réponse aux trois passages sur 57/100 et 77/164, consigne changée entre-temps : à remesurer).
 
+**Comment la photo montre son sujet, le pays du voyage, les photos par lieu (21/12)** (Mathias : « ça c'est une photo principale, ça c'est
+plutôt une photo détail » ; « avant que l'IA se lance, elle doit avoir les informations de localisation ») :
+- la fiche porte `vue` : « ensemble », « partie », « detail » ou « interieur ». C'est un fait ; principale ou secondaire est une décision du Tri ;
+- sans GPS, l'IA reçoit le ou les PAYS nommés dans le titre ou l'histoire du client (`paysDuVoyage`) ; le texte du client ne part pas avec la
+  photo (il porte des prénoms), un pays qui est aussi un prénom (Dominique, Maurice) n'est pas lu, aucun pays trouvé = rien n'est dit ;
+- l'onglet Projet range les photos nommées par lieu, puis par vue (`lieuxVus`) : la matière des familles du Tri. Rien n'y est écarté.
+
+Banc du 21/12 (`v1`, `v2`, second regard du juge) : même vue aux deux passages sur 96/100 (Madrid) et 157/164 (Australie) ; sur 40 photos
+regardées une à une par le juge, 34 accords, quatre des six écarts étant des cas limites (façade dont le haut est coupé). Le décor, à consigne
+égale sur trois passages (`cv3`, `v1`, `v2`) : 76/100 et 141/164. Avec le pays, « W Barcelona » a disparu des deux passages. Limites : 27 à 30
+photos sur 164 seulement ont un lieu nommé en Australie (45 à 47 sur 100 à Madrid), et un même lieu peut porter deux noms (« Catedral de la
+Almudena » et son nom long, cinq noms pour le Retiro) : le Tri devra les réunir.
+
 
 - **Deux seconds regards, le même modèle** (20/12) : l'un lancé depuis cette conversation (scripts gardés avec le banc), l'autre depuis la
   conversation principale (graine 20261220). Ils s'accordent sur les notes ; tous deux sont du même modèle que l'auteur des vérités.

@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { estReprise } from "@/lib/mise-en-page/etapes/reprises";
 import { cleDeRoute, triDe, type EtatEditeur, type TempsEtage } from "@/lib/mise-en-page/editeur";
 import { fichesDe, groupesDe } from "@/lib/mise-en-page/etapes/assembler";
-import { ficheProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
+import { ficheProjet, lieuxVus } from "@/lib/mise-en-page/etapes/ficheProjet";
 import type { FichePhoto } from "@/lib/mise-en-page/etapes/fichePhoto";
 import { cls, pluriel, useEd, type Adresse } from "./contexte";
 import { vignetteDe } from "./images";
@@ -99,6 +99,7 @@ const MOT: Readonly<Record<string, string>> = {
   sujet_coupe: "sujet coupé", surexpose: "surexposée", sous_expose: "sous-exposée", objet_parasite: "objet parasite", interieur: "intérieur", exterieur: "extérieur",
 };
 const m = (v: string): string => MOT[v] ?? v;
+const VUE = { ensemble: "le sujet entier", partie: "une partie", detail: "un détail", interieur: "l'intérieur" } as const;
 
 const pourcent = (p: number): string => (p < 0.01 ? "< 1 %" : `${Math.round(p * 100)} %`);
 /** Des couleurs LUES, larges comme leur part ; un accent est cerclé. Aucune n'est proposée pour une page. */
@@ -116,7 +117,7 @@ export function FicheCourte({ id, f, moment, reprise, scene }: { id: string; f: 
   const blocs: [string, [string, string][]][] = [
     ["Identité", [["Prise le", p.date ? `${p.date.slice(8, 10)}/${p.date.slice(5, 7)} à ${p.date.slice(11, 16)}` : "sans date"], ["Lieu", [p.ville, p.pays].filter(Boolean).join(", ") || "inconnu"], ["Format", `${p.l >= p.h ? "paysage" : "portrait"} · ${petit} × ${grand} px`]]],
     ["Place dans l'histoire", /* D5 : un jour et des heures ; nommer le moment est le travail du Récit */ [["Moment", moment?.replace(/ · [^,]+, /, ", ") ?? "sans date"], ...(reprise ? [[reprise.type === "rafale" ? "Rafale" : "Reprise", `${reprise.n} photos${reprise.meilleure ? ", la meilleure" : ""}`] as [string, string]] : []), ...(scene ? [["Même scène", `${scene} photos, à placer ensemble`] as [string, string]] : [])]],
-    ["Ce qu'on voit", [["Sujet", `${m(f.sujet)}${f.motif ? ` · ${f.motif}` : ""}`], ["Endroit", `${m(f.type_endroit)} · ${m(f.cadre)}`], ["Personnes", f.personnes_sujet !== "0" ? `${f.nb_personnes ?? (f.personnes_sujet === "groupe" ? "groupe" : f.personnes_sujet)}${f.visages_visibles !== undefined ? `, ${pluriel(f.visages_visibles, "visage")} visible${f.visages_visibles > 1 ? "s" : ""}` : ""}${f.de_dos ? ", de dos" : ""}` : f.corps_partiel ? "mains ou jambes" : f.foule === "foule" ? "foule au fond" : f.humains_visibles ? "passants" : "aucune"], ["Plan", `${m(f.plan)} · ${f.lumiere === "interieur" ? "intérieur" : m(f.lumiere)}`], ...(f.lieu_visite ? [["Lieu visité", f.lieu_visite] as [string, string]] : []), ...(f.lieu_lu ? [["Écrit", f.lieu_lu] as [string, string]] : []), ...(f.decor ? [["Décor", f.decor === "marquant" ? "marquant" : f.decor === "ordinaire" ? "ordinaire" : "aucun"] as [string, string]] : []), ["Place du titre", f.zone_titre === "aucune" ? "aucune" : `en ${f.zone_titre}`]]],
+    ["Ce qu'on voit", [["Sujet", `${m(f.sujet)}${f.motif ? ` · ${f.motif}` : ""}`], ["Endroit", `${m(f.type_endroit)} · ${m(f.cadre)}`], ["Personnes", f.personnes_sujet !== "0" ? `${f.nb_personnes ?? (f.personnes_sujet === "groupe" ? "groupe" : f.personnes_sujet)}${f.visages_visibles !== undefined ? `, ${pluriel(f.visages_visibles, "visage")} visible${f.visages_visibles > 1 ? "s" : ""}` : ""}${f.de_dos ? ", de dos" : ""}` : f.corps_partiel ? "mains ou jambes" : f.foule === "foule" ? "foule au fond" : f.humains_visibles ? "passants" : "aucune"], ...(f.vue ? [["Montre", VUE[f.vue]] as [string, string]] : []), ["Plan", `${m(f.plan)} · ${f.lumiere === "interieur" ? "intérieur" : m(f.lumiere)}`], ...(f.lieu_visite ? [["Lieu visité", f.lieu_visite] as [string, string]] : []), ...(f.lieu_lu ? [["Écrit", f.lieu_lu] as [string, string]] : []), ...(f.decor ? [["Décor", f.decor === "marquant" ? "marquant" : f.decor === "ordinaire" ? "ordinaire" : "aucun"] as [string, string]] : []), ["Place du titre", f.zone_titre === "aucune" ? "aucune" : `en ${f.zone_titre}`]]],
     ["Qualité", [["Netteté", f.flou === "net" ? (f.fond_flou ? "nette, fond flou voulu" : "nette") : `flou ${m(f.flou)}${f.flou_cause !== "aucune" ? `, ${m(f.flou_cause)}` : ""}`], ...(f.defauts.length ? [["Défauts", f.defauts.map(m).join(", ")] as [string, string]] : []), ...(f.document ? [["Document", f.sensible ? "données personnelles" : "oui"] as [string, string]] : [])]],
   ];
   return (
@@ -142,6 +143,7 @@ export function Projet({ adresses }: { adresses: ReadonlyMap<string, Adresse> })
   const { etat } = useEd();
   const l = etat.lectureIA?.source ?? null;
   const { fiche, groupes } = useMemo(() => { const g = groupesDe(l, etat.catalogue); return { groupes: g, fiche: ficheProjet(etat.catalogue, fichesDe(l, etat.catalogue), g, l?.fiches?.recit ?? null) }; }, [l, etat.catalogue]);
+  const parLieu = useMemo(() => lieuxVus([...etat.catalogue.values()], fichesDe(l, etat.catalogue)), [l, etat.catalogue]);
   if (!l?.fiches) return <p className="ed-compo-sous">Lisez d&apos;abord le projet.</p>;
   const client = etat.projet?.dossier, gamme = fiche.gamme;
   const douces = Object.values(l.fiches.photos).filter((f) => f.flou === "leger").length;
@@ -163,6 +165,8 @@ export function Projet({ adresses }: { adresses: ReadonlyMap<string, Adresse> })
       {([["La même photo refaite", groupes.filter(estReprise)], ["La même scène, sous un autre angle", groupes.filter((g) => !estReprise(g))]] as const).map(([titre, liste]) => liste.length ? <Fragment key={titre}><h4>{titre}</h4><ul className="ed-etp-reprises">{liste.map((g) => (
         <li key={g.photos[0]}><span>{g.photos.map((id) => { const s = vignetteDe(adresses.get(id)); return s ? <img key={id} src={s} alt="" className={cls(id === g.meilleure && "ed-etp-meilleure")} /> : null; })}</span><small>{g.type === "rafale" ? "Rafale" : g.type === "prise_proche" ? "Prise proche" : "À placer ensemble"} · {g.raison}</small></li>
       ))}</ul></Fragment> : null)}
+      {parLieu.length ? <><h4>Par lieu</h4><dl className="ed-etp-dl ed-etp-dl--large">{parLieu.map((x) => <Fragment key={x.nom}><dt>{x.nom}<small> · {pluriel(x.photos, "photo")}</small></dt>
+        <dd className="ed-etp-vues">{[...(["ensemble", "partie", "detail", "interieur"] as const).map((v) => ({ t: VUE[v] as string, ids: x.vues[v] })), { t: "non précisé", ids: x.sansVue }].map(({ t, ids }) => ids.length ? <span key={t} className="ed-etp-reprises-ligne">{ids.slice(0, 12).map((id) => { const s = vignetteDe(adresses.get(id)); return s ? <img key={id} src={s} alt="" /> : null; })}<small>{ids.length > 12 ? `+${ids.length - 12} · ` : ""}{t}</small></span> : null)}</dd></Fragment>)}</dl></> : null}
       {fiche.groupe !== null ? <><h4>Pour la couverture</h4><dl className="ed-etp-dl ed-etp-dl--large">
         {([[`Le plus de monde ensemble (${fiche.groupe}), avec un décor marquant`, fiche.toutLeMondeDecor], [`Le plus de monde ensemble (${fiche.groupe}), visages compris`, fiche.toutLeMonde], ["Un décor marquant", fiche.decorsMarquants], ["Fond flou voulu", fiche.fondsFlous]] as const).map(([t, ids]) => <Fragment key={t}><dt>{t}</dt><dd>{ids.length ? <span className="ed-etp-reprises-ligne">{ids.slice(0, 12).map((id) => { const s = vignetteDe(adresses.get(id)); return s ? <img key={id} src={s} alt="" /> : null; })}{ids.length > 12 ? <small>+{ids.length - 12}</small> : null}</span> : "aucune"}</dd></Fragment>)}
       </dl><p className="ed-compo-sous">Des faits, pas un choix : le Tri s&apos;en servira pour proposer les couvertures.</p></> : null}
