@@ -11,6 +11,8 @@ pour entraîner un modèle plus tard.
 
 **Étape 1, la Lecture (D40, 16/12)** : [LECTURE.md](LECTURE.md) : la chaîne, qui lit quoi, les preuves, ce qui n'est pas prouvé.
 
+**Étape 2, le Tri (réflexion du 21/12, rien de codé)** : [TRI.md](TRI.md) : ce que le code fait aujourd'hui, ce que le Tri doit devenir, ce qui reste ouvert.
+
 **L'historique daté de tout l'éditeur** (ce qui est actif, remplacé, jamais branché, et ce qui reste fragile) : [HISTORIQUE.md](HISTORIQUE.md).
 
 ## La règle (aucune exception)
