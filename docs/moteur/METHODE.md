@@ -132,6 +132,10 @@ le temps passé par magazine ; le taux de l'aperçu à l'achat. Aucun n'est rele
 5. **Une règle a une source**, au moins une : un cas réel ; le magazine livré par Mathias pour ce projet ; une parole de Mathias datée ;
    une règle de métier citée ; une mesure.
 6. **Séparer avant d'améliorer.** On montre l'étape, on pose le filet, on déplace son code sans rien changer, puis on améliore.
+7. **Une étape à la fois dans le code** (Mathias, 21/12). Tant qu'une étape n'est pas finie (les sept conditions du §5), on ne
+   développe rien sur une autre : ni règle, ni seuil, ni code. **Réfléchir en avance est permis** : le temps 1 d'une étape suivante
+   peut s'ouvrir, et se consigner dans sa page Notion, marquée « réflexion en avance, rien n'est développé ». Ses temps 2 à 6
+   attendent. La soupape (règle 2) reste la seule exception.
 
 Le goût (les trois couches, les quatre types de règle, choisir entre deux plutôt que noter) : §4 de l'ancienne méthode, inchangé.
 
