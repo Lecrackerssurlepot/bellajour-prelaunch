@@ -71,6 +71,39 @@ L'interdit d'avant (« un lieu n'est nommé que s'il est écrit ») est levé : 
 Le pont vers le format que le compositeur lit déjà : `photoIADeFiche` (appelé par `etapes/assembler.ts`). Le compositeur lit la lecture par
 `compositeur/depuisEditeur.ts`.
 
+### Ce que la Lecture donne aux étapes d'après (21/12)
+
+La liste que Mathias a demandée. Tout est dans la fiche de la photo (`FichePhoto`), dans les groupes (`GroupeReprise`) et dans la fiche du
+projet (`ficheProjet`). Une valeur absente veut dire « non mesuré », jamais zéro.
+
+| Question d'une étape | Ce que la Lecture répond | Où |
+|---|---|---|
+| Lesquelles vont ensemble ? | la même photo refaite, la même scène ; le lieu, sous un seul nom, et sa ville ; le jour et l'heure | `groupes`, `lieuxVus`, `jours` |
+| En quoi diffèrent-elles ? | le sujet, la façon de le montrer (`vue`), le plan, la lumière, les gens | fiche |
+| Où y a-t-il trop de la même chose ? | les parts par sujet, les groupes de photos proches, le jour le plus photographié | `parts` |
+| Quel genre d'album ? | le type d'album, les parts (gens, paysages, détails), l'ambiance | `recit`, `parts` |
+| Peut-elle être grande ? | les pixels, la netteté, la cause du flou, le fond flou voulu | catalogue, fiche |
+| Que ne faut-il pas couper ? | la place du sujet, les zones à garder | `sujet_boite`, `a_ne_pas_couper` |
+| Où poser un texte ? | la zone calme | `zone_titre` |
+| Quelle couverture est possible ? | qui montre le plus de monde, avec un décor marquant ou non ; les fonds flous | `faitsCouvertureProjet` |
+| Quels mots sont prouvés ? | le lieu visité, le texte lu sur un panneau, la date et l'heure | fiche |
+| Quelles couleurs ? | par photo, ses dominantes et ses accents ; par projet, la gamme | `couleurs`, `gamme` |
+| À ne pas imprimer telle quelle ? | document, données personnelles, défauts, yeux fermés | fiche |
+
+**Les parts** (`partsProjet`) : des comptes, sans IA ; les documents sont à part ; une photo peut compter dans deux lignes. « Trop petite » :
+moins de 2 339 pixels au grand côté, soit 297 mm à 200 points par pouce (S-004).
+
+**Les lieux réunis** (`recit.lieux`) : l'appel qui raconte le projet réunit aussi les noms d'un même endroit, donne la ville de chacun et la ville
+du jour quand un lieu ou un panneau de CE jour la prouve, et dit un doute quand un nom ne va pas avec le reste. Un doute se MONTRE (« à vérifier ») ;
+il n'efface rien et ne change rien à la composition. Banc du 21/12 : douze noms faux glissés exprès (six essais, « W Barcelona », « Sagrada Família » à Madrid…) : douze
+signalés ; quatre doutes de trop sur les dix essais de cette consigne, dont un sur une vraie lecture (« Parque de Madrid »). Trois des douze étaient
+encore cités par le récit : le code y ajoute « (nom à vérifier) ». Aucune réunion à tort (juge) ; les noms de l'Almudena et du Retiro sont réunis.
+Sydney, Narooma et Melbourne tombent sur les bons jours, sans GPS ; les jours sans preuve restent vides. Instable : le 24/11 dit « Port Campbell »
+ou « Victoria », les deux sont vrais.
+
+**Solidité des champs** (`v1` contre `v2`, le même projet lu deux fois) : tous à 90 % ou plus, sauf l'intérêt (78 sur 100 à Madrid, 125 sur 164 en Australie), « pleine page »
+(88 et 143), le décor (81 à Madrid) et le nom du lieu (85 à Madrid). Les deux premiers sont des AVIS, que le Tri doit cesser de lire.
+
 **Pas encore lus par le Tri** (à brancher à l'étape 2, condition 4) : `zone_titre`, `foule`, `corps_partiel`, `sensible`, la fiche du projet.
 
 ### Les couleurs (T-237)

@@ -9,7 +9,7 @@ import { AVIS_POUR_LE_TRI, CONSIGNE_FICHE, SCHEMA_FICHE, bordsPour, bornerBoite,
 import { CONSIGNE_PAIRE, GRIS_COTE, LIENS_PAIRE, SANS_DATE, estReprise, groupesDeReprises, lireReponsePaire, pairesCandidates, pairesSansDate, ressemblance, verdictImage, type PaireJugee } from "@/lib/mise-en-page/etapes/reprises";
 import { adoucir64, confirmerFlou, ficheDeCapture, netteteImage } from "@/lib/mise-en-page/etapes/pixels";
 import { paysDuVoyage } from "@/lib/mise-en-page/etapes/paysDuVoyage";
-import { CONSIGNE_PROJET, faitsCouvertureProjet, ficheProjet, lieuxVus, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
+import { CONSIGNE_PROJET, faitsCouvertureProjet, ficheProjet, lieuxVus, lireReponseProjet, partsProjet, releveProjet } from "@/lib/mise-en-page/etapes/ficheProjet";
 import { sejoursGPS } from "@/lib/mise-en-page/etapes/sejours";
 import { assemblerLecture, fichesDe, groupesDe, laPlusRecente } from "@/lib/mise-en-page/etapes/assembler";
 import { lireDemandeLecture } from "@/lib/mise-en-page/etapes/demandes";
@@ -87,6 +87,21 @@ export function verifierMepLectureFiche(ok: Rapporter, titre: (t: string) => voi
     ok("le pays du voyage : un nom de pays seulement, jamais un prénom, rien si rien", paysDuVoyage("Découverte de l'Australie", null) === "Australie" && paysDuVoyage("Dominique et Maurice à la mer") === null && paysDuVoyage("Notre été", "un mois en Écosse puis aux États-Unis") === "États-Unis, Royaume-Uni" && paysDuVoyage(null, undefined, "") === null);
     const dit = (c: unknown) => JSON.stringify(c);
     ok("le pays n'est dit que sans GPS", /Pays du voyage/.test(dit(corpsFiche("x", null, "Australie"))) && !/Pays du voyage/.test(dit(corpsFiche("x", "Sydney, Australie", "Australie"))) && !/Pays du voyage/.test(dit(corpsFiche("x"))));
+  }
+
+  titre("De quoi le projet est fait, les lieux réunis (21/12)");
+  {
+    const ph = [1, 2, 3, 4].map((n) => photo(n, n === 4 ? null as never : `2026-05-0${n === 3 ? 2 : n}T10:00:00`, null, null));
+    const fs = new Map([[ph[0].id, fiche({ sujet: "personnes", personnes_sujet: "2", nb_personnes: 2, visages_visibles: 2, plan: "moyen", vue: "ensemble" })], [ph[1].id, fiche({ sujet: "paysage", personnes_sujet: "0", nb_personnes: 0, visages_visibles: 0, plan: "large", vue: "ensemble" })], [ph[2].id, fiche({ sujet: "plat", personnes_sujet: "0", nb_personnes: 0, visages_visibles: 0, plan: "serre", vue: "detail" })], [ph[3].id, fiche({ document: true })]]);
+    const p = partsProjet(ph, fs, [{ type: "rafale", photos: [ph[0].id, ph[1].id], meilleure: ph[0].id, raison: "" }] as never);
+    ok("les parts : un document ne compte pas, un portrait a un visage, le jour fort et les sans date sont comptés", p.total === 3 && p.sujets.paysage === 1 && p.gens === 1 && p.portraits === 1 && p.vues?.detail === 1 && p.refaites.photos === 2 && p.memeScene.groupes === 0 && p.sansDate === 1 && p.jourFort?.jour === "2026-05-02" && p.jourFort.photos === 2);
+    ok("une fiche d'avant sans vue : non mesuré, jamais zéro", partsProjet(ph, new Map([[ph[0].id, fiche()]]), []).vues === null);
+    const r = lireReponseProjet({ resume: "x", jours: [{ jour: "01/05", recit: "y", ville: "Madrid" }], lieux: [{ nom: "Inventé", noms: ["Almudena", "La Almudena", "Catedral de la Almudena"], ville: "Madrid", doute: "" }, { nom: "Almudena", noms: ["almudena"], ville: "", doute: "" }] });
+    ok("les lieux réunis : un nom hors de ses noms est remplacé, un nom ne va que dans un lieu", r.ok && r.valeur.lieux?.length === 1 && r.valeur.lieux[0].nom === "Almudena" && r.valeur.lieux[0].noms.length === 2 && r.valeur.jours[0].ville === "Madrid");
+    const d = lireReponseProjet({ resume: "x", jours: [{ jour: "01/05", recit: "Visite de Sintra, puis repas.", ville: "" }], lieux: [{ nom: "Sintra", noms: ["Sintra"], ville: "Sintra", doute: "le voyage est à Madrid" }] });
+    ok("un lieu mis en doute garde son nom, avec sa réserve dans le récit", d.ok && d.valeur.jours[0].recit === "Visite de Sintra (nom à vérifier), puis repas." && d.valeur.lieux?.[0].doute !== "");
+    const v = lieuxVus(ph, new Map([[ph[0].id, fiche({ lieu_visite: "La Almudena" })], [ph[1].id, fiche({ lieu_visite: "Catedral de la Almudena" })]]), r.ok ? r.valeur.lieux : []);
+    ok("deux noms réunis font un seul lieu, avec sa ville", v.length === 1 && v[0].photos === 2 && v[0].ville === "Madrid");
   }
 
   titre("Faits pour la couverture (21/12) : combien de personnes, leurs visages, le fond flou voulu, le décor ; « tout le monde » calculé");

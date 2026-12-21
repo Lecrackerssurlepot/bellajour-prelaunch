@@ -99,6 +99,7 @@ const MOT: Readonly<Record<string, string>> = {
   sujet_coupe: "sujet coupé", surexpose: "surexposée", sous_expose: "sous-exposée", objet_parasite: "objet parasite", interieur: "intérieur", exterieur: "extérieur",
 };
 const m = (v: string): string => MOT[v] ?? v;
+const SUJET_PLURIEL: Readonly<Record<string, string>> = { personnes: "personnes", monument: "monuments", paysage: "paysages", rue: "rues", interieur_lieu: "intérieurs", plat: "plats", animal: "animaux", oeuvre: "œuvres", objet: "objets", document: "documents" };
 const VUE = { ensemble: "le sujet entier", partie: "une partie", detail: "un détail", interieur: "l'intérieur" } as const;
 
 const pourcent = (p: number): string => (p < 0.01 ? "< 1 %" : `${Math.round(p * 100)} %`);
@@ -143,9 +144,12 @@ export function Projet({ adresses }: { adresses: ReadonlyMap<string, Adresse> })
   const { etat } = useEd();
   const l = etat.lectureIA?.source ?? null;
   const { fiche, groupes } = useMemo(() => { const g = groupesDe(l, etat.catalogue); return { groupes: g, fiche: ficheProjet(etat.catalogue, fichesDe(l, etat.catalogue), g, l?.fiches?.recit ?? null) }; }, [l, etat.catalogue]);
-  const parLieu = useMemo(() => lieuxVus([...etat.catalogue.values()], fichesDe(l, etat.catalogue)), [l, etat.catalogue]);
+  const parLieu = useMemo(() => lieuxVus([...etat.catalogue.values()], fichesDe(l, etat.catalogue), l?.fiches?.recit?.lieux), [l, etat.catalogue]);
   if (!l?.fiches) return <p className="ed-compo-sous">Lisez d&apos;abord le projet.</p>;
-  const client = etat.projet?.dossier, gamme = fiche.gamme;
+  const client = etat.projet?.dossier, gamme = fiche.gamme, parts = fiche.parts, villes = [...new Set(fiche.jours.map((j) => j.ville).filter(Boolean))];
+  const part = (n: number, mot: string): string => (n ? `${mot} ${pourcent(n / Math.max(1, parts.total))}` : "");
+  const suite = (x: readonly string[]): string => x.filter(Boolean).join(" · ") || "aucun";
+  const parPoids = (r: Readonly<Record<string, number>>, dit: (k: string) => string): string => suite(Object.entries(r).sort((a, b) => b[1] - a[1]).map(([k, n]) => part(n, dit(k))));
   const douces = Object.values(l.fiches.photos).filter((f) => f.flou === "leger").length;
   const lieux = fiche.sejours.filter((s) => s.type === "sejour" && s.lieu).map((s) => s.lieu!);
   return (
@@ -153,19 +157,30 @@ export function Projet({ adresses }: { adresses: ReadonlyMap<string, Adresse> })
       {fiche.recit ? <p className="ed-etp-resume">{fiche.recit.resume}</p> : null}
       <dl className="ed-etp-dl ed-etp-dl--large">
         <dt>Durée</dt><dd>{pluriel(fiche.jours.length, "jour")} · {pluriel(fiche.photos, "photo")}</dd>
-        <dt>Séjour</dt><dd>{[...new Set(lieux)].join(", ") || (fiche.situees ? "inconnu" : "photos sans GPS")}</dd>
+        <dt>Séjour</dt><dd>{[...new Set(lieux)].join(", ") || villes.join(", ") || (fiche.situees ? "inconnu" : "photos sans GPS")}</dd>
         {fiche.lieuxLus.length ? <><dt>Lieux lus</dt><dd>{fiche.lieuxLus.join(", ")}</dd></> : null}
         <dt>Gens du voyage</dt><dd>sur {pluriel(fiche.personnesSujet, "photo")}{fiche.groupe ? ` · au plus ${fiche.groupe} ensemble` : ""}</dd>
         <dt>À vérifier</dt><dd>{[fiche.documents.length ? pluriel(fiche.documents.length, "document") : "", fiche.sensibles.length ? `${fiche.sensibles.length} avec données personnelles` : "", fiche.flous.length ? `${pluriel(fiche.flous.length, "photo")} ratée${fiche.flous.length > 1 ? "s" : ""}` : "", douces ? `${pluriel(douces, "photo")} un peu floue${douces > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ") || "rien"}</dd>
         {gamme.couleurs.length ? <><dt>Couleurs</dt><dd><Couleurs l={gamme.couleurs.map((c) => ({ hex: c.hex, part: Math.max(0.04, c.part), mot: `${c.famille} · ${pluriel(c.photos, "photo")}` }))} /><small>{gamme.couleurs.map((c) => `${c.famille} ${c.photos}`).join(" · ")}</small></dd></> : null}
         {client?.occasion || client?.histoire ? <><dt>Le client a dit</dt><dd>{[client.occasion, client.histoire].filter(Boolean).join(" · ")}</dd></> : null}
       </dl>
+      <h4>De quoi le projet est fait</h4>
+      <dl className="ed-etp-dl ed-etp-dl--large">
+        <dt>Sujets</dt><dd>{parPoids(parts.sujets, (k) => SUJET_PLURIEL[k] ?? k)}</dd>
+        <dt>Avec des gens</dt><dd>{pourcent(parts.gens / Math.max(1, parts.total))}{parts.portraits !== null ? `, dont ${pluriel(parts.portraits, "portrait")}` : ""}</dd>
+        {parts.vues ? <><dt>Montrent</dt><dd>{parPoids(parts.vues, (k) => VUE[k as keyof typeof VUE])}</dd></> : null}
+        <dt>Lumière</dt><dd>{parPoids(parts.lumieres, m)}</dd>
+        <dt>Format</dt><dd>{[parts.couchees ? `${parts.couchees} en largeur` : "", parts.debout ? `${parts.debout} en hauteur` : "", parts.carrees ? `${parts.carrees} carrées` : "", parts.petites ? `${pluriel(parts.petites, "photo")} trop petite${parts.petites > 1 ? "s" : ""} pour une pleine page` : ""].filter(Boolean).join(" · ")}</dd>
+        <dt>Photos proches</dt><dd>{suite([parts.refaites.groupes ? `${parts.refaites.photos} refaites, en ${pluriel(parts.refaites.groupes, "groupe")}` : "", parts.memeScene.groupes ? `${parts.memeScene.photos} de la même scène, en ${pluriel(parts.memeScene.groupes, "groupe")}` : ""])}</dd>
+        {parts.jourFort ? <><dt>Jour le plus photographié</dt><dd>{jourLong(parts.jourFort.jour)}, {pluriel(parts.jourFort.photos, "photo")}</dd></> : null}
+        {parts.sansDate ? <><dt>Sans date</dt><dd>{pluriel(parts.sansDate, "photo")}, à replacer</dd></> : null}
+      </dl>
       <table className="ed-etp-table"><thead><tr><th scope="col">Jour</th><th scope="col">Photos</th><th scope="col">Lieu</th><th scope="col">Récit</th></tr></thead>
-        <tbody>{fiche.jours.map((j) => <tr key={j.jour}><th scope="row">{jourLong(j.jour)}</th><td>{j.photos}</td><td>{j.trajet ? "Trajet" : j.lieu ?? j.lieuxLus.slice(0, 2).join(", ")}</td><td>{j.recit}</td></tr>)}</tbody></table>
+        <tbody>{fiche.jours.map((j) => <tr key={j.jour}><th scope="row">{jourLong(j.jour)}</th><td>{j.photos}</td><td>{j.trajet ? "Trajet" : j.lieu ?? (j.ville || j.lieuxLus.slice(0, 2).join(", "))}</td><td>{j.recit}</td></tr>)}</tbody></table>
       {([["La même photo refaite", groupes.filter(estReprise)], ["La même scène, sous un autre angle", groupes.filter((g) => !estReprise(g))]] as const).map(([titre, liste]) => liste.length ? <Fragment key={titre}><h4>{titre}</h4><ul className="ed-etp-reprises">{liste.map((g) => (
         <li key={g.photos[0]}><span>{g.photos.map((id) => { const s = vignetteDe(adresses.get(id)); return s ? <img key={id} src={s} alt="" className={cls(id === g.meilleure && "ed-etp-meilleure")} /> : null; })}</span><small>{g.type === "rafale" ? "Rafale" : g.type === "prise_proche" ? "Prise proche" : "À placer ensemble"} · {g.raison}</small></li>
       ))}</ul></Fragment> : null)}
-      {parLieu.length ? <><h4>Par lieu</h4><dl className="ed-etp-dl ed-etp-dl--large">{parLieu.map((x) => <Fragment key={x.nom}><dt>{x.nom}<small> · {pluriel(x.photos, "photo")}</small></dt>
+      {parLieu.length ? <><h4>Par lieu</h4><dl className="ed-etp-dl ed-etp-dl--large">{parLieu.map((x) => <Fragment key={x.nom}><dt>{x.nom}<small> · {[x.ville && x.ville !== x.nom ? x.ville : "", pluriel(x.photos, "photo"), x.doute ? `à vérifier : ${x.doute}` : ""].filter(Boolean).join(" · ")}</small></dt>
         <dd className="ed-etp-vues">{[...(["ensemble", "partie", "detail", "interieur"] as const).map((v) => ({ t: VUE[v] as string, ids: x.vues[v] })), { t: "non précisé", ids: x.sansVue }].map(({ t, ids }) => ids.length ? <span key={t} className="ed-etp-reprises-ligne">{ids.slice(0, 12).map((id) => { const s = vignetteDe(adresses.get(id)); return s ? <img key={id} src={s} alt="" /> : null; })}<small>{ids.length > 12 ? `+${ids.length - 12} · ` : ""}{t}</small></span> : null)}</dd></Fragment>)}</dl></> : null}
       {fiche.groupe !== null ? <><h4>Pour la couverture</h4><dl className="ed-etp-dl ed-etp-dl--large">
         {([[`Le plus de monde ensemble (${fiche.groupe}), avec un décor marquant`, fiche.toutLeMondeDecor], [`Le plus de monde ensemble (${fiche.groupe}), visages compris`, fiche.toutLeMonde], ["Un décor marquant", fiche.decorsMarquants], ["Fond flou voulu", fiche.fondsFlous]] as const).map(([t, ids]) => <Fragment key={t}><dt>{t}</dt><dd>{ids.length ? <span className="ed-etp-reprises-ligne">{ids.slice(0, 12).map((id) => { const s = vignetteDe(adresses.get(id)); return s ? <img key={id} src={s} alt="" /> : null; })}{ids.length > 12 ? <small>+{ids.length - 12}</small> : null}</span> : "aucune"}</dd></Fragment>)}
