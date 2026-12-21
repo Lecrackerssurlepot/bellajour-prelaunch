@@ -50,6 +50,9 @@ export const POSES_FICHE = ["sans_personne", "pose", "spontane"] as const;
 export const ZONES_TITRE_FICHE = ["haut", "bas", "gauche", "droite", "aucune"] as const;
 /** Le décor (21/12, faits pour la couverture) : un lieu reconnaissable ou un grand paysage, un fond quelconque, ou pas de décor. */
 export const DECORS_FICHE = ["marquant", "ordinaire", "aucun"] as const;
+/** Comment la photo montre son sujet (21/12, Mathias : « une photo principale, une photo détail, une photo secondaire ») : un FAIT, le Tri en
+ *  tirera la place de la photo dans sa famille. */
+export const VUES_FICHE = ["ensemble", "partie", "detail", "interieur"] as const;
 /** Au-delà, on ne compte plus une à une : 12 veut dire « douze ou plus ». */
 export const PERSONNES_MAX = 12;
 
@@ -69,6 +72,7 @@ export type FichePhoto = {
    *  les visages de ces personnes qu'on voit de face ou de trois quarts, un fond volontairement flou derrière un sujet net (mode portrait),
    *  et le décor. D29 : on compte, on ne reconnaît personne. */
   nb_personnes?: number; visages_visibles?: number; fond_flou?: boolean; decor?: De<typeof DECORS_FICHE>;
+  /** Comment la photo montre son sujet (21/12) ; absent d'une fiche d'avant. */ vue?: De<typeof VUES_FICHE>;
   /** Les couleurs de la photo, calculées sur l'image (jamais demandées à l'IA) ; absentes d'une fiche d'avant le 16/12 au soir. */ couleurs?: CouleurLue[];
 };
 
@@ -110,6 +114,7 @@ Règles champ par champ :
 - pleine_page : true si la photo tient seule en pleine page (sujet clair, composition propre).
 - couverture : true si elle peut faire une couverture (sujet fort, de la place pour un titre).
 - decor : "marquant" seulement si le fond dirait à lui seul où l'on est ou arrêterait le regard : un monument célèbre ou un site connu reconnaissable, un grand paysage spectaculaire (falaises, mer à perte de vue, montagne, désert, panorama sur une ville). Une rue, une façade, une place, une terrasse, un parc, un musée vu de l'intérieur, une plage ordinaire, même jolis, sont "ordinaire". "aucun" si on ne voit pas de fond (gros plan, objet, ciel uni). Dans le doute, "ordinaire".
+- vue : comment la photo montre son sujet. "ensemble" : le sujet est entier et on voit où il se trouve (tout le bâtiment, tout le paysage, les personnes en pied ou à mi-corps dans leur décor). "partie" : on n'en voit qu'un morceau, encore reconnaissable (une aile, un portail, la moitié d'une façade, un visage en gros plan). "detail" : un élément isolé, une matière, un ornement, un objet, un plat, un verre ; on ne voit pas le lieu entier. "interieur" : un lieu vu de l'intérieur (galerie, nef, salle), quand le lieu est le sujet.
 - zone_titre : la zone la plus calme où poser un titre : "haut", "bas", "gauche", "droite" ou "aucune".`;
 
 const E = (v: readonly string[]) => ({ type: "string", enum: [...v] });
@@ -122,16 +127,17 @@ const CHAMPS = {
   sujet_boite: BOITE, a_ne_pas_couper: { type: "array", items: BOITE }, texte_lisible: BOOL, lieu_lu: { type: "string" },
   flou: E(FLOUS_FICHE), flou_cause: E(CAUSES_FLOU_FICHE), defauts: { type: "array", items: E(DEFAUTS_FICHE) }, document: BOOL, sensible: BOOL,
   ambiance: E(AMBIANCES_FICHE), role_narratif: E(ROLES_NARRATIFS_IA), interet: { type: "integer" }, pleine_page: BOOL, couverture: BOOL, zone_titre: E(ZONES_TITRE_FICHE),
-  lieu_visite: { type: "string" }, nb_personnes: { type: "integer" }, visages_visibles: { type: "integer" }, fond_flou: BOOL, decor: E(DECORS_FICHE),
+  lieu_visite: { type: "string" }, nb_personnes: { type: "integer" }, visages_visibles: { type: "integer" }, fond_flou: BOOL, decor: E(DECORS_FICHE), vue: E(VUES_FICHE),
 };
 /** Les avis rendus par le même appel, qui ne sont PAS des faits de la Lecture (décision C, 20/12/2026) : le Tri les remplacera. */
 export const AVIS_POUR_LE_TRI = ["interet", "pleine_page", "couverture"] as const;
 export const SCHEMA_FICHE = { type: "object", additionalProperties: false, required: Object.keys(CHAMPS), properties: CHAMPS };
 
-/** `ou` : la ville et le pays lus au dépôt (GPS), ou null. Jamais un nom, jamais un nom de fichier. */
-export const corpsFiche = (image: string, ou: string | null = null): CorpsCompo => ({
+/** `ou` : la ville et le pays lus au dépôt (GPS), ou null. Jamais un nom, jamais un nom de fichier.
+ *  `pays` : sans GPS, le pays que le client a écrit (`paysDuVoyage`, 21/12) ; il n'est dit que si `ou` manque. */
+export const corpsFiche = (image: string, ou: string | null = null, pays: string | null = null): CorpsCompo => ({
   model: MODELE_FICHE, reasoning: { effort: "none" },
-  input: [{ role: "user", content: [{ type: "input_text", text: CONSIGNE_FICHE }, ...(ou ? [{ type: "input_text" as const, text: `Ville de la photo, d'après son GPS : ${ou}.` }] : []), { type: "input_image", image_url: image, detail: "high" }] }],
+  input: [{ role: "user", content: [{ type: "input_text", text: CONSIGNE_FICHE }, ...(ou ? [{ type: "input_text" as const, text: `Ville de la photo, d'après son GPS : ${ou}.` }] : pays ? [{ type: "input_text" as const, text: `Pays du voyage, d'après le client : ${pays}. Un lieu que tu nommes s'y trouve ; si tu en reconnais un qui serait ailleurs, laisse lieu_visite vide.` }] : []), { type: "input_image", image_url: image, detail: "high" }] }],
   text: { format: { type: "json_schema", name: "fiche_photo", strict: true, schema: SCHEMA_FICHE } },
 });
 
@@ -199,7 +205,7 @@ export function lireReponseFiche(rep: unknown, bords: Bords | null = null): Relu
     interet: Math.round(num(x.interet, 0, 10, 5)), pleine_page: x.pleine_page === true, couverture: x.couverture === true, zone_titre: parmi(ZONES_TITRE_FICHE, x.zone_titre, "aucune"),
     /* moins de trois lettres n'est pas un nom de lieu (banc du 20/12 : « אנ » rendu sur une photo de bateau) */
     lieu_visite: (mot(x.lieu_visite, 80).match(/\p{L}/gu)?.length ?? 0) >= 3 ? mot(x.lieu_visite, 80) : "",
-    ...faitsDeCouverture(x, personnes, flou),
+    ...faitsDeCouverture(x, personnes, flou), ...(typeof x.vue === "string" && (VUES_FICHE as readonly string[]).includes(x.vue) ? { vue: x.vue as De<typeof VUES_FICHE> } : {}),
   } };
 }
 

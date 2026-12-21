@@ -11,7 +11,7 @@ import type { Catalogue, PhotoMaq } from "../editeur/types";
 import type { CorpsCompo, Relu } from "../editeur/lireLesPhotos";
 import { comparerChrono } from "../magazine";
 import { gammeDuProjet, type GammeProjet } from "./couleurs";
-import { MODELE_FICHE, lieuDeFiche, type FichePhoto } from "./fichePhoto";
+import { MODELE_FICHE, VUES_FICHE, lieuDeFiche, type FichePhoto } from "./fichePhoto";
 import { estReprise, type GroupeReprise } from "./reprises";
 import { VITESSE_TRAJET_KMH, sejoursGPS, type Sejour } from "./sejours";
 
@@ -57,6 +57,21 @@ export function ficheProjet(cat: Catalogue, fiches: ReadonlyMap<string, FichePho
     ...faitsCouvertureProjet(l, fiches),
     gamme: gammeDuProjet(l.flatMap((p) => { const f = fiches.get(p.id); return f?.couleurs && !f.document ? [f.couleurs] : []; })), situees: l.filter((p) => !!p.gps).length,
   };
+}
+
+export type LieuVu = { nom: string; vues: Record<(typeof VUES_FICHE)[number], string[]>; sansVue: string[]; photos: number };
+const cleLieu = (n: string): string => n.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/^(the|le|la|les|l|el|los|las|il) /, "");
+/** Les photos rangées par lieu visité, puis par la façon de le montrer (21/12) : la matière des « familles » du Tri. Rien n'est écarté ni classé.
+ *  Un même nom avec ou sans article (« The Twelve Apostles ») ne fait qu'un lieu ; deux noms différents restent deux lieux. */
+export function lieuxVus(l: readonly PhotoMaq[], fiches: ReadonlyMap<string, FichePhoto>): LieuVu[] {
+  const m = new Map<string, LieuVu>();
+  for (const p of l) {
+    const f = fiches.get(p.id), nom = f && !f.document ? lieuDeFiche(f) : "";
+    if (!f || !nom) continue;
+    const c = cleLieu(nom), x = m.get(c) ?? { nom, vues: { ensemble: [], partie: [], detail: [], interieur: [] }, sansVue: [], photos: 0 };
+    (f.vue ? x.vues[f.vue] : x.sansVue).push(p.id); x.photos++; m.set(c, x);
+  }
+  return [...m.values()].sort((a, b) => b.photos - a.photos);
 }
 
 /** Les faits de couverture du dossier (21/12). Une photo compte pour « tout le monde » si elle montre le groupe entier ET autant de visages. */
