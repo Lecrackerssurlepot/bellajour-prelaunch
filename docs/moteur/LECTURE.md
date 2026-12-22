@@ -1,7 +1,7 @@
 # Étape 1 : la Lecture
 
 > Fiche d'étape sur [`MODELE-ETAPE.md`](MODELE-ETAPE.md) (D41), mise au modèle le 20/12/2026 sans retirer un fait de la version du 16/12.
-> Décisions : D39 (les frontières), **D40** (cette chaîne, encore « proposée »). Code : `src/lib/mise-en-page/etapes/`, pilote
+> Décisions : D39 (les frontières), **D40** (cette chaîne, TRANCHÉE le 22/12/2026 : validée par Mathias). Code : `src/lib/mise-en-page/etapes/`, pilote
 > `src/app/admin/atelier/mise-en-page/[id]/lireLeProjet.ts`. Test : `scripts/verif-mep-lecture-fiche.ts`.
 > Où elle en est (les sept conditions de fin, le verdict de Mathias) : Notion, page « Developpement de l'algorithme ».
 

@@ -1,6 +1,9 @@
 # Étape 2 : le Tri
 
 > Fiche d'étape sur [`MODELE-ETAPE.md`](MODELE-ETAPE.md) (D41). **État au 21/12/2026 : réflexion finie (temps 1), rien de planifié ni de codé.**
+> **22/12 : la Lecture est validée (D40 tranchée).** Le Tri lira la fiche de la Lecture (`FichePhoto`, `GroupeReprise`, `ficheProjet`)
+> directement : le pont d'aujourd'hui (`photoIADeFiche`, format v7) laisse de côté le flou léger, le fond flou, le nombre de personnes,
+> les « même scène » et le résumé, et s'appuie sur la note d'intérêt, qui change d'une lecture à l'autre.
 > Cette fiche dit deux choses, toujours séparées : ce que le code fait AUJOURD'HUI (avec sa source), et ce que le Tri DOIT devenir
 > (paroles de Mathias du 21/12, ou propositions de Claude marquées « non confirmé »). Où on en est : Notion, page « Étape 2 : le Tri ».
 
@@ -19,7 +22,7 @@ il ne fait pas les familles de photos du même sujet ; il ne décrit rien (la Le
 |---|---|---|
 | La fiche de chaque photo : flou (net, léger, fort), sa cause, fond flou, document, sensible, yeux fermés, expression, personnes, visages | la Lecture (`etapes/fichePhoto.ts`) | non : absent = non mesuré, jamais zéro (`fond_flou`, `nb_personnes`, `visages_visibles` manquent d'une fiche d'avant le 21/12) |
 | Les photos refaites (reprises, avec leur meilleure) et les « même scène » | la Lecture (`etapes/reprises.ts`) | non |
-| Les copies d'un même fichier (doublons) | l'empreinte mesurée dans le navigateur (`editeur/mesures.ts`) | non |
+| Les doublons : la même image, même réenregistrée, entre toutes les photos du projet, quelle que soit la personne qui l'a déposée (empreinte à 8 bits au plus, R75) | l'empreinte mesurée dans le navigateur (`editeur/mesures.ts:240-247`) | non |
 | Les dimensions de la photo | le dépôt | oui |
 | Les marques de l'atelier : écartée, gardée, coup de cœur | l'éditeur | non |
 | Le résumé du projet et ses parts | la Lecture (`etapes/ficheProjet.ts`, `parts`, PR #491) | non ; **pas lu aujourd'hui** |
@@ -97,7 +100,7 @@ vu ; Mathias dit d'accord ou pas, et sa réponse devient le corrigé. Il attend 
 
 | Cas | Traité ? |
 |---|---|
-| La même photo envoyée par deux personnes | décidé (un doublon, le plus grand fichier) ; **pas détecté** hors copie exacte : la Lecture ne compare les photos refaites que chez un même déposant |
+| La même photo envoyée par deux personnes | décidé (un doublon, le plus grand fichier) ; détecté comme doublon par l'empreinte, toutes personnes confondues (`editeur/mesures.ts:240-247`) ; seules les photos REFAITES ne se comparent que chez un même déposant (`etapes/reprises.ts:62`) |
 | 300 photos pour 24 pages | hors du Tri ; l'étape qui coupe n'est pas désignée |
 | Les familles de photos du même sujet | hors du Tri ; personne ne les fait ; le nom du lieu ne suffit pas (session Lecture, 21/12) |
 | Photos de 60 personnes | pas traité : la lecture par IA est fermée aux éditions collectives |

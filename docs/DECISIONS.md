@@ -952,7 +952,7 @@ corpus de référence et garde-fou) : D1, D2, D5 et D7 sont des déplacements «
 *Constaté le 14/12, à instruire :* le détecteur de visages de la mesure locale compte 1 visage sur les 100 photos de Madrid, quand l'IA voit des
 personnes sur 41 ; cause inconnue.
 
-D40 (16/12/2026, **PROPOSÉE**, plan approuvé par Mathias le 16/12, résultat à valider) : **La Lecture lit photo par photo, en grand, une seule fois.**
+D40 (16/12/2026, **TRANCHÉE** le 22/12/2026 : « Oui, validé », dans la conversation ; plan approuvé le 16/12) : **La Lecture lit photo par photo, en grand, une seule fois.**
 *Contexte.* La Lecture se trompait (portrait net marqué flou, fausses rafales, un visage sur 41 photos de gens) et lançait jusqu'à six sortes d'appels
 à l'IA. Trouvé en la démontant : pour un dossier de particulier, l'image envoyée « en grand » était la vignette de 320 px.
 *Décision.* Une photo = un appel, sur l'original réduit à 1 024 px par le serveur, avec une consigne unique ; une valeur fausse est bornée, jamais
@@ -970,6 +970,11 @@ resserrer), différente. **B** : l'interdit de nommer un lieu non écrit est lev
 « on ne prend pas énormément de risques ». **C** : les avis (intérêt, pleine page, couverture) sortent de la Lecture ; elle décrit, le Tri et
 l'Habillage jugeront ; « place pour un titre » reste, c'est un fait de l'image. Codé le 20/12 (`reprises.ts`, `fichePhoto.ts`, `ficheProjet.ts`,
 `assembler.ts`, écran Étapes) ; les avis restent rendus par le même appel, rangés à part, tant que le Tri n'existe pas. D40 reste PROPOSÉE.
+*Validée (22/12/2026).* Après les ajouts du 21/12 (vue du sujet, pays du voyage, photos par lieu, de quoi le projet est fait, lieux réunis
+et vérifiés, PR #489 et #491) et une revérification indépendante des chiffres de l'écran sur l'Australie en production (26 sur 26 justes),
+Mathias : « Oui, validé, et nous reviendrons dessus que s'il y a nécessité » ; un défaut de la Lecture se verra dans les étapes d'après et la
+rouvrira alors. Restent ouverts, hors de cette décision : ses corrigés (T-238), le filet (sa référence n'est pas réécrite), un projet avec de
+vraies photos ratées. Le Tri lit la fiche de la Lecture directement, pas le pont `photoIADeFiche` (format v7).
 
 D41 (17/12/2026, **TRANCHÉE** : « la structure me va », puis « on renforce le processus sur tous ces points » le 18/12, dans la conversation) :
 **Le moteur se travaille par un seul cycle, et chaque information vit à un seul endroit.**
