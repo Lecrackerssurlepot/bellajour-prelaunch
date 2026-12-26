@@ -95,8 +95,9 @@ async function policeTitre(texte: string): Promise<ArrayBuffer | null> {
   }
 }
 
-/** L'image 1200×630 : le logo, le nom de l'événement en Fraunces ; la pile de magazines à droite. */
-export async function imagePartage(evenement: string | null): Promise<ImageResponse> {
+/** L'image 1200×630 : le logo, le nom de l'événement en Fraunces ; la pile de magazines à droite.
+ *  `etiquette` (facultative, 26/12 : les cartes cadeau) : une ligne courte au-dessus du nom. */
+export async function imagePartage(evenement: string | null, etiquette?: string): Promise<ImageResponse> {
   const nom = evenement ? evenement.trim().slice(0, 90) : "";
   const [logo, pile, police] = await Promise.all([
     enDonnees("/images/v2/mail/logo-encre-420.png"),
@@ -109,6 +110,11 @@ export async function imagePartage(evenement: string | null): Promise<ImageRespo
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: pile ? 640 : 1200, padding: "72px 0 72px 80px" }}>
           {logo ? <img src={logo} width={210} height={80} alt="" /> : <div style={{ display: "flex", fontSize: 40 }}>{NEUTRE}</div>}
           <div style={{ display: "flex", flexDirection: "column" }}>
+            {etiquette && nom ? (
+              <div style={{ display: "flex", fontSize: 30, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 22 }}>
+                {etiquette}
+              </div>
+            ) : null}
             <div
               style={{
                 display: "flex",
