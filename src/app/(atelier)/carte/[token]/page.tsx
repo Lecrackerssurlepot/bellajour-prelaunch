@@ -69,8 +69,14 @@ export default async function CartePage({ params }: { params: Promise<{ token: s
                   Composer mon magazine
                 </Link>
               ) : null}
-              <Imprimer />
+              {/* Une carte offerte arrive par un lien, pas sur papier : pas
+                  d'impression. Le code ne sert que sur un AUTRE appareil
+                  (celui-ci le garde tout seul après le clic). */}
+              {carte.illimitee ? null : <Imprimer />}
             </div>
+            {carte.illimitee && utilisable ? (
+              <p className="rt-note nl-imprimer-non">Sur un autre appareil, tapez le code de la carte au moment de payer.</p>
+            ) : null}
           </>
         )}
       </div>
