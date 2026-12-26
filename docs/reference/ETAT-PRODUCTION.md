@@ -16,8 +16,9 @@ Un fait sans date ne vaut rien — chaque ligne porte la sienne.
   explicite de Mathias. Vérifiée en SQL : colonne `cartes_cadeau.illimitee` (booléen, défaut false).
 - Une carte illimitée paie TOUTE la commande d'un numéro (exemplaires et port), sans reste au compte
   (`valeurCarte`, carteCadeau.ts). Elle se crée avec `scripts/carte-offerte.ts` (écrit en PROD).
-- Deux cartes créées le 26/12 par Mathias (famille), valables jusqu'au 26/12/2027 :
-  `MELISSA-NOEL-1177` (Melissa et Hugo), `ADRIEN-NOEL-9764` (Adrien et Aurore). Remise
+- Deux cartes créées le 26/12 par Mathias (famille), valables jusqu'au 26/12/2027 : à lire en
+  base (`select destinataire_prenom, code from cartes_cadeau where illimitee`), jamais ici, car un
+  code suffit à payer un numéro. Remise
   « imprimer » : aucun mail ne part ; Mathias transmet le lien `/carte/<token>` lui-même et
   reçoit GC7 quand une carte a servi.
 
