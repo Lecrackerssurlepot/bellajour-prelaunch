@@ -64,6 +64,8 @@ export type CarteLigne = {
   statut: "payee" | "utilisee" | "remboursee" | "expiree";
   expire_le: string;
   created_at: string;
+  /** Carte offerte illimitée (migration 20261226) : lue à part, false sans la colonne. */
+  illimitee?: boolean;
 };
 
 const COLONNES =
@@ -414,10 +416,25 @@ async function remettreAuDestinataire(supabase: SupabaseClient, carte: CarteLign
 
 /* ─────────────────────────────── lectures ──────────────────────────────── */
 
+/**
+ * La carte est-elle une carte offerte illimitée ? Lue à PART des autres
+ * colonnes : sans la migration 20261226, la requête échoue (42703) et la
+ * réponse est « non », sans rien casser des lectures habituelles.
+ */
+export async function estCarteIllimitee(supabase: SupabaseClient, carteId: string): Promise<boolean> {
+  const r = await supabase.from("cartes_cadeau").select("illimitee").eq("id", carteId).maybeSingle();
+  if (r.error) return false;
+  return (r.data as { illimitee?: boolean } | null)?.illimitee === true;
+}
+
+async function avecIllimitee(supabase: SupabaseClient, carte: CarteLigne | null): Promise<CarteLigne | null> {
+  return carte ? { ...carte, illimitee: await estCarteIllimitee(supabase, carte.id) } : null;
+}
+
 export async function carteParToken(supabase: SupabaseClient, token: string): Promise<CarteLigne | null> {
   if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return null;
   const r = await supabase.from("cartes_cadeau").select(COLONNES).eq("token", token).maybeSingle();
-  return (r.data as CarteLigne | null) ?? null;
+  return avecIllimitee(supabase, (r.data as CarteLigne | null) ?? null);
 }
 
 /* ────────────────────────────── remboursement ──────────────────────────── */
@@ -533,7 +550,8 @@ export async function verifierCodeCarte(
   const carte = r.data as CarteLigne | null;
   if (!carte) return { ok: false, phrase: "Ce code est inconnu." };
   const refus = refusCarte(carte, maintenant, livemode);
-  return refus ? { ok: false, phrase: refus } : { ok: true, carte };
+  if (refus) return { ok: false, phrase: refus };
+  return { ok: true, carte: (await avecIllimitee(supabase, carte)) as CarteLigne };
 }
 
 /** Le crédit du compte d'une adresse (somme du grand livre, bon mode, sans l'expiré). */
@@ -609,6 +627,14 @@ export async function consommerCarteEtCredit(
           });
         }
       }
+    }
+    /* Carte offerte illimitée : son montant devient ce qu'elle a VRAIMENT
+       payé, pour que la page du numéro, M4 et GC7 disent la bonne somme
+       (aucun reliquat : elle valait le total). */
+    if (carte && carteCentimes > 0 && (await estCarteIllimitee(supabase, carte.id))) {
+      const maj = await supabase.from("cartes_cadeau").update({ montant_centimes: carteCentimes }).eq("id", carte.id);
+      if (maj.error) console.error("[carte] montant de la carte offerte non écrit", maj.error.code);
+      else carte = { ...carte, montant_centimes: carteCentimes, illimitee: true };
     }
     if (carte && reliquat > 0 && cle) {
       const ins = await supabase.from("credits_mouvements").insert({

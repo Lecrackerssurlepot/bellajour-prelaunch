@@ -6,11 +6,11 @@
    base, rien ne s'affiche ici : la personne compose d'abord. */
 
 import { useEffect } from 'react'
-import { CLE_CARTE_RETENUE, normaliserCode } from '@/lib/atelier/carteCadeau'
+import { CLE_CARTE_RETENUE, PARAM_CARTE_COMPOSER, normaliserCode } from '@/lib/atelier/carteCadeau'
 
 export default function RetenirCarte() {
   useEffect(() => {
-    const code = normaliserCode(new URLSearchParams(window.location.search).get('carte'))
+    const code = normaliserCode(new URLSearchParams(window.location.search).get(PARAM_CARTE_COMPOSER))
     if (!code) return
     try { window.localStorage.setItem(CLE_CARTE_RETENUE, code) } catch { /* stockage fermé : le code reste dans le mail */ }
   }, [])

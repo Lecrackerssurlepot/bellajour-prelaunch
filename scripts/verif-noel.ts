@@ -15,6 +15,7 @@ import {
   reglementCommande,
   refusCarte,
   imputationCommande,
+  valeurCarte,
   soldeCredit,
   carteAEnvoyer,
   dateNoelPourMail,
@@ -192,6 +193,14 @@ export function verifierNoelCartes(ok: Ok, titre: (t: string) => void): void {
   const i4 = imputationCommande(4100, 500, 4300, 0);
   ok("imputation : ce que la carte laisse du port se paie (43 sur 41 + 5 -> 3 EUR de port)",
     i4 !== null && i4.livraisonCentimes === 300 && i4.aPayerCentimes === 300);
+  /* La carte offerte illimitée (26/12) : elle vaut le total, rien au compte. */
+  const v1 = valeurCarte({ montant_centimes: 20000, illimitee: true }, 26800, 900);
+  const i5 = imputationCommande(26800, 900, v1, 1500);
+  ok("illimitée : 268 EUR (3 exemplaires) + 9 de port -> tout payé, 0 à payer, rien au compte, le crédit du compte intact",
+    v1 === 27700 && i5 !== null && i5.carteCentimes === 27700 && i5.aPayerCentimes === 0
+      && i5.reliquatCentimes === 0 && i5.creditCentimes === 0 && i5.livraisonCentimes === 0);
+  ok("illimitée : une carte ordinaire garde son montant",
+    valeurCarte({ montant_centimes: 5000 }, 26800, 900) === 5000 && valeurCarte({ montant_centimes: 5000, illimitee: false }, 100, 0) === 5000);
   const t = new Date("2026-12-01T00:00:00Z");
   ok("solde : reliquat moins dépense, du bon mode, sans l'expiré",
     soldeCredit([
