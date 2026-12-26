@@ -10,7 +10,7 @@
  * numéro suivant, et la page le lui dit.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { imputationCommande, type Imputation } from "./carteCadeau";
+import { imputationCommande, valeurCarte, type Imputation } from "./carteCadeau";
 import { soldeDuCompte, verifierCodeCarte, type CarteLigne } from "./carteServeur";
 
 export type ReglementCarte = {
@@ -49,7 +49,12 @@ export async function reglementAvecCarte(
   const refus = verif && !verif.ok ? verif.phrase : null;
   const imputation =
     carte || compte.solde > 0
-      ? imputationCommande(e.prixCentimes, e.livraisonCentimes, carte?.montant_centimes ?? 0, compte.solde)
+      ? imputationCommande(
+          e.prixCentimes,
+          e.livraisonCentimes,
+          carte ? valeurCarte(carte, e.prixCentimes, e.livraisonCentimes) : 0,
+          compte.solde,
+        )
       : null;
   return {
     carte: carte ? { id: carte.id, code: carte.code, montant_centimes: carte.montant_centimes, expire_le: carte.expire_le } : null,

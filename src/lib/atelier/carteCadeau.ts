@@ -113,6 +113,26 @@ export function montantCarteValide(centimes: unknown): centimes is number {
   );
 }
 
+/* ── LA CARTE OFFERTE ILLIMITÉE (26/12, Mathias) ── Créée à la main par
+   l'atelier (scripts/carte-offerte.ts), jamais vendue. Elle paie toute la
+   commande d'un numéro, exemplaires et port compris, et ne laisse aucun
+   reste au compte. Ce qu'on montre à la place d'un montant : */
+export const MONTANT_ILLIMITE_AFFICHE = "Offert";
+
+/**
+ * Ce que la carte peut payer sur une commande, en centimes. Une carte
+ * illimitée vaut exactement le total (magazines + port), donc la commande
+ * tombe à zéro et il ne reste rien à verser au compte. Une carte ordinaire
+ * vaut son montant. Pur.
+ */
+export function valeurCarte(
+  carte: { montant_centimes: number; illimitee?: boolean },
+  prixCentimes: number,
+  livraisonCentimes: number,
+): number {
+  return carte.illimitee ? prixCentimes + livraisonCentimes : carte.montant_centimes;
+}
+
 /* ── LA CARTE AJOUTÉE À LA COMMANDE D'UN MAGAZINE (16/11, Mathias : « on veut
    créer de l'upsell ») ── Deux montants seulement, ceux de /offrir, et le
    prénom de la personne qui la recevra. La carte part chez l'ACHETEUR, à
@@ -442,3 +462,5 @@ export function recapCarteM4(lu: {
 
 /** La clé (navigateur) où `/composer?carte=` range le code venu du mail GC2 ; le bon de commande le relit. */
 export const CLE_CARTE_RETENUE = "bj-carte-cadeau";
+/** Le paramètre de /composer qui apporte un code (mail GC2, page /carte/<token>). */
+export const PARAM_CARTE_COMPOSER = "carte";
