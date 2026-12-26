@@ -18,9 +18,21 @@ import '../../offrir/carte.css'
 import '../../offrir/retour.css'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = {
-  title: 'Votre carte cadeau · Bellajour',
-  robots: { index: false, follow: false },
+/* Ce que montre le lien collé dans un message (26/12, Mathias) : la carte et
+   ses prénoms, une phrase. L'image vient de opengraph-image.tsx. `url: "/"` :
+   jamais le token dans les balises. */
+const DESCRIPTION = 'Votre cadeau de Noël : un magazine Bellajour à composer.'
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params
+  const carte = await carteParToken(makeSupabase(), token).catch(() => null)
+  const titre = carte ? `Carte cadeau de Noël pour ${carte.destinataire_prenom}` : 'Votre carte cadeau · Bellajour'
+  return {
+    title: titre,
+    description: DESCRIPTION,
+    robots: { index: false, follow: false },
+    openGraph: { title: titre, description: DESCRIPTION, url: '/', siteName: 'Bellajour', type: 'website', locale: 'fr_FR' },
+    twitter: { card: 'summary_large_image', title: titre, description: DESCRIPTION },
+  }
 }
 
 function validiteLisible(iso: string): string {
@@ -69,8 +81,14 @@ export default async function CartePage({ params }: { params: Promise<{ token: s
                   Composer mon magazine
                 </Link>
               ) : null}
-              <Imprimer />
+              {/* Une carte offerte arrive par un lien, pas sur papier : pas
+                  d'impression. Le code ne sert que sur un AUTRE appareil
+                  (celui-ci le garde tout seul après le clic). */}
+              {carte.illimitee ? null : <Imprimer />}
             </div>
+            {carte.illimitee && utilisable ? (
+              <p className="rt-note nl-imprimer-non">Sur un autre appareil, tapez le code de la carte au moment de payer.</p>
+            ) : null}
           </>
         )}
       </div>
