@@ -9,9 +9,9 @@ import { utilisations } from "../magazine";
 import type { Aplat } from "../types";
 import {
   GABARITS_COUVERTURE, ID_COUVERTURE, PART_MOT_TITRE_MIN, PART_SUJET_SOUS_TITRE, cadresCouverture, decorCouverture, gabaritCouverture,
-  partDuMotTitre, textesDeCouverture, titreSurLeSujet, type GabaritCouverture,
+  contenuImprime, partDuMotTitre, textesDeCouverture, titreSurLeSujet, type GabaritCouverture,
 } from "../couverture";
-import { texteStyle } from "../style";
+import { miseDuTexte, rotationTexte, texteStyleDuTexte } from "../formeTexte";
 import { SEUIL_DPI, couvertureDe, estCouverture } from "./outils";
 import { lieuCouverture } from "./lieuxTextes";
 import { refPour } from "./operations";
@@ -45,15 +45,20 @@ export function cadresDeCouverture(e: EtatEditeur, dosMm: number): CadreCouvertu
     }
     const index = iT++;
     const t = textes[index];
+    /* 29/12 : une police ou une forme propre au texte se lit comme au PDF (`objetTexteForme`, pdf.ts), titre ajusté compris ; sans elles,
+       `texteStyleDuTexte` rend exactement le style d'avant (jamais ajusté sur la couverture) */
+    const forme = t.forme ?? null, police = t.police ?? null;
+    const affiche = contenuImprime(t.saisi ? t.contenu : t.parDefaut ?? t.contenu, x);
+    const style = texteStyleDuTexte(e.magazine.style, x.role, t.taille, t.couleur ?? x.couleur, t, { l: x.l, h: x.h }, affiche, !!forme || !!police);
     return {
-      role: x.role, face: x.face, ref: refC(index), x: x.x, y: x.y, l: x.l, h: x.h, rotation: x.rotation || 0,
+      role: x.role, face: x.face, ref: refC(index), x: x.x, y: x.y, l: x.l, h: x.h, rotation: rotationTexte(x.rotation, forme),
       contenu: t.contenu, vide: !t.saisi, taille: t.taille, gras: t.gras, blanc: x.couleur === "blanc", parDefaut: t.parDefaut, repeter: x.repeter ?? 1,
-      style: e.magazine.style ? texteStyle(e.magazine.style, x.role, t.taille, t.couleur ?? x.couleur) : null,
+      style,
       teinte: t.couleur ?? null, contour: null,
       /* finitions du 16/11 : la couverture a son propre rendu (`TexteCouv`, plancher de 6 px) et aucun cadre géant */
       geant: false, tient: true, grossir: 1,
-      /* 02/12 : la couverture ne prend pas de forme de texte (le geste la refuse) */
-      forme: null, police: null, mise: null, alertes: [],
+      /* le geste `formerTexte` refuse la couverture, mais le compositeur y pose une police et un alignement (CG-60) : l'écran les montre */
+      forme, police, mise: miseDuTexte(forme, style), alertes: [],
     };
   });
 }

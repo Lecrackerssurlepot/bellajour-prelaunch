@@ -10,7 +10,8 @@
  *   4. le titre ajusté dans sa boîte virtuelle : le même corps aux trois ;
  *   5. la police d'un texte : les 35 facettes du catalogue embarquées dans le PDF, nommées dans l'IDML ;
  *   6. les dispositions : un catalogue de données, proposées selon le texte et la page, appliquées puis rendues ;
- *   7. la lisibilité : « Trop petit », « Hors page », rien n'est bloqué.
+ *   7. la lisibilité : « Trop petit », « Hors page », rien n'est bloqué ;
+ *   8. la couverture (29/12) : l'écran lit la police et la forme d'un texte comme le PDF ; sans elles, le style d'avant.
  */
 
 import { readFileSync } from "node:fs";
@@ -20,12 +21,12 @@ import * as O from "@/lib/mise-en-page/editeur";
 import type { CadreTexte, EtatEditeur, PhotoMaq } from "@/lib/mise-en-page/editeur";
 import type { Disposition, Magazine, RefCadre, TexteCadre } from "@/lib/mise-en-page/magazine";
 import { PLANCHE_L, PT_PAR_MM } from "@/lib/mise-en-page/geometrie";
-import { clePolice, ecrirePdf, planPdf, policesDuPlan, type ObjetPdf } from "@/lib/mise-en-page/pdf";
+import { clePolice, ecrirePdf, planPdf, planPdfCouverture, policesDuPlan, type ObjetPdf } from "@/lib/mise-en-page/pdf";
 import { construireIdml, formesHorsIdml, famillesDesTextes, type FichierIdml, type PhotoExport } from "@/lib/mise-en-page/idml";
 import { contenuValide } from "@/lib/mise-en-page/sauvegarde";
-import { ID_COUVERTURE } from "@/lib/mise-en-page/couverture";
+import { ID_COUVERTURE, couvertureNeuve, couverturePourExport } from "@/lib/mise-en-page/couverture";
 import { COULEURS_ORIGINE } from "@/lib/mise-en-page/nuancier";
-import { REGLAGES_TITRE, nomFichierPolice, paireParId, styleDePaire, texteTypo, type StyleMagazine } from "@/lib/mise-en-page/style";
+import { REGLAGES_TITRE, nomFichierPolice, paireParId, styleDePaire, texteStyle, texteTypo, type StyleMagazine } from "@/lib/mise-en-page/style";
 import {
   BORNES_FORME, ECHELLE_TEXTE_IDML, INTERLIGNE_TEXTE_IDML, REGLAGES_LISIBILITE, alertesForme, contenuForme, empiler, facettesCatalogue,
   formeValide, normaliserForme, policeTexteValide, posesDesLignes, type FormeDuTexte,
@@ -341,6 +342,35 @@ export async function verifierMepFormeTexte(ok: Ok, titre: (t: string) => void):
       && O.cadresPlanche(e, "pl-2").filter((f): f is CadreTexte => f.role !== "photo" && !f.forme).every((f) => f.alertes.length === 0));
     ok("empiler : une lettre par ligne, une ligne vide entre deux mots", empiler("la mer") === "l\na\n\nm\ne\nr");
     void BORNES_FORME;
+  }
+
+  /* ── 8. la couverture : l'écran = le PDF ── */
+  {
+    const dos = 3.2, style = styleDePaire("T-03")!; /* le titre du style est en Marcellus */
+    const lire = (sty: StyleMagazine | undefined, retouche: Partial<TexteCadre>) => {
+      const c0 = couvertureNeuve("CV-17");
+      const c = { ...c0, textes: [{ ...c0.textes[0], contenu: "Rivages", ...retouche }, { ...c0.textes[1], contenu: "2026", ...retouche }] };
+      const etat = O.creerEtat({ magazine: { ...magazineBanc(sty), couverture: c }, catalogue: CATALOGUE });
+      const ecran = O.cadresDeCouverture(etat, dos).filter((f): f is Exclude<typeof f, { role: "photo" }> => f.role !== "photo");
+      const pdf = planPdfCouverture(couverturePourExport(c, null, sty), dos, sty).objets.filter((o): o is Texte => o.type === "texte");
+      return { ecran, pdf };
+    };
+    const pareil = ({ ecran, pdf }: ReturnType<typeof lire>) => ecran.length === 2 && pdf.length === 2 && ecran.every((f, i) => {
+      const s = f.style, p = pdf[i].style;
+      return (!s && !p || !!s && !!p && s.police.id === p.police && s.graisse === p.graisse && s.corps === p.corps && s.interligne === p.interligne
+        && s.capitales === p.capitales && s.approche === p.approche && s.couleur === p.couleur)
+        && json(f.mise) === json(pdf[i].mise ?? null) && f.rotation === (pdf[i].cadre.rotation || 0);
+    });
+    const police = { id: "gravitas-one", graisse: 400 };
+    const propre = lire(style, { police, forme: { aligne: "centre" } });
+    ok("couverture : une police propre et un titre centré se lisent à l'écran comme au PDF (Gravitas One, jamais la police du style ; corps, casse, alignement, calage, biais)",
+      pareil(propre) && propre.ecran.every((f) => f.style?.police.id === "gravitas-one" && f.mise?.aligne === "centre")
+        && ([{ police }, { forme: { aligne: "droite", calage: "bas", biais: -6, approche: 80 } }, { police, forme: { casse: "minuscules", echelleY: 140 } }] as Partial<TexteCadre>[])
+          .every((r) => pareil(lire(style, r)) && pareil(lire(undefined, r))));
+    const nue = lire(style, {});
+    ok("couverture sans police ni forme : exactement le style d'avant (jamais ajusté), aucune mise ; sans style, aucun style",
+      pareil(nue) && nue.ecran.every((f) => !f.mise && !f.forme && !f.police && json(f.style) === json(texteStyle(style, f.role, f.taille, "blanc")))
+        && lire(undefined, {}).ecran.every((f) => f.style === null && f.mise === null));
   }
 
   ok(`invariants tenus après chacun des gestes joués ci-dessus${err.length ? ` — ${err.slice(0, 4).join(" | ")}` : ""}`, err.length === 0);
