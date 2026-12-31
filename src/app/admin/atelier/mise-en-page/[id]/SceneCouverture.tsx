@@ -11,7 +11,9 @@ import {
 import { PAGE_H, PAGE_L, largeurCouverture } from "@/lib/mise-en-page/geometrie";
 import type { Magazine } from "@/lib/mise-en-page/magazine";
 import { classeRole, texteTypo } from "@/lib/mise-en-page/style";
+import { contenuForme } from "@/lib/mise-en-page/formeTexte";
 import { cssDeCouleur } from "@/lib/mise-en-page/couleursLibres";
+import { styleBoiteForme } from "./formeEcran";
 import { Nuances } from "./Nuances";
 import { GrilleEcran } from "./GrilleArtiste";
 import { cls, fermerTexteDom, memeRef, pc, useEd } from "./contexte";
@@ -197,8 +199,10 @@ function CadreCouv({ f, W, fantome, sous }: { f: CadreCouvertureEcran & CadrePho
   );
 }
 
+export type TexteCouvertureEcran = CadreCouvertureEcran & { role: "titre" | "texte" | "legende"; repeter: number };
+
 /** Le style d'un texte de la couverture (position, corps, police, couleur) ; `plancher` = le corps minimal en px (6 à l'écran, 0 pour une vignette). */
-export function styleTexteCouv(f: CadreCouvertureEcran & { role: "titre" | "texte" | "legende"; repeter: number }, W: number, plancher: number): React.CSSProperties {
+export function styleTexteCouv(f: TexteCouvertureEcran, W: number, plancher: number): React.CSSProperties {
   const ts = f.style;
   const corps = (pt: number): string => (plancher > 0 ? `max(${plancher}px, ${((pt * 25.4) / 72 / W) * 100}cqw)` : `${((pt * 25.4) / 72 / W) * 100}cqw`);
   return {
@@ -210,18 +214,26 @@ export function styleTexteCouv(f: CadreCouvertureEcran & { role: "titre" | "text
           textTransform: ts.capitales ? ("uppercase" as const) : ("none" as const), ...(ts.approche ? { letterSpacing: `${ts.approche}em` } : {}),
         }
       : { fontSize: corps(f.taille), fontWeight: f.gras ? 700 : 400, ...(f.teinte ? { color: cssDeCouleur(f.teinte) } : f.blanc ? { color: "#fff" } : {}) }),
+    ...(f.rotation ? { transform: `rotate(${f.rotation}deg)` } : {}),
   };
 }
 
+/** Ce qu'un texte de la couverture écrit, le même dans la scène et dans une vignette ; une forme se compose dans sa boîte, comme au PDF. */
+export function EcritCouv({ f, sousStyle }: { f: TexteCouvertureEcran; sousStyle: boolean }) {
+  const brut = contenuImprime(f.vide ? f.parDefaut ?? f.contenu : f.contenu, { repeter: f.repeter });
+  const txt = sousStyle ? texteTypo(brut) : brut;
+  if (!f.mise) return txt;
+  return <span style={{ ...styleBoiteForme(f.mise), textTransform: "none" }}>{contenuForme(txt, f.forme, f.style?.capitales ?? false)}</span>;
+}
+
 /* ─── un texte de la couverture : le mot-titre se dessine au corps calculé, le motif ligne à ligne ─── */
-function TexteCouv({ f, W, fantome, sous }: { f: CadreCouvertureEcran & { role: "titre" | "texte" | "legende"; repeter: number }; W: number; fantome: boolean; sous?: boolean }) {
+function TexteCouv({ f, W, fantome, sous }: { f: TexteCouvertureEcran; W: number; fantome: boolean; sous?: boolean }) {
   const { etat, envoyer, lectureSeule: ro } = useEd();
   const ref = f.ref;
   const libelle = f.vide && !f.parDefaut;
   const vu = f.vide ? f.parDefaut ?? f.contenu : f.contenu;
   /* lot C : sous un style, la couverture parle la langue du magazine (R-T-23) : la police de la paire, le corps calculé sur ses chasses,
      les capitales, l'approche et la couleur du rôle ; sans style, Arial et le rendu d'avant. */
-  const ts = f.style;
   const style: React.CSSProperties = { ...styleTexteCouv(f, W, 6), ...(sous ? { opacity: 0 } : {}) };
   const enEdition = !fantome && !!etat.texte && memeRef(etat.texte.ref, ref);
   if (enEdition) {
@@ -232,7 +244,7 @@ function TexteCouv({ f, W, fantome, sous }: { f: CadreCouvertureEcran & { role: 
         <Nuances compact valeur={f.teinte} photos={idsCouverture(etat.magazine.couverture)} retirer="Couleur du gabarit"
           onChoix={(c) => envoyer({ type: "colorerTexte", ref, couleur: c })} />
       </div>
-      <div className="ed-txt ed-txt--couv ed-txt--edit" style={{ ...style, color: undefined }} contentEditable suppressContentEditableWarning role="textbox" aria-label="Texte de la couverture"
+      <div className="ed-txt ed-txt--couv ed-txt--edit" style={{ ...style, color: undefined, ...(f.mise && f.mise.aligne !== "gauche" ? { justifyContent: f.mise.aligne === "centre" ? "center" : "flex-end", textAlign: f.mise.aligne === "centre" ? "center" : "right" } : {}) }} contentEditable suppressContentEditableWarning role="textbox" aria-label="Texte de la couverture"
         ref={(n) => {
           if (n && !n.dataset.pret) {
             n.dataset.pret = "1";
@@ -255,7 +267,7 @@ function TexteCouv({ f, W, fantome, sous }: { f: CadreCouvertureEcran & { role: 
       role={fantome ? undefined : "button"} tabIndex={fantome || ro ? -1 : 0} aria-label={fantome ? undefined : `Modifier : ${vu}`}
       onClick={fantome || ro ? undefined : (e) => { e.stopPropagation(); envoyer({ type: "ouvrirTexte", ref }); }}
       onKeyDown={fantome || ro ? undefined : (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); envoyer({ type: "ouvrirTexte", ref }); } }}>
-      {ts ? texteTypo(contenuImprime(vu, { repeter: f.repeter })) : contenuImprime(vu, { repeter: f.repeter })}
+      <EcritCouv f={f} sousStyle={!!etat.magazine.style} />
     </div>
   );
 }

@@ -2,14 +2,13 @@
 
 import { aplatsDeCouverture, cadresDeCouverture, couvertureDe, type CadrePhoto, type CadreCouvertureEcran } from "@/lib/mise-en-page/editeur";
 import { proposerCouvertures } from "@/lib/mise-en-page/editeur/gestesCouverture";
-import { contenuImprime, gabaritCouverture, idsCouverture, type Couverture } from "@/lib/mise-en-page/couverture";
+import { gabaritCouverture, idsCouverture, type Couverture } from "@/lib/mise-en-page/couverture";
 import { PAGE_H, PAGE_L, largeurCouverture } from "@/lib/mise-en-page/geometrie";
 import { couverturesProposeesDe } from "@/lib/mise-en-page/sauvegarde";
-import { texteTypo } from "@/lib/mise-en-page/style";
 import { COVER_MODELS } from "@/app/(atelier)/composer/coverModels";
 import { cls, pc, useEd } from "./contexte";
 import { grandeDe, vignetteDe } from "./images";
-import { styleTexteCouv, useDosCouverture } from "./SceneCouverture";
+import { EcritCouv, styleTexteCouv, useDosCouverture, type TexteCouvertureEcran } from "./SceneCouverture";
 
 /* C22 (30/11) : les trois couvertures. La rangée sous la couverture montre l'active (marquée) et les propositions, chacune DESSINÉE pour
    de vrai (la 1re : aplats, photos recadrées, titre : les mêmes calculs que la scène). Un clic = `choisirCouvertureProposee` (l'active et
@@ -60,10 +59,9 @@ function PhotoMini({ f, W, src }: { f: CadreCouvertureEcran & CadrePhoto; W: num
   );
 }
 
-function TexteMini({ f, W }: { f: CadreCouvertureEcran & { role: "titre" | "texte" | "legende"; repeter: number }; W: number }) {
-  const vu = f.vide ? f.parDefaut ?? f.contenu : f.contenu;
-  const txt = contenuImprime(vu, { repeter: f.repeter });
-  return <span className="ed-mc-txt" style={styleTexteCouv(f, W, 0)}>{f.style ? texteTypo(txt) : txt}</span>;
+function TexteMini({ f, W }: { f: TexteCouvertureEcran; W: number }) {
+  const { etat } = useEd();
+  return <span className="ed-mc-txt" style={styleTexteCouv(f, W, 0)}><EcritCouv f={f} sousStyle={!!etat.magazine.style} /></span>;
 }
 
 /** Le nom du modèle choisi à la commande, ou null (aucun, « aucune », inconnu). */

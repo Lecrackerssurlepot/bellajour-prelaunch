@@ -873,7 +873,7 @@ export async function verifierMepStyle(ok: Rapporter, titre: (t: string) => void
     const exI = sansComm(lire("src/app/admin/atelier/mise-en-page/[id]/exporter.ts"));
     const exP = sansComm(lire("src/app/admin/atelier/mise-en-page/[id]/exporterPdf.ts"));
     ok("écran et exports de la couverture : le texte de la 1re lit police, graisse, corps calculé, capitales, approche et couleur du style ; les sélecteurs, les deux exports et avecLieuxParDefaut passent le style du magazine ; sans style, Arial et le rendu d'avant",
-      /const ts = f\.style/.test(scc) && /ts\.police\.variable/.test(scc) && /textTransform: ts\.capitales/.test(scc) && /mep-r-\$\{classeRole\(ts\.role\)\}/.test(scc) && /texteTypo\(contenuImprime/.test(scc) && /fontWeight: f\.gras \? 700 : 400/.test(scc)
+      /const ts = f\.style/.test(scc) && /ts\.police\.variable/.test(scc) && /textTransform: ts\.capitales/.test(scc) && /mep-r-\$\{classeRole\(ts\.role\)\}/.test(scc) && /brut = contenuImprime\(/.test(scc) && /sousStyle \? texteTypo\(brut\)/.test(scc) && /fontWeight: f\.gras \? 700 : 400/.test(scc)
         && /textesDeCouverture\(c, lieuCouverture\(c, e\.catalogue\), e\.magazine\.style\)/.test(sel) && /partDuMotTitre\(c, lieu, e\.magazine\.style\)/.test(sel) && /style: pret\.style/.test(exI)
         && /planPdfCouverture\(magazine\.couverture, choix\.couverture\.dosMm, magazine\.style\)/.test(exP)
         && /couverturePourExport\(m\.couverture, lieuCouverture\(m\.couverture, cat\), m\.style\)/.test(sansComm(lire("src/lib/mise-en-page/editeur/lieuxTextes.ts")))
