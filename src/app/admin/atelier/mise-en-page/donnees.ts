@@ -7,9 +7,12 @@
  * l'état d'un dossier ni une ligne en base (brief §3).
  */
 
+import { enPaquets } from "@/lib/collectif/lignes";
 import { makeSupabase } from "@/lib/supabase";
 
 export type DossierMep = {
+  /** `numeros.id` : ce que `mises_en_page.numero_id` référence (jamais le token). */
+  id: string;
   token: string;
   titre: string | null;
   prenom: string | null;
@@ -20,6 +23,7 @@ export type DossierMep = {
 };
 
 type RangeeDossierMep = {
+  id: string;
   token: string;
   titre: string | null;
   prenom: string | null;
@@ -30,7 +34,7 @@ type RangeeDossierMep = {
   archive_le?: string | null;
 };
 
-const CHAMPS = "token, titre, prenom, etat, nb_photos, created_at";
+const CHAMPS = "id, token, titre, prenom, etat, nb_photos, created_at";
 
 /**
  * Tous les dossiers qui ont au moins une photo, TOUS états confondus,
@@ -48,14 +52,32 @@ const CHAMPS = "token, titre, prenom, etat, nb_photos, created_at";
  */
 export async function chargerDossiersMep(): Promise<DossierMep[]> {
   const supabase = makeSupabase();
-  const lire = (champs: string) =>
+  return lireDossiers((champs) =>
     supabase
       .from("numeros")
       .select(champs)
       .gt("nb_photos", 0)
       .order("created_at", { ascending: false })
-      .returns<RangeeDossierMep[]>();
+      .returns<RangeeDossierMep[]>()
+  );
+}
 
+/**
+ * Les dossiers nommés par leur `id`, même sans aucune photo : un magazine
+ * sauvegardé reste listé quand les photos de son dossier ont été retirées.
+ */
+export async function chargerDossiersMepParId(ids: string[]): Promise<DossierMep[]> {
+  if (ids.length === 0) return [];
+  const supabase = makeSupabase();
+  const lots = await Promise.all(
+    enPaquets(ids).map((lot) => lireDossiers((champs) => supabase.from("numeros").select(champs).in("id", lot).returns<RangeeDossierMep[]>()))
+  );
+  return lots.flat();
+}
+
+type ReponseDossiers = { data: RangeeDossierMep[] | null; error: { code?: string; message: string } | null };
+
+async function lireDossiers(lire: (champs: string) => PromiseLike<ReponseDossiers>): Promise<DossierMep[]> {
   let rangees: RangeeDossierMep[] = [];
   const avec = await lire(`${CHAMPS}, archive_le`);
   if (!avec.error) {
@@ -73,6 +95,7 @@ export async function chargerDossiersMep(): Promise<DossierMep[]> {
   }
 
   return rangees.map((r) => ({
+    id: r.id,
     token: r.token,
     titre: r.titre,
     prenom: r.prenom,

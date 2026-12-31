@@ -7116,6 +7116,14 @@ const verifierMepPhotos = () => {
     /\.gt\("nb_photos", 0\)/.test(donneesMep) && /\.order\("created_at", \{ ascending: false \}\)/.test(donneesMep)
       && /lire\(`\$\{CHAMPS\}, archive_le`\)/.test(donneesMep) && /code !== "42703"/.test(donneesMep) && /lire\(CHAMPS\)/.test(donneesMep)
       && !/archive_le/.test(donneesMep.match(/const CHAMPS = "[^"]*"/)?.[0] ?? "archive_le"));
+  const projetsMep = sansComm(lireF("src/app/admin/atelier/mise-en-page/projets.ts"));
+  ok("liste des projets : le magazine d'un dossier est rangé par numero_id et cherché par l'id du dossier, jamais par son token",
+    /const CHAMPS = "id, /.test(donneesMep) && /id: r\.id,/.test(donneesMep)
+      && projetsMep.includes("`p:${m.numero_id}`") && projetsMep.includes("parSource.get(`p:${d.id}`)")
+      && !projetsMep.includes("parSource.get(`p:${d.token}`)"));
+  ok("liste des projets : un magazine sauvegardé reste listé quand son dossier n'a plus de photo (relu par id, sans filtre nb_photos)",
+    /export async function chargerDossiersMepParId\(/.test(donneesMep) && /\.in\("id", lot\)/.test(donneesMep)
+      && /chargerDossiersMepParId\(manquants\)/.test(projetsMep));
   ok("typesPhotos.ts : partagé client/serveur, aucun import",
     !/^\s*import\s/m.test(types) && /export type PhotoDossierMep/.test(types) && /export type ReponsePhotosMep/.test(types));
   const fichiersRoutes = (dossier: string): string[] =>

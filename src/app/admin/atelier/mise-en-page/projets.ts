@@ -14,7 +14,7 @@ import { estEtatEdition, etatEffectif, LIBELLE_ETAT_EDITION, type EtatEdition } 
 import { COMPTE_SANS_LIGNE, lireHorsCorbeille } from "@/lib/collectif/horsCorbeille";
 import { lireToutesLesLignes } from "@/lib/collectif/lignes";
 import { colonneAbsente, tableAbsente } from "@/lib/collectif/migration";
-import { chargerDossiersMep } from "./donnees";
+import { chargerDossiersMep, chargerDossiersMepParId } from "./donnees";
 import { LIBRE_PATTERN, libelleEtat, nomDossier } from "./libelles";
 
 export type OngletMep = "demarrer" | "cours" | "archives";
@@ -111,7 +111,7 @@ async function lireEditions(): Promise<{ editions: (RangeeEdition & { nbPhotos: 
 }
 
 export async function chargerProjetsMep(avecEditions: boolean): Promise<ProjetsMep> {
-  const [dossiers, mags, eds] = await Promise.all([
+  const [avecPhotos, mags, eds] = await Promise.all([
     chargerDossiersMep(),
     lireMagazines(),
     avecEditions ? lireEditions() : Promise.resolve({ editions: [] }),
@@ -130,9 +130,14 @@ export async function chargerProjetsMep(avecEditions: boolean): Promise<ProjetsM
   const ongletDe = (m: RangeeMagazine | undefined): OngletMep => (!m ? "demarrer" : m.etat === "archive" ? "archives" : "cours");
   const projets: ProjetMep[] = [];
 
-  /* Les dossiers déjà vus : un magazine sauvegardé d'un dossier sans photo (effacées) reste listé via lui. */
+  /* Un magazine sauvegardé reste listé même si son dossier n'a plus de photo : on relit ces dossiers par leur id. */
+  const vus = new Set(avecPhotos.map((d) => d.id));
+  const manquants = [...parSource.values()].flatMap((m) => (m.numero_id && !vus.has(m.numero_id) ? [m.numero_id] : []));
+  const dossiers = [...avecPhotos, ...(await chargerDossiersMepParId(manquants))];
+
   for (const d of dossiers) {
-    const m = parSource.get(`p:${d.token}`);
+    /* `numero_id` est l'uuid du dossier : on compare id à id, le token ne sert qu'au lien. */
+    const m = parSource.get(`p:${d.id}`);
     projets.push({
       cle: `p:${d.token}`,
       source: "particulier",
