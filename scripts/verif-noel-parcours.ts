@@ -182,6 +182,9 @@ export async function verifierNoelParcours(ok: Ok, titre: (t: string) => void): 
     ok("une carte utilisée par son propre acheteur : pas de GC7", depuis(avant).length === 0);
 
     /* ── 7. Les rappels ── */
+    /* `remettreAuDestinataire` date l'envoi de l'horloge de la machine : depuis le 01/01/2027, ces cartes de Noël
+       paraissaient parties après les fêtes. On leur rend le jour que l'histoire raconte. */
+    for (const c of tables.cartes_cadeau) if (c.envoyee_le) c.envoyee_le = "2026-12-24T07:00:00.000Z";
     avant = boite.length;
     await envoyerRappelsCartes(sb, new Date("2027-01-15T07:00:00Z"));
     const fetes = depuis(avant);
