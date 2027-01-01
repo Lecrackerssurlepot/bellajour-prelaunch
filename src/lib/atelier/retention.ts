@@ -175,7 +175,7 @@ export const TEXTE_MOTIF: Record<MotifEpargne, string> = {
  * appelant avec un client Supabase peut aller chercher. Ce module reste pur :
  * il les reçoit, il ne les lit pas.
  *
- * Les deux sont optionnelles, et leur absence n'a PAS le même effet :
+ * Toutes sont optionnelles, et leur absence n'a PAS le même effet :
  * une photo manquante rend le dossier plus vieux qu'il n'est (on ferme trop
  * tôt), une date de dépôt manquante fait REFUSER la fermeture. Voir
  * `verdictRetention`.
@@ -189,22 +189,29 @@ export type Jalons = {
   depotLe?: string | null;
   /** `created_at` de la dernière photo arrivée dans la table `photos`. */
   dernierePhotoLe?: string | null;
+  /**
+   * La dernière retouche du magazine dans l'éditeur (`mises_en_page.modifie_le`),
+   * lue par `lireRetouchesMagazine`. Décision de Mathias du 01/01/2027.
+   */
+  magazineRetoucheLe?: string | null;
 };
 
 /**
  * L'instant de la DERNIÈRE ACTIVITÉ du dossier, en ms. `null` si rien n'est
  * datable — et dans ce cas rien ne sera touché.
  *
- * Quatre sources, la plus récente gagne :
+ * Cinq sources, la plus récente gagne :
  *   `created_at`      — l'ouverture du dossier (écran 4) ;
  *   `etat_maj_le`     — tout passage d'état, 1b→1 et publication de l'aperçu
  *                       compris. Oui, un geste de l'ATELIER repousse
  *                       l'échéance : publier une couverture le 3 mars, c'est
  *                       lui donner 90 jours pour se décider à partir de là ;
  *   `depotLe`         — le clic « Envoyer à l'atelier » (population B) ;
- *   `dernierePhotoLe` — la dernière photo arrivée.
+ *   `dernierePhotoLe` — la dernière photo arrivée ;
+ *   `magazineRetoucheLe` — la dernière retouche du magazine dans l'éditeur
+ *                       (01/01/2027) : on n'efface pas ce qu'on compose.
  *
- * ⚠️ LES DEUX DERNIÈRES NE SONT PAS SUR `numeros`, et ce n'est pas un oubli
+ * ⚠️ LES TROIS DERNIÈRES NE SONT PAS SUR `numeros`, et ce n'est pas un oubli
  * de schéma. Déposer une photo n'écrit NI `etat_maj_le` NI aucune autre date
  * sur le dossier (vérifié : /api/atelier/photos/* ne touche que la table
  * `photos`) ; et l'horodatage du dépôt fait foi par le journal, par décision
@@ -221,7 +228,7 @@ export function derniereActivite(
   n: NumeroPourRetention,
   jalons?: Jalons,
 ): number | null {
-  const instants = [n.created_at, n.etat_maj_le, jalons?.depotLe, jalons?.dernierePhotoLe]
+  const instants = [n.created_at, n.etat_maj_le, jalons?.depotLe, jalons?.dernierePhotoLe, jalons?.magazineRetoucheLe]
     .map((v) => (v ? Date.parse(v) : Number.NaN))
     .filter((t) => !Number.isNaN(t));
   return instants.length ? Math.max(...instants) : null;

@@ -30,6 +30,7 @@ import {
   type Jalons,
   type NumeroPourRetention,
 } from "./retention";
+import { lireRetouchesMagazine } from "./retouchesMagazine";
 
 /**
  * Les mails de l'atelier (PRD §10) — un seul chemin d'envoi pour tous.
@@ -1281,7 +1282,7 @@ export async function lireEnvoyes(
 }
 
 /**
- * T-076 — les jalons de rétention d'un lot de dossiers, en DEUX requêtes.
+ * T-076 — les jalons de rétention d'un lot de dossiers, en TROIS requêtes.
  *
  * Vit ici et non dans `retention.ts` parce que ce module-là est pur et le
  * reste : la règle ne lit pas la base, elle reçoit des dates.
@@ -1334,6 +1335,18 @@ export async function lireJalons(
   if (errP) console.error("[atelier/mails] jalons — photos", errP.code, errP.message);
 
   for (const p of photos ?? []) poser(p.numero_id, { dernierePhotoLe: p.created_at });
+
+  /* 01/01/2027 — retoucher le magazine repousse l'échéance. Si la lecture
+     rate, on fait comme si la retouche datait de maintenant : pas de préavis
+     ce matin, la relève suivante reprend. Annoncer à tort une fermeture à un
+     client ne se rattrape pas ; un préavis d'un jour plus tard, si. */
+  try {
+    for (const [id, le] of await lireRetouchesMagazine(supabase, ids)) poser(id, { magazineRetoucheLe: le });
+  } catch (err) {
+    console.error("[atelier/mails] jalons — retouches", (err as Error)?.message);
+    const maintenant = new Date().toISOString();
+    for (const id of ids) poser(id, { magazineRetoucheLe: maintenant });
+  }
 
   return par;
 }
