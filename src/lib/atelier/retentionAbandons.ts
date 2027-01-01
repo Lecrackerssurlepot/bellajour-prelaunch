@@ -35,6 +35,7 @@ import { makeR2, bucket } from "./r2";
 import { effacerLectureGardee } from "./effacerLecture";
 import { lireIdsArchives } from "./archivage";
 import { lireIdsEssai } from "./essai";
+import { lireRetouchesMagazine } from "./retouchesMagazine";
 import {
   PREAVIS_JOURS,
   RETENTION_JOURS,
@@ -192,6 +193,8 @@ export async function planAbandons(supabase: SupabaseClient, maintenant: Date): 
   const photosPar = await lirePhotos(supabase, ids);
   const depotPar = await lireDepots(supabase, ids);
   const preavisPar = await lirePreavis(supabase, ids);
+  /* 01/01/2027 : un magazine qu'on retouche garde son dossier ouvert. Une panne lève : rien ne se referme. */
+  const retouchePar = await lireRetouchesMagazine(supabase, ids);
   /* T-113 : un dossier archivé n'a plus de page et la relève ne le balaie pas,
      donc M10 ne lui part jamais. Lecture tolérante (une panne rend un ensemble
      vide : on attend alors le préavis, le sens prudent). */
@@ -208,6 +211,7 @@ export async function planAbandons(supabase: SupabaseClient, maintenant: Date): 
         {
           depotLe: depotPar.get(d.id) ?? null,
           dernierePhotoLe: photos.length ? photos[photos.length - 1].created_at : null,
+          magazineRetoucheLe: retouchePar.get(d.id) ?? null,
         },
       ];
     }),

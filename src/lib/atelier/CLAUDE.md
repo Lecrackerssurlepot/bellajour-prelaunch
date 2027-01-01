@@ -34,6 +34,8 @@ neuf états, et à chaque passage un mail part vers une vraie cliente.
   fois, **jamais sans préavis M10 vieux de 7 jours**. ⚠️ La garde « payé » est **double** parce
   qu'un fondateur dont le crédit couvre tout le prix (20 à 28 pages depuis la grille du 10/09) n'a
   **aucun `payment_intent`** : c'est l'état qui la sauve.
+  **Retoucher le magazine dans l'éditeur compte comme une activité** (`magazineRetoucheLe`, lu par
+  `retouchesMagazine.ts` pour l'effacement ET pour M10 ; décision de Mathias du 01/01/2027).
   Les dates hors `numeros` transitent par le type `Jalons`, chargées par `lireJalons` (mails.ts)
   **uniquement** pour les dossiers retenus par `meriteUnRegardDeRetention` — un pré-tri qui calcule
   sur un majorant, donc ne peut rien laisser passer. Le module qui AGIT est

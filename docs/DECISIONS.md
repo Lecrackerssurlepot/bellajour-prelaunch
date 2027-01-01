@@ -991,3 +991,12 @@ second regard avant chaque essai, alarmes, réglages rangés.
 six temps. Tickets T-238 à T-241. Le second regard s'applique dès maintenant ; les autres renforts attendent leur ticket.
 *Pas tranché :* le nombre de projets et de corrigés exigé par étape ; le lieu de la copie de secours du corpus ; le canal des alarmes.
 
+
+D42 (01/01/2027, **TRANCHÉE** par Mathias : « un magazine retouché depuis moins de 90 jours garde son dossier ouvert, pour tous ») :
+**Retoucher le magazine dans l'éditeur compte comme une activité du dossier.**
+*Contexte.* Le 31/12/2026, la rétention automatique a refermé le dossier Australie et effacé ses 164 photos, au lendemain d'une retouche :
+l'éditeur n'écrit que dans `mises_en_page`, que la règle ne lisait pas. Photos remises le 01/01/2027 depuis les originaux du disque.
+*Décision.* `mises_en_page.modifie_le` rejoint les dates de la dernière activité (`retention.ts`), pour l'effacement et pour le préavis M10.
+Une lecture en panne ne referme rien et n'annonce rien.
+*Pas tranché :* les CGV (4bis.2) comptent 90 jours « à compter du dépôt », la politique de confidentialité « le dépôt ou la dernière
+activité » ; un préavis M10 déjà parti ne repart pas si le dossier se prolonge.

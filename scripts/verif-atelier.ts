@@ -6541,6 +6541,45 @@ const verifierT203 = async () => {
          && plan.retenus.length === 1 && plan.retenus[0].d.id === VIF && /jamais parti/.test(plan.retenus[0].pourquoi) && ecritures(base.trace).length === 0);
   }
 
+  titre("— 01/01/2027 : un magazine retouche depuis moins de 90 jours garde son dossier ouvert, pour tous —");
+  {
+    const Ma = await import("@/lib/atelier/mails");
+    type ClientA = Parameters<typeof Ra.planAbandons>[0];
+    const vieux = (id: string, extra: LigneMem = {}): LigneMem => ({
+      id, token: `${"C".repeat(28)}${id.slice(-4)}`, titre: null, prenom: "Julie", email: "julie@exemple.fr", etat: "photos_recues", nb_photos: 0,
+      consent_photos: true, stripe_payment_intent: null, created_at: ilYa(200), etat_maj_le: ilYa(200), anonymise_le: null, archive_le: null, ...extra,
+    });
+    const retouche = (numero_id: string, j: number): LigneMem => ({ id: `mep-${numero_id.slice(-4)}-${j}`, numero_id, modifie_le: ilYa(j) });
+    const [HIER, LIMITE, PILE, ANCIEN, SANS, ARCH, DEUX] = [60, 61, 62, 63, 64, 65, 66].map(num);
+    const ids = [HIER, LIMITE, PILE, ANCIEN, SANS, ARCH, DEUX];
+    const tables = () => ({
+      numeros: ids.map((id) => vieux(id, id === ARCH ? { archive_le: ilYa(50) } : {})),
+      photos: [],
+      evenements: ids.map((id) => ({ id: `cs-${id}`, numero_id: id, type: "consentements", payload: { consent_photos: true }, created_at: ilYa(150) })),
+      mails_envoyes: ids.map((id) => ({ numero_id: id, code: "M10", envoye_le: ilYa(8) })),
+      invoice_jobs: [],
+      mises_en_page: [retouche(HIER, 1), retouche(LIMITE, 89.9), retouche(PILE, 90), retouche(ANCIEN, 120), retouche(ARCH, 10), retouche(DEUX, 5), retouche(DEUX, 130)],
+    });
+    const base = baseEnMemoire(tables());
+    const plan = await silence(() => Ra.planAbandons(base.client as unknown as ClientA, MAINT));
+    const fermes = plan === "leve" ? [] : plan.aRefermer.map((x) => x.d.id);
+    ok("retouche hier (le cas de l'Australie, preavis deja parti) ou il y a 89,9 jours : le dossier reste ouvert", plan !== "leve" && !fermes.includes(HIER) && !fermes.includes(LIMITE));
+    ok("retouche il y a 90 jours pile, 120 jours, ou aucun magazine : il se referme comme avant", [PILE, ANCIEN, SANS].every((id) => fermes.includes(id)));
+    ok("pour tous : un dossier archive au magazine recent reste ouvert ; avec deux magazines, la retouche la plus recente compte", plan !== "leve" && !fermes.includes(ARCH) && !fermes.includes(DEUX) && fermes.length === 3);
+    const enPanne = baseEnMemoire(tables(), (q) => (q.table === "mises_en_page" ? { code: "XX000", message: "panne" } : null));
+    ok("la lecture des retouches en panne : le plan LEVE, rien ne se referme", (await silence(() => Ra.planAbandons(enPanne.client as unknown as ClientA, MAINT))) === "leve" && ecritures(enPanne.trace).length === 0);
+    const sansTable = baseEnMemoire(tables(), (q) => (q.table === "mises_en_page" ? { code: "42P01", message: "absente" } : null));
+    const planSans = await silence(() => Ra.planAbandons(sansTable.client as unknown as ClientA, MAINT));
+    ok("la table absente : la regle d'avant, pour les sept", planSans !== "leve" && planSans.aRefermer.length === ids.length);
+
+    const du = (id: string, j: Map<string, import("@/lib/atelier/retention").Jalons> | "leve", quand = MAINT) =>
+      j !== "leve" && Rt.doitPrevenirCloture(vieux(id) as unknown as Parameters<typeof Rt.doitPrevenirCloture>[0], quand, j.get(id));
+    const jalons = await silence(() => Ma.lireJalons(base.client as unknown as ClientA, ids));
+    ok("le preavis M10 suit la MEME date : rien pour une retouche d'hier, du pour une retouche de 120 jours ou sans magazine", !du(HIER, jalons) && !du(DEUX, jalons) && du(ANCIEN, jalons) && du(SANS, jalons));
+    const jalonsPanne = await silence(() => Ma.lireJalons(enPanne.client as unknown as ClientA, ids));
+    ok("la lecture en panne : aucun preavis ce matin (jamais une fermeture annoncee a tort)", jalonsPanne !== "leve" && ids.every((id) => !du(id, jalonsPanne)));
+  }
+
   titre("— 01/12 : la passe quotidienne est COUPEE sans ATELIER_RETENTION_AUTO, et ne leve jamais —");
   {
     ok("l'interrupteur : absent, vide, « 0 », incompris = coupe ; « 1 » (meme lecture que COLLECTIF_RETENTION_AUTO) = ouvert",
